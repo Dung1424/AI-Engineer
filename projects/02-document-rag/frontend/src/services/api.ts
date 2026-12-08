@@ -1,0 +1,87 @@
+import type {
+  AnswerResult,
+  AskParameters,
+  DocumentDetail,
+  LibraryDocument,
+  QuestionDetail,
+  QuestionPage,
+  RetrievalBackend,
+  SystemInfo,
+  Workspace,
+} from "../types";
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public requestId?: string,
+  ) {
+    super(message);
+  }
+}
+async function request<T>(
+  path: string,
+  method = "GET",
+  payload?: unknown,
+): Promise<T> {
+  const multipart = payload instanceof FormData;
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1${path}`, {
+      method,
+      credentials: "same-origin",
+      headers:
+        payload === undefined || multipart
+          ? {}
+          : { "Content-Type": "application/json" },
+      body:
+        payload === undefined
+          ? undefined
+          : multipart
+            ? payload
+            : JSON.stringify(payload),
+    });
+  } catch {
+    throw new ApiError(
+      "Chưa kết nối được backend. Kiểm tra server tại cổng 8011 rồi thử lại.",
+      "network_error",
+    );
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new ApiError(
+      data?.error?.message ?? "Yêu cầu chưa thực hiện được.",
+      data?.error?.code ?? "http_error",
+      data?.error?.request_id,
+    );
+  }
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+export const api = {
+  system: () => request<SystemInfo>("/system"),
+  workspace: () => request<Workspace>("/workspace"),
+  documents: () => request<{ items: LibraryDocument[] }>("/documents"),
+  document: (id: string) => request<DocumentDetail>(`/documents/${id}`),
+  upload: (file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<{ document: DocumentDetail; duplicate: boolean }>(
+      "/documents/upload",
+      "POST",
+      form,
+    );
+  },
+  removeDocument: (id: string) => request<void>(`/documents/${id}`, "DELETE"),
+  samples: () => request("/samples", "POST", {}),
+  buildIndex: (backend: RetrievalBackend) =>
+    request<{ index: Workspace["index"]; duration_ms: number }>(
+      "/indexes",
+      "POST",
+      { backend },
+    ),
+  ask: (parameters: AskParameters) =>
+    request<AnswerResult>("/questions", "POST", parameters),
+  questions: (offset = 0) =>
+    request<QuestionPage>(`/questions?limit=20&offset=${offset}`),
+  question: (id: string) => request<QuestionDetail>(`/questions/${id}`),
+  removeQuestion: (id: string) => request<void>(`/questions/${id}`, "DELETE"),
+};

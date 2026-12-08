@@ -1,0 +1,162 @@
+[
+  {
+    "question_id": "dev-01",
+    "split": "dev",
+    "question": "Thư viện mở cửa thứ Bảy lúc mấy giờ?",
+    "answerable": true,
+    "relevant_documents": [
+      "opening-hours.md"
+    ],
+    "expected_terms": [
+      "09:00",
+      "17:00"
+    ]
+  },
+  {
+    "question_id": "dev-02",
+    "split": "dev",
+    "question": "Phí thẻ thành viên mỗi năm bao nhiêu?",
+    "answerable": true,
+    "relevant_documents": [
+      "membership.md"
+    ],
+    "expected_terms": [
+      "120.000"
+    ]
+  },
+  {
+    "question_id": "dev-03",
+    "split": "dev",
+    "question": "Phòng học nhóm được đặt tối đa mấy giờ?",
+    "answerable": true,
+    "relevant_documents": [
+      "study-rooms.md"
+    ],
+    "expected_terms": [
+      "2 giờ"
+    ]
+  },
+  {
+    "question_id": "dev-04",
+    "split": "dev",
+    "question": "Sao Hỏa cách Mặt Trăng bao xa?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  },
+  {
+    "question_id": "dev-05",
+    "split": "dev",
+    "question": "Máy ảnh nào chụp phong cảnh tốt?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  },
+  {
+    "question_id": "test-01",
+    "split": "test",
+    "question": "Một thành viên mượn tối đa bao nhiêu cuốn sách và bao lâu?",
+    "answerable": true,
+    "relevant_documents": [
+      "borrowing.md"
+    ],
+    "expected_terms": [
+      "3 cuốn",
+      "14 ngày"
+    ]
+  },
+  {
+    "question_id": "test-02",
+    "split": "test",
+    "question": "Gia hạn sách được mấy lần và thêm bao nhiêu ngày?",
+    "answerable": true,
+    "relevant_documents": [
+      "renewal.md"
+    ],
+    "expected_terms": [
+      "1 lần",
+      "7 ngày"
+    ]
+  },
+  {
+    "question_id": "test-03",
+    "split": "test",
+    "question": "Phí trả sách trễ mỗi cuốn mỗi ngày là bao nhiêu?",
+    "answerable": true,
+    "relevant_documents": [
+      "late-fees.md"
+    ],
+    "expected_terms": [
+      "2.000"
+    ]
+  },
+  {
+    "question_id": "test-04",
+    "split": "test",
+    "question": "Thứ Bảy thư viện mở cửa từ khi nào đến khi nào?",
+    "answerable": true,
+    "relevant_documents": [
+      "opening-hours.md"
+    ],
+    "expected_terms": [
+      "09:00",
+      "17:00"
+    ]
+  },
+  {
+    "question_id": "test-05",
+    "split": "test",
+    "question": "Trẻ dưới 16 tuổi đăng ký thẻ cần ai đi cùng?",
+    "answerable": true,
+    "relevant_documents": [
+      "membership.md"
+    ],
+    "expected_terms": [
+      "người giám hộ"
+    ]
+  },
+  {
+    "question_id": "test-06",
+    "split": "test",
+    "question": "Phòng học nhóm nhận bao nhiêu người?",
+    "answerable": true,
+    "relevant_documents": [
+      "study-rooms.md"
+    ],
+    "expected_terms": [
+      "2 tới 6"
+    ]
+  },
+  {
+    "question_id": "test-07",
+    "split": "test",
+    "question": "Mật khẩu Wi-Fi thư viện là gì?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  },
+  {
+    "question_id": "test-08",
+    "split": "test",
+    "question": "Bồi thường mất sách chính xác bao nhiêu tiền?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  },
+  {
+    "question_id": "test-09",
+    "split": "test",
+    "question": "Khối lượng sao Mộc bằng bao nhiêu?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  },
+  {
+    "question_id": "test-10",
+    "split": "test",
+    "question": "Ngày lễ Tết 2027 thư viện mở ngày nào?",
+    "answerable": false,
+    "relevant_documents": [],
+    "expected_terms": []
+  }
+]

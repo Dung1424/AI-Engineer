@@ -2,6 +2,8 @@
 
 Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.md)**. Mỗi chặng có thư mục riêng, đánh số theo lộ trình 36 tuần trong bản Word.
 
+**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ sáu chặng, bài đọc, code thực hành, tài liệu đồng hành và các project. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
+
 ## Lộ trình đang học
 
 | Chặng | Thư mục | Tuần dự kiến |
@@ -16,9 +18,11 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 02 — Hỏi đáp tài liệu có nguồn](projects/02-document-rag/README.md):** tải TXT/MD/PDF có chữ, lập chỉ mục, tìm kiếm, hỏi đáp và mở đoạn nguồn. Có baseline TF-IDF + trích đoạn chạy ngay, adapter E5/Ollama để cấu hình sau, backend FastAPI/SQLAlchemy/SQLite và giao diện Vue 3/TypeScript. Đọc [kiến trúc và luồng](projects/02-document-rag/docs/ARCHITECTURE.md), rồi [kết quả đánh giá](projects/02-document-rag/docs/EVALUATION.md).
+**Đang học [repo 03 — Đọc hóa đơn và hợp đồng](projects/03-document-extraction/README.md):** đọc PDF có chữ/TXT, trích trường theo nhãn kèm nguồn, sửa/đối chiếu, kiểm tổng tiền và ngày, xác nhận rồi xuất JSON. Backend FastAPI/SQLAlchemy/SQLite, migration và giao diện Vue 3/TypeScript; cổng 8012/5177. PaddleOCR có adapter và đã cài thư viện nhưng chưa tải được model trong môi trường kiểm chứng. Đọc [kiến trúc và luồng](projects/03-document-extraction/docs/ARCHITECTURE.md), rồi [hướng dẫn lần theo code](projects/03-document-extraction/docs/READING_GUIDE.md).
 
-[Repo 01 — Chatbot chăm sóc khách hàng](projects/01-customer-support-chatbot/README.md) đã có bản local với hội thoại, tool chính sách/đơn hàng, nguồn đối chiếu và ticket. Hai repo có môi trường, cổng và database riêng.
+[Repo 02 — Hỏi đáp tài liệu có nguồn](projects/02-document-rag/README.md) đã có kho TXT/MD/PDF có chữ, chỉ mục, retrieval, nguồn đối chiếu và baseline TF-IDF + trích đoạn chạy local; adapter E5/Ollama cần cấu hình/model riêng.
+
+[Repo 01 — Chatbot chăm sóc khách hàng](projects/01-customer-support-chatbot/README.md) đã có bản local với hội thoại, tool chính sách/đơn hàng, nguồn đối chiếu và ticket. Mỗi repo có môi trường, cổng và database riêng.
 
 [Chặng 6 Tool và workflow](06-tools-and-workflows/README.md) có 32 bài, 64 câu luyện và project báo cáo có state/retry/chống trùng để ôn cơ chế điều phối trước khi làm agent ứng dụng.
 

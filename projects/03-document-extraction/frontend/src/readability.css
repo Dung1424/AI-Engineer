@@ -1,0 +1,174 @@
+/* Nội dung cần đọc/đối chiếu có cỡ chữ và độ tương phản cao hơn nhãn phụ. */
+.workspace-heading p,
+.empty-hero > p {
+  font-size: 12px;
+  color: #737d94;
+}
+.header-breadcrumb,
+.header-breadcrumb strong,
+.local-status {
+  color: #778298;
+}
+.primary-button,
+.secondary-button {
+  font-size: 12px;
+}
+.sidebar-title {
+  color: #7d879e;
+}
+.sidebar-tip p {
+  font-size: 10px;
+  color: #7e879c;
+}
+.document-item strong {
+  font-size: 11px;
+  color: #615a7b;
+}
+.document-item small {
+  font-size: 9px;
+  color: #7e8298;
+}
+.library-search input,
+.library-filter button {
+  font-size: 11px;
+}
+.document-heading p,
+.section-eyebrow {
+  color: #7f7b93;
+}
+.panel-title h2 {
+  font-size: 13px;
+  color: #5f5775;
+}
+.source-text {
+  font-size: 13px;
+  color: #625b76;
+  line-height: 2.2;
+}
+.source-panel {
+  scroll-margin-top: 100px;
+}
+.field-heading > label {
+  font-size: 12px;
+  color: #716780;
+}
+.field-row > input,
+.field-row > textarea {
+  font-size: 13px;
+  color: #625870;
+}
+.source-link {
+  font-size: 9px;
+  color: #82669e;
+}
+.review-toggle {
+  font-size: 10px;
+  color: #81728e;
+}
+.review-toggle > input {
+  width: 13px;
+  height: 13px;
+}
+.review-hint {
+  font-size: 10px;
+  color: #9481a6;
+}
+.normalized-value,
+.source-caption,
+.no-evidence {
+  font-size: 9px;
+  color: #8d819b;
+}
+.review-tabs > button {
+  font-size: 11px;
+  color: #9788a6;
+}
+.review-tabs > button.active {
+  color: #8261ae;
+}
+.review-footer > .primary-button,
+.review-footer > .secondary-button {
+  font-size: 11px;
+}
+.review-footer .muted,
+.dirty-state,
+.approved-state {
+  font-size: 10px;
+}
+.review-footer small {
+  font-size: 9px;
+}
+.checks-intro p,
+.check-item,
+.history-event li,
+.history-event li strong {
+  font-size: 11px;
+}
+.scope-note,
+.history-content > .muted {
+  font-size: 10px;
+}
+.history-event strong {
+  font-size: 12px;
+}
+.history-event small {
+  font-size: 10px;
+}
+.check-item.error {
+  color: #a5654b;
+}
+.check-item.warning {
+  color: #9b8147;
+}
+.check-item.info {
+  color: #8a73a2;
+}
+.sample-heading h3 {
+  font-size: 12px;
+}
+.sample-cards strong {
+  font-size: 12px;
+  color: #736580;
+}
+.sample-cards p {
+  font-size: 11px;
+  color: #8a8197;
+}
+.sample-open {
+  font-size: 10px;
+  color: #9b7dbc;
+}
+.form-error {
+  color: #ac664d;
+}
+.upload-help {
+  font-size: 11px;
+  color: #96839f;
+}
+.drop-zone strong {
+  font-size: 12px;
+  color: #9a7eb3;
+}
+@media (max-width: 700px) {
+  .source-panel {
+    scroll-margin-top: 82px;
+  }
+  .source-text {
+    font-size: 12px;
+  }
+  .workspace-heading p {
+    font-size: 11px;
+  }
+  .sample-cards p {
+    font-size: 10px;
+  }
+  .field-bottom {
+    flex-wrap: wrap;
+  }
+  .review-tabs {
+    gap: 14px;
+  }
+  .review-tabs > button {
+    font-size: 10px;
+  }
+}

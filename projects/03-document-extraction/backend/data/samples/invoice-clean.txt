@@ -1,0 +1,13 @@
+HÓA ĐƠN MẪU — DỮ LIỆU GIẢ LẬP ĐỂ HỌC
+Số hóa đơn: MAY-2026-003
+Ngày lập: 08/12/2026
+Bên bán: Công ty Mây Studio (giả lập)
+Bên mua: Cửa hàng Lá Nhỏ (giả lập)
+Mã số thuế bên bán: 0000000000
+Đơn vị tiền tệ: VND
+Tiền trước thuế: 2.500.000
+Tiền thuế: 250.000
+Tổng thanh toán: 2.750.000
+
+Nội dung: Thiết kế bộ nhận diện cho cửa hàng.
+Ghi chú: Không phải hóa đơn thuế hợp pháp; không dùng thanh toán.

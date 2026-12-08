@@ -1,0 +1,10 @@
+[
+  {"id":"invoice-clean","split":"dev","kind":"invoice","sample":"invoice-clean.txt","expected":{"invoice_number":"MAY-2026-003","issue_date":"2026-12-08","subtotal":"2500000","tax_amount":"250000","total":"2750000"},"expected_errors":[]},
+  {"id":"invoice-mismatch","split":"test","kind":"invoice","sample":"invoice-mismatch.txt","expected":{"invoice_number":"MAY-2026-004","total":"1200000","tax_id":null},"expected_errors":["total_mismatch"]},
+  {"id":"contract-clean","split":"dev","kind":"contract","sample":"contract-service.txt","expected":{"contract_number":"MAY-SERVICE-2026-012","contract_value":"15000000","start_date":"2026-12-10","end_date":"2027-01-31"},"expected_errors":[]},
+  {"id":"invoice-no-guessing","split":"test","kind":"invoice","text":"Hóa đơn tự do, không có nhãn mà baseline hỗ trợ.\nMã A-001 ngày mai thanh toán một triệu đồng.","expected":{"invoice_number":null,"issue_date":null,"total":null},"expected_errors":["missing_value"]},
+  {"id":"invoice-ambiguous-id","split":"test","kind":"invoice","sample":"invoice-clean.txt","append":"\nSố hóa đơn: SECOND-ID\n","expected":{"invoice_number":null,"total":"2750000"},"expected_errors":["missing_value"]},
+  {"id":"invalid-calendar-date","split":"test","kind":"invoice","sample":"invoice-clean.txt","replace":["08/12/2026","31/02/2026"],"expected":{"issue_date":null,"total":"2750000"},"expected_errors":["invalid_format"]},
+  {"id":"ambiguous-vnd","split":"test","kind":"invoice","sample":"invoice-clean.txt","replace":["2.750.000","2.750,00"],"expected":{"total":null},"expected_errors":["invalid_format"]},
+  {"id":"contract-date-order","split":"test","kind":"contract","sample":"contract-service.txt","replace":["31/01/2027","01/01/2020"],"expected":{"end_date":"2020-01-01"},"expected_errors":["date_order"]}
+]

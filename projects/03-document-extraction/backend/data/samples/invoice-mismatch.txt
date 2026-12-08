@@ -1,0 +1,12 @@
+HÓA ĐƠN MẪU CÓ SAI LỆCH — DỮ LIỆU GIẢ LẬP
+Số hóa đơn: MAY-2026-004
+Ngày lập: 09/12/2026
+Bên bán: Công ty Mây Studio (giả lập)
+Bên mua: Cửa hàng Lá Nhỏ (giả lập)
+Đơn vị tiền tệ: VND
+Tiền trước thuế: 1.000.000
+Tiền thuế: 100.000
+Tổng thanh toán: 1.200.000
+
+Bài tập: Kiểm tra tổng tiền bằng cách cộng hai dòng trước.
+Không có MST bên bán; trường tùy chọn được để trống.

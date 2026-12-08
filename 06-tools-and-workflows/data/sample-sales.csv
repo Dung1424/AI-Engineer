@@ -1,0 +1,6 @@
+order_id,order_date,region,quantity,unit_price
+A001,2026-12-01,north,2,10.10
+A002,2026-12-01,south,1,15.50
+A003,2026-12-02,north,3,7.25
+A004,2026-12-02,central,2,12.00
+A005,2026-12-03,south,4,2.50

@@ -1,0 +1,7 @@
+sample_id,table_count,delivery_order_count,meal_count,split
+day_01,1,0,3,train
+day_02,2,0,5,train
+day_03,3,1,8,train
+day_04,4,1,10,validation
+day_05,5,2,13,test
+day_06,6,2,15,test

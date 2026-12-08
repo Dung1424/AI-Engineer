@@ -48,6 +48,7 @@ ENV/
 htmlcov/
 .tox/
 .nox/
+.npm-cache/
 coverage.xml
 *.cover
 .hypothesis/
@@ -94,3 +95,15 @@ docker-compose.override.yml
 
 # Generated learning reports
 01-python-and-data/outputs/
+02-math-for-ai/outputs/
+02-math-for-ai/.matplotlib-cache/
+03-machine-learning/outputs/
+03-machine-learning/.matplotlib-cache/
+04-deep-learning/outputs/
+04-deep-learning/.matplotlib-cache/
+04-deep-learning/.torch-cache/
+05-llm-and-rag/outputs/
+05-llm-and-rag/.matplotlib-cache/
+
+06-tools-and-workflows/outputs/
+06-tools-and-workflows/.matplotlib-cache/

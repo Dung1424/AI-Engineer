@@ -7,14 +7,24 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 | Chặng | Thư mục | Tuần dự kiến |
 | --- | --- | --- |
 | 1 | [Python và dữ liệu](01-python-and-data/README.md) | 1–4 |
-| 2 | [Toán phục vụ AI](02-math-for-ai/README.md) | 5–10 |
+| 2 | [Toán phục vụ AI](02-math-for-ai/README.md) | 5–10, linh hoạt theo nền tảng |
 | 3 | [Machine Learning](03-machine-learning/README.md) | 11–16 |
 | 4 | [Deep Learning](04-deep-learning/README.md) | 17–22 |
 | 5 | [LLM và RAG](05-llm-and-rag/README.md) | 23–28 |
 | 6 | [Công cụ và workflow](06-tools-and-workflows/README.md) | 29–32 |
-| 7 | [Triển khai và portfolio](07-deployment-and-portfolio/README.md) | 33–36 |
+| Tiếp theo | Các repo ứng dụng AI | Học lần lượt theo project |
 
-Chặng 1 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án, dữ liệu mẫu và bộ tự kiểm tra. Chặng 2–7 hiện chỉ có khung giới thiệu; sẽ bổ sung bài khi học tới đó.
+Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
+
+[Chặng 6 Tool và workflow](06-tools-and-workflows/README.md) có 32 bài, 64 câu luyện và project báo cáo có state/retry/chống trùng để ôn cơ chế điều phối trước khi làm agent ứng dụng.
+
+[Chặng 5 LLM và RAG](05-llm-and-rag/README.md) có 32 bài, 64 câu luyện và project hỏi đáp tài liệu có nguồn để ôn gọi model, embeddings, truy xuất và đánh giá trước khi sang điều phối tool.
+
+[Chặng 4 Deep Learning](04-deep-learning/README.md) có 40 bài, 80 câu luyện và project CNN/API để ôn tensor, gradient, train/eval và checkpoint trước khi đọc Transformer.
+
+[Chặng 3 Machine Learning](03-machine-learning/README.md) có 41 bài, 82 câu luyện và project pipeline/API để ôn split, baseline, metric và lựa chọn model trước khi sang mạng nơ ron.
+
+Nếu cần ôn, [Chặng 2 Toán phục vụ AI](02-math-for-ai/README.md) có 6 phần, 34 bài nhỏ và 68 câu luyện. Mỗi bài ML chỉ ra khái niệm cần dùng; không cần học thuộc hết toán nâng cao trước khi thử model đầu tiên.
 
 Phần Python có thêm [project CRUD với API và giao diện](01-python-and-data/07-crud-web-app/README.md), dùng FastAPI, SQLAlchemy và SQLite; backend được tách các lớp để học luồng xử lý một yêu cầu.
 
@@ -24,6 +34,6 @@ Mở [00 Chuẩn bị môi trường](01-python-and-data/00-setup/README.md), th
 
 ## Tài liệu tham khảo
 
-Bản tổng hợp là [Cẩm nang học tập và kiến trúc AI Engineer](AI_Engineer_Cam_Nang_Hoc_Tap_Va_Kien_Truc.docx). Lộ trình 6 giai đoạn trước đây được giữ nguyên nội dung tại [Lộ trình cũ](docs/LEGACY_SIX_STAGE_ROADMAP.md).
+Bản tổng hợp là [Cẩm nang học tập và kiến trúc AI Engineer](docs/AI_Engineer_Cam_Nang_Hoc_Tap_Va_Kien_Truc.docx).
 
-Các file khác trong `docs/` là tài liệu tham khảo đã có từ trước; thứ tự học hiện tại dùng bảng 7 chặng ở trên.
+Các file khác trong `docs/` là tài liệu tham khảo đã có từ trước; thứ tự học hiện tại dùng bảng lộ trình ở trên.

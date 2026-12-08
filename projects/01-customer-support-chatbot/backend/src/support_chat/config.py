@@ -1,0 +1,35 @@
+"""Đọc cấu hình một lần; request không được chọn URL hoặc tên model tùy ý."""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="SUPPORT_", env_file=BACKEND_ROOT / ".env", extra="ignore"
+    )
+    database_path: Path = BACKEND_ROOT / "runtime" / "support.sqlite3"
+    default_provider: Literal["ollama", "demo"] = "ollama"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = ""
+    reply_timeout_seconds: float = Field(default=45, ge=1, le=120)
+    max_model_rounds: int = Field(default=4, ge=1, le=8)
+    max_tool_calls: int = Field(default=6, ge=1, le=10)
+    turn_lease_seconds: int = Field(default=150, ge=130, le=600)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    allowed_origins: list[str] = [
+        "http://127.0.0.1:5174",
+        "http://localhost:5174",
+        "http://127.0.0.1:8010",
+        "http://localhost:8010",
+    ]
+
+    @field_validator("database_path")
+    @classmethod
+    def resolve_database_path(cls, value):
+        return value if value.is_absolute() else (BACKEND_ROOT / value).resolve()

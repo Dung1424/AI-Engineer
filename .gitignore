@@ -107,3 +107,6 @@ docker-compose.override.yml
 
 06-tools-and-workflows/outputs/
 06-tools-and-workflows/.matplotlib-cache/
+
+# Thư viện Node.js cài lại bằng lockfile
+node_modules/

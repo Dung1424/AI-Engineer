@@ -12,9 +12,13 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 | 4 | [Deep Learning](04-deep-learning/README.md) | 17–22 |
 | 5 | [LLM và RAG](05-llm-and-rag/README.md) | 23–28 |
 | 6 | [Công cụ và workflow](06-tools-and-workflows/README.md) | 29–32 |
-| Tiếp theo | Các repo ứng dụng AI | Học lần lượt theo project |
+| Tiếp theo | [Các repo ứng dụng AI](projects/README.md) | Học lần lượt theo project |
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
+
+**Đang học [repo 02 — Hỏi đáp tài liệu có nguồn](projects/02-document-rag/README.md):** tải TXT/MD/PDF có chữ, lập chỉ mục, tìm kiếm, hỏi đáp và mở đoạn nguồn. Có baseline TF-IDF + trích đoạn chạy ngay, adapter E5/Ollama để cấu hình sau, backend FastAPI/SQLAlchemy/SQLite và giao diện Vue 3/TypeScript. Đọc [kiến trúc và luồng](projects/02-document-rag/docs/ARCHITECTURE.md), rồi [kết quả đánh giá](projects/02-document-rag/docs/EVALUATION.md).
+
+[Repo 01 — Chatbot chăm sóc khách hàng](projects/01-customer-support-chatbot/README.md) đã có bản local với hội thoại, tool chính sách/đơn hàng, nguồn đối chiếu và ticket. Hai repo có môi trường, cổng và database riêng.
 
 [Chặng 6 Tool và workflow](06-tools-and-workflows/README.md) có 32 bài, 64 câu luyện và project báo cáo có state/retry/chống trùng để ôn cơ chế điều phối trước khi làm agent ứng dụng.
 

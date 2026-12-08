@@ -1,0 +1,148 @@
+.open-pages {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  height: 47px;
+  padding: 7px 24px 0;
+  background: #f3f5f9;
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 74px;
+  z-index: 29;
+  min-width: 0;
+}
+.open-pages-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding-bottom: 7px;
+  color: #8995ab;
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.open-pages-strip {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c6cfdf transparent;
+}
+.open-pages-strip::-webkit-scrollbar {
+  height: 3px;
+}
+.open-page-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 246px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 9px 9px 0 0;
+  color: #7c879d;
+  position: relative;
+}
+.open-page-tab:hover {
+  background: #e9edf5;
+}
+.open-page-tab.is-active {
+  background: #fff;
+  border-color: #e0e6f0;
+  color: #4265b6;
+  box-shadow: 0 -2px 5px #253c6a03;
+}
+.open-page-tab.is-active::before {
+  content: "";
+  position: absolute;
+  height: 2px;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  background: #6f8ddd;
+  border-radius: 2px;
+}
+.page-tab-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 9px 10px 12px;
+  height: 100%;
+  font-size: 11px;
+  font-weight: 550;
+  color: inherit;
+}
+.page-tab-link svg {
+  flex-shrink: 0;
+}
+.page-tab-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-tab-close,
+.close-other-tabs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 27px;
+  height: 27px;
+  border: none;
+  background: transparent;
+  color: #99a4b6;
+  border-radius: 6px;
+}
+.page-tab-close {
+  margin-right: 5px;
+}
+.page-tab-close:hover,
+.close-other-tabs:hover:not(:disabled) {
+  background: #e3eaf6;
+  color: #4265b6;
+}
+.close-other-tabs {
+  align-self: center;
+  margin-bottom: 6px;
+}
+.close-other-tabs:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.page-tab-link:focus-visible,
+.page-tab-close:focus-visible,
+.close-other-tabs:focus-visible {
+  outline: 2px solid #6f8ddd;
+  outline-offset: -2px;
+}
+/* Chừa khoảng trống cho cả thanh đầu trang và thanh tab khi nhảy đến mục. */
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 145px;
+}
+.reader-rail {
+  top: 146px;
+  max-height: calc(100dvh - 167px);
+}
+@media (max-width: 760px) {
+  .open-pages {
+    top: 61px;
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 6px;
+  }
+  .open-pages-label {
+    display: none;
+  }
+  .open-page-tab {
+    max-width: 205px;
+  }
+  .page-tab-link {
+    font-size: 11px;
+  }
+  .prose :is(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 130px;
+  }
+}

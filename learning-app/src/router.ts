@@ -1,0 +1,47 @@
+import { createRouter, createWebHistory } from "vue-router";
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: "/",
+      name: "home",
+      component: () => import("./views/HomeView.vue"),
+    },
+    {
+      path: "/learn/:courseId",
+      name: "course",
+      component: () => import("./views/CourseView.vue"),
+    },
+    {
+      path: "/read/:path(.*)",
+      name: "reader",
+      component: () => import("./views/ReaderView.vue"),
+    },
+    {
+      path: "/projects",
+      name: "projects",
+      component: () => import("./views/ProjectsView.vue"),
+    },
+    {
+      path: "/knowledge",
+      name: "knowledge",
+      component: () => import("./views/KnowledgeView.vue"),
+    },
+    {
+      path: "/library",
+      name: "library",
+      component: () => import("./views/LibraryView.vue"),
+    },
+    {
+      path: "/notebook",
+      name: "notebook",
+      component: () => import("./views/NotebookView.vue"),
+    },
+    { path: "/:pathMatch(.*)*", redirect: "/" },
+  ],
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved;
+    if (to.hash) return { el: to.hash, top: 145 };
+    return { top: 0 };
+  },
+});

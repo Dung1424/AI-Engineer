@@ -1,0 +1,75 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { Catalog } from "../types";
+import { renderMarkdown, resolveContentLink } from "./markdown";
+const catalog = JSON.parse(
+  readFileSync(
+    new URL("../../public/content/catalog.json", import.meta.url),
+    "utf8",
+  ),
+) as Catalog;
+const current =
+  "02-math-for-ai/01-algebra-and-functions/lessons/01-numbers-and-ratios.md";
+describe("Hiển thị nội dung gốc an toàn và nhất quán", () => {
+  it("chuyển liên kết tương đối sang trình đọc và giữ liên kết ngoài tách biệt", () => {
+    expect(
+      resolveContentLink(current, "../../WORKBOOK_ANSWERS.md", catalog),
+    ).toMatchObject({
+      href: "/read/02-math-for-ai/WORKBOOK_ANSWERS.md",
+      internal: true,
+    });
+    expect(
+      resolveContentLink(current, "https://vuejs.org", catalog),
+    ).toMatchObject({ external: true });
+    expect(
+      resolveContentLink(current, "javascript:alert(1)", catalog).href,
+    ).toBeNull();
+  });
+  it("không thực thi raw HTML hay script trong code fence", () => {
+    const html = renderMarkdown(
+      "# Tên bài\n\n<script>alert(1)</script>\n\n```html\n<img src=x onerror=alert(1)>\n```",
+      current,
+      catalog,
+    ).html;
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;script&gt;");
+  });
+  it("hiện toán inline và block; không lấy nhầm token đầu tiên", () => {
+    const html = renderMarkdown(
+      "Trước $x^2$ và sau $y+1$.\n\n$$\n\\sum_{i=1}^{3}i=6\n$$",
+      current,
+      catalog,
+    ).html;
+    expect((html.match(/class="katex"/g) ?? []).length).toBe(3);
+    expect(html).toContain("math-block");
+    expect(html).toContain('encoding="application/x-tex"');
+  });
+  it("tạo mục lục và ID duy nhất, bỏ H1 lặp với tiêu đề trang", () => {
+    const rendered = renderMarkdown(
+      "# Tên bài\n\n## Tự làm\n\nĐầu.\n\n## Tự làm\n\nSau.",
+      current,
+      catalog,
+    );
+    expect(rendered.headings.map((heading) => heading.id)).toEqual([
+      "h-tu-lam",
+      "h-tu-lam-1",
+    ]);
+    expect(rendered.html).not.toContain("<h1");
+  });
+  it("giữ được ảnh gốc, nội dung sơ đồ và bảng Markdown", () => {
+    const source =
+      "![Ảnh](../../figures/activation-functions.png)\n\n```mermaid\nflowchart TD\n A-->B\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |";
+    const result = renderMarkdown(
+      source,
+      "04-deep-learning/01-neurons-and-networks/lessons/03-activation-functions.md",
+      catalog,
+    );
+    expect(result.html).toContain(
+      "/content/files/04-deep-learning/figures/activation-functions.png",
+    );
+    expect(result.html).toContain("mermaid-source");
+    expect(result.html).toContain("<table>");
+  });
+});

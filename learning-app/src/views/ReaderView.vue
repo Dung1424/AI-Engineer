@@ -1,0 +1,413 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { useCatalog, useLearning } from "../context";
+import { filePath, loadText, readerPath } from "../services/content";
+import { highlight, type Heading } from "../services/markdown";
+import { isReferenceDocument, referenceDetails } from "../services/references";
+import AppIcon from "../components/AppIcon.vue";
+import MarkdownContent from "../components/MarkdownContent.vue";
+import PracticePanel from "../components/PracticePanel.vue";
+const route = useRoute(),
+  catalog = useCatalog(),
+  learning = useLearning();
+const current = computed(() =>
+  learning.documentMap.get(String(route.params.path ?? "")),
+);
+const course = computed(() =>
+  catalog.courses.find((course) => course.id === current.value?.courseId),
+);
+const backLink = computed(() =>
+  course.value
+    ? { path: "/learn/" + course.value.id, label: course.value.title }
+    : current.value && isReferenceDocument(current.value.path)
+      ? { path: "/knowledge", label: "Kiến thức mở rộng" }
+      : { path: "/library", label: "Thư viện tài liệu" },
+);
+const reference = computed(() =>
+  current.value && isReferenceDocument(current.value.path)
+    ? referenceDetails(current.value)
+    : null,
+);
+const displayTitle = computed(
+  () => reference.value?.title ?? current.value?.title ?? "Tài liệu",
+);
+const module = computed(() =>
+  course.value?.modules.find((module) => module.id === current.value?.moduleId),
+);
+const lessonOrder = computed(() => course.value?.lessonPaths ?? []),
+  position = computed(() =>
+    lessonOrder.value.indexOf(current.value?.path ?? ""),
+  );
+const previous = computed(() => lessonOrder.value[position.value - 1]),
+  next = computed(() => lessonOrder.value[position.value + 1]);
+const source = ref(""),
+  loading = ref(false),
+  error = ref(""),
+  tab = ref("read"),
+  headings = ref<Heading[]>([]),
+  note = ref(""),
+  focus = ref(false),
+  message = ref("");
+let version = 0;
+watch(
+  () => current.value?.path,
+  async (path) => {
+    const currentVersion = ++version;
+    source.value = "";
+    headings.value = [];
+    tab.value = "read";
+    error.value = "";
+    message.value = "";
+    note.value = path ? (learning.state.value.notes[path] ?? "") : "";
+    if (!path) return;
+    learning.visit(path);
+    document.title = displayTitle.value + " · AI Path";
+    if (["image", "download"].includes(current.value!.kind)) return;
+    loading.value = true;
+    try {
+      const value = await loadText(path);
+      if (currentVersion === version) source.value = value;
+    } catch (cause) {
+      if (currentVersion === version)
+        error.value =
+          cause instanceof Error ? cause.message : "Chưa đọc được bài học.";
+    } finally {
+      if (currentVersion === version) loading.value = false;
+    }
+  },
+  { immediate: true },
+);
+watch(focus, (value) => document.body.classList.toggle("reading-focus", value));
+watch(
+  () => learning.state.value.notes[current.value?.path ?? ""] ?? "",
+  (value) => {
+    note.value = value;
+  },
+);
+onBeforeUnmount(() => {
+  version++;
+  document.body.classList.remove("reading-focus");
+});
+function saveNote() {
+  if (current.value) learning.saveNote(current.value.path, note.value);
+}
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    message.value = "Đã sao chép đường dẫn bài học.";
+  } catch {
+    message.value = "Bạn có thể sao chép đường dẫn trên thanh địa chỉ.";
+  }
+}
+</script>
+<template>
+  <div
+    v-if="current"
+    class="reader-page"
+    :class="[
+      course ? 'tone-' + course.color : 'tone-blue',
+      { 'font-large': learning.state.value.fontSize === 'large' },
+    ]"
+  >
+    <div class="reader-toolbar">
+      <RouterLink class="back-link" :to="backLink.path"
+        ><AppIcon name="ArrowLeft" :size="16" />{{ backLink.label }}</RouterLink
+      >
+      <div>
+        <button
+          class="icon-button"
+          :aria-pressed="learning.bookmarks.value.has(current.path)"
+          :aria-label="
+            learning.bookmarks.value.has(current.path)
+              ? 'Bỏ đánh dấu bài'
+              : 'Lưu bài để đọc lại'
+          "
+          :class="{ saved: learning.bookmarks.value.has(current.path) }"
+          @click="learning.toggleBookmark(current.path)"
+        >
+          <AppIcon name="Bookmark" :size="18" /></button
+        ><button
+          class="icon-button"
+          aria-label="Sao chép đường dẫn"
+          @click="copyLink"
+        >
+          <AppIcon name="Copy" :size="17" /></button
+        ><button
+          class="icon-button"
+          aria-label="Đổi cỡ chữ"
+          :aria-pressed="learning.state.value.fontSize === 'large'"
+          @click="
+            learning.state.value.fontSize =
+              learning.state.value.fontSize === 'large' ? 'normal' : 'large'
+          "
+        >
+          <AppIcon name="Type" :size="20" /></button
+        ><button
+          class="icon-button focus-toggle"
+          :aria-label="
+            focus ? 'Thoát chế độ tập trung' : 'Bật chế độ tập trung'
+          "
+          :aria-pressed="focus"
+          @click="focus = !focus"
+        >
+          <AppIcon name="PanelLeftClose" :size="18" />
+        </button>
+      </div>
+    </div>
+    <p v-if="message" class="reader-toast" role="status">{{ message }}</p>
+    <div class="reader-layout">
+      <article class="reader-main">
+        <header class="article-header">
+          <div class="article-eyebrow">
+            <span v-if="course"
+              >CHẶNG {{ String(course.number).padStart(2, "0") }}</span
+            ><i v-if="course"></i
+            ><span v-if="current.primary">BÀI {{ current.lessonNumber }}</span
+            ><span v-else>{{
+              reference
+                ? "KIẾN THỨC MỞ RỘNG"
+                : current.kind === "code"
+                  ? "MÃ NGUỒN"
+                  : "TÀI LIỆU ĐỒNG HÀNH"
+            }}</span>
+          </div>
+          <h1>{{ displayTitle }}</h1>
+          <div class="article-meta">
+            <span v-if="current.kind === 'markdown' || current.kind === 'code'"
+              ><AppIcon name="Clock" :size="15" />Khoảng
+              {{ current.readingMinutes }} phút đọc</span
+            ><span v-if="current.primary"
+              ><AppIcon name="BookOpen" :size="15" />Bài {{ position + 1 }} /
+              {{ lessonOrder.length }} của chặng</span
+            ><span
+              v-if="learning.completed.value.has(current.path)"
+              class="done-label"
+              ><AppIcon name="CheckCircle2" :size="15" />Đã hoàn thành</span
+            >
+          </div>
+        </header>
+        <div
+          v-if="current.kind === 'markdown'"
+          class="page-tabs reader-tabs"
+          role="tablist"
+          aria-label="Các phần của bài học"
+        >
+          <button
+            role="tab"
+            :aria-selected="tab === 'read'"
+            :class="{ active: tab === 'read' }"
+            @click="tab = 'read'"
+          >
+            <AppIcon name="BookOpen" :size="16" />Nội dung bài</button
+          ><button
+            v-if="current.moduleId"
+            role="tab"
+            :aria-selected="tab === 'practice'"
+            :class="{ active: tab === 'practice' }"
+            @click="tab = 'practice'"
+          >
+            <AppIcon name="Code2" :size="16" />Thực hành & đáp án</button
+          ><button
+            role="tab"
+            :aria-selected="tab === 'notes'"
+            :class="{ active: tab === 'notes' }"
+            @click="tab = 'notes'"
+          >
+            <AppIcon name="NotebookPen" :size="16" />Ghi chú của tôi<span
+              v-if="learning.state.value.notes[current.path]"
+              class="note-dot"
+            ></span>
+          </button>
+        </div>
+        <div v-if="loading" class="content-loading">
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line short"></div>
+          <p>Đang mở nội dung…</p>
+        </div>
+        <div v-else-if="error" class="inline-notice">{{ error }}</div>
+        <template v-else
+          ><div v-if="tab === 'read'" class="article-content">
+            <MarkdownContent
+              v-if="current.kind === 'markdown'"
+              :key="current.path"
+              :source="source"
+              :path="current.path"
+              @headings="headings = $event"
+            />
+            <div v-else-if="current.kind === 'code'" class="source-reader">
+              <p class="code-path">{{ current.path }}</p>
+              <div class="code-block">
+                <div class="code-toolbar">
+                  <span>{{ current.extension }}</span><a
+                    :href="filePath(current.path)"
+                    download
+                    >Tải file gốc</a
+                  >
+                </div>
+                <pre><code class="hljs" v-html="highlight(source,current.extension.slice(1))"></code></pre>
+              </div>
+            </div>
+            <div v-else-if="current.kind === 'image'" class="image-reader">
+              <img :src="filePath(current.path)" :alt="current.title" /><a
+                class="secondary-button"
+                :href="filePath(current.path)"
+                download
+                ><AppIcon name="Download" :size="17" />Tải hình gốc</a
+              >
+            </div>
+            <div v-else class="download-card">
+              <AppIcon name="Files" :size="40" />
+              <h2>{{ displayTitle }}</h2>
+              <p>Tài liệu này mở bằng ứng dụng trên máy của bạn.</p>
+              <a class="primary-button" :href="filePath(current.path)" download
+                ><AppIcon name="Download" :size="18" />Tải tài liệu</a
+              >
+            </div>
+          </div>
+          <PracticePanel
+            v-else-if="tab === 'practice'"
+            :key="current.path"
+            :document="current" />
+          <section v-else class="notes-editor">
+            <span class="eyebrow">VIẾT LẠI BẰNG LỜI CỦA BẠN</span>
+            <h2>Điều mình vừa hiểu được là…</h2>
+            <p>
+              Thử ghi một ví dụ của riêng bạn, một câu hỏi còn vướng hoặc lý do
+              bạn chọn cách làm này.
+            </p>
+            <label class="sr-only" for="lesson-note"
+              >Ghi chú cho bài {{ current.title }}</label
+            ><textarea
+              id="lesson-note"
+              v-model="note"
+              maxlength="8000"
+              placeholder="Ví dụ: Mình đã hiểu vì sao phải…"
+              @input="saveNote"
+            ></textarea>
+            <div class="note-status">
+              <span
+                ><AppIcon name="Check" :size="15" />Lưu tự động trên trình duyệt
+                này</span
+              ><span>{{ note.length }} / 8000</span>
+            </div>
+            <RouterLink class="text-button" to="/notebook"
+              >Xem tất cả ghi chú & xuất bản sao
+              <AppIcon name="ArrowUpRight" :size="15"
+            /></RouterLink></section
+        ></template>
+        <footer v-if="current.primary" class="lesson-completion">
+          <div>
+            <span class="completion-icon"
+              ><AppIcon
+                :name="
+                  learning.completed.value.has(current.path)
+                    ? 'CheckCheck'
+                    : 'CheckCircle2'
+                "
+                :size="24" /></span
+            ><span
+              ><strong>{{
+                learning.completed.value.has(current.path)
+                  ? "Bạn đã đánh dấu hoàn thành bài này"
+                  : "Đã hiểu và tự làm được ví dụ?"
+              }}</strong
+              ><small
+                >Tiến độ là ghi nhận của bạn, không phải kết quả chấm tự
+                động.</small
+              ></span
+            >
+          </div>
+          <button
+            :class="
+              learning.completed.value.has(current.path)
+                ? 'secondary-button'
+                : 'primary-button'
+            "
+            @click="learning.toggleCompleted(current.path)"
+          >
+            <AppIcon name="Check" :size="17" />{{
+              learning.completed.value.has(current.path)
+                ? "Bỏ hoàn thành"
+                : "Đánh dấu hoàn thành"
+            }}
+          </button>
+        </footer>
+        <nav
+          v-if="current.primary"
+          class="lesson-pagination"
+          aria-label="Chuyển bài"
+        >
+          <RouterLink v-if="previous" :to="readerPath(previous)"
+            ><AppIcon name="ArrowLeft" :size="19" /><span
+              ><small>BÀI TRƯỚC</small
+              ><strong>{{
+                learning.documentMap.get(previous)!.title
+              }}</strong></span
+            ></RouterLink
+          ><span v-else></span
+          ><RouterLink v-if="next" :to="readerPath(next)" class="next-lesson"
+            ><span
+              ><small>BÀI TIẾP THEO</small
+              ><strong>{{
+                learning.documentMap.get(next)!.title
+              }}</strong></span
+            ><AppIcon name="ArrowRight" :size="19" /></RouterLink
+          ><RouterLink v-else :to="'/learn/' + course!.id" class="next-lesson"
+            ><span
+              ><small>BẠN ĐÃ TỚI BÀI CUỐI</small
+              ><strong>Ôn lại & kiểm tra cuối chặng</strong></span
+            ><AppIcon name="ArrowRight" :size="19"
+          /></RouterLink>
+        </nav>
+      </article>
+      <aside class="reader-rail">
+        <div v-if="tab === 'read' && headings.length" class="reader-toc">
+          <span class="eyebrow">TRONG BÀI NÀY</span
+          ><a
+            v-for="heading in headings"
+            :key="heading.id"
+            :href="'#' + heading.id"
+            :class="{ 'toc-sub': heading.level > 2 }"
+            >{{ heading.title }}</a
+          >
+        </div>
+        <div v-if="module" class="reader-module">
+          <span class="eyebrow">CÙNG PHẦN HỌC</span
+          ><RouterLink
+            v-for="path in module.lessons"
+            :key="path"
+            :to="readerPath(path)"
+            :class="{ active: path === current.path }"
+            ><span
+              class="tiny-lesson-dot"
+              :class="{ done: learning.completed.value.has(path) }"
+            ></span
+            >{{ learning.documentMap.get(path)!.title }}</RouterLink
+          >
+        </div>
+        <div class="reader-remember">
+          <AppIcon name="Lightbulb" :size="21" /><strong
+            >Đọc chậm một chút.</strong
+          >
+          <p>
+            Che kết quả, tự đoán trước rồi đối chiếu. Thay một giá trị để hiểu
+            điều gì thay đổi.
+          </p>
+        </div>
+        <a class="source-link" :href="filePath(current.path)" download
+          ><AppIcon name="ArrowDownToLine" :size="15" />Tải file gốc</a
+        >
+      </aside>
+    </div>
+  </div>
+  <div v-else class="empty-state">
+    <AppIcon name="Files" :size="36" />
+    <h1>Chưa tìm thấy tài liệu này</h1>
+    <p>Đường dẫn có thể đã thay đổi. Mở thư viện hoặc tìm theo tên bài học.</p>
+    <RouterLink class="primary-button" to="/library"
+      >Mở thư viện tài liệu</RouterLink
+    >
+  </div>
+</template>

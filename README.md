@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 03 — Đọc hóa đơn và hợp đồng](projects/03-document-extraction/README.md):** đọc PDF có chữ/TXT, trích trường theo nhãn kèm nguồn, sửa/đối chiếu, kiểm tổng tiền và ngày, xác nhận rồi xuất JSON. Backend FastAPI/SQLAlchemy/SQLite, migration và giao diện Vue 3/TypeScript; cổng 8012/5177. PaddleOCR có adapter và đã cài thư viện nhưng chưa tải được model trong môi trường kiểm chứng. Đọc [kiến trúc và luồng](projects/03-document-extraction/docs/ARCHITECTURE.md), rồi [hướng dẫn lần theo code](projects/03-document-extraction/docs/READING_GUIDE.md).
+**Đang học [repo 04 — Phân loại và duyệt ảnh](projects/04-image-classification-moderation/README.md):** model PyTorch/MobileNetV3 chạy thật, kiểm chất lượng ảnh, người dùng duyệt có lý do và lưu lịch sử/snapshot. API 8013, Vue 5178, SQLite riêng; adapter NSFW tùy chọn chưa bật. Đọc [kiến trúc và luồng](projects/04-image-classification-moderation/docs/ARCHITECTURE.md), rồi [kết quả và giới hạn model](projects/04-image-classification-moderation/docs/EVALUATION.md).
+
+[Repo 03 — Đọc hóa đơn và hợp đồng](projects/03-document-extraction/README.md) có trích trường theo nhãn kèm nguồn, đối chiếu, kiểm tổng tiền/ngày, xác nhận và xuất JSON; cổng 8012/5177. OCR có adapter, chưa tải được model trong lần kiểm trước.
 
 [Repo 02 — Hỏi đáp tài liệu có nguồn](projects/02-document-rag/README.md) đã có kho TXT/MD/PDF có chữ, chỉ mục, retrieval, nguồn đối chiếu và baseline TF-IDF + trích đoạn chạy local; adapter E5/Ollama cần cấu hình/model riêng.
 

@@ -348,6 +348,18 @@ export async function buildContent() {
         architecturePath: "projects/03-document-extraction/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5177/",
       },
+      {
+        id: "04-image-classification-moderation",
+        title: "Phân loại và duyệt ảnh",
+        description:
+          "Model PyTorch phân loại ảnh, tín hiệu chất lượng, quyết định thủ công và lịch sử từng lần phân tích.",
+        icon: "BrainCircuit",
+        color: "orange",
+        tags: ["PyTorch", "MobileNetV3", "Vue 3"],
+        introPath: "projects/04-image-classification-moderation/README.md",
+        architecturePath: "projects/04-image-classification-moderation/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5178/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

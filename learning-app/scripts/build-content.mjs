@@ -412,6 +412,18 @@ export async function buildContent() {
         architecturePath: "projects/08-csv-reporting/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5182/",
       },
+      {
+        id: "09-prediction-anomaly",
+        title: "Dự đoán và phát hiện bất thường",
+        description:
+          "Huấn luyện Random Forest và Isolation Forest thật, chia thời gian, so baseline, kiểm cảnh báo nhầm/bỏ sót và dự đoán theo phiên bản model.",
+        icon: "ChartNoAxesCombined",
+        color: "violet",
+        tags: ["scikit-learn", "Đánh giá model", "Vue 3"],
+        introPath: "projects/09-prediction-anomaly/README.md",
+        architecturePath: "projects/09-prediction-anomaly/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5183/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

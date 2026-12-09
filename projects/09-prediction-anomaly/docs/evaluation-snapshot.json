@@ -1,0 +1,201 @@
+{
+  "scope": "Synthetic hourly data, actual scikit-learn training and API subprocess; not production benchmark",
+  "sklearn_version": "1.6.1",
+  "seed": 42,
+  "tail_percent": 5,
+  "cases": [
+    {
+      "sample": "support-load",
+      "dataset_hash": "d3b72f0a36d5e0e97566613e536f150a28fe0150b50f944c6b4bcc01a1957e68",
+      "artifact_hash": "e83c3de30436dce4f464459cb92ff5130ffbcdf03466738660bacb53ff373207",
+      "duration_ms": 2201,
+      "selected_model": "random_forest",
+      "split": {
+        "test": {
+          "count": 142,
+          "end_at": "2026-09-30T16:00:00+00:00",
+          "first_record": 579,
+          "last_record": 720,
+          "start_at": "2026-09-24T19:00:00+00:00"
+        },
+        "train": {
+          "count": 432,
+          "end_at": "2026-09-18T16:00:00+00:00",
+          "first_record": 1,
+          "last_record": 432,
+          "start_at": "2026-08-31T17:00:00+00:00"
+        },
+        "validation": {
+          "count": 144,
+          "end_at": "2026-09-24T17:00:00+00:00",
+          "first_record": 434,
+          "last_record": 577,
+          "start_at": "2026-09-18T18:00:00+00:00"
+        }
+      },
+      "purged_records": [
+        433,
+        578
+      ],
+      "validation": {
+        "baseline_mean": {
+          "count": 144,
+          "mae": 13.820023148148147,
+          "r2": -0.004238463744989929,
+          "rmse": 16.675401356988882
+        },
+        "random_forest": {
+          "count": 144,
+          "mae": 4.568632246859952,
+          "r2": 0.8771128516542414,
+          "rmse": 5.833256895656138
+        }
+      },
+      "test": {
+        "baseline_mean": {
+          "count": 142,
+          "mae": 13.369718309859156,
+          "r2": -0.004570642067798003,
+          "rmse": 15.577808821838506
+        },
+        "random_forest": {
+          "count": 142,
+          "mae": 4.8940281299733694,
+          "r2": 0.830595772927371,
+          "rmse": 6.397027977337451
+        }
+      },
+      "test_improvement_percent": 63.39468030254315,
+      "threshold": 0.577318620347904,
+      "alert_evaluation": {
+        "test": {
+          "alert_count": 7,
+          "fn": 4,
+          "fp": 0,
+          "labeled_rows": 142,
+          "precision": 1.0,
+          "recall": 0.6363636363636364,
+          "tn": 131,
+          "total_rows": 142,
+          "tp": 7
+        },
+        "validation": {
+          "alert_count": 7,
+          "fn": 0,
+          "fp": 1,
+          "labeled_rows": 144,
+          "precision": 0.8571428571428571,
+          "recall": 1.0,
+          "tn": 137,
+          "total_rows": 144,
+          "tp": 6
+        }
+      },
+      "prediction_roundtrip": true,
+      "idempotent_replay": true,
+      "exported_rows": 718,
+      "warnings": [
+        "Các mẫu đóng kèm là mô phỏng; cần đánh giá riêng trước khi dùng cho hệ thống thật.",
+        "Điểm IsolationForest và phần đuôi train không phải xác suất sự cố.",
+        "Model chỉ fit trên train, chọn bằng validation; xem test nhiều lần để chỉnh model sẽ làm mất tính độc lập của test."
+      ]
+    },
+    {
+      "sample": "shifted-load",
+      "dataset_hash": "500222d06edf43d5c7b483258eb8525fc4425f445e9d65d8c7433f0b915e2107",
+      "artifact_hash": "8c4e0a78354d16d56c18111b339df049e6dfb07513498c77c137e153fec87f12",
+      "duration_ms": 2336,
+      "selected_model": "random_forest",
+      "split": {
+        "test": {
+          "count": 142,
+          "end_at": "2026-09-30T16:00:00+00:00",
+          "first_record": 579,
+          "last_record": 720,
+          "start_at": "2026-09-24T19:00:00+00:00"
+        },
+        "train": {
+          "count": 432,
+          "end_at": "2026-09-18T16:00:00+00:00",
+          "first_record": 1,
+          "last_record": 432,
+          "start_at": "2026-08-31T17:00:00+00:00"
+        },
+        "validation": {
+          "count": 144,
+          "end_at": "2026-09-24T17:00:00+00:00",
+          "first_record": 434,
+          "last_record": 577,
+          "start_at": "2026-09-18T18:00:00+00:00"
+        }
+      },
+      "purged_records": [
+        433,
+        578
+      ],
+      "validation": {
+        "baseline_mean": {
+          "count": 144,
+          "mae": 13.820023148148147,
+          "r2": -0.004238463744989929,
+          "rmse": 16.675401356988882
+        },
+        "random_forest": {
+          "count": 144,
+          "mae": 4.568632246859952,
+          "r2": 0.8771128516542414,
+          "rmse": 5.833256895656138
+        }
+      },
+      "test": {
+        "baseline_mean": {
+          "count": 142,
+          "mae": 118.67458920187792,
+          "r2": -56.33575004001985,
+          "rmse": 119.72323568506248
+        },
+        "random_forest": {
+          "count": 142,
+          "mae": 115.82596848427369,
+          "r2": -52.918916958666145,
+          "rmse": 116.10108456761823
+        }
+      },
+      "test_improvement_percent": 2.4003628213605457,
+      "threshold": 0.577318620347904,
+      "alert_evaluation": {
+        "test": {
+          "alert_count": 7,
+          "fn": 4,
+          "fp": 0,
+          "labeled_rows": 142,
+          "precision": 1.0,
+          "recall": 0.6363636363636364,
+          "tn": 131,
+          "total_rows": 142,
+          "tp": 7
+        },
+        "validation": {
+          "alert_count": 7,
+          "fn": 0,
+          "fp": 1,
+          "labeled_rows": 144,
+          "precision": 0.8571428571428571,
+          "recall": 1.0,
+          "tn": 137,
+          "total_rows": 144,
+          "tp": 6
+        }
+      },
+      "prediction_roundtrip": true,
+      "idempotent_replay": true,
+      "exported_rows": 718,
+      "warnings": [
+        "Các mẫu đóng kèm là mô phỏng; cần đánh giá riêng trước khi dùng cho hệ thống thật.",
+        "Điểm IsolationForest và phần đuôi train không phải xác suất sự cố.",
+        "Model chỉ fit trên train, chọn bằng validation; xem test nhiều lần để chỉnh model sẽ làm mất tính độc lập của test.",
+        "MAE test hơn gấp đôi validation; có thể có thay đổi phân phối hoặc giả định không còn phù hợp."
+      ]
+    }
+  ]
+}

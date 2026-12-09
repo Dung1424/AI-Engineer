@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 08 — Phân tích CSV và báo cáo có nguồn](projects/08-csv-reporting/README.md):** Go kiểm dữ liệu, lọc/nhóm và tính bằng số hữu tỷ, snapshot gắn dòng nguồn, nhận xét theo fact và xuất CSV/JSON; SQLite, API 8017, Vue 5182. Bắt đầu từ [nền tảng CSV và phép tính](projects/08-csv-reporting/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/08-csv-reporting/docs/ARCHITECTURE.md), [đọc code](projects/08-csv-reporting/docs/CODE_WALKTHROUGH.md) và [đánh giá](projects/08-csv-reporting/docs/EVALUATION.md). Mẫu nhận xét chạy local, Ollama chỉ có adapter chưa inference thật.
+**Đang học [repo 09 — Dự đoán và phát hiện bất thường](projects/09-prediction-anomaly/README.md):** Python/scikit-learn huấn luyện Random Forest và Isolation Forest trên CSV theo giờ; chia thời gian, so baseline, kiểm cảnh báo nhầm/bỏ sót và lưu model/dự đoán trong SQLite; API 8018, Vue 5183. Bắt đầu từ [hướng dẫn cho người mới](projects/09-prediction-anomaly/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/09-prediction-anomaly/docs/ARCHITECTURE.md), [đọc code](projects/09-prediction-anomaly/docs/CODE_WALKTHROUGH.md) và [đánh giá chạy thật](projects/09-prediction-anomaly/docs/EVALUATION.md). Không cần LLM; hai nguồn mô phỏng minh họa cả trường hợp model dự đoán tốt và thất bại.
+
+[Repo 08 — Phân tích CSV và báo cáo có nguồn](projects/08-csv-reporting/README.md) dùng Go kiểm dữ liệu, lọc/nhóm và tính bằng số hữu tỷ, snapshot gắn dòng nguồn, nhận xét theo fact và xuất CSV/JSON; SQLite, API 8017, Vue 5182. Mẫu nhận xét chạy local; Ollama chỉ có adapter chưa inference thật.
 
 [Repo 07 — Xử lý cuộc gọi có nguồn](projects/07-call-processing/README.md) dùng FFmpeg/Whisper local, hiệu chỉnh theo phiên bản, ghi chú dẫn nguồn và nghe lại để đối chiếu; cổng 8016/5181. Ollama tùy chọn chưa inference thật.
 

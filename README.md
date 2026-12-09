@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 09 — Dự đoán và phát hiện bất thường](projects/09-prediction-anomaly/README.md):** Python/scikit-learn huấn luyện Random Forest và Isolation Forest trên CSV theo giờ; chia thời gian, so baseline, kiểm cảnh báo nhầm/bỏ sót và lưu model/dự đoán trong SQLite; API 8018, Vue 5183. Bắt đầu từ [hướng dẫn cho người mới](projects/09-prediction-anomaly/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/09-prediction-anomaly/docs/ARCHITECTURE.md), [đọc code](projects/09-prediction-anomaly/docs/CODE_WALKTHROUGH.md) và [đánh giá chạy thật](projects/09-prediction-anomaly/docs/EVALUATION.md). Không cần LLM; hai nguồn mô phỏng minh họa cả trường hợp model dự đoán tốt và thất bại.
+**Đang học [repo 10 — Agent thực hiện công việc](projects/10-task-agent/README.md):** phân công ticket có nguồn, kiểm tải nhóm, dừng chờ duyệt và ghi biên nhận chống trùng; Python/FastAPI, LangGraph, SQLite và Vue, cổng 8019/5184. Bắt đầu từ [hướng dẫn cho người mới](projects/10-task-agent/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/10-task-agent/docs/ARCHITECTURE.md), [đọc code](projects/10-task-agent/docs/CODE_WALKTHROUGH.md) và [đánh giá](projects/10-task-agent/docs/EVALUATION.md). Workflow mẫu chạy graph/tool/checkpoint thật không cần model; adapter Ollama chưa inference thật.
+
+[Repo 09 — Dự đoán và phát hiện bất thường](projects/09-prediction-anomaly/README.md) có Random Forest/Isolation Forest, split thời gian, so baseline, kiểm cảnh báo và dự đoán theo model đã lưu; cổng 8018/5183. Dữ liệu mô phỏng minh họa cả ca tốt và thất bại khi cơ chế dữ liệu thay đổi.
 
 [Repo 08 — Phân tích CSV và báo cáo có nguồn](projects/08-csv-reporting/README.md) dùng Go kiểm dữ liệu, lọc/nhóm và tính bằng số hữu tỷ, snapshot gắn dòng nguồn, nhận xét theo fact và xuất CSV/JSON; SQLite, API 8017, Vue 5182. Mẫu nhận xét chạy local; Ollama chỉ có adapter chưa inference thật.
 

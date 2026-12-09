@@ -13,11 +13,13 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 | 07 | [call-processing — Xử lý cuộc gọi](07-call-processing/README.md) | FFmpeg, Whisper base, TF-IDF; adapter Ollama, Vue 3 | Đã chạy ASR và baseline local; phiên bản nguồn, đối chiếu và lịch sử; Ollama chưa inference thật |
 | 08 | [csv-reporting — Phân tích CSV và báo cáo](08-csv-reporting/README.md) | Go, SQLite, Vue 3; adapter Ollama | Đã chạy local: số hữu tỷ, filter/nhóm, nguồn từng dòng, snapshot, nhận xét mẫu và export; Ollama chưa inference thật |
 | 09 | [prediction-anomaly — Dự đoán và phát hiện bất thường](09-prediction-anomaly/README.md) | Python, scikit-learn, SQLite, Vue 3 | Đã train/infer thật local; baseline/RF, Isolation Forest, split thời gian và đối chiếu trên dữ liệu mô phỏng |
-| 10 | Agent thực hiện công việc | Python, LangGraph, Ollama | Kế hoạch |
+| 10 | [task-agent — Agent thực hiện công việc](10-task-agent/README.md) | Python, LangGraph, SQLite, Vue 3; adapter Ollama | Workflow mẫu đã chạy graph/tool/checkpoint thật, duyệt và ghi chống trùng; Ollama chưa inference thật |
 
 Mỗi repo có folder riêng để sau này có thể tách thành repository độc lập. Danh sách kế hoạch chưa đồng nghĩa các repo đó đã có code. Tên code/file dùng tiếng Anh; mô tả và giao diện dùng tiếng Việt.
 
-**Đang làm repo 09:** [Chạy thử](09-prediction-anomaly/README.md) · [Học từ đầu](09-prediction-anomaly/docs/LEARNING_GUIDE.md) · [Kiến trúc](09-prediction-anomaly/docs/ARCHITECTURE.md) · [Đánh giá](09-prediction-anomaly/docs/EVALUATION.md). Dùng 8018/5183; huấn luyện baseline/Random Forest và Isolation Forest, giữ nguồn/model theo run, kiểm test và cảnh báo, dự đoán mới từ artifact đã lưu. Không cần LLM hoặc tải trọng số; dữ liệu mẫu là mô phỏng.
+**Đang làm repo 10:** [Chạy thử](10-task-agent/README.md) · [Học từ đầu](10-task-agent/docs/LEARNING_GUIDE.md) · [Kiến trúc](10-task-agent/docs/ARCHITECTURE.md) · [Đánh giá](10-task-agent/docs/EVALUATION.md). Dùng 8019/5184; phân công ticket có nguồn, điểm dừng duyệt, checkpoint và biên nhận. Workflow mẫu chạy ngay không cần model; adapter Ollama dành cho agent tự chọn tool, chưa inference thật.
+
+Repo 09 dùng 8018/5183; huấn luyện baseline/Random Forest và Isolation Forest, chia thời gian, kiểm test/cảnh báo và dự đoán theo model đã lưu. Hai mẫu mô phỏng minh họa cả dự đoán tốt và thất bại khi dữ liệu thay đổi.
 
 Repo 08 dùng 8017/5182; Go kiểm dữ liệu, lọc/nhóm/tính bằng số hữu tỷ, mở dòng nguồn, lưu snapshot và xuất CSV/JSON. AI tùy chọn chỉ chọn fact đã tính, chưa dùng Eino hoặc agent câu hỏi tự do. Ollama chưa inference thật.
 

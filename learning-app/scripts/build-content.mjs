@@ -424,6 +424,18 @@ export async function buildContent() {
         architecturePath: "projects/09-prediction-anomaly/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5183/",
       },
+      {
+        id: "10-task-agent",
+        title: "Agent thực hiện công việc",
+        description:
+          "Đọc ticket, tra quy định, kiểm tải nhóm và đề xuất phân công; LangGraph lưu checkpoint, dừng chờ duyệt và ghi biên nhận chống trùng. Workflow mẫu chạy được; adapter Ollama chưa inference thật.",
+        icon: "Workflow",
+        color: "teal",
+        tags: ["LangGraph", "Tool calling", "Vue 3"],
+        introPath: "projects/10-task-agent/README.md",
+        architecturePath: "projects/10-task-agent/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5184/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

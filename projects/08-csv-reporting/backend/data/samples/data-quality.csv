@@ -1,0 +1,9 @@
+order_id,channel,category,amount,status
+Q001,Website,Sách,0.1,completed
+Q002,Website,Sách,0.2,completed
+Q003,Cửa hàng,Sách,,completed
+Q004,Cửa hàng,Khóa học,"1,200",completed
+Q005,Đối tác,Văn phòng phẩm,NaN,completed
+Q006,,Văn phòng phẩm,-25.5,refunded
+Q007,Website,Khóa học,75.35,pending
+Q008,=SUM(A1:A2),Sách,100,completed

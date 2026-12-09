@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 07 — Xử lý cuộc gọi có nguồn](projects/07-call-processing/README.md):** FFmpeg chuẩn hóa, Whisper chép lời, hiệu chỉnh theo phiên bản, ghi chú có nguồn và nghe lại để đối chiếu; SQLite, API 8016, Vue 5181. Bắt đầu từ [nền tảng âm thanh và ASR](projects/07-call-processing/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/07-call-processing/docs/ARCHITECTURE.md), [đọc code](projects/07-call-processing/docs/CODE_WALKTHROUGH.md) và [kết quả chạy thật](projects/07-call-processing/docs/EVALUATION.md). Baseline chạy local; Ollama có adapter, chưa kiểm inference thật.
+**Đang học [repo 08 — Phân tích CSV và báo cáo có nguồn](projects/08-csv-reporting/README.md):** Go kiểm dữ liệu, lọc/nhóm và tính bằng số hữu tỷ, snapshot gắn dòng nguồn, nhận xét theo fact và xuất CSV/JSON; SQLite, API 8017, Vue 5182. Bắt đầu từ [nền tảng CSV và phép tính](projects/08-csv-reporting/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/08-csv-reporting/docs/ARCHITECTURE.md), [đọc code](projects/08-csv-reporting/docs/CODE_WALKTHROUGH.md) và [đánh giá](projects/08-csv-reporting/docs/EVALUATION.md). Mẫu nhận xét chạy local, Ollama chỉ có adapter chưa inference thật.
+
+[Repo 07 — Xử lý cuộc gọi có nguồn](projects/07-call-processing/README.md) dùng FFmpeg/Whisper local, hiệu chỉnh theo phiên bản, ghi chú dẫn nguồn và nghe lại để đối chiếu; cổng 8016/5181. Ollama tùy chọn chưa inference thật.
 
 [Repo 06 — Hệ thống gợi ý có giải thích](projects/06-recommendation-system/README.md) có hồ sơ xem/thích/ẩn, 4 baseline, giải thích thành phần điểm và đánh giá trên dữ liệu mô phỏng; cổng 8015/5180.
 

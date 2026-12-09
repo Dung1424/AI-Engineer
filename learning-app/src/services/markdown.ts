@@ -8,6 +8,8 @@ import javascript from "highlight.js/lib/languages/javascript";
 import typescript from "highlight.js/lib/languages/typescript";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
+import go from "highlight.js/lib/languages/go";
+import sql from "highlight.js/lib/languages/sql";
 import type { Catalog } from "../types";
 import { filePath, readerPath, normalize } from "./content";
 
@@ -19,6 +21,8 @@ for (const [name, language] of Object.entries({
   typescript,
   xml,
   css,
+  go,
+  sql,
 }))
   hljs.registerLanguage(name, language);
 export function highlight(code: string, language: string) {

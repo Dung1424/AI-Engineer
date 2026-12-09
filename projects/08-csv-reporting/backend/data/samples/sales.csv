@@ -1,0 +1,25 @@
+order_id,date,channel,category,amount,quantity,status
+O001,2026-11-01,Website,Sách,120000,2,completed
+O002,2026-11-01,Cửa hàng,Văn phòng phẩm,45000,3,completed
+O003,2026-11-02,Website,Sách,85000,1,completed
+O004,2026-11-02,Đối tác,Khóa học,350000,1,completed
+O005,2026-11-03,Cửa hàng,Sách,160000,2,completed
+O006,2026-11-03,Website,Văn phòng phẩm,75000,5,completed
+O007,2026-11-04,Đối tác,Sách,90000,1,completed
+O008,2026-11-04,Cửa hàng,Khóa học,420000,1,completed
+O009,2026-11-05,Website,Sách,-85000,1,refunded
+O010,2026-11-05,Đối tác,Văn phòng phẩm,60000,4,completed
+O011,2026-11-06,Website,Khóa học,500000,1,completed
+O012,2026-11-06,Cửa hàng,Sách,95000,1,completed
+O013,2026-11-07,Website,Văn phòng phẩm,30000,2,completed
+O014,2026-11-07,Đối tác,Khóa học,280000,1,pending
+O015,2026-11-08,Cửa hàng,Văn phòng phẩm,65000,4,completed
+O016,2026-11-08,Website,Sách,135000,2,completed
+O017,2026-11-09,Đối tác,Sách,110000,1,completed
+O018,2026-11-09,Cửa hàng,Khóa học,390000,1,completed
+O019,2026-11-10,Website,Văn phòng phẩm,55000,3,completed
+O020,2026-11-10,Đối tác,Văn phòng phẩm,40000,2,cancelled
+O021,2026-11-11,Cửa hàng,Sách,125000,2,completed
+O022,2026-11-11,Website,Khóa học,450000,1,completed
+O023,2026-11-12,Đối tác,Sách,100000,1,completed
+O024,2026-11-12,Cửa hàng,Văn phòng phẩm,35000,2,completed

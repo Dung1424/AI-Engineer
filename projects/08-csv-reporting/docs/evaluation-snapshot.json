@@ -1,0 +1,35 @@
+{
+  "scope": "Hai CSV hư cấu, API Go/SQLite thật đối chiếu Python Decimal; không đo suy luận LLM",
+  "ollama": {
+    "ready": false,
+    "model": "qwen2.5:1.5b",
+    "digest": ""
+  },
+  "ollama_real_inference_verified": false,
+  "cases": [
+    {
+      "sample": "sales",
+      "source_rows": 24,
+      "used_rows": 24,
+      "expected_sum": "3730000",
+      "actual_sum": "3730000",
+      "exact": "3730000",
+      "groups_checked": 3,
+      "evidence_rows_checked": 24,
+      "note_provider": "template",
+      "idempotent_replay": true
+    },
+    {
+      "sample": "data-quality",
+      "source_rows": 8,
+      "used_rows": 2,
+      "expected_sum": "0.3",
+      "actual_sum": "0.3",
+      "exact": "3/10",
+      "groups_checked": 1,
+      "evidence_rows_checked": 2,
+      "note_provider": "template",
+      "idempotent_replay": true
+    }
+  ]
+}

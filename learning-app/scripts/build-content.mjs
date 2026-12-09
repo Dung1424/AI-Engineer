@@ -124,6 +124,10 @@ const excluded = new Set([
 ]);
 const allowed = new Set([
   ".md",
+  ".go",
+  ".mod",
+  ".sum",
+  ".sql",
   ".py",
   ".csv",
   ".json",
@@ -395,6 +399,18 @@ export async function buildContent() {
         introPath: "projects/07-call-processing/README.md",
         architecturePath: "projects/07-call-processing/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5181/",
+      },
+      {
+        id: "08-csv-reporting",
+        title: "Phân tích CSV và báo cáo có nguồn",
+        description:
+          "Go kiểm dữ liệu, lọc và tổng hợp bằng số hữu tỷ; mở dòng đóng góp, snapshot, nhận xét theo fact và xuất CSV/JSON.",
+        icon: "ChartNoAxesCombined",
+        color: "teal",
+        tags: ["Go", "CSV Analytics", "Vue 3"],
+        introPath: "projects/08-csv-reporting/README.md",
+        architecturePath: "projects/08-csv-reporting/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5182/",
       },
     ],
     stats: {

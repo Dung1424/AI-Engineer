@@ -1,0 +1,386 @@
+[
+  {
+    "id": "python-basics",
+    "title": "Python từ những dòng đầu tiên",
+    "description": "Đọc biến, vòng lặp và hàm qua ví dụ xử lý danh sách đơn hàng.",
+    "category": "python",
+    "category_label": "Python & Backend",
+    "tags": [
+      "python",
+      "cơ bản",
+      "hàm",
+      "dữ liệu"
+    ],
+    "minutes": 25,
+    "level": "Cơ bản",
+    "body": "Đọc biến, vòng lặp và hàm qua ví dụ xử lý danh sách đơn hàng.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Viết hàm tính tổng giá trị các đơn hàng hợp lệ.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "python-data",
+    "title": "Làm sạch bảng dữ liệu với pandas",
+    "description": "Đọc bảng, tìm giá trị thiếu, chuẩn hóa kiểu dữ liệu và kiểm bản trùng.",
+    "category": "python",
+    "category_label": "Python & Backend",
+    "tags": [
+      "python",
+      "pandas",
+      "dữ liệu",
+      "tiền xử lý"
+    ],
+    "minutes": 35,
+    "level": "Cơ bản",
+    "body": "Đọc bảng, tìm giá trị thiếu, chuẩn hóa kiểu dữ liệu và kiểm bản trùng.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tạo một bảng có ô trống và bản trùng; ghi lại từng bước làm sạch.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "python-env",
+    "title": "Môi trường ảo và thư viện Python",
+    "description": "Tách môi trường, cài đúng phiên bản và tái tạo thư viện cho từng dự án.",
+    "category": "python",
+    "category_label": "Python & Backend",
+    "tags": [
+      "python",
+      "môi trường",
+      "thư viện",
+      "workflow"
+    ],
+    "minutes": 20,
+    "level": "Cơ bản",
+    "body": "Tách môi trường, cài đúng phiên bản và tái tạo thư viện cho từng dự án.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tạo hai môi trường ảo rồi kiểm tra đường dẫn Python của từng môi trường.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "python-api",
+    "title": "Tự xây một API CRUD",
+    "description": "Chia route, service và repository; kiểm input rồi lưu dữ liệu vào SQLite.",
+    "category": "python",
+    "category_label": "Python & Backend",
+    "tags": [
+      "python",
+      "api",
+      "backend",
+      "kiến trúc"
+    ],
+    "minutes": 45,
+    "level": "Thực hành",
+    "body": "Chia route, service và repository; kiểm input rồi lưu dữ liệu vào SQLite.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Vẽ luồng thêm một sản phẩm từ trình duyệt đến database và ngược lại.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "math-vectors",
+    "title": "Vector và cosine qua ví dụ nhỏ",
+    "description": "Biểu diễn nội dung bằng dãy số, tính tích vô hướng và so độ gần nhau.",
+    "category": "math",
+    "category_label": "Toán ứng dụng",
+    "tags": [
+      "toán",
+      "vector",
+      "cosine",
+      "tìm kiếm"
+    ],
+    "minutes": 25,
+    "level": "Cơ bản",
+    "body": "Biểu diễn nội dung bằng dãy số, tính tích vô hướng và so độ gần nhau.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tính tay cosine của hai vector hai chiều rồi kiểm lại bằng NumPy.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "math-probability",
+    "title": "Xác suất để đọc kết quả model",
+    "description": "Phân biệt biến cố, xác suất có điều kiện và tần suất quan sát.",
+    "category": "math",
+    "category_label": "Toán ứng dụng",
+    "tags": [
+      "toán",
+      "xác suất",
+      "đánh giá",
+      "thống kê"
+    ],
+    "minutes": 30,
+    "level": "Cơ bản",
+    "body": "Phân biệt biến cố, xác suất có điều kiện và tần suất quan sát.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Dùng một bảng dự đoán lỗi để tính xác suất có điều kiện.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "math-gradient",
+    "title": "Gradient dẫn model đi về đâu?",
+    "description": "Theo dõi loss thay đổi khi cập nhật trọng số từng bước nhỏ.",
+    "category": "math",
+    "category_label": "Toán ứng dụng",
+    "tags": [
+      "toán",
+      "gradient",
+      "loss",
+      "huấn luyện"
+    ],
+    "minutes": 35,
+    "level": "Cơ bản",
+    "body": "Theo dõi loss thay đổi khi cập nhật trọng số từng bước nhỏ.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Vẽ loss của một tham số và thử hai mức learning rate khác nhau.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "math-statistics",
+    "title": "Trung bình chưa kể hết câu chuyện",
+    "description": "Đọc phân bố, phương sai, ngoại lệ và khoảng tin cậy trong số liệu.",
+    "category": "math",
+    "category_label": "Toán ứng dụng",
+    "tags": [
+      "toán",
+      "thống kê",
+      "dữ liệu",
+      "đánh giá"
+    ],
+    "minutes": 30,
+    "level": "Thực hành",
+    "body": "Đọc phân bố, phương sai, ngoại lệ và khoảng tin cậy trong số liệu.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: So sánh hai nhóm có cùng trung bình nhưng độ phân tán khác nhau.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "ml-regression",
+    "title": "Dự đoán một con số bằng hồi quy",
+    "description": "Tách tập train/test, chọn baseline và đo sai số trước khi tăng độ phức tạp.",
+    "category": "machine-learning",
+    "category_label": "Machine Learning",
+    "tags": [
+      "machine learning",
+      "hồi quy",
+      "baseline",
+      "đánh giá"
+    ],
+    "minutes": 40,
+    "level": "Cơ bản",
+    "body": "Tách tập train/test, chọn baseline và đo sai số trước khi tăng độ phức tạp.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: So sánh mô hình hồi quy với cách luôn đoán giá trị trung bình.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "ml-classification",
+    "title": "Phân loại và confusion matrix",
+    "description": "Đọc precision, recall và tác động khi thay đổi ngưỡng phân loại.",
+    "category": "machine-learning",
+    "category_label": "Machine Learning",
+    "tags": [
+      "machine learning",
+      "phân loại",
+      "đánh giá",
+      "xác suất"
+    ],
+    "minutes": 40,
+    "level": "Cơ bản",
+    "body": "Đọc precision, recall và tác động khi thay đổi ngưỡng phân loại.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tính precision và recall từ một confusion matrix nhỏ.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "ml-evaluation",
+    "title": "Đánh giá model mà không rò rỉ dữ liệu",
+    "description": "Fit tiền xử lý trên train; giữ test độc lập; chia dữ liệu theo thời gian khi cần.",
+    "category": "machine-learning",
+    "category_label": "Machine Learning",
+    "tags": [
+      "machine learning",
+      "đánh giá",
+      "dữ liệu",
+      "baseline"
+    ],
+    "minutes": 35,
+    "level": "Thực hành",
+    "body": "Fit tiền xử lý trên train; giữ test độc lập; chia dữ liệu theo thời gian khi cần.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tìm một trường dữ liệu chỉ xuất hiện sau thời điểm cần dự đoán.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "ml-anomaly",
+    "title": "Tìm điểm bất thường trong dữ liệu",
+    "description": "Xây baseline thống kê và kiểm các trường hợp model gắn cờ.",
+    "category": "machine-learning",
+    "category_label": "Machine Learning",
+    "tags": [
+      "machine learning",
+      "thống kê",
+      "dữ liệu",
+      "bất thường"
+    ],
+    "minutes": 40,
+    "level": "Thực hành",
+    "body": "Xây baseline thống kê và kiểm các trường hợp model gắn cờ.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tạo tín hiệu theo ngày rồi chèn một vài ngoại lệ để thử phát hiện.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "vision-cnn",
+    "title": "CNN nhìn một bức ảnh như thế nào?",
+    "description": "Theo tensor qua convolution, pooling và lớp phân loại trong PyTorch.",
+    "category": "vision",
+    "category_label": "Computer Vision",
+    "tags": [
+      "ảnh",
+      "pytorch",
+      "cnn",
+      "phân loại"
+    ],
+    "minutes": 40,
+    "level": "Cơ bản",
+    "body": "Theo tensor qua convolution, pooling và lớp phân loại trong PyTorch.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Ghi kích thước tensor ở mỗi lớp của một mạng CNN nhỏ.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "vision-transfer",
+    "title": "Tận dụng model ảnh đã học sẵn",
+    "description": "Giữ preprocessing đúng, tách tập đánh giá và so với baseline có sẵn.",
+    "category": "vision",
+    "category_label": "Computer Vision",
+    "tags": [
+      "ảnh",
+      "pytorch",
+      "huấn luyện",
+      "phân loại"
+    ],
+    "minutes": 45,
+    "level": "Thực hành",
+    "body": "Giữ preprocessing đúng, tách tập đánh giá và so với baseline có sẵn.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: So dự đoán trước và sau khi đổi độ phân giải đầu vào đúng quy định.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "vision-quality",
+    "title": "Kiểm chất lượng ảnh trước khi dùng",
+    "description": "Đo độ sáng, ảnh mờ, kích thước; hiểu giới hạn của các ngưỡng chất lượng.",
+    "category": "vision",
+    "category_label": "Computer Vision",
+    "tags": [
+      "ảnh",
+      "chất lượng",
+      "dữ liệu",
+      "tiền xử lý"
+    ],
+    "minutes": 30,
+    "level": "Thực hành",
+    "body": "Đo độ sáng, ảnh mờ, kích thước; hiểu giới hạn của các ngưỡng chất lượng.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: So tín hiệu chất lượng của ảnh gốc, ảnh mờ và ảnh tối.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "vision-search",
+    "title": "Tìm ảnh bằng mô tả và CLIP",
+    "description": "Đưa ảnh và văn bản vào cùng không gian embedding rồi xếp hạng bằng cosine.",
+    "category": "vision",
+    "category_label": "Computer Vision",
+    "tags": [
+      "ảnh",
+      "tìm kiếm",
+      "vector",
+      "cosine"
+    ],
+    "minutes": 40,
+    "level": "Thực hành",
+    "body": "Đưa ảnh và văn bản vào cùng không gian embedding rồi xếp hạng bằng cosine.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Đặt ba mô tả khác nhau và kiểm ảnh nào đứng đầu từng lượt.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "llm-transformer",
+    "title": "Attention trước khi đọc Transformer",
+    "description": "Theo dõi query, key và value trong một ví dụ attention nhỏ.",
+    "category": "llm",
+    "category_label": "LLM & RAG",
+    "tags": [
+      "llm",
+      "attention",
+      "transformer",
+      "vector"
+    ],
+    "minutes": 45,
+    "level": "Cơ bản",
+    "body": "Theo dõi query, key và value trong một ví dụ attention nhỏ.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Tính các điểm chú ý của một chuỗi ba token bằng ma trận nhỏ.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "llm-prompts",
+    "title": "Viết yêu cầu rõ và kiểm đầu ra",
+    "description": "Nêu nhiệm vụ, dữ liệu, ràng buộc và schema; kiểm kết quả thay vì chỉ nhìn văn phong.",
+    "category": "llm",
+    "category_label": "LLM & RAG",
+    "tags": [
+      "llm",
+      "prompt",
+      "đánh giá",
+      "schema"
+    ],
+    "minutes": 25,
+    "level": "Cơ bản",
+    "body": "Nêu nhiệm vụ, dữ liệu, ràng buộc và schema; kiểm kết quả thay vì chỉ nhìn văn phong.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Viết schema cho một kết quả trích xuất rồi thử input thiếu thông tin.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "llm-rag",
+    "title": "RAG từ tài liệu đến câu trả lời có nguồn",
+    "description": "Chia đoạn, embedding, truy xuất và đối chiếu nguồn trước khi sinh câu trả lời.",
+    "category": "llm",
+    "category_label": "LLM & RAG",
+    "tags": [
+      "llm",
+      "rag",
+      "tìm kiếm",
+      "vector"
+    ],
+    "minutes": 45,
+    "level": "Thực hành",
+    "body": "Chia đoạn, embedding, truy xuất và đối chiếu nguồn trước khi sinh câu trả lời.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Đặt câu hỏi không có nguồn và kiểm hệ thống có từ chối hợp lý không.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "llm-agent",
+    "title": "Agent gọi tool và quản lý trạng thái",
+    "description": "Tách quyền của tool, kiểm input, lưu trạng thái và xử lý lỗi theo từng bước.",
+    "category": "llm",
+    "category_label": "LLM & RAG",
+    "tags": [
+      "llm",
+      "agent",
+      "workflow",
+      "api"
+    ],
+    "minutes": 50,
+    "level": "Thực hành",
+    "body": "Tách quyền của tool, kiểm input, lưu trạng thái và xử lý lỗi theo từng bước.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Vẽ một công việc ba bước và xác định bước nào cần xác nhận của người dùng.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "workflow-git",
+    "title": "Git để thay đổi có thể kiểm lại",
+    "description": "Chia commit theo mục tiêu, đọc diff và giữ dữ liệu runtime ngoài repository.",
+    "category": "workflow",
+    "category_label": "Công cụ & Workflow",
+    "tags": [
+      "workflow",
+      "git",
+      "kiến trúc",
+      "cơ bản"
+    ],
+    "minutes": 20,
+    "level": "Cơ bản",
+    "body": "Chia commit theo mục tiêu, đọc diff và giữ dữ liệu runtime ngoài repository.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Chia một thay đổi giao diện và một thay đổi API thành hai commit có nghĩa.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "workflow-testing",
+    "title": "Kiểm thử luồng API thực tế",
+    "description": "Thử đường thành công, input sai, xung đột phiên bản và truy cập chéo phiên.",
+    "category": "workflow",
+    "category_label": "Công cụ & Workflow",
+    "tags": [
+      "workflow",
+      "kiểm thử",
+      "api",
+      "backend"
+    ],
+    "minutes": 35,
+    "level": "Thực hành",
+    "body": "Thử đường thành công, input sai, xung đột phiên bản và truy cập chéo phiên.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Viết một test cho tình huống dữ liệu đổi trong khi yêu cầu đang xử lý.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "workflow-versioning",
+    "title": "Phiên bản dữ liệu và model phải khớp",
+    "description": "Lưu nguồn dữ liệu, recipe và fingerprint để biết kết quả đến từ đâu.",
+    "category": "workflow",
+    "category_label": "Công cụ & Workflow",
+    "tags": [
+      "workflow",
+      "dữ liệu",
+      "kiến trúc",
+      "đánh giá"
+    ],
+    "minutes": 30,
+    "level": "Thực hành",
+    "body": "Lưu nguồn dữ liệu, recipe và fingerprint để biết kết quả đến từ đâu.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Ghi manifest cho một model và xác định lúc nào phải tạo lại chỉ mục.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  },
+  {
+    "id": "workflow-observability",
+    "title": "Log đủ để tìm lỗi mà vẫn gọn",
+    "description": "Gắn request ID, thời gian và mã lỗi; tránh log nội dung riêng tư không cần thiết.",
+    "category": "workflow",
+    "category_label": "Công cụ & Workflow",
+    "tags": [
+      "workflow",
+      "backend",
+      "api",
+      "kiểm thử"
+    ],
+    "minutes": 30,
+    "level": "Thực hành",
+    "body": "Gắn request ID, thời gian và mã lỗi; tránh log nội dung riêng tư không cần thiết.\n\nMục tiêu học: giải thích được đầu vào, bước xử lý và đầu ra của ví dụ. Tự làm một ví dụ nhỏ trước khi mở rộng.\n\nBài thử: Lần theo một request lỗi bằng ID mà không cần ghi toàn bộ payload.\n\nĐây là nội dung mẫu để học hệ thống gợi ý; giáo trình chi tiết nằm ở các chặng học của AI Engineer."
+  }
+]

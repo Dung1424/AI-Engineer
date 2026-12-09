@@ -9,7 +9,7 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 | 03 | [document-extraction — Đọc hóa đơn/hợp đồng](03-document-extraction/README.md) | Python, pypdf, adapter PaddleOCR; Vue 3 | Đã triển khai local; OCR chưa có model để kiểm thực tế |
 | 04 | [image-classification-moderation — Phân loại và duyệt ảnh](04-image-classification-moderation/README.md) | Python, PyTorch/MobileNetV3, Vue 3 | Đã chạy model phân loại local, kiểm chất lượng và duyệt thủ công; NSFW tùy chọn chưa bật |
 | 05 | [semantic-search — Tìm kiếm văn bản/ảnh](05-semantic-search/README.md) | Sentence Transformers/MiniLM, OpenCLIP, Vue 3 | Đã chạy local cả ba mode bằng model thật; có báo cáo ca đúng và ca sai |
-| 06 | Hệ thống gợi ý | pandas, scikit-learn | Kế hoạch |
+| 06 | [recommendation-system — Hệ thống gợi ý](06-recommendation-system/README.md) | pandas, scikit-learn, Vue 3 | Đã triển khai local; 4 baseline, feedback, bằng chứng điểm và đánh giá thời gian trên dữ liệu mô phỏng |
 | 07 | Xử lý cuộc gọi | FFmpeg, Whisper, Ollama | Kế hoạch |
 | 08 | Phân tích CSV và báo cáo | Go, Ollama; Eino khi mở rộng agent | Kế hoạch |
 | 09 | Dự đoán/phát hiện bất thường | Python, scikit-learn | Kế hoạch |
@@ -17,7 +17,9 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 
 Mỗi repo có folder riêng để sau này có thể tách thành repository độc lập. Danh sách kế hoạch chưa đồng nghĩa các repo đó đã có code. Tên code/file dùng tiếng Anh; mô tả và giao diện dùng tiếng Việt.
 
-**Đang làm repo 05:** [Chạy thử](05-semantic-search/README.md) · [Hiểu embedding từ đầu](05-semantic-search/docs/LEARNING_GUIDE.md) · [Kiến trúc](05-semantic-search/docs/ARCHITECTURE.md) · [Đánh giá model](05-semantic-search/docs/EVALUATION.md). Dùng 8014/5179, tìm văn bản tiếng Việt, tìm ảnh bằng mô tả tiếng Anh và ảnh tương tự; chỉ mục có revision/model fingerprint, cosine và nguồn đối chiếu.
+**Đang làm repo 06:** [Chạy thử](06-recommendation-system/README.md) · [Hiểu hệ thống gợi ý](06-recommendation-system/docs/LEARNING_GUIDE.md) · [Kiến trúc](06-recommendation-system/docs/ARCHITECTURE.md) · [Đánh giá](06-recommendation-system/docs/EVALUATION.md). Dùng 8015/5180; hồ sơ xem/thích/ẩn, baseline phổ biến/content/collaborative/hybrid, giải thích thành phần điểm và đánh giá trên cộng đồng mô phỏng theo thời gian.
+
+Repo 05 dùng 8014/5179, tìm văn bản tiếng Việt, tìm ảnh bằng mô tả tiếng Anh và ảnh tương tự; chỉ mục có revision/model fingerprint, cosine và nguồn đối chiếu.
 
 Repo 04 dùng 8013/5178, phân loại ảnh bằng model thật, tín hiệu chất lượng, quyết định có lý do và snapshot/lịch sử; không tự duyệt bằng nhãn ImageNet.
 

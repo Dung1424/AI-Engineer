@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+[project]
+name = "recommendation-workspace"
+version = "0.1.0"
+description = "Hệ thống gợi ý nội dung có giải thích và đánh giá local"
+requires-python = ">=3.9,<3.14"
+dependencies = [
+ "fastapi>=0.128,<0.129", "uvicorn>=0.30,<1", "pydantic-settings>=2.5,<3",
+ "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2", "numpy==2.0.2",
+ "pandas==2.2.3", "scikit-learn==1.6.1",
+]
+[project.optional-dependencies]
+dev = ["pytest>=8,<9", "httpx>=0.27,<1", "ruff>=0.9,<1"]
+[project.scripts]
+recommendation = "recommendation.cli:main"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+[tool.ruff]
+target-version = "py39"
+line-length = 100
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]

@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 05 — Tìm kiếm văn bản và ảnh](projects/05-semantic-search/README.md):** MiniLM/OpenCLIP chạy local để tìm văn bản theo ý nghĩa, ảnh bằng mô tả tiếng Anh và ảnh tương tự. Có SQLite, chỉ mục có revision, điểm cosine và nguồn đối chiếu; API 8014, Vue 5179. Bắt đầu từ [embedding và tìm kiếm](projects/05-semantic-search/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/05-semantic-search/docs/ARCHITECTURE.md) và [đánh giá cả ca đúng lẫn ca sai](projects/05-semantic-search/docs/EVALUATION.md).
+**Đang học [repo 06 — Hệ thống gợi ý có giải thích](projects/06-recommendation-system/README.md):** hồ sơ xem/thích/ẩn, so sánh phổ biến/content-based/collaborative/hybrid, bằng chứng và thành phần điểm; SQLite, API 8015, Vue 5180. Bắt đầu từ [bản chất gợi ý](projects/06-recommendation-system/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/06-recommendation-system/docs/ARCHITECTURE.md) và [đánh giá theo thời gian](projects/06-recommendation-system/docs/EVALUATION.md). Cộng đồng là dữ liệu mô phỏng, tách khỏi hồ sơ riêng trên UI.
+
+[Repo 05 — Tìm kiếm văn bản và ảnh](projects/05-semantic-search/README.md) có MiniLM/OpenCLIP chạy local, chỉ mục có phiên bản, cosine và nguồn đối chiếu; cổng 8014/5179.
 
 [Repo 04 — Phân loại và duyệt ảnh](projects/04-image-classification-moderation/README.md) có model PyTorch/MobileNetV3, kiểm chất lượng ảnh, duyệt có lý do và lịch sử/snapshot; cổng 8013/5178. Adapter NSFW tùy chọn chưa bật.
 

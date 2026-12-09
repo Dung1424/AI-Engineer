@@ -372,6 +372,18 @@ export async function buildContent() {
         architecturePath: "projects/05-semantic-search/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5179/",
       },
+      {
+        id: "06-recommendation-system",
+        title: "Hệ thống gợi ý có giải thích",
+        description:
+          "Hồ sơ theo lượt xem/yêu thích, so sánh content-based, cộng đồng và hybrid; giải thích điểm, cold-start và đánh giá theo thời gian.",
+        icon: "Sparkles",
+        color: "teal",
+        tags: ["Recommender", "scikit-learn", "Vue 3"],
+        introPath: "projects/06-recommendation-system/README.md",
+        architecturePath: "projects/06-recommendation-system/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5180/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

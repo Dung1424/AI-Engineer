@@ -1,0 +1,15 @@
+{
+  "synthetic": true,
+  "seed": 4062026,
+  "cutoff": "2026-02-01T00:00:00Z",
+  "description": "Dữ liệu tự tạo để minh họa; không phải hành vi người học thật.",
+  "users": 72,
+  "cold_item_ids": [
+    "llm-agent",
+    "math-statistics",
+    "ml-anomaly",
+    "python-api",
+    "vision-search",
+    "workflow-observability"
+  ]
+}

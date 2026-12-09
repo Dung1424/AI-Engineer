@@ -1,0 +1,35 @@
+{
+  "id": "english",
+  "title": "Theo dõi giao hàng · giọng máy tiếng Anh",
+  "reference": {
+    "segments": [
+      {
+        "id": 0,
+        "start": 0.0,
+        "end": 4.464,
+        "text": "Hello, I would like to check the delivery status of my order.",
+        "flags": []
+      },
+      {
+        "id": 1,
+        "start": 4.764,
+        "end": 8.172,
+        "text": "I will check the tracking number and send you an email.",
+        "flags": []
+      },
+      {
+        "id": 2,
+        "start": 8.472,
+        "end": 12.36,
+        "text": "We agreed to call again tomorrow afternoon. Thank you.",
+        "flags": []
+      }
+    ],
+    "language": "en",
+    "engine": "reference-gtts",
+    "fingerprint": "self-authored-gtts-v1",
+    "warnings": [
+      "Bản chép tham chiếu của audio tổng hợp qua gTTS/Google, chưa phải kết quả Whisper."
+    ]
+  }
+}

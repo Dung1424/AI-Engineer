@@ -1,0 +1,48 @@
+{
+  "scope": "Synthetic TTS smoke set; not real phone-call benchmark",
+  "capabilities": {
+    "ffmpeg": true,
+    "whisper": {
+      "ready": true,
+      "model": "base",
+      "device": "cpu"
+    },
+    "ollama": {
+      "ready": false,
+      "model": "qwen2.5:1.5b",
+      "digest": null
+    },
+    "extractive": {
+      "ready": true
+    }
+  },
+  "ollama_real_inference_verified": false,
+  "samples": [
+    {
+      "sample": "vietnamese",
+      "duration_ms": 14604,
+      "reference": "Xin chào, tôi muốn kiểm tra đơn hàng đã đặt hôm qua. Vâng, tôi sẽ kiểm tra mã vận đơn và gửi thông tin qua email. Chúng ta thống nhất gọi lại vào chiều mai. Cảm ơn bạn.",
+      "prediction": "Xin chào, tôi muốn kiểm tra đơn hàng đã đặt hôn qua. Vâng, tôi sẽ kiểm tra mỡ vận đơn và người thông tin quả email. Chúng ta thống nhất gọi lại vào chiều máy. Cảm ơn bạn.",
+      "wer": 0.13157894736842105,
+      "asr_duration_ms": 15073,
+      "summary_duration_ms": 2058,
+      "asr_segments": 4,
+      "key_points": 3,
+      "actions": 2,
+      "historical_source_preserved": true
+    },
+    {
+      "sample": "english",
+      "duration_ms": 12660,
+      "reference": "Hello, I would like to check the delivery status of my order. I will check the tracking number and send you an email. We agreed to call again tomorrow afternoon. Thank you.",
+      "prediction": "Hello, I would like to check the delivery status of my order. I will check the tracking number and send you an email. We agreed to call again tomorrow afternoon. Thank you.",
+      "wer": 0.0,
+      "asr_duration_ms": 6926,
+      "summary_duration_ms": 1844,
+      "asr_segments": 2,
+      "key_points": 2,
+      "actions": 1,
+      "historical_source_preserved": true
+    }
+  ]
+}

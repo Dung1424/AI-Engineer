@@ -384,6 +384,18 @@ export async function buildContent() {
         architecturePath: "projects/06-recommendation-system/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5180/",
       },
+      {
+        id: "07-call-processing",
+        title: "Xử lý cuộc gọi có nguồn",
+        description:
+          "FFmpeg chuẩn hóa, Whisper chép lời, hiệu chỉnh theo phiên bản và ghi chú dẫn nguồn; nghe lại, đối chiếu và xuất JSON.",
+        icon: "Headphones",
+        color: "blue",
+        tags: ["Whisper", "FFmpeg", "Vue 3"],
+        introPath: "projects/07-call-processing/README.md",
+        architecturePath: "projects/07-call-processing/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5181/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

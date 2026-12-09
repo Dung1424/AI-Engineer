@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 06 — Hệ thống gợi ý có giải thích](projects/06-recommendation-system/README.md):** hồ sơ xem/thích/ẩn, so sánh phổ biến/content-based/collaborative/hybrid, bằng chứng và thành phần điểm; SQLite, API 8015, Vue 5180. Bắt đầu từ [bản chất gợi ý](projects/06-recommendation-system/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/06-recommendation-system/docs/ARCHITECTURE.md) và [đánh giá theo thời gian](projects/06-recommendation-system/docs/EVALUATION.md). Cộng đồng là dữ liệu mô phỏng, tách khỏi hồ sơ riêng trên UI.
+**Đang học [repo 07 — Xử lý cuộc gọi có nguồn](projects/07-call-processing/README.md):** FFmpeg chuẩn hóa, Whisper chép lời, hiệu chỉnh theo phiên bản, ghi chú có nguồn và nghe lại để đối chiếu; SQLite, API 8016, Vue 5181. Bắt đầu từ [nền tảng âm thanh và ASR](projects/07-call-processing/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/07-call-processing/docs/ARCHITECTURE.md), [đọc code](projects/07-call-processing/docs/CODE_WALKTHROUGH.md) và [kết quả chạy thật](projects/07-call-processing/docs/EVALUATION.md). Baseline chạy local; Ollama có adapter, chưa kiểm inference thật.
+
+[Repo 06 — Hệ thống gợi ý có giải thích](projects/06-recommendation-system/README.md) có hồ sơ xem/thích/ẩn, 4 baseline, giải thích thành phần điểm và đánh giá trên dữ liệu mô phỏng; cổng 8015/5180.
 
 [Repo 05 — Tìm kiếm văn bản và ảnh](projects/05-semantic-search/README.md) có MiniLM/OpenCLIP chạy local, chỉ mục có phiên bản, cosine và nguồn đối chiếu; cổng 8014/5179.
 

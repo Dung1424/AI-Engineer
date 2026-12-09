@@ -1,0 +1,35 @@
+{
+  "id": "vietnamese",
+  "title": "Hỏi trạng thái đơn hàng · giọng máy tiếng Việt",
+  "reference": {
+    "segments": [
+      {
+        "id": 0,
+        "start": 0.0,
+        "end": 4.512,
+        "text": "Xin chào, tôi muốn kiểm tra đơn hàng đã đặt hôm qua.",
+        "flags": []
+      },
+      {
+        "id": 1,
+        "start": 4.812,
+        "end": 9.876,
+        "text": "Vâng, tôi sẽ kiểm tra mã vận đơn và gửi thông tin qua email.",
+        "flags": []
+      },
+      {
+        "id": 2,
+        "start": 10.176,
+        "end": 14.304,
+        "text": "Chúng ta thống nhất gọi lại vào chiều mai. Cảm ơn bạn.",
+        "flags": []
+      }
+    ],
+    "language": "vi",
+    "engine": "reference-gtts",
+    "fingerprint": "self-authored-gtts-v1",
+    "warnings": [
+      "Bản chép tham chiếu của audio tổng hợp qua gTTS/Google, chưa phải kết quả Whisper."
+    ]
+  }
+}

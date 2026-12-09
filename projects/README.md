@@ -10,14 +10,16 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 | 04 | [image-classification-moderation — Phân loại và duyệt ảnh](04-image-classification-moderation/README.md) | Python, PyTorch/MobileNetV3, Vue 3 | Đã chạy model phân loại local, kiểm chất lượng và duyệt thủ công; NSFW tùy chọn chưa bật |
 | 05 | [semantic-search — Tìm kiếm văn bản/ảnh](05-semantic-search/README.md) | Sentence Transformers/MiniLM, OpenCLIP, Vue 3 | Đã chạy local cả ba mode bằng model thật; có báo cáo ca đúng và ca sai |
 | 06 | [recommendation-system — Hệ thống gợi ý](06-recommendation-system/README.md) | pandas, scikit-learn, Vue 3 | Đã triển khai local; 4 baseline, feedback, bằng chứng điểm và đánh giá thời gian trên dữ liệu mô phỏng |
-| 07 | Xử lý cuộc gọi | FFmpeg, Whisper, Ollama | Kế hoạch |
+| 07 | [call-processing — Xử lý cuộc gọi](07-call-processing/README.md) | FFmpeg, Whisper base, TF-IDF; adapter Ollama, Vue 3 | Đã chạy ASR và baseline local; phiên bản nguồn, đối chiếu và lịch sử; Ollama chưa inference thật |
 | 08 | Phân tích CSV và báo cáo | Go, Ollama; Eino khi mở rộng agent | Kế hoạch |
 | 09 | Dự đoán/phát hiện bất thường | Python, scikit-learn | Kế hoạch |
 | 10 | Agent thực hiện công việc | Python, LangGraph, Ollama | Kế hoạch |
 
 Mỗi repo có folder riêng để sau này có thể tách thành repository độc lập. Danh sách kế hoạch chưa đồng nghĩa các repo đó đã có code. Tên code/file dùng tiếng Anh; mô tả và giao diện dùng tiếng Việt.
 
-**Đang làm repo 06:** [Chạy thử](06-recommendation-system/README.md) · [Hiểu hệ thống gợi ý](06-recommendation-system/docs/LEARNING_GUIDE.md) · [Kiến trúc](06-recommendation-system/docs/ARCHITECTURE.md) · [Đánh giá](06-recommendation-system/docs/EVALUATION.md). Dùng 8015/5180; hồ sơ xem/thích/ẩn, baseline phổ biến/content/collaborative/hybrid, giải thích thành phần điểm và đánh giá trên cộng đồng mô phỏng theo thời gian.
+**Đang làm repo 07:** [Chạy thử](07-call-processing/README.md) · [Học xử lý âm thanh và ASR](07-call-processing/docs/LEARNING_GUIDE.md) · [Kiến trúc](07-call-processing/docs/ARCHITECTURE.md) · [Đánh giá](07-call-processing/docs/EVALUATION.md). Dùng 8016/5181; FFmpeg chuẩn hóa, Whisper chép lời, hiệu chỉnh theo phiên bản, ghi chú có dẫn nguồn và đối chiếu. Có audio giọng máy Việt/Anh; chưa có diarization hoặc chấm điểm nhân viên. Ollama tùy chọn chưa chạy inference thật.
+
+Repo 06 dùng 8015/5180; hồ sơ xem/thích/ẩn, baseline phổ biến/content/collaborative/hybrid, giải thích thành phần điểm và đánh giá trên cộng đồng mô phỏng theo thời gian.
 
 Repo 05 dùng 8014/5179, tìm văn bản tiếng Việt, tìm ảnh bằng mô tả tiếng Anh và ảnh tương tự; chỉ mục có revision/model fingerprint, cosine và nguồn đối chiếu.
 

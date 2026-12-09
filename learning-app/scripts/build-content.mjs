@@ -360,6 +360,18 @@ export async function buildContent() {
         architecturePath: "projects/04-image-classification-moderation/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5178/",
       },
+      {
+        id: "05-semantic-search",
+        title: "Tìm kiếm văn bản và ảnh",
+        description:
+          "Tìm theo ý nghĩa bằng MiniLM và OpenCLIP, chỉ mục có phiên bản, điểm cosine và nguồn để đối chiếu.",
+        icon: "Search",
+        color: "violet",
+        tags: ["Embeddings", "OpenCLIP", "Vue 3"],
+        introPath: "projects/05-semantic-search/README.md",
+        architecturePath: "projects/05-semantic-search/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5179/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

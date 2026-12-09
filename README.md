@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 04 — Phân loại và duyệt ảnh](projects/04-image-classification-moderation/README.md):** model PyTorch/MobileNetV3 chạy thật, kiểm chất lượng ảnh, người dùng duyệt có lý do và lưu lịch sử/snapshot. API 8013, Vue 5178, SQLite riêng; adapter NSFW tùy chọn chưa bật. Đọc [kiến trúc và luồng](projects/04-image-classification-moderation/docs/ARCHITECTURE.md), rồi [kết quả và giới hạn model](projects/04-image-classification-moderation/docs/EVALUATION.md).
+**Đang học [repo 05 — Tìm kiếm văn bản và ảnh](projects/05-semantic-search/README.md):** MiniLM/OpenCLIP chạy local để tìm văn bản theo ý nghĩa, ảnh bằng mô tả tiếng Anh và ảnh tương tự. Có SQLite, chỉ mục có revision, điểm cosine và nguồn đối chiếu; API 8014, Vue 5179. Bắt đầu từ [embedding và tìm kiếm](projects/05-semantic-search/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/05-semantic-search/docs/ARCHITECTURE.md) và [đánh giá cả ca đúng lẫn ca sai](projects/05-semantic-search/docs/EVALUATION.md).
+
+[Repo 04 — Phân loại và duyệt ảnh](projects/04-image-classification-moderation/README.md) có model PyTorch/MobileNetV3, kiểm chất lượng ảnh, duyệt có lý do và lịch sử/snapshot; cổng 8013/5178. Adapter NSFW tùy chọn chưa bật.
 
 [Repo 03 — Đọc hóa đơn và hợp đồng](projects/03-document-extraction/README.md) có trích trường theo nhãn kèm nguồn, đối chiếu, kiểm tổng tiền/ngày, xác nhận và xuất JSON; cổng 8012/5177. OCR có adapter, chưa tải được model trong lần kiểm trước.
 

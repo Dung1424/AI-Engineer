@@ -1,0 +1,10 @@
+[
+  {"title":"Đổi trả sản phẩm","body":"Khách hàng có thể gửi yêu cầu trả hàng trong vòng 7 ngày kể từ khi nhận. Sản phẩm cần còn nguyên tem và đầy đủ phụ kiện. Tiền được hoàn về phương thức thanh toán ban đầu sau khi kho xác nhận."},
+  {"title":"Phí và thời gian giao hàng","body":"Đơn hàng nội thành thường được giao trong 1 đến 2 ngày làm việc. Khu vực ngoại tỉnh cần từ 3 đến 5 ngày. Đơn từ 500.000 đồng được miễn phí vận chuyển."},
+  {"title":"Khôi phục tài khoản","body":"Khi quên mật khẩu, chọn Quên mật khẩu tại màn hình đăng nhập. Hệ thống gửi liên kết đặt lại qua email đã đăng ký. Không chia sẻ mã xác thực hoặc mật khẩu với người khác."},
+  {"title":"Thanh toán đơn hàng","body":"Khách có thể thanh toán bằng chuyển khoản hoặc trả tiền khi nhận hàng. Kiểm tra đúng mã đơn trước khi chuyển tiền. Liên hệ hỗ trợ nếu đã thanh toán nhưng đơn chưa cập nhật."},
+  {"title":"Bảo hành thiết bị","body":"Thiết bị được bảo hành 12 tháng đối với lỗi do nhà sản xuất. Vui lòng giữ hóa đơn và số sê ri. Hư hỏng do va đập hoặc ngấm nước không nằm trong phạm vi bảo hành tiêu chuẩn."},
+  {"title":"Chăm sóc hoa trong chậu","body":"Đặt chậu cây ở nơi có ánh sáng dịu. Tưới nước khi lớp đất mặt đã khô và tránh để rễ bị úng. Tỉa bỏ lá héo để cây phát triển tốt."},
+  {"title":"Kiến trúc cổ truyền","body":"Công trình truyền thống có mái ngói, sân gạch và các cột gỗ. Màu đỏ xuất hiện trên cửa, tường và các chi tiết trang trí. Du khách thường chụp ảnh mặt tiền và khoảng sân."},
+  {"title":"Chọn môi trường Python","body":"Mỗi dự án nên có môi trường ảo riêng để tách thư viện. Tạo bằng python3 -m venv .venv rồi kích hoạt. Lưu danh sách phiên bản thư viện để người khác cài lại được."}
+]

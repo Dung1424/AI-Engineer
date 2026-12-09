@@ -8,7 +8,7 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 | 02 | [document-rag — Hỏi đáp tài liệu có nguồn](02-document-rag/README.md) | Python, TF-IDF; adapter E5 và Ollama; Vue 3 | Đã triển khai bản local, baseline chạy được |
 | 03 | [document-extraction — Đọc hóa đơn/hợp đồng](03-document-extraction/README.md) | Python, pypdf, adapter PaddleOCR; Vue 3 | Đã triển khai local; OCR chưa có model để kiểm thực tế |
 | 04 | [image-classification-moderation — Phân loại và duyệt ảnh](04-image-classification-moderation/README.md) | Python, PyTorch/MobileNetV3, Vue 3 | Đã chạy model phân loại local, kiểm chất lượng và duyệt thủ công; NSFW tùy chọn chưa bật |
-| 05 | Tìm kiếm văn bản/ảnh | Sentence Transformers, OpenCLIP | Kế hoạch |
+| 05 | [semantic-search — Tìm kiếm văn bản/ảnh](05-semantic-search/README.md) | Sentence Transformers/MiniLM, OpenCLIP, Vue 3 | Đã chạy local cả ba mode bằng model thật; có báo cáo ca đúng và ca sai |
 | 06 | Hệ thống gợi ý | pandas, scikit-learn | Kế hoạch |
 | 07 | Xử lý cuộc gọi | FFmpeg, Whisper, Ollama | Kế hoạch |
 | 08 | Phân tích CSV và báo cáo | Go, Ollama; Eino khi mở rộng agent | Kế hoạch |
@@ -17,7 +17,9 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 
 Mỗi repo có folder riêng để sau này có thể tách thành repository độc lập. Danh sách kế hoạch chưa đồng nghĩa các repo đó đã có code. Tên code/file dùng tiếng Anh; mô tả và giao diện dùng tiếng Việt.
 
-**Đang làm repo 04:** [Chạy thử và đọc code](04-image-classification-moderation/README.md) · [Kiến trúc](04-image-classification-moderation/docs/ARCHITECTURE.md) · [Đánh giá model](04-image-classification-moderation/docs/EVALUATION.md). Repo 04 dùng 8013/5178, phân loại ảnh bằng model thật, tín hiệu chất lượng, quyết định có lý do và snapshot/lịch sử; không tự duyệt bằng nhãn ImageNet.
+**Đang làm repo 05:** [Chạy thử](05-semantic-search/README.md) · [Hiểu embedding từ đầu](05-semantic-search/docs/LEARNING_GUIDE.md) · [Kiến trúc](05-semantic-search/docs/ARCHITECTURE.md) · [Đánh giá model](05-semantic-search/docs/EVALUATION.md). Dùng 8014/5179, tìm văn bản tiếng Việt, tìm ảnh bằng mô tả tiếng Anh và ảnh tương tự; chỉ mục có revision/model fingerprint, cosine và nguồn đối chiếu.
+
+Repo 04 dùng 8013/5178, phân loại ảnh bằng model thật, tín hiệu chất lượng, quyết định có lý do và snapshot/lịch sử; không tự duyệt bằng nhãn ImageNet.
 
 Repo 03 dùng 8012/5177, đọc hóa đơn/hợp đồng có chữ thành các trường có nguồn rồi đối chiếu/xuất JSON. PaddleOCR đã cài nhưng chưa tải được model trong môi trường đã kiểm.
 

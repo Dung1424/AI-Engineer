@@ -2,7 +2,7 @@
 
 Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.md)**. Mỗi chặng có thư mục riêng, đánh số theo lộ trình 36 tuần trong bản Word.
 
-**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ sáu chặng, bài đọc, code thực hành, tài liệu đồng hành và các project. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
+**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ sáu chặng, bài đọc, tài liệu đồng hành và các project. Có thể viết và chạy code ngay trong bài, kiểm bài tập Python và xem biểu đồ/kết quả. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
 
 ## Lộ trình đang học
 

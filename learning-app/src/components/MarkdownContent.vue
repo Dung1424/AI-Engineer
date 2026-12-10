@@ -1,8 +1,26 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { useCatalog } from "../context";
 import { renderMarkdown, type Heading } from "../services/markdown";
+const CodeLab = defineAsyncComponent(() => import("./code-lab/CodeLab.vue"));
+const labDialog = ref<HTMLDialogElement>();
+const activeSnippet = ref<{
+  source: string;
+  language: string;
+  id: number;
+} | null>(null);
+function closeLab() {
+  labDialog.value?.close();
+  activeSnippet.value = null;
+}
 const props = defineProps<{ source: string; path: string }>();
 const emit = defineEmits<{ headings: [Heading[]] }>();
 const catalog = useCatalog(),
@@ -66,7 +84,9 @@ watch(
   },
   { immediate: true },
 );
+watch(() => props.path, closeLab);
 onBeforeUnmount(() => {
+  closeLab();
   version++;
 });
 async function onClick(event: MouseEvent) {
@@ -75,6 +95,19 @@ async function onClick(event: MouseEvent) {
   if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
     event.preventDefault();
     await router.push(link.getAttribute("href")!);
+    return;
+  }
+  const runButton = target.closest<HTMLButtonElement>("button[data-run-code]");
+  if (runButton) {
+    activeSnippet.value = {
+      source:
+        runButton.closest(".code-block")?.querySelector("code")?.textContent ??
+        "",
+      language: runButton.dataset.runLanguage ?? "python",
+      id: Number(runButton.dataset.runCode),
+    };
+    await nextTick();
+    labDialog.value?.showModal();
     return;
   }
   const button = target.closest<HTMLButtonElement>("button[data-copy-code]");
@@ -99,4 +132,29 @@ async function onClick(event: MouseEvent) {
     v-html="rendered.html"
     @click="onClick"
   ></div>
+  <dialog
+    v-if="activeSnippet"
+    ref="labDialog"
+    class="lab-dialog"
+    aria-label="Viết và chạy ví dụ"
+    @cancel.prevent="closeLab"
+  >
+    <div class="lab-dialog-header">
+      <span>Thử thay đổi ví dụ để hiểu cách hoạt động</span
+      ><button
+        class="icon-button"
+        aria-label="Đóng phần chạy thử"
+        @click="closeLab"
+      >
+        ×
+      </button>
+    </div>
+    <CodeLab
+      :key="path + ':' + activeSnippet.id"
+      :path="path"
+      :source="activeSnippet.source"
+      :language="activeSnippet.language"
+      :snippet-id="activeSnippet.id"
+    />
+  </dialog>
 </template>

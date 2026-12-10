@@ -13,9 +13,27 @@ export const normalize = (text: string) =>
     .toLowerCase();
 const cache = new Map<string, Promise<string>>();
 async function fetchChecked(url: string) {
-  const response = await fetch(url);
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new Error(
+      "Không kết nối được với AI Path. Kiểm tra ứng dụng học còn chạy trên máy, rồi bấm thử lại. Ghi chú và tiến độ đã lưu vẫn được giữ.",
+    );
+  }
+  if (response.status === 404)
+    throw new Error(
+      "Chưa tìm thấy nội dung này. Cập nhật bộ tài liệu rồi thử lại.",
+    );
   if (!response.ok)
-    throw new Error("Chưa tải được nội dung. Bạn thử tải lại trang nhé.");
+    throw new Error("Máy chủ chưa tải được nội dung. Bạn bấm thử lại nhé.");
+  if (
+    response.headers.get("content-type")?.includes("text/html") &&
+    !url.toLowerCase().endsWith(".html")
+  )
+    throw new Error(
+      "Nội dung chưa có trong bộ tài liệu đang chạy. Cập nhật tài liệu rồi thử lại.",
+    );
   return response;
 }
 export async function loadCatalog(): Promise<Catalog> {

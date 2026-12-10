@@ -12,6 +12,17 @@ const catalog = JSON.parse(
 const current =
   "02-math-for-ai/01-algebra-and-functions/lessons/01-numbers-and-ratios.md";
 describe("Hiển thị nội dung gốc an toàn và nhất quán", () => {
+  it("mở trình soạn thảo đúng ví dụ và giữ lệnh Terminal ở dạng hướng dẫn", () => {
+    const html = renderMarkdown(
+      "```python\nprint(42)\n```\n\n```bash\npython example.py\n```\n\n```sql\nSELECT 42;\n```",
+      current,
+      catalog,
+    ).html;
+    expect((html.match(/data-run-code=/g) ?? []).length).toBe(2);
+    expect(html).toContain('data-run-language="python"');
+    expect(html).toContain('data-run-language="sql"');
+    expect(html).not.toContain('data-run-language="bash"');
+  });
   it("chuyển liên kết tương đối sang trình đọc và giữ liên kết ngoài tách biệt", () => {
     expect(
       resolveContentLink(current, "../../WORKBOOK_ANSWERS.md", catalog),

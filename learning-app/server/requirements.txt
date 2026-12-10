@@ -1,0 +1,15 @@
+# Các thư viện dùng chung cho code học ở sáu chặng; project source được sao chép riêng vào workspace.
+numpy==2.0.2
+pandas>=2.2,<3
+scikit-learn==1.6.1
+torch==2.7.1
+torchvision==0.22.1
+pillow>=10,<12
+matplotlib>=3.7,<4
+fastapi>=0.115,<1
+httpx>=0.27,<1
+uvicorn>=0.30,<1
+pydantic>=2.7,<3
+python-multipart>=0.0.20,<1
+joblib>=1.3,<2
+pytest>=8,<9

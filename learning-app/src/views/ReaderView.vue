@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 import { useCatalog, useLearning } from "../context";
 import { filePath, loadText, readerPath } from "../services/content";
-import { highlight, type Heading } from "../services/markdown";
+import { type Heading } from "../services/markdown";
 import { isReferenceDocument, referenceDetails } from "../services/references";
 import AppIcon from "../components/AppIcon.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import PracticePanel from "../components/PracticePanel.vue";
+const CodeLab = defineAsyncComponent(
+  () => import("../components/code-lab/CodeLab.vue"),
+);
 const route = useRoute(),
   catalog = useCatalog(),
   learning = useLearning();
@@ -50,13 +59,15 @@ const source = ref(""),
   focus = ref(false),
   message = ref("");
 let version = 0;
+const loadAttempt = ref(0);
 watch(
-  () => current.value?.path,
-  async (path) => {
+  () => [current.value?.path, loadAttempt.value] as const,
+  async ([path], previous) => {
     const currentVersion = ++version;
     source.value = "";
     headings.value = [];
-    tab.value = "read";
+    loading.value = false;
+    if (previous?.[0] !== path) tab.value = "read";
     error.value = "";
     message.value = "";
     note.value = path ? (learning.state.value.notes[path] ?? "") : "";
@@ -226,7 +237,12 @@ async function copyLink() {
           <div class="skeleton-line short"></div>
           <p>Đang mở nội dung…</p>
         </div>
-        <div v-else-if="error" class="inline-notice">{{ error }}</div>
+        <div v-else-if="error" class="inline-notice" role="alert">
+          <p>{{ error }}</p>
+          <button class="secondary-button" @click="loadAttempt++">
+            Thử tải lại nội dung
+          </button>
+        </div>
         <template v-else
           ><div v-if="tab === 'read'" class="article-content">
             <MarkdownContent
@@ -238,16 +254,12 @@ async function copyLink() {
             />
             <div v-else-if="current.kind === 'code'" class="source-reader">
               <p class="code-path">{{ current.path }}</p>
-              <div class="code-block">
-                <div class="code-toolbar">
-                  <span>{{ current.extension }}</span><a
-                    :href="filePath(current.path)"
-                    download
-                    >Tải file gốc</a
-                  >
-                </div>
-                <pre><code class="hljs" v-html="highlight(source,current.extension.slice(1))"></code></pre>
-              </div>
+              <CodeLab
+                :key="current.path"
+                :path="current.path"
+                :source="source"
+                :language="current.extension.slice(1)"
+              />
             </div>
             <div v-else-if="current.kind === 'image'" class="image-reader">
               <img :src="filePath(current.path)" :alt="current.title" /><a

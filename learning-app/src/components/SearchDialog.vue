@@ -32,22 +32,24 @@ watch(
     if (open) {
       if (!dialog.value?.open) dialog.value?.showModal();
       input.value?.focus();
-      if (!entries.value.length) {
-        loading.value = true;
-        try {
-          entries.value = await loadSearch();
-          error.value = "";
-        } catch (cause) {
-          error.value =
-            cause instanceof Error ? cause.message : "Chưa tải được tìm kiếm.";
-        } finally {
-          loading.value = false;
-        }
-      }
+      if (!entries.value.length) await retrySearch();
     } else dialog.value?.close();
   },
   { immediate: true },
 );
+async function retrySearch() {
+  if (loading.value) return;
+  loading.value = true;
+  error.value = "";
+  try {
+    entries.value = await loadSearch();
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : "Chưa tải được tìm kiếm.";
+  } finally {
+    loading.value = false;
+  }
+}
 function courseTitle(id: string | null, path: string) {
   if (isReferenceDocument(path)) return "Kiến thức mở rộng";
   return (
@@ -102,7 +104,12 @@ function openFirstResult() {
       <p class="eyebrow">
         {{ query.trim() ? "KẾT QUẢ TRONG NỘI DUNG" : "BẮT ĐẦU KHÁM PHÁ" }}
       </p>
-      <p v-if="error" class="inline-notice">{{ error }}</p>
+      <div v-if="error" class="inline-notice" role="alert">
+        <p>{{ error }}</p>
+        <button class="secondary-button" @click="retrySearch">
+          Thử tải lại tìm kiếm
+        </button>
+      </div>
       <p v-else-if="loading" class="empty-copy">Đang tải chỉ mục tìm kiếm…</p>
       <p v-else-if="query.trim() && !results.length" class="empty-copy">
         Chưa tìm thấy nội dung phù hợp. Thử từ khóa ngắn hơn, ví dụ “gradient”,

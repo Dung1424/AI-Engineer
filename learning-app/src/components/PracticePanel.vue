@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useCatalog, useLearning } from "../context";
 import { loadText, readerPath } from "../services/content";
 import { highlight } from "../services/markdown";
 import type { LearningDocument } from "../types";
 import AppIcon from "./AppIcon.vue";
 import MarkdownContent from "./MarkdownContent.vue";
+const CodeLab = defineAsyncComponent(() => import("./code-lab/CodeLab.vue"));
 const props = defineProps<{ document: LearningDocument }>();
 const catalog = useCatalog(),
   learning = useLearning();
@@ -96,8 +97,8 @@ async function copyCode() {
       <div>
         <h2>Biến điều vừa đọc thành thứ bạn tự làm</h2>
         <p>
-          Đọc yêu cầu trong bài, đoán kết quả rồi chạy ví dụ trên Terminal. Code
-          dưới đây lấy từ chính thư mục bài học.
+          Đọc yêu cầu, sửa code trong trình soạn thảo và chạy ngay tại đây. Bản
+          nháp của bạn được lưu riêng; file mẫu vẫn giữ nguyên.
         </p>
       </div>
     </div>
@@ -128,21 +129,20 @@ async function copyCode() {
           Mở code đáp án tham khảo
         </button>
       </div>
-      <div v-else class="code-block practice-code">
-        <div class="code-toolbar">
-          <span>Python · chỉ đọc</span
-          ><button @click="copyCode">Sao chép</button>
-        </div>
-        <pre><code class="hljs" v-html="highlight(source,'python')"></code></pre>
+      <div v-else-if="!error" class="practice-code">
+        <CodeLab
+          :key="selected"
+          :path="selected"
+          :source="source"
+          language="python"
+        />
       </div>
       <div class="terminal-tip">
         <AppIcon name="Info" :size="17" />
         <p>
-          Để chạy, mở Terminal tại <code>{{ document.courseId }}</code>, kích
-          hoạt venv rồi làm theo
-          <RouterLink :to="readerPath(module!.introPath)"
-            >hướng dẫn của phần này</RouterLink
-          >. Trang web hiển thị code; không thực thi Python trên trình duyệt.
+          Với exercises.py, bấm <strong>Kiểm tra bài làm</strong> để đối chiếu
+          các hàm đã viết. Log và biểu đồ hiển thị ở dưới; tiến độ lý thuyết vẫn
+          do bạn tự đánh dấu.
         </p>
       </div></template
     >

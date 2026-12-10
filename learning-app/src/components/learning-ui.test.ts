@@ -9,10 +9,18 @@ import { loadSearch, loadText } from "../services/content";
 import SearchDialog from "./SearchDialog.vue";
 import PracticePanel from "./PracticePanel.vue";
 import KnowledgeView from "../views/KnowledgeView.vue";
+import ReaderView from "../views/ReaderView.vue";
 vi.mock("../services/content", async (original) => {
   const actual = await original<typeof import("../services/content")>();
   return { ...actual, loadSearch: vi.fn(), loadText: vi.fn() };
 });
+vi.mock("./code-lab/CodeLab.vue", () => ({
+  __esModule: true,
+  default: {
+    props: ["source"],
+    template: '<div class="code-lab">{{ source }}</div>',
+  },
+}));
 const catalog = JSON.parse(
   readFileSync("public/content/catalog.json", "utf8"),
 ) as Catalog;
@@ -156,5 +164,71 @@ describe("Thao tác tìm và đối chiếu bài học", () => {
     expect(wrapper.get(".answer-preview").text()).not.toContain(
       "Lời giải bài khác",
     );
+  });
+});
+
+describe("Phục hồi nội dung sau mất kết nối", () => {
+  it("thử lại ngay trong bài mà không mất ghi chú đã lưu", async () => {
+    vi.mocked(loadText)
+      .mockReset()
+      .mockRejectedValueOnce(new Error("Không kết nối được với AI Path."))
+      .mockResolvedValueOnce("# Nội dung đã tải lại");
+    const router = await routerForTest();
+    const path = catalog.courses[1]!.lessonPaths[0]!;
+    await router.push("/read/" + path);
+    const learning = createLearning(catalog, null);
+    learning.saveNote(path, "Ghi chú đang học cần giữ lại.");
+    const wrapper = mount(ReaderView, {
+      global: {
+        plugins: [router],
+        provide: {
+          [catalogKey as symbol]: catalog,
+          [learningKey as symbol]: learning,
+        },
+        stubs: {
+          MarkdownContent: {
+            props: ["source"],
+            template: '<div class="loaded-source">{{source}}</div>',
+          },
+        },
+      },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      "Không kết nối được",
+    );
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.get(".loaded-source").text()).toContain(
+      "Nội dung đã tải lại",
+    );
+    expect(learning.state.value.notes[path]).toBe(
+      "Ghi chú đang học cần giữ lại.",
+    );
+    expect(loadText).toHaveBeenCalledTimes(2);
+  });
+  it("tải lại chỉ mục tìm kiếm sau lỗi mà không đóng hộp tìm", async () => {
+    vi.mocked(loadSearch)
+      .mockReset()
+      .mockRejectedValueOnce(new Error("Không kết nối được với AI Path."))
+      .mockResolvedValueOnce([]);
+    const router = await routerForTest();
+    const wrapper = mount(SearchDialog, {
+      props: { open: true },
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        provide: { [catalogKey as symbol]: catalog },
+      },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    await wrapper.get('[role="alert"] button').trigger("click");
+    await flushPromises();
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(loadSearch).toHaveBeenCalledTimes(2);
+    expect(wrapper.emitted("close")).toBeUndefined();
   });
 });

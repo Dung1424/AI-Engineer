@@ -169,7 +169,22 @@ export function renderMarkdown(
       language = token.info.trim().split(/\s+/)[0] ?? "";
     if (language === "mermaid")
       return `<div class="diagram"><div class="diagram-label">SƠ ĐỒ LUỒNG XỬ LÝ</div><div class="diagram-canvas"><pre class="mermaid-source">${escapeHtml(token.content)}</pre></div></div>`;
-    return `<div class="code-block"><div class="code-toolbar"><span>${escapeHtml(language || "text")}</span><button type="button" data-copy-code>Sao chép</button></div><pre><code class="hljs">${highlight(token.content, language)}</code></pre></div>`;
+    const runnable = [
+      "python",
+      "py",
+      "javascript",
+      "js",
+      "typescript",
+      "ts",
+      "sql",
+      "html",
+      "css",
+      "json",
+    ].includes(language);
+    const runButton = runnable
+      ? `<button type="button" data-run-code="${index}" data-run-language="${escapeHtml(language)}">Viết & chạy thử</button>`
+      : "";
+    return `<div class="code-block"><div class="code-toolbar"><span>${escapeHtml(language || "text")}</span><div class="code-actions">${runButton}<button type="button" data-copy-code>Sao chép</button></div></div><pre><code class="hljs">${highlight(token.content, language)}</code></pre></div>`;
   };
   const headingDefault = md.renderer.rules.heading_open;
   md.renderer.rules.heading_open = (tokens, index, options, env, self) => {

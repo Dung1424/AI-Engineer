@@ -41,7 +41,11 @@ export const router = createRouter({
   ],
   scrollBehavior(to, from, saved) {
     if (saved) return saved;
-    if (to.hash) return { el: to.hash, top: 145 };
+    if (to.hash)
+      return {
+        el: to.hash,
+        top: /^0[1-6]-/.test(String(to.params.path ?? "")) ? 220 : 145,
+      };
     return { top: 0 };
   },
 });

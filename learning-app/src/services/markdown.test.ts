@@ -12,6 +12,44 @@ const catalog = JSON.parse(
 const current =
   "02-math-for-ai/01-algebra-and-functions/lessons/01-numbers-and-ratios.md";
 describe("Hiển thị nội dung gốc an toàn và nhất quán", () => {
+  it("bỏ dòng chuyển bài bị lặp trên web, giữ đoạn giải thích, đáp án và code ví dụ", () => {
+    const result = renderMarkdown(
+      "Bạn có thể đối chiếu [đáp án](../solutions.py) sau khi thử.\n\n[Bài tiếp theo](02-variables-and-expressions.md)\n\n[Mục lục phần](../README.md) · [Bài trước](01-numbers-and-ratios.md) · [Bài tiếp](02-variables-and-expressions.md)\n\nĐọc [Bài tiếp](02-variables-and-expressions.md) để tìm hiểu thêm.\n\n```text\n[Bài tiếp](02-variables-and-expressions.md)\n```",
+      current,
+      catalog,
+    );
+    expect(result.html).not.toContain(">Bài tiếp theo</a>");
+    expect(result.html).not.toContain(">Mục lục phần</a>");
+    expect(result.html).not.toContain(">Bài trước</a>");
+    expect(result.html).toContain(">đáp án</a>");
+    expect(result.html).toContain("<p>Đọc <a");
+    expect(result.html).toContain(
+      "[Bài tiếp](02-variables-and-expressions.md)",
+    );
+  });
+  it("chỉ gom điều hướng trong các chặng có thanh chuyển bài, giữ đường dẫn lỗi để đối chiếu", () => {
+    const result = renderMarkdown(
+      "[Bài tiếp](../02-math-for-ai/01-algebra-and-functions/lessons/01-numbers-and-ratios.md)",
+      "docs/AI_MODELS_GUIDE.md",
+      catalog,
+    );
+    expect(result.html).toContain(">Bài tiếp</a>");
+    expect(
+      renderMarkdown("[Bài tiếp](missing.md)", current, catalog).html,
+    ).toContain("unavailable-link");
+  });
+  it("không còn các dòng Bài trước/Bài tiếp độc lập trong toàn bộ 186 bài", () => {
+    const root = new URL("../../../", import.meta.url);
+    for (const course of catalog.courses) {
+      for (const path of course.lessonPaths) {
+        const source = readFileSync(new URL(path, root), "utf8");
+        const html = renderMarkdown(source, path, catalog).html;
+        expect(html, path).not.toContain(">Bài trước</a>");
+        expect(html, path).not.toContain(">Bài tiếp</a>");
+        expect(html, path).not.toMatch(/>Bài tiếp theo [^<]+<\/a>/);
+      }
+    }
+  });
   it("mở trình soạn thảo đúng ví dụ và giữ lệnh Terminal ở dạng hướng dẫn", () => {
     const html = renderMarkdown(
       "```python\nprint(42)\n```\n\n```bash\npython example.py\n```\n\n```sql\nSELECT 42;\n```",

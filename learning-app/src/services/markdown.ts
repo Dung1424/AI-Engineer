@@ -241,6 +241,66 @@ export function renderMarkdown(
     return imageDefault(tokens, index, options, env, self);
   };
   const tokens = md.parse(source, {});
+  const document = catalog.documents.find((item) => item.path === current);
+  const hasLessonNavigation = catalog.courses.some(
+    (course) => course.id === document?.courseId && course.lessonPaths.length,
+  );
+  // Bản web dùng một thanh chuyển bài chung; giữ nguyên liên kết trong file Markdown gốc.
+  if (hasLessonNavigation) {
+    for (let index = tokens.length - 3; index >= 0; index--) {
+      const opening = tokens[index],
+        inline = tokens[index + 1],
+        closing = tokens[index + 2];
+      if (
+        opening?.type !== "paragraph_open" ||
+        opening.level !== 0 ||
+        inline?.type !== "inline" ||
+        closing?.type !== "paragraph_close"
+      )
+        continue;
+      const children = inline.children ?? [];
+      let links = 0,
+        navigationOnly = true;
+      for (let cursor = 0; cursor < children.length; cursor++) {
+        const child = children[cursor]!;
+        if (child.type === "link_open") {
+          const end = children.findIndex(
+            (item, position) => position > cursor && item.type === "link_close",
+          );
+          const label = normalize(
+            children
+              .slice(cursor + 1, end)
+              .map((item) => item.content)
+              .join(""),
+          );
+          const target = resolveContentLink(
+            current,
+            child.attrGet("href") ?? "",
+            catalog,
+          );
+          if (
+            end < 0 ||
+            !target.internal ||
+            !/^(bai (truoc|tiep)(?:\s|$)|hoc tiep bai(?:\s|$)|muc luc (phan|chang)(?:\s|$))/.test(
+              label,
+            )
+          ) {
+            navigationOnly = false;
+            break;
+          }
+          links++;
+          cursor = end;
+        } else if (
+          child.type !== "softbreak" &&
+          !(child.type === "text" && /^[\s·|←→«»–—-]*$/.test(child.content))
+        ) {
+          navigationOnly = false;
+          break;
+        }
+      }
+      if (navigationOnly && links) tokens.splice(index, 3);
+    }
+  }
   if (tokens[0]?.type === "heading_open" && tokens[0].tag === "h1")
     tokens.splice(0, 3);
   return { html: md.renderer.render(tokens, md.options, {}), headings };

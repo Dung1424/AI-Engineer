@@ -1,0 +1,132 @@
+.lesson-navigation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  border: 1px solid #e1e8f4;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px 12px;
+  margin-top: 24px;
+  min-width: 0;
+}
+.lesson-navigation.is-sticky {
+  position: sticky;
+  top: 121px;
+  z-index: 28;
+  margin-top: 14px;
+  box-shadow: 0 4px 18px #304b7510;
+}
+.lesson-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  border-radius: 7px;
+  padding: 7px 9px;
+  color: #647997;
+  min-height: 47px;
+}
+.lesson-step:hover {
+  background: #f3f6fc;
+}
+.lesson-step > span {
+  min-width: 0;
+}
+.lesson-step svg {
+  flex-shrink: 0;
+}
+.lesson-step small {
+  display: block;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.lesson-step strong {
+  display: block;
+  margin-top: 3px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 450;
+  color: #8293ad;
+}
+.lesson-step-next {
+  justify-content: flex-end;
+  text-align: right;
+  color: #426dc2;
+  background: #f2f6ff;
+}
+.lesson-step-next:hover {
+  background: #e9f0ff;
+}
+.lesson-navigation-middle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #8494ac;
+}
+.lesson-navigation-middle > a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+}
+.lesson-navigation-middle > a:hover {
+  color: #426dc2;
+}
+.lesson-return {
+  font-size: 10px;
+  color: #5579b9;
+}
+.lesson-navigation a:focus-visible {
+  outline: 2px solid #658bd7;
+  outline-offset: 3px;
+}
+.has-lesson-navigation .prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 220px;
+}
+.has-lesson-navigation .reader-rail {
+  top: 220px;
+  max-height: calc(100dvh - 240px);
+}
+@media (max-width: 760px) {
+  .lesson-navigation {
+    gap: 7px;
+    padding: 7px 5px;
+    border-radius: 9px;
+  }
+  .lesson-navigation.is-sticky {
+    top: 108px;
+  }
+  .lesson-step {
+    gap: 5px;
+    padding: 6px 5px;
+  }
+  .lesson-step small {
+    font-size: 10px;
+  }
+  .lesson-step strong {
+    font-size: 10px;
+    max-width: 100%;
+  }
+  .lesson-step svg {
+    width: 14px;
+  }
+  .lesson-navigation-middle {
+    font-size: 9px;
+  }
+  .lesson-navigation-middle > a {
+    gap: 3px;
+  }
+  .lesson-return {
+    font-size: 9px;
+  }
+  .has-lesson-navigation .prose :is(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 205px;
+  }
+}

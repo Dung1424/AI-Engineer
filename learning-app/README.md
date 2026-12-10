@@ -30,6 +30,8 @@ Nếu trang đã mở nhưng khi chuyển bài/code/tìm kiếm báo mất kết
 4. Mở **Ghi chú của tôi**, viết điều vừa hiểu; ghi chú lưu tự động trên trình duyệt. Nút đánh dấu ở đầu bài giữ bài để đọc lại.
 5. Tự đánh dấu hoàn thành sau khi hiểu và làm được ví dụ. Dùng Bài trước/Bài tiếp theo hoặc Học tiếp từ trang Tổng quan.
 
+Mỗi trang của sáu chặng có **một thanh Bài trước / Bài tiếp theo** ở đầu, giữ vị trí khi cuộn và dùng chung cho tab đọc, thực hành, ghi chú. Các dòng điều hướng riêng trong Markdown được bỏ khỏi bản hiển thị web để tránh lặp; file gốc vẫn giữ nguyên để đọc ngoài app. Trang mở riêng file code/tài liệu của phần có thêm **Về bài học**; các file cùng phần đi theo bài bạn vừa đọc. Mục lục ở giữa thanh giúp quay lại toàn chặng. Tài liệu chuẩn bị dẫn đến bài đầu, bài cuối dẫn sang chặng kế; cuối chặng 6 dẫn về mục lục để ôn tập. Chuyển bài không tự đánh dấu hoàn thành.
+
 Tìm kiếm toàn văn bằng nút trên thanh đầu trang hoặc **Cmd+K / Ctrl+K**, hỗ trợ từ khóa không dấu. **Thư viện** chứa bài học, workbook, đáp án đầy đủ, nguồn tham khảo, dữ liệu, hình và mã nguồn. **Dự án thực hành** liên kết hướng dẫn và kiến trúc của các project đã có.
 
 Thanh **Đang mở** dưới đầu trang giữ các trang/bài học đã mở để chuyển qua lại nhanh. Bấm tên để chuyển, **×** để đóng; nút cuối thanh chỉ giữ tab hiện tại. Đóng tab đang xem sẽ chuyển về tab bên trái (hoặc bên phải nếu không có tab bên trái). Danh sách tối đa 40 tab lưu trong `sessionStorage`, còn khi tải lại trang trong cùng phiên trình duyệt; các cửa sổ trình duyệt quản lý danh sách riêng. Đóng tab không xóa ghi chú hay tiến độ.

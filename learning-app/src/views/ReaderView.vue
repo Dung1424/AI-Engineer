@@ -14,6 +14,7 @@ import { isReferenceDocument, referenceDetails } from "../services/references";
 import AppIcon from "../components/AppIcon.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import PracticePanel from "../components/PracticePanel.vue";
+import LessonNavigation from "../components/LessonNavigation.vue";
 const CodeLab = defineAsyncComponent(
   () => import("../components/code-lab/CodeLab.vue"),
 );
@@ -48,8 +49,6 @@ const lessonOrder = computed(() => course.value?.lessonPaths ?? []),
   position = computed(() =>
     lessonOrder.value.indexOf(current.value?.path ?? ""),
   );
-const previous = computed(() => lessonOrder.value[position.value - 1]),
-  next = computed(() => lessonOrder.value[position.value + 1]);
 const source = ref(""),
   loading = ref(false),
   error = ref(""),
@@ -118,7 +117,10 @@ async function copyLink() {
     class="reader-page"
     :class="[
       course ? 'tone-' + course.color : 'tone-blue',
-      { 'font-large': learning.state.value.fontSize === 'large' },
+      {
+        'font-large': learning.state.value.fontSize === 'large',
+        'has-lesson-navigation': !!course,
+      },
     ]"
   >
     <div class="reader-toolbar">
@@ -167,6 +169,7 @@ async function copyLink() {
       </div>
     </div>
     <p v-if="message" class="reader-toast" role="status">{{ message }}</p>
+    <LessonNavigation :document="current" />
     <div class="reader-layout">
       <article class="reader-main">
         <header class="article-header">
@@ -346,33 +349,6 @@ async function copyLink() {
             }}
           </button>
         </footer>
-        <nav
-          v-if="current.primary"
-          class="lesson-pagination"
-          aria-label="Chuyển bài"
-        >
-          <RouterLink v-if="previous" :to="readerPath(previous)"
-            ><AppIcon name="ArrowLeft" :size="19" /><span
-              ><small>BÀI TRƯỚC</small
-              ><strong>{{
-                learning.documentMap.get(previous)!.title
-              }}</strong></span
-            ></RouterLink
-          ><span v-else></span
-          ><RouterLink v-if="next" :to="readerPath(next)" class="next-lesson"
-            ><span
-              ><small>BÀI TIẾP THEO</small
-              ><strong>{{
-                learning.documentMap.get(next)!.title
-              }}</strong></span
-            ><AppIcon name="ArrowRight" :size="19" /></RouterLink
-          ><RouterLink v-else :to="'/learn/' + course!.id" class="next-lesson"
-            ><span
-              ><small>BẠN ĐÃ TỚI BÀI CUỐI</small
-              ><strong>Ôn lại & kiểm tra cuối chặng</strong></span
-            ><AppIcon name="ArrowRight" :size="19"
-          /></RouterLink>
-        </nav>
       </article>
       <aside class="reader-rail">
         <div v-if="tab === 'read' && headings.length" class="reader-toc">

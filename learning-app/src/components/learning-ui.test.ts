@@ -35,6 +35,7 @@ async function routerForTest() {
     history: createMemoryHistory(),
     routes: [
       { path: "/", component: { template: "<div></div>" } },
+      { path: "/learn/:courseId", component: { template: "<div></div>" } },
       { path: "/read/:path(.*)", component: { template: "<div></div>" } },
     ],
   });
@@ -42,6 +43,77 @@ async function routerForTest() {
   await router.isReady();
   return router;
 }
+describe("Chuyển bài ở mọi chặng", () => {
+  it.each(catalog.courses)(
+    "$title: chỉ một thanh chuyển bài, dùng chung cho mọi tab",
+    async (course) => {
+      vi.mocked(loadText)
+        .mockReset()
+        .mockResolvedValue("# Bài học\n\nNội dung.");
+      const router = await routerForTest();
+      const path = course.lessonPaths[0]!;
+      await router.push("/read/" + path);
+      const learning = createLearning(catalog, null);
+      const wrapper = mount(ReaderView, {
+        global: {
+          plugins: [router],
+          provide: {
+            [catalogKey as symbol]: catalog,
+            [learningKey as symbol]: learning,
+          },
+          stubs: { MarkdownContent: true, PracticePanel: true },
+        },
+      });
+      wrappers.push(wrapper);
+      await flushPromises();
+      const navigation = wrapper.get('[aria-label="Chuyển bài nhanh"]');
+      const next = "/read/" + course.lessonPaths[1]!;
+      expect(navigation.get(".lesson-step-next").attributes("href")).toBe(next);
+      expect(wrapper.findAll(".lesson-navigation")).toHaveLength(1);
+      for (const name of ["Thực hành & đáp án", "Ghi chú của tôi"]) {
+        await wrapper
+          .findAll('[role="tab"]')
+          .find((tab) => tab.text().includes(name))!
+          .trigger("click");
+        expect(navigation.isVisible()).toBe(true);
+        expect(wrapper.findAll(".lesson-navigation")).toHaveLength(1);
+      }
+      await navigation.get(".lesson-step-next").trigger("click");
+      await flushPromises();
+      expect(router.currentRoute.value.path).toBe(next);
+      expect(wrapper.get("h1").text()).toBe(
+        catalog.documents.find(
+          (document) => document.path === course.lessonPaths[1],
+        )!.title,
+      );
+      expect(learning.state.value.completed).toEqual([]);
+    },
+  );
+  it("mở riêng exercises.py vẫn có chuyển bài và nút về bài học", async () => {
+    vi.mocked(loadText).mockReset().mockResolvedValue("print(42)");
+    const router = await routerForTest();
+    const course = catalog.courses[0]!;
+    await router.push("/read/01-python-and-data/01-python-basics/exercises.py");
+    const wrapper = mount(ReaderView, {
+      global: {
+        plugins: [router],
+        provide: {
+          [catalogKey as symbol]: catalog,
+          [learningKey as symbol]: createLearning(catalog, null),
+        },
+      },
+    });
+    wrappers.push(wrapper);
+    await flushPromises();
+    const navigation = wrapper.get('[aria-label="Chuyển bài nhanh"]');
+    expect(navigation.get(".lesson-return").attributes("href")).toBe(
+      "/read/" + course.lessonPaths[0],
+    );
+    expect(navigation.get(".lesson-step-next").attributes("href")).toBe(
+      "/read/" + course.lessonPaths[1],
+    );
+  });
+});
 describe("Thao tác tìm và đối chiếu bài học", () => {
   it("mục kiến thức riêng hiển thị đủ tài liệu docs, mở Markdown trong web và tải Word đúng file", async () => {
     const router = await routerForTest();

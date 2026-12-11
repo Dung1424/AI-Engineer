@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
-defineProps<{ hasConversation: boolean }>();
-defineEmits<{ query: [value: string]; start: [provider: "ollama" | "demo"] }>();
+defineProps<{ hasConversation: boolean; busy: boolean }>();
+defineEmits<{ query: [value: string]; start: [] }>();
 const suggestions = [
   {
     icon: "box",
@@ -39,6 +39,7 @@ const suggestions = [
         v-for="item in suggestions"
         :key="item.title"
         class="suggestion-card"
+        :disabled="busy"
         @click="$emit('query', item.query)"
       >
         <span class="suggestion-icon"
@@ -49,10 +50,9 @@ const suggestions = [
       </button>
     </div>
     <div v-if="!hasConversation" class="welcome-start">
-      <button class="primary-button" @click="$emit('start', 'ollama')">
-        Bắt đầu với model local<AppIcon name="right" :size="16" /></button
-      ><button class="text-button" @click="$emit('start', 'demo')">
-        Thử luồng mẫu trước
+      <button class="primary-button" :disabled="busy" @click="$emit('start')">
+        {{ busy ? "Đang mở cuộc trò chuyện…" : "Bắt đầu trò chuyện" }}
+        <AppIcon name="right" :size="16" />
       </button>
     </div>
     <p class="welcome-note">

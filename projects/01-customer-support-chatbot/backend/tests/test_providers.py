@@ -66,6 +66,28 @@ def test_real_adapter_protocol_with_tool_result(settings, app):
         provider.close()
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="M4: adapter hiện tại chưa chặn câu trả lời nghiệp vụ không có nguồn.",
+)
+def test_business_answer_without_tool_evidence_must_be_rejected(settings, app):
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "done": True,
+                "message": {"role": "assistant", "content": "Đổi trả trong 30 ngày."},
+            },
+        )
+
+    provider = provider_for(settings, app, handler)
+    try:
+        with pytest.raises(ProviderError):
+            provider.reply([{"role": "user", "content": "Được đổi trả trong bao lâu?"}])
+    finally:
+        provider.close()
+
+
 def test_unlisted_tool_is_never_executed(settings, app):
     requests = []
 

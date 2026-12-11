@@ -1,9 +1,28 @@
 """Tool chỉ đọc; tra đơn phải khớp cả mã và email, không nhận SQL hoặc đường dẫn."""
 
+import re
+
 from pydantic import ValidationError
 
 from support_chat.domain.entities import ToolResult
 from support_chat.domain.schemas import OrderArguments, PolicyArguments
+
+
+def verify_user_identifiers(arguments, history):
+    """Chỉ cho tra đúng mã và email xuất hiện trong lời người dùng."""
+    if not isinstance(arguments, dict):
+        raise ValueError("Arguments phải là object.")
+    user_text = "\n".join(row["content"] for row in history if row["role"] == "user").casefold()
+    code, email = arguments.get("order_code"), arguments.get("email")
+    if (
+        not isinstance(code, str)
+        or not isinstance(email, str)
+        or code.casefold() not in set(re.findall(r"\bmay-[0-9]{4}\b", user_text))
+        or email.casefold()
+        not in set(re.findall(r"[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}", user_text))
+    ):
+        raise ValueError("Định danh phải do người dùng cung cấp.")
+
 
 POLICIES = [
     {

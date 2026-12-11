@@ -35,6 +35,7 @@ async function setup(initial = "/", storage = memoryStorage()) {
       { path: "/read/:path(.*)", name: "reader", component: {} },
       { path: "/learn/:courseId", name: "course", component: {} },
       { path: "/knowledge", name: "knowledge", component: {} },
+      { path: "/projects/:projectId", name: "project", component: {} },
     ],
   });
   await router.push(initial);
@@ -44,6 +45,18 @@ async function setup(initial = "/", storage = memoryStorage()) {
   return { router, store, storage };
 }
 describe("Tab chuyển nhanh giữa các trang học", () => {
+  it("trang dự án có tab đúng tên, không nhân đôi khi đổi mục và được khôi phục", async () => {
+    const path = "/projects/" + catalog.projects[0]!.id;
+    const { store, router, storage } = await setup(path);
+    await router.replace(path + "?section=flow");
+    expect(store.tabs.value).toHaveLength(1);
+    expect(store.tabs.value[0]!.title).toContain("Repo 01");
+    expect(store.tabs.value[0]!.title).toContain(catalog.projects[0]!.title);
+    const restored = await setup(path, storage);
+    expect(restored.store.tabs.value).toHaveLength(1);
+    await router.push("/projects/missing");
+    expect(store.tabs.value).toHaveLength(1);
+  });
   it("giữ thứ tự mở, không nhân đôi khi mở lại hoặc nhảy đến mục trong bài", async () => {
     const { router, store } = await setup();
     await router.push(lesson);

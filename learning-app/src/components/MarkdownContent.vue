@@ -10,6 +10,7 @@ import {
 import { useRouter } from "vue-router";
 import { useCatalog } from "../context";
 import { renderMarkdown, type Heading } from "../services/markdown";
+import { renderDiagram } from "../services/diagrams";
 const CodeLab = defineAsyncComponent(() => import("./code-lab/CodeLab.vue"));
 const labDialog = ref<HTMLDialogElement>();
 const activeSnippet = ref<{
@@ -30,8 +31,7 @@ const catalog = useCatalog(),
 const rendered = computed(() =>
   renderMarkdown(props.source, props.path, catalog),
 );
-let version = 0,
-  diagramNumber = 0;
+let version = 0;
 watch(
   rendered,
   async (value) => {
@@ -44,31 +44,13 @@ watch(
     ];
     if (!diagrams.length) return;
     try {
-      const { default: mermaid } = await import("mermaid");
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: "strict",
-        theme: "base",
-        fontFamily: "system-ui, sans-serif",
-        flowchart: { htmlLabels: false },
-        themeVariables: {
-          primaryColor: "#eef3ff",
-          primaryTextColor: "#253454",
-          primaryBorderColor: "#9cb3ed",
-          lineColor: "#98a8c0",
-          fontSize: "14px",
-        },
-      });
       for (const element of diagrams) {
         if (current !== version) return;
         try {
-          const result = await mermaid.render(
-            `learning-diagram-${Date.now()}-${diagramNumber++}`,
-            element.textContent ?? "",
-          );
+          const svg = await renderDiagram(element.textContent ?? "", "lesson");
           if (current === version && element.isConnected) {
             const target = element.parentElement!;
-            target.innerHTML = result.svg;
+            target.innerHTML = svg;
           }
         } catch {
           element.insertAdjacentHTML(

@@ -47,6 +47,9 @@ import {
   Download,
   Map,
   ArrowUp,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 } from "lucide-vue-next";
 defineProps<{ name: string; size?: number }>();
 const icons: Record<string, unknown> = {
@@ -97,6 +100,9 @@ const icons: Record<string, unknown> = {
   Download,
   Map,
   ArrowUp,
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
 };
 </script>
 <template>

@@ -6,5 +6,8 @@ import "./styles/code-lab.css";
 import "./styles/knowledge.css";
 import "./styles/page-tabs.css";
 import "./styles/lesson-navigation.css";
+import "./styles/project-explorer.css";
+import "./styles/project-diagram.css";
+import "./styles/project-blueprint.css";
 import "katex/dist/katex.min.css";
 createApp(App).use(router).mount("#app");

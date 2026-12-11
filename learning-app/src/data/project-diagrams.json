@@ -1,0 +1,187 @@
+{
+  "01-customer-support-chatbot": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Chatbot chăm sóc khách hàng",
+      "description": "Mũi tên là đường gọi giữa các thành phần. Provider đọc tool; ChatService và repository chốt lượt. Tool không có quyền tự hoàn tiền hoặc ghi đơn.",
+      "source": "flowchart TD\nUI[\"Vue: hội thoại và nguồn\"] --> API[\"FastAPI: schema và phiên\"]\nAPI --> S[\"ChatService: điều phối lượt chat\"]\nAPI --> C[\"ConversationRepository: lịch sử, ticket\"]\nS --> T[\"TurnRepository: reserve và finalize\"]\nS --> P[\"Provider: Cloudflare, Demo hoặc Ollama\"]\nP --> Tools[\"StoreTools: allowlist và schema\"]\nTools --> Policy[\"Chính sách cửa hàng\"]\nTools --> O[\"OrderRepository: tra mã và email\"]\nC --> DB[(\"SQLite\")]\nT --> DB\nO --> DB\n"
+    },
+    "flows": [
+      {
+        "title": "Một lượt hỏi và trả lời",
+        "description": "Theo dõi một yêu cầu đồng bộ; bản này trả cả câu trả lời sau khi xử lý xong, chưa stream từng token.",
+        "source": "flowchart TD\nA[\"Khách gửi nội dung và request_id\"] --> B[\"API kiểm schema, lấy owner\"]\nB --> C{\"Đã có lượt hoàn tất cùng key?\"}\nC -->|Có| R[\"Trả reply đã lưu\"]\nC -->|Không| D[\"Reserve user message, đóng transaction\"]\nD --> E[\"Cloudflare hoặc Demo xử lý\"]\nE --> F{\"Cần đọc tool?\"}\nF -->|Có| G[\"Kiểm tool, đọc chính sách hoặc đơn\"]\nG --> E\nF -->|Không| H[\"Kiểm attempt, lưu reply và nguồn\"]\nH --> I[\"Vue hiển thị kết quả\"]\nE -->|Lỗi| X[\"Lưu failed, cho retry cùng key\"]\n"
+      }
+    ]
+  },
+  "02-document-rag": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Hỏi đáp tài liệu có nguồn",
+      "description": "Có hai tuyến: chuẩn bị kho/index và trả lời. Cùng một recipe vector được dùng cho nguồn và query; generator không được tự đọc toàn bộ database.",
+      "source": "flowchart TD\nUI[\"Vue: kho, câu hỏi và citation\"] --> API[\"FastAPI: file và câu hỏi\"]\nAPI --> L[\"LibraryService: nhập nguồn\"]\nAPI --> I[\"IndexingService: tạo index\"]\nAPI --> A[\"AnswerService: điều phối hỏi đáp\"]\nL --> PC[\"Parser và chunking\"]\nL --> LR[\"LibraryRepository\"]\nI --> V[\"Vector provider: TF-IDF hoặc E5\"]\nI --> IR[\"IndexRepository\"]\nA --> R[\"RetrievalService: cosine và context\"]\nR --> V\nA --> G[\"Generator: trích đoạn hoặc Ollama\"]\nA --> IR\nA --> QR[\"QuestionRepository\"]\nLR --> DB[(\"SQLite: kho, vector, câu hỏi\")]\nIR --> DB\nQR --> DB\n"
+    },
+    "flows": [
+      {
+        "title": "Chuẩn bị kho tài liệu",
+        "description": "Luồng này chạy khi upload hoặc lập lại chỉ mục; không làm lại toàn kho cho mỗi câu hỏi.",
+        "source": "flowchart TD\nA[\"Upload TXT, MD, PDF có chữ\"] --> B[\"Parse theo trang, chuẩn hóa\"]\nB --> C[\"Chia chunk kèm vị trí\"]\nC --> D[\"Lưu kho và tăng revision\"]\nD --> E[\"Đọc snapshot để build index\"]\nE --> F[\"TF-IDF hoặc E5 tạo vector\"]\nF --> G{\"Revision và active index còn khớp?\"}\nG -->|Có| H[\"Publish index nguyên tử\"]\nG -->|Không| X[\"409: build lại từ kho mới\"]\n"
+      },
+      {
+        "title": "Từ câu hỏi đến nguồn",
+        "description": "Đây là luồng online khi bạn bấm hỏi; cosine là điểm tương đồng, không phải xác suất trả lời đúng.",
+        "source": "flowchart TD\nA[\"Câu hỏi, filter và request_id\"] --> B{\"Index còn hợp lệ?\"}\nB -->|Không| X[\"Yêu cầu lập chỉ mục lại\"]\nB -->|Có| C[\"Reserve và vector hóa query\"]\nC --> D[\"Lọc nguồn, cosine, top-k và budget\"]\nD --> E{\"Có context đạt điều kiện?\"}\nE -->|Không| N[\"Chưa đủ thông tin\"]\nE -->|Có| F[\"Trích đoạn hoặc Ollama sinh JSON\"]\nF --> G[\"Kiểm citation thuộc context\"]\nG --> H[\"Kiểm revision và attempt trước lưu\"]\nN --> H\nH --> I[\"Trả answer, nguồn và trace\"]\n"
+      }
+    ]
+  },
+  "03-document-extraction": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Đọc hóa đơn và hợp đồng",
+      "description": "Parser đọc chữ, extraction tìm trường, validation kiểm nghiệp vụ. Chỉnh sửa/xác nhận đi qua service và repository, không ghi từ OCR trực tiếp vào bản đã duyệt.",
+      "source": "flowchart TD\nUI[\"Vue: nguồn và form đối chiếu\"] --> API[\"FastAPI: upload, review, approve\"]\nAPI --> S[\"DocumentService: điều phối\"]\nS --> P[\"ParsingService: subprocess\"]\nP --> PDF[\"pypdf: PDF có chữ\"]\nP --> OCR[\"PaddleOCR: ảnh hoặc trang scan\"]\nS --> E[\"Extraction: template và evidence\"]\nS --> V[\"Validation: ngày, tiền, trường\"]\nS --> R[\"DocumentRepository: revision và events\"]\nR --> DB[(\"SQLite\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Từ tài liệu đến bản gợi ý",
+        "description": "Chưa có bước tự phân loại hóa đơn/hợp đồng: người dùng chủ động chọn loại.",
+        "source": "flowchart TD\nA[\"File và loại invoice hoặc contract\"] --> B[\"Kiểm file, hash và trùng nguồn\"]\nB --> C{\"Trang có chữ đọc được?\"}\nC -->|Có| D[\"Đọc và chuẩn hóa text\"]\nC -->|Không| O[\"OCR nếu model sẵn sàng\"]\nO --> D\nD --> E[\"Tìm nhãn, giữ evidence\"]\nE --> F[\"Chuẩn hóa, kiểm ngày và tiền\"]\nF --> G[\"Lưu needs_review và revision\"]\nO -->|Thiếu model hoặc lỗi| X[\"Báo lỗi, không bỏ trang âm thầm\"]\n"
+      },
+      {
+        "title": "Đối chiếu rồi xuất dữ liệu",
+        "description": "Bản nháp frontend và bản đã lưu trên server là hai trạng thái khác nhau.",
+        "source": "flowchart TD\nA[\"Người dùng xem nguồn, sửa trường\"] --> B[\"Lưu draft cùng revision\"]\nB --> C{\"Revision còn khớp?\"}\nC -->|Không| X[\"409: giữ draft để đối chiếu\"]\nC -->|Có| D[\"Lưu review và tăng revision\"]\nD --> E{\"Đủ trường đã rà soát, không lỗi bắt buộc?\"}\nE -->|Không| A\nE -->|Có| F[\"Người dùng xác nhận approved\"]\nF --> G[\"Cho xuất JSON\"]\nF -->|Sửa tiếp| A\n"
+      }
+    ]
+  },
+  "04-image-classification-moderation": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Phân loại và duyệt ảnh",
+      "description": "Ảnh canonical là đầu vào chung cho hiển thị và phân tích. Model, tín hiệu policy và quyết định con người được lưu riêng; model không tự approve ảnh.",
+      "source": "flowchart TD\nUI[\"Vue: kho ảnh và quyết định\"] --> API[\"FastAPI: upload, review, reanalyze\"]\nAPI --> S[\"ImageService: điều phối\"]\nS --> A[\"AnalysisService: subprocess\"]\nA --> P[\"Pillow: chuẩn hóa và đo chất lượng\"]\nA --> M[\"MobileNetV3: phân loại ảnh\"]\nA --> N[\"Safety provider: NSFW tùy chọn\"]\nA --> Q[\"Policy: tín hiệu và recommendation\"]\nS --> R[\"ImageRepository: ảnh và snapshot\"]\nR --> DB[(\"SQLite: images, analyses, events\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Upload và phân tích",
+        "description": "Model inference và xử lý ảnh chạy ngoài transaction ghi DB.",
+        "source": "flowchart TD\nA[\"Upload ảnh hoặc chọn mẫu\"] --> B[\"Kiểm hash và giới hạn\"]\nB --> C[\"Pillow tạo JPEG canonical\"]\nC --> D[\"Đo chất lượng, chạy classifier và safety\"]\nD --> E{\"Provider đủ kết quả?\"}\nE -->|Có| F[\"Policy tạo tín hiệu từ kết quả\"]\nE -->|Thiếu model| U[\"Ghi unavailable hoặc null, không bịa\"]\nU --> F\nF --> G[\"Lưu snapshot, ảnh luôn pending\"]\nC -->|Giải mã lỗi| X[\"Từ chối, chưa commit ảnh\"]\n"
+      },
+      {
+        "title": "Duyệt và phân tích lại",
+        "description": "Giữ lịch sử để biết quyết định nào dựa trên lần phân tích nào.",
+        "source": "flowchart TD\nA[\"Người duyệt đọc ảnh và snapshot\"] --> B[\"Chọn quyết định, lý do, revision\"]\nB --> C{\"Đủ điều kiện và revision còn khớp?\"}\nC -->|Không| X[\"Báo lỗi, giữ draft\"]\nC -->|Có| D[\"Lưu quyết định và event\"]\nD --> E{\"Phân tích lại?\"}\nE -->|Có| F[\"Chạy trên JPEG đã lưu\"]\nF --> G[\"Snapshot mới, về pending\"]\nG --> A\nE -->|Không| H[\"Xem lịch sử hoặc export\"]\n"
+      }
+    ]
+  },
+  "05-semantic-search": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Tìm kiếm văn bản và ảnh",
+      "description": "Hai không gian vector độc lập: MiniLM cho text, CLIP cho ảnh–mô tả. Worker tạo vector; ranking tính cosine; repository giữ revision/index.",
+      "source": "flowchart TD\nUI[\"Vue: thư viện và tìm kiếm\"] --> API[\"FastAPI: assets, index, search\"]\nAPI --> S[\"SearchService: chọn loại và snapshot\"]\nS --> E[\"LocalEncoder: subprocess\"]\nE --> T[\"MiniLM: vector văn bản\"]\nE --> V[\"OpenCLIP: vector ảnh và mô tả\"]\nS --> K[\"Domain ranking: cosine và top-k\"]\nS --> R[\"CatalogRepository: nguồn và index\"]\nR --> DB[(\"SQLite: assets, embeddings, revision\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Chuẩn bị thư viện và vector",
+        "description": "Văn bản và ảnh có revision/index riêng.",
+        "source": "flowchart TD\nA[\"Nhập văn bản hoặc ảnh\"] --> B[\"Kiểm và lưu asset, tăng revision\"]\nB --> C[\"Chụp nguồn để tạo index đúng loại\"]\nC --> D{\"Loại nguồn?\"}\nD -->|Văn bản| T[\"Chia token, MiniLM tạo vector\"]\nD -->|Ảnh| V[\"Chuẩn hóa ảnh, CLIP tạo vector\"]\nT --> E{\"Revision còn khớp?\"}\nV --> E\nE -->|Có| F[\"Thay index nguyên tử và lưu fingerprint\"]\nE -->|Không| X[\"409: tạo index lại\"]\n"
+      },
+      {
+        "title": "Truy vấn và mở nguồn",
+        "description": "Tìm kiếm là retrieval, chưa có bước sinh câu trả lời.",
+        "source": "flowchart TD\nA[\"Chọn text, mô tả ảnh hoặc ảnh tương tự\"] --> B{\"Model và index còn hợp lệ?\"}\nB -->|Không| X[\"Chuẩn bị model hoặc tạo index lại\"]\nB -->|Có| C[\"Query vector đúng không gian\"]\nC --> D[\"Cosine với ứng viên\"]\nD --> E[\"Loại ảnh nguồn, lọc ngưỡng, gộp và top-k\"]\nE --> F{\"Snapshot còn khớp?\"}\nF -->|Có| G[\"Trả hit, điểm và nguồn để mở\"]\nF -->|Không| X\n"
+      }
+    ]
+  },
+  "06-recommendation-system": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Hệ thống gợi ý có giải thích",
+      "description": "Tuyến offline build artifact tách với tuyến online gợi ý. Feedback chỉ đổi profile trong SQLite, không tự fit lại cộng đồng mẫu.",
+      "source": "flowchart TD\nData[\"Catalog và cộng đồng trước mốc\"] --> Build[\"Build offline: TF-IDF và item cosine\"]\nBuild --> File[\"Artifact JSON: matrix và fingerprint\"]\nFile --> Model[\"Model provider: nạp chỉ đọc\"]\nUI[\"Vue: xem, thích, ẩn và gợi ý\"] --> API[\"FastAPI: feedback và recommendations\"]\nAPI --> S[\"RecommendationService\"]\nS --> Rank[\"Domain: profile weights và ranking\"]\nS --> Model\nS --> R[\"ProfileRepository: trạng thái và ledger\"]\nR --> DB[(\"SQLite: profile và events\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Build model offline",
+        "description": "Chuẩn bị ma trận từ dữ liệu mẫu trước mốc thời gian; không chạy lại mỗi khi bấm thích.",
+        "source": "flowchart TD\nA[\"Catalog và event cộng đồng có thời gian\"] --> B[\"Tách trước mốc và tương lai\"]\nB --> C[\"Fit content, collaborative, popularity trên train\"]\nC --> D[\"Lưu matrix theo đúng item IDs\"]\nD --> E[\"Ghi JSON nguyên tử và checksum\"]\nE --> F{\"Artifact và fingerprint hợp lệ?\"}\nF -->|Có| G[\"API nạp model chỉ đọc\"]\nF -->|Không| X[\"Gợi ý unavailable, không dùng model hỏng\"]\n"
+      },
+      {
+        "title": "Cập nhật hồ sơ và gợi ý online",
+        "description": "Backend đọc model đã build và trạng thái hiện tại, không cộng bừa toàn bộ lịch sử like.",
+        "source": "flowchart TD\nA[\"Xem, thích hoặc ẩn item\"] --> B[\"Kiểm request key rồi ghi profile\"]\nB --> C[\"Lấy snapshot profile và model\"]\nC --> D{\"Có đủ tín hiệu cá nhân?\"}\nD -->|Không| P[\"Fallback phổ biến\"]\nD -->|Có| H[\"Tính content, CF hoặc hybrid\"]\nP --> E[\"Lọc ứng viên, xếp điểm và lý do\"]\nH --> E\nE --> F[\"Kiểm profile revision trước trả\"]\nF --> G[\"Vue hiển thị mode thực tế và nguồn tín hiệu\"]\n"
+      }
+    ]
+  },
+  "07-call-processing": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Xử lý cuộc gọi có nguồn",
+      "description": "Mũi tên thể hiện thành phần gọi xử lý. Whisper/bộ tạo ghi chú trả kết quả về pipeline và JobManager; JobManager kiểm rồi ghi qua repository. Không có đường model tự ghi DB.",
+      "source": "flowchart TD\nUI[\"Vue: audio, transcript và ghi chú\"] --> API[\"FastAPI: yêu cầu và trạng thái job\"]\nAPI --> S[\"CallService: điều phối nghiệp vụ\"]\nS --> F[\"FFmpeg: chuẩn hóa audio\"]\nS --> J[\"JobManager: quản lý tác vụ\"]\nS --> R[\"CallRepository: đọc và ghi dữ liệu\"]\nJ --> P[\"Pipeline: subprocess và timeout\"]\nP --> W[\"Whisper: nhận dạng lời nói\"]\nP --> G[\"Baseline hoặc Ollama: tạo ghi chú\"]\nJ --> R\nR --> DB[(\"SQLite: audio, versions, reports, jobs\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Nạp audio và chép lời",
+        "description": "Âm thanh dùng để nghe và ASR xuất phát từ cùng bản WAV canonical.",
+        "source": "flowchart TD\nA[\"Tải audio\"] --> B[\"FFprobe kiểm, FFmpeg tạo WAV\"]\nB --> C[\"Lưu audio canonical\"]\nC --> D[\"Đặt job queued, trả 202\"]\nD --> J[\"JobManager claim running\"]\nJ --> W[\"Subprocess Whisper tạo segments\"]\nW --> V{\"Segments và source revision hợp lệ?\"}\nV -->|Có| T[\"Lưu transcript version mới, succeeded\"]\nV -->|Không| X[\"Job failed, giữ kết quả cũ\"]\nW -->|Timeout hoặc model lỗi| X\nD -.-> UI[\"Vue poll job_id tới trạng thái cuối\"]\nT --> UI\n"
+      },
+      {
+        "title": "Từ lời chép đến ghi chú có nguồn",
+        "description": "Sửa chữ và sinh ghi chú là hai thao tác khác nhau.",
+        "source": "flowchart TD\nA[\"Sửa lời nếu cần, lưu version mới\"] --> B[\"Chụp transcript version khi đặt job\"]\nB --> C[\"Baseline hoặc Ollama tạo report\"]\nC --> D{\"Schema, segment và quote hợp lệ?\"}\nD -->|Không| X[\"Job failed, report trước vẫn giữ\"]\nD -->|Có| E[\"Kiểm source, lưu report trỏ đúng version\"]\nE --> F[\"Vue mở citation và tua audio\"]\nF --> G[\"Người dùng nghe đối chiếu, ghi review\"]\n"
+      }
+    ]
+  },
+  "08-csv-reporting": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Phân tích CSV và báo cáo có nguồn",
+      "description": "Go tính số liệu bằng quy tắc xác định. Worker chỉ chọn fact cho nhận xét; provider không tự tính lại tổng hoặc sửa analysis snapshot.",
+      "source": "flowchart TD\nUI[\"Vue: CSV, query và evidence\"] --> API[\"Go net/http: biên HTTP\"]\nAPI --> S[\"Workspace: điều phối import và phân tích\"]\nS --> I[\"Ingest: parse CSV và profile\"]\nS --> A[\"Analytics: filter, group, exact arithmetic\"]\nS --> R[\"Repository: nguồn và snapshot\"]\nAPI --> J[\"Worker: job chọn fact\"]\nJ --> P[\"Template hoặc Ollama: chọn IDs\"]\nJ --> V[\"Domain: kiểm fact IDs\"]\nJ --> R\nR --> DB[(\"SQLite: datasets, analyses, notes\")]\n"
+    },
+    "flows": [
+      {
+        "title": "CSV → báo cáo có dòng nguồn",
+        "description": "Phần quyết định số liệu không cần LLM.",
+        "source": "flowchart TD\nA[\"CSV và delimiter\"] --> B[\"Parse, kiểm header và row shape\"]\nB --> C[\"Lưu dataset bất biến theo owner/hash\"]\nC --> D[\"Kiểm query và lọc dòng\"]\nD --> E{\"Giá trị thiếu hoặc sai?\"}\nE -->|Reject| X[\"Dừng và báo lỗi\"]\nE -->|Exclude| L[\"Bỏ có thống kê record IDs\"]\nE -->|Không| V[\"Các dòng được dùng\"]\nL --> V\nV --> F[\"Nhóm, tính big.Rat và tạo facts\"]\nF --> G[\"Lưu snapshot, mở evidence hoặc export\"]\n"
+      },
+      {
+        "title": "Nhận xét từ fact đã có",
+        "description": "Model chỉ đề xuất chọn fact; backend giữ quyền xác nhận và lưu.",
+        "source": "flowchart TD\nA[\"Analysis, provider, request_id\"] --> B[\"Reserve note queued và trả ID\"]\nB --> C[\"Worker chọn 1–4 fact IDs\"]\nC --> D{\"IDs thuộc snapshot, không trùng?\"}\nD -->|Không| X[\"Note failed, analysis giữ nguyên\"]\nD -->|Có| E[\"Lưu lựa chọn và fingerprint\"]\nE --> F[\"UI hiện nhận xét từ facts thật\"]\nF --> G[\"Review có revision, export\"]\n"
+      }
+    ]
+  },
+  "09-prediction-anomaly": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Dự đoán và phát hiện bất thường",
+      "description": "Train chạy qua JobManager và subprocess; inference dùng artifact của run ready. Cả model, báo cáo và dự đoán đều gắn nguồn/hash để truy lại đúng phiên bản.",
+      "source": "flowchart TD\nUI[\"Vue: train, metrics và dự đoán\"] --> API[\"FastAPI: schema và phiên\"]\nAPI --> S[\"WorkspaceService: điều phối\"]\nS --> J[\"JobManager: hàng đợi local\"]\nJ --> P[\"TrainingPipeline: subprocess\"]\nP --> M[\"Worker: split, fit và đánh giá\"]\nM --> RF[\"Random Forest và baseline\"]\nM --> IF[\"Isolation Forest và threshold\"]\nS --> N[\"Inference: kiểm và nạp artifact\"]\nS --> R[\"Store: dataset, run và prediction\"]\nJ --> R\nR --> DB[(\"SQLite: source, artifact, report, review\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Huấn luyện và đánh giá",
+        "description": "Đây là repo có fit model thật, khác các repo chỉ gọi model có sẵn.",
+        "source": "flowchart TD\nA[\"Nạp CSV hoặc mẫu theo thời gian\"] --> B[\"Lưu dataset và source hash\"]\nB --> C[\"Reserve run queued\"]\nC --> D[\"Worker chia train, validation, test\"]\nD --> E[\"Fit baseline và Random Forest trên train\"]\nD --> F[\"Fit Isolation Forest và threshold trên train\"]\nE --> G[\"Chọn ứng viên bằng validation\"]\nG --> H[\"Đánh giá test, so baseline\"]\nF --> H\nH --> I{\"Output và run/source còn hợp lệ?\"}\nI -->|Có| J[\"Commit artifact và report, ready\"]\nI -->|Không| X[\"Failed, không lưu bundle dở\"]\n"
+      },
+      {
+        "title": "Suy luận và đối chiếu cảnh báo",
+        "description": "Dùng model của một run ready, không tự cập nhật model khi review cảnh báo.",
+        "source": "flowchart TD\nA[\"7 feature mới và request_id\"] --> B{\"Owner đúng, run ready?\"}\nB -->|Không| X[\"Từ chối yêu cầu\"]\nB -->|Có| C[\"Kiểm hash, metadata, phiên bản artifact\"]\nC --> D[\"Suy luận ticket và anomaly score\"]\nD --> E[\"So score với threshold của run\"]\nE --> F[\"Lưu prediction cùng input và model hash\"]\nF --> G[\"Người dùng rà cảnh báo có revision\"]\nG --> H[\"Review không tự sửa model hoặc metrics\"]\n"
+      }
+    ]
+  },
+  "10-task-agent": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Agent thực hiện công việc",
+      "description": "LangGraph điều phối vòng plan/tools và bước review/apply. Store quản lý hiệu ứng nghiệp vụ; checkpoint ở DB riêng. Model không được tự ghi ticket.",
+      "source": "flowchart TD\nUI[\"Vue: mục tiêu, trace và duyệt\"] --> API[\"FastAPI: run và quyết định\"]\nAPI --> S[\"WorkspaceService: điều phối\"]\nS --> J[\"JobManager: invoke và resume\"]\nJ --> G[\"LangGraph: plan, tools, review, apply\"]\nG --> P[\"DemoPlanner hoặc OllamaPlanner\"]\nG --> V[\"Domain: allowlist, schema, policy\"]\nG --> R[\"Store: proposal, events, receipt\"]\nS --> R\nR --> DB[(\"tasks.sqlite3: nghiệp vụ\")]\nJ --> R\nG --> CP[(\"checkpoints.sqlite3: SqliteSaver\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Đọc nguồn và tạo đề xuất",
+        "description": "Đây là vòng lặp có giới hạn; bước đọc tool quay về planner cho tới khi có đề xuất hoặc phải dừng.",
+        "source": "flowchart TD\nA[\"Ticket, mục tiêu và request_id\"] --> B[\"Reserve run, mở checkpoint\"]\nB --> P[\"Planner chọn một tool\"]\nP --> V{\"Schema, allowlist và budget hợp lệ?\"}\nV -->|Không| X[\"Stopped, blocked hoặc limited\"]\nV -->|Có| T[\"Chạy tool hoặc đọc output đã lưu\"]\nT --> K{\"Kết quả tool?\"}\nK -->|Đọc nguồn| P\nK -->|Không thể làm| X\nK -->|Đề xuất| Q[\"Kiểm nguồn và policy, lưu proposal hash\"]\nQ --> R[\"Interrupt review, awaiting_review\"]\n"
+      },
+      {
+        "title": "Phê duyệt → ghi có biên nhận",
+        "description": "Hai nhánh: từ chối kết thúc không ghi; phê duyệt resume nhưng vẫn phải kiểm lại trạng thái thật.",
+        "source": "flowchart TD\nA[\"Proposal đang chờ duyệt\"] --> B{\"Người dùng quyết định\"}\nB -->|Từ chối| R[\"Rejected, không ghi ticket\"]\nB -->|Approve đúng hash| C[\"Lưu quyết định, resume cùng thread\"]\nC --> D{\"Receipt của run đã tồn tại?\"}\nD -->|Có| E[\"Trả receipt cũ\"]\nD -->|Chưa| F{\"Approval, revision và capacity còn đúng?\"}\nF -->|Không| X[\"Blocked, cần đề xuất mới\"]\nF -->|Có| G[\"Transaction: ticket và receipt cùng commit\"]\nG --> H[\"Graph hoàn tất, UI đọc kết quả thật\"]\nE --> H\n"
+      }
+    ]
+  }
+}

@@ -4,9 +4,7 @@ import type {
   Conversation,
   ConversationDetail,
   Message,
-  Provider,
   StoreInfo,
-  SystemInfo,
 } from "../types";
 
 export function useChat() {
@@ -14,7 +12,6 @@ export function useChat() {
   const total = ref(0);
   const active = ref<ConversationDetail | null>(null);
   const activeId = ref<string | null>(null);
-  const system = ref<SystemInfo | null>(null);
   const store = ref<StoreInfo | null>(null);
   const error = ref("");
   const loading = ref(false);
@@ -61,13 +58,8 @@ export function useChat() {
     }
   }
   async function initialize() {
-    const results = await Promise.allSettled([
-      api.system(),
-      api.store(),
-      refreshList(),
-    ]);
-    const [systemResult, storeResult] = results;
-    if (systemResult.status === "fulfilled") system.value = systemResult.value;
+    const results = await Promise.allSettled([api.store(), refreshList()]);
+    const [storeResult] = results;
     if (storeResult.status === "fulfilled") store.value = storeResult.value;
     for (const result of results)
       if (result.status === "rejected") reportError(result.reason);
@@ -75,11 +67,12 @@ export function useChat() {
     if (remembered && conversations.value.some((row) => row.id === remembered))
       await select(remembered);
   }
-  async function create(provider: Provider) {
+  async function create() {
+    if (starting.value) return;
     starting.value = true;
     error.value = "";
     try {
-      const conversation = await api.create(provider);
+      const conversation = await api.create();
       await refreshList();
       await select(conversation.id);
       return conversation.id;
@@ -89,15 +82,11 @@ export function useChat() {
       starting.value = false;
     }
   }
-  async function send(
-    content: string,
-    provider: Provider,
-    retryMessage?: Message,
-  ) {
+  async function send(content: string, retryMessage?: Message) {
     const trimmed = content.trim();
-    if (!trimmed || trimmed.length > 2000) return false;
+    if (!trimmed || trimmed.length > 2000 || starting.value) return false;
     error.value = "";
-    const id = activeId.value ?? (await create(provider));
+    const id = activeId.value ?? (await create());
     if (!id || pendingIds.value.includes(id)) return false;
     const requestId = retryMessage?.request_id ?? crypto.randomUUID();
     pendingIds.value = [...pendingIds.value, id];
@@ -210,7 +199,6 @@ export function useChat() {
     total,
     active,
     activeId,
-    system,
     store,
     error,
     loading,

@@ -8,6 +8,7 @@ const props = defineProps<{
   activeId: string | null;
   pendingIds: string[];
   open: boolean;
+  starting: boolean;
 }>();
 defineEmits<{
   new: [];
@@ -30,7 +31,7 @@ const visibleConversations = computed(() =>
       ><div class="brand-mark">m<span>·</span></div>
       <div>Mây<span>SUPPORT WORKSPACE</span></div></a
     >
-    <button class="new-chat" @click="$emit('new')">
+    <button class="new-chat" :disabled="starting" @click="$emit('new')">
       <AppIcon name="plus" :size="18" />Cuộc trò chuyện mới<kbd>+</kbd>
     </button>
     <label class="history-search"

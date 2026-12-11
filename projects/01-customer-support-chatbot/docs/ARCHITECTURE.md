@@ -13,7 +13,7 @@ flowchart TD
     C --> D["TurnRepository"]
     D --> E["SQLite"]
     C --> F["ChatProvider"]
-    F --> G["Ollama hoặc Demo"]
+    F --> G["Cloudflare, Ollama hoặc Demo"]
     F --> H["StoreTools"]
     H --> I["Chính sách và đơn hàng"]
 ```
@@ -22,10 +22,10 @@ flowchart TD
 
 ## Một lần gửi tin nhắn đi qua đâu?
 
-1. UI sinh `request_id` và gửi content. FastAPI kiểm kiểu strict, độ dài và trường dư; middleware gán request ID của HTTP, giới hạn body và tìm scope phiên.
+1. UI tạo hội thoại bằng `{}` theo provider mặc định của backend khi chưa có hội thoại; không có bộ chọn model hoặc demo. UI sinh `request_id` và gửi content. FastAPI kiểm kiểu strict, độ dài và trường dư; middleware gán request ID của HTTP, giới hạn body và tìm scope phiên.
 2. Repository mở transaction SQLite `BEGIN IMMEDIATE`, kiểm owner, key, trạng thái hội thoại và lượt đang chạy. Nó lưu turn/user message rồi commit.
 3. Service gọi provider **sau khi transaction đã đóng**. HTTP chậm không giữ writer lock database.
-4. Ollama đề xuất tool; app kiểm allowlist và schema. Tool tra đơn chỉ được dùng mã/email đã xuất hiện nguyên định danh trong lời người dùng. Tool result trả vào vòng chat; tối đa 4 lượt model và 6 tool calls.
+4. Cloudflare hoặc Ollama đề xuất tool; app kiểm allowlist và schema. Tool tra đơn chỉ được dùng mã/email đã xuất hiện nguyên định danh trong lời người dùng. Tool result trả vào vòng chat; tối đa 4 lượt model và 6 tool calls.
 5. Repository mở transaction mới, kiểm attempt token còn hiện hành, lưu assistant message + nguồn + trạng thái completed cùng lần commit.
 6. UI đọc lại detail và danh sách. Nguồn được render từ output tool; nội dung model được Vue escape dưới dạng text.
 

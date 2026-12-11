@@ -6,7 +6,6 @@ defineProps<{
   conversation: ConversationDetail | null;
   waiting: boolean;
   loading: boolean;
-  isDemo: boolean;
 }>();
 const emit = defineEmits<{ send: []; handoff: []; resume: [] }>();
 const draft = defineModel<string>({ default: "" });
@@ -44,15 +43,7 @@ defineExpose({ focus: () => textarea.value?.focus() });
         @keydown="keydown"
       ></textarea>
       <div class="composer-bottom">
-        <span
-          ><AppIcon name="chat" :size="14" />{{
-            conversation
-              ? isDemo
-                ? "Luồng mẫu"
-                : "Ollama local"
-              : "Chọn chế độ trước khi bắt đầu"
-          }}</span
-        >
+        <span><AppIcon name="chat" :size="14" />Tin nhắn của bạn</span>
         <div>
           <small>{{ draft.length }}/2000</small
           ><button

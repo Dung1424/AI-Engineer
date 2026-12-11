@@ -2,6 +2,7 @@ import type { Catalog, SearchEntry } from "../types";
 
 export const readerPath = (path: string) =>
   "/read/" + path.split("/").map(encodeURIComponent).join("/");
+export const projectPath = (id: string) => "/projects/" + encodeURIComponent(id);
 export const filePath = (path: string) =>
   "/content/files/" + path.split("/").map(encodeURIComponent).join("/");
 export const normalize = (text: string) =>

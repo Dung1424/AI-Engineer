@@ -13,7 +13,6 @@ vi.mock("../services/api", () => ({
     remove: vi.fn(),
     rename: vi.fn(),
     feedback: vi.fn(),
-    system: vi.fn(),
     store: vi.fn(),
   },
 }));
@@ -93,7 +92,7 @@ describe("Trạng thái hội thoại", () => {
     await chat.select("A");
     const sending = deferred<SendResult>();
     vi.mocked(api.send).mockReturnValue(sending.promise);
-    const task = chat.send("Nội dung ở A", "demo");
+    const task = chat.send("Nội dung ở A");
     await chat.select("B");
     sending.resolve({} as SendResult);
     await task;
@@ -105,8 +104,8 @@ describe("Trạng thái hội thoại", () => {
     await chat.select("A");
     const pending = deferred<SendResult>();
     vi.mocked(api.send).mockReturnValue(pending.promise);
-    const first = chat.send("Một yêu cầu", "demo");
-    expect(await chat.send("Một yêu cầu", "demo")).toBe(false);
+    const first = chat.send("Một yêu cầu");
+    expect(await chat.send("Một yêu cầu")).toBe(false);
     expect(api.send).toHaveBeenCalledTimes(1);
     pending.resolve({} as SendResult);
     await first;
@@ -116,7 +115,7 @@ describe("Trạng thái hội thoại", () => {
     await chat.select("A");
     vi.mocked(api.send).mockResolvedValue({} as SendResult);
     const failed = message();
-    await chat.send(failed.content, "demo", failed);
+    await chat.send(failed.content, failed);
     expect(api.send).toHaveBeenCalledWith(
       "A",
       "Xin chào",
@@ -124,8 +123,8 @@ describe("Trạng thái hội thoại", () => {
     );
   });
   it("không nhận nội dung trống hoặc vượt giới hạn", async () => {
-    expect(await chat.send(" ", "demo")).toBe(false);
-    expect(await chat.send("x".repeat(2001), "demo")).toBe(false);
+    expect(await chat.send(" ")).toBe(false);
+    expect(await chat.send("x".repeat(2001))).toBe(false);
     expect(api.send).not.toHaveBeenCalled();
   });
   it("đánh giá lỗi không đổi trạng thái thành thành công", async () => {

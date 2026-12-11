@@ -1,0 +1,97 @@
+import { createHash } from "node:crypto";
+import { readFileSync, existsSync } from "node:fs";
+import { expect, it } from "vitest";
+import mermaid from "mermaid";
+import { blueprintFor } from "./project-blueprints";
+import type { Catalog } from "../types";
+
+const blueprint = blueprintFor("01-customer-support-chatbot")!;
+const catalog = JSON.parse(
+  readFileSync("public/content/catalog.json", "utf8"),
+) as Catalog;
+
+it("kế hoạch trên app được dựng từ đúng bản tài liệu đang lưu, không giữ snapshot cũ", () => {
+  const source = readFileSync("../" + blueprint.sourcePath, "utf8");
+  expect(blueprint.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(blueprint.revision).toBe(
+    Number(source.match(/Bản chỉnh sau review:\s*(\d+)/)![1]),
+  );
+  expect(blueprint.phases.map((phase) => phase.id)).toEqual([
+    "M0",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5",
+    "M6",
+    "M7",
+  ]);
+  for (const phase of blueprint.phases) {
+    expect(phase.tasks.length).toBeGreaterThan(0);
+    expect(phase.acceptance.length).toBeGreaterThan(0);
+    expect(source.replace(/[`*]/g, "")).toContain(phase.tasks[0]!);
+  }
+  expect(blueprint.journey).toHaveLength(8);
+  expect(blueprint.scope).toHaveLength(8);
+  expect(blueprint.deliveries).toHaveLength(2);
+  const m0Source = source.split("### M0")[1]!.split("### M1")[0]!;
+  expect(blueprint.phases[0]!.status).toBe(
+    m0Source.match(/\*\*Trạng thái:\*\*\s*(\w+)/)![1],
+  );
+  expect(blueprint.phases[0]!.reportPath).toBe(
+    "projects/01-customer-support-chatbot/docs/M0_REPORT.md",
+  );
+  expect(
+    catalog.documents.some(
+      (document) => document.path === blueprint.phases[0]!.reportPath,
+    ),
+  ).toBe(true);
+  expect(
+    catalog.documents.some(
+      (document) => document.path === blueprint.sourcePath,
+    ),
+  ).toBe(true);
+});
+
+it("đường dẫn code có thể mở chỉ trỏ tới file tồn tại trong đúng repo; lớp đích chưa tạo được nhận diện", () => {
+  const documents = new Map(
+    catalog.documents.map((document) => [document.path, document]),
+  );
+  expect(new Set(blueprint.layers.map((layer) => layer.id)).size).toBe(
+    blueprint.layers.length,
+  );
+  for (const layer of blueprint.layers) {
+    expect(layer.role.length).toBeGreaterThan(0);
+    expect(layer.boundary.length).toBeGreaterThan(0);
+    for (const file of layer.files) {
+      expect(file.path).toMatch(/^projects\/01-customer-support-chatbot\//);
+      expect(file.available, file.path).toBe(existsSync("../" + file.path));
+      if (file.available)
+        expect(documents.get(file.path)?.kind, file.path).toBe("code");
+    }
+  }
+  const orchestrator = blueprint.layers.find(
+    (layer) => layer.id === "orchestrator",
+  )!;
+  expect(orchestrator.files.some((file) => file.available)).toBe(true);
+  expect(
+    orchestrator.files.some(
+      (file) => !file.available && file.path.endsWith("chat_orchestrator.py"),
+    ),
+  ).toBe(true);
+  expect(blueprintFor("02-document-rag")).toBeUndefined();
+});
+
+it("sơ đồ kiến trúc đích trên app khớp tài liệu và render được Mermaid", async () => {
+  const source = readFileSync("../" + blueprint.sourcePath, "utf8");
+  const diagram = source.match(/```mermaid\n([\s\S]*?)\n```/)![1]!.trim();
+  expect(blueprint.diagram.source).toBe(diagram);
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    flowchart: { htmlLabels: false },
+  });
+  expect(await mermaid.parse(diagram)).toBeTruthy();
+});

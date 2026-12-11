@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
@@ -14,7 +14,13 @@ class Settings(BaseSettings):
         env_prefix="SUPPORT_", env_file=BACKEND_ROOT / ".env", extra="ignore"
     )
     database_path: Path = BACKEND_ROOT / "runtime" / "support.sqlite3"
-    default_provider: Literal["ollama", "demo"] = "ollama"
+    default_provider: Literal["cloudflare", "ollama", "demo"] = "cloudflare"
+    cloudflare_account_id: str = Field(default="", pattern=r"^([a-fA-F0-9]{32})?$")
+    cloudflare_api_token: SecretStr = Field(default_factory=lambda: SecretStr(""))
+    cloudflare_model: str = Field(
+        default="@cf/meta/llama-3.3-70b-instruct-fp8-fast", min_length=1, max_length=160
+    )
+    cloudflare_max_tokens: int = Field(default=2048, ge=128, le=4096)
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
     reply_timeout_seconds: float = Field(default=45, ge=1, le=120)

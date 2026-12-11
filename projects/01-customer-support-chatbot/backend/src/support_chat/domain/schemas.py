@@ -10,7 +10,7 @@ class StrictSchema(BaseModel):
 
 
 class CreateConversation(StrictSchema):
-    provider: Literal["ollama", "demo"] = "ollama"
+    provider: Optional[Literal["cloudflare", "ollama", "demo"]] = None
 
 
 class RenameConversation(StrictSchema):
@@ -73,7 +73,7 @@ class OrderArguments(StrictSchema):
 class ConversationResponse(BaseModel):
     id: str
     title: str
-    provider: Literal["ollama", "demo"]
+    provider: Literal["cloudflare", "ollama", "demo"]
     status: Literal["active", "handoff"]
     created_at: str
     updated_at: str

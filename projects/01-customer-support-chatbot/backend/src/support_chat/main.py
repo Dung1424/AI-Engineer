@@ -14,6 +14,7 @@ from support_chat.api.routes import router
 from support_chat.config import Settings
 from support_chat.database import create_database
 from support_chat.domain.errors import AppError
+from support_chat.providers.cloudflare import CloudflareProvider
 from support_chat.providers.demo import DemoProvider
 from support_chat.providers.ollama import OllamaProvider
 from support_chat.repositories.conversations import ConversationRepository
@@ -29,6 +30,7 @@ def create_app(settings=None, providers=None):
     engine, session_factory = create_database(settings.database_path)
     tools = StoreTools(OrderRepository(session_factory))
     ollama = OllamaProvider(settings, tools)
+    cloudflare = CloudflareProvider(settings, tools)
 
     @asynccontextmanager
     async def lifespan(application):
@@ -42,6 +44,7 @@ def create_app(settings=None, providers=None):
             yield
         finally:
             ollama.close()
+            cloudflare.close()
             engine.dispose()
 
     app = FastAPI(
@@ -54,10 +57,11 @@ def create_app(settings=None, providers=None):
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.ollama = ollama
+    app.state.cloudflare = cloudflare
     app.state.conversations = ConversationRepository(session_factory)
     app.state.chat = ChatService(
         TurnRepository(session_factory, settings.turn_lease_seconds),
-        providers or {"demo": DemoProvider(tools), "ollama": ollama},
+        providers or {"demo": DemoProvider(tools), "ollama": ollama, "cloudflare": cloudflare},
     )
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
@@ -97,10 +101,12 @@ def create_app(settings=None, providers=None):
     def ready():
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        provider_status = (
-            ollama.status() if settings.default_provider == "ollama" else {"state": "demo"}
-        )
-        is_ready = provider_status["state"] in {"available", "demo"}
+        provider_status = {"state": "demo"}
+        if settings.default_provider == "ollama":
+            provider_status = ollama.status()
+        elif settings.default_provider == "cloudflare":
+            provider_status = cloudflare.status()
+        is_ready = provider_status["state"] in {"available", "demo", "configured"}
         return JSONResponse(
             {
                 "status": "ready" if is_ready else "degraded",

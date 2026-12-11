@@ -4,18 +4,16 @@ import AppIcon from "./components/AppIcon.vue";
 import ChatComposer from "./components/ChatComposer.vue";
 import ConversationSidebar from "./components/ConversationSidebar.vue";
 import MessageBubble from "./components/MessageBubble.vue";
-import ModeDialog from "./components/ModeDialog.vue";
 import StoreContext from "./components/StoreContext.vue";
 import WelcomeScreen from "./components/WelcomeScreen.vue";
 import { useChat } from "./composables/useChat";
-import type { Provider, Source } from "./types";
+import type { Source } from "./types";
 const chat = useChat();
 const {
   conversations,
   total,
   active,
   activeId,
-  system,
   store,
   error,
   loading,
@@ -24,9 +22,6 @@ const {
   pendingIds,
 } = chat;
 const draft = ref("");
-const queuedDraft = ref("");
-const modeDialog = ref(false);
-const initialProvider = ref<Provider>("ollama");
 const sidebarOpen = ref(false);
 const contextOpen = ref(false);
 const selectedSource = ref<Source | null>(null);
@@ -34,10 +29,6 @@ const messageArea = ref<HTMLElement>();
 const composer = ref<InstanceType<typeof ChatComposer>>();
 const renameDialog = ref<HTMLDialogElement>();
 const renameTitle = ref("");
-const copied = ref(false);
-const isDemo = computed(
-  () => (active.value?.provider ?? initialProvider.value) === "demo",
-);
 const waiting = computed(() =>
   Boolean(
     sending.value ||
@@ -60,44 +51,28 @@ watch(
     });
   },
 );
-function openNew(provider: Provider = "ollama") {
-  initialProvider.value = provider;
-  modeDialog.value = true;
-}
-async function createConversation(provider: Provider) {
-  initialProvider.value = provider;
-  const queued = queuedDraft.value;
-  const id = await chat.create(provider);
+async function openNew() {
+  const id = await chat.create();
   if (id) {
-    modeDialog.value = false;
-    draft.value = queued;
-    queuedDraft.value = "";
     await nextTick();
     composer.value?.focus();
   }
 }
 async function submit(content = draft.value) {
-  if (!content.trim() || waiting.value || active.value?.status === "handoff")
+  if (
+    !content.trim() ||
+    waiting.value ||
+    starting.value ||
+    loading.value ||
+    active.value?.status === "handoff"
+  )
     return;
-  // Chưa có hội thoại thì chọn chế độ rõ ràng trước khi gửi.
-  if (!activeId.value) {
-    queuedDraft.value = content.trim();
-    openNew(initialProvider.value);
-    return;
-  }
   const value = content.trim();
   draft.value = "";
-  const sent = await chat.send(value, initialProvider.value);
+  const sent = await chat.send(value);
   if (!sent) draft.value = value;
   await nextTick();
   composer.value?.focus();
-}
-function suggestion(value: string) {
-  if (active.value) void submit(value);
-  else {
-    queuedDraft.value = value;
-    openNew(initialProvider.value);
-  }
 }
 async function showRename() {
   if (active.value) {
@@ -118,13 +93,6 @@ async function deleteConversation(id: string) {
 function viewSource(source: Source) {
   selectedSource.value = source;
   contextOpen.value = true;
-}
-async function copySample(code: string, email: string) {
-  draft.value = `Kiểm tra giúp tôi đơn ${code}, email ${email}.`;
-  copied.value = true;
-  await nextTick();
-  composer.value?.focus();
-  window.setTimeout(() => (copied.value = false), 2000);
 }
 async function loadMore() {
   try {
@@ -147,7 +115,8 @@ async function loadMore() {
       :active-id="activeId"
       :pending-ids="pendingIds"
       :open="sidebarOpen"
-      @new="openNew(system?.default_provider ?? 'ollama')"
+      :starting="starting"
+      @new="openNew()"
       @select="chat.select"
       @remove="deleteConversation"
       @more="loadMore"
@@ -211,14 +180,16 @@ async function loadMore() {
           <AppIcon name="close" :size="16" />
         </button>
       </div>
-      <div v-if="active" class="mode-strip" :class="{ demo: isDemo }">
-        <span class="mode-dot"></span
-        ><strong>{{ isDemo ? "Thử luồng mẫu" : "Model local · Ollama" }}</strong
-        ><span>{{
-          isDemo
-            ? "Kịch bản cố định, không gọi LLM"
-            : (system?.model ?? "Chưa cấu hình model")
-        }}</span>
+      <div
+        v-if="active && active.provider !== 'cloudflare'"
+        class="conversation-notice"
+      >
+        {{
+          active.provider === "demo"
+            ? "Hội thoại mẫu đã lưu, không gọi AI."
+            : "Hội thoại local đã lưu."
+        }}
+        Tạo cuộc trò chuyện mới để dùng trợ lý hiện tại.
       </div>
       <section
         ref="messageArea"
@@ -232,7 +203,8 @@ async function loadMore() {
         <WelcomeScreen
           v-else-if="!active?.messages.length"
           :has-conversation="Boolean(active)"
-          @query="suggestion"
+          :busy="starting"
+          @query="submit"
           @start="openNew"
         />
         <div v-else class="message-list">
@@ -242,9 +214,7 @@ async function loadMore() {
             :key="message.id"
             :message="message"
             :disabled="waiting"
-            @retry="
-              (value) => chat.send(value.content, active!.provider, value)
-            "
+            @retry="(value) => chat.send(value.content, value)"
             @rate="chat.rate"
             @source="viewSource"
           />
@@ -262,8 +232,7 @@ async function loadMore() {
         v-model="draft"
         :conversation="active"
         :waiting="waiting"
-        :loading="loading"
-        :is-demo="isDemo"
+        :loading="loading || starting"
         @send="submit()"
         @handoff="chat.handoff"
         @resume="chat.resume"
@@ -273,21 +242,10 @@ async function loadMore() {
       :open="contextOpen"
       :source="selectedSource"
       :store="store"
-      :system="system"
-      :copied="copied"
       @close="contextOpen = false"
       @clear-source="selectedSource = null"
-      @sample="copySample"
     />
-    <ModeDialog
-      :open="modeDialog"
-      :busy="starting"
-      :system="system"
-      :initial="initialProvider"
-      @close="modeDialog = false"
-      @create="createConversation"
-    />
-    <dialog ref="renameDialog" class="mode-dialog rename-dialog">
+    <dialog ref="renameDialog" class="rename-dialog">
       <form @submit.prevent="saveRename">
         <span class="eyebrow">SẮP XẾP HỘI THOẠI</span>
         <h2>Đổi tên cuộc trò chuyện</h2>

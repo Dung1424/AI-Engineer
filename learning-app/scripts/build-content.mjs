@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildProjectBlueprints } from "./build-project-blueprints.mjs";
 
 export const appRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -318,8 +319,6 @@ export async function buildContent() {
       {
         id: "01-customer-support-chatbot",
         title: "Chatbot chăm sóc khách hàng",
-        description:
-          "Hội thoại, tra chính sách và đơn hàng, nguồn đối chiếu, ticket và handoff.",
         icon: "MessagesSquare",
         color: "blue",
         tags: ["FastAPI", "Vue 3", "Ollama"],
@@ -331,8 +330,6 @@ export async function buildContent() {
       {
         id: "02-document-rag",
         title: "Hỏi đáp tài liệu có nguồn",
-        description:
-          "Tải tài liệu, lập chỉ mục, truy xuất và mở đoạn nguồn để đối chiếu câu trả lời.",
         icon: "Files",
         color: "violet",
         tags: ["RAG", "TF-IDF", "Vue 3"],
@@ -343,32 +340,28 @@ export async function buildContent() {
       {
         id: "03-document-extraction",
         title: "Đọc hóa đơn và hợp đồng",
-        description:
-          "Trích trường có nguồn, đối chiếu, kiểm tiền/ngày, lưu lịch sử và xuất dữ liệu đã xác nhận.",
         icon: "Files",
         color: "teal",
         tags: ["pypdf", "Đối chiếu", "Vue 3"],
         introPath: "projects/03-document-extraction/README.md",
-        architecturePath: "projects/03-document-extraction/docs/ARCHITECTURE.md",
+        architecturePath:
+          "projects/03-document-extraction/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5177/",
       },
       {
         id: "04-image-classification-moderation",
         title: "Phân loại và duyệt ảnh",
-        description:
-          "Model PyTorch phân loại ảnh, tín hiệu chất lượng, quyết định thủ công và lịch sử từng lần phân tích.",
         icon: "BrainCircuit",
         color: "orange",
         tags: ["PyTorch", "MobileNetV3", "Vue 3"],
         introPath: "projects/04-image-classification-moderation/README.md",
-        architecturePath: "projects/04-image-classification-moderation/docs/ARCHITECTURE.md",
+        architecturePath:
+          "projects/04-image-classification-moderation/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5178/",
       },
       {
         id: "05-semantic-search",
         title: "Tìm kiếm văn bản và ảnh",
-        description:
-          "Tìm theo ý nghĩa bằng MiniLM và OpenCLIP, chỉ mục có phiên bản, điểm cosine và nguồn để đối chiếu.",
         icon: "Search",
         color: "violet",
         tags: ["Embeddings", "OpenCLIP", "Vue 3"],
@@ -379,20 +372,17 @@ export async function buildContent() {
       {
         id: "06-recommendation-system",
         title: "Hệ thống gợi ý có giải thích",
-        description:
-          "Hồ sơ theo lượt xem/yêu thích, so sánh content-based, cộng đồng và hybrid; giải thích điểm, cold-start và đánh giá theo thời gian.",
         icon: "Sparkles",
         color: "teal",
         tags: ["Recommender", "scikit-learn", "Vue 3"],
         introPath: "projects/06-recommendation-system/README.md",
-        architecturePath: "projects/06-recommendation-system/docs/ARCHITECTURE.md",
+        architecturePath:
+          "projects/06-recommendation-system/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5180/",
       },
       {
         id: "07-call-processing",
         title: "Xử lý cuộc gọi có nguồn",
-        description:
-          "FFmpeg chuẩn hóa, Whisper chép lời, hiệu chỉnh theo phiên bản và ghi chú dẫn nguồn; nghe lại, đối chiếu và xuất JSON.",
         icon: "Headphones",
         color: "blue",
         tags: ["Whisper", "FFmpeg", "Vue 3"],
@@ -403,8 +393,6 @@ export async function buildContent() {
       {
         id: "08-csv-reporting",
         title: "Phân tích CSV và báo cáo có nguồn",
-        description:
-          "Go kiểm dữ liệu, lọc và tổng hợp bằng số hữu tỷ; mở dòng đóng góp, snapshot, nhận xét theo fact và xuất CSV/JSON.",
         icon: "ChartNoAxesCombined",
         color: "teal",
         tags: ["Go", "CSV Analytics", "Vue 3"],
@@ -415,8 +403,6 @@ export async function buildContent() {
       {
         id: "09-prediction-anomaly",
         title: "Dự đoán và phát hiện bất thường",
-        description:
-          "Huấn luyện Random Forest và Isolation Forest thật, chia thời gian, so baseline, kiểm cảnh báo nhầm/bỏ sót và dự đoán theo phiên bản model.",
         icon: "ChartNoAxesCombined",
         color: "violet",
         tags: ["scikit-learn", "Đánh giá model", "Vue 3"],
@@ -427,8 +413,6 @@ export async function buildContent() {
       {
         id: "10-task-agent",
         title: "Agent thực hiện công việc",
-        description:
-          "Đọc ticket, tra quy định, kiểm tải nhóm và đề xuất phân công; LangGraph lưu checkpoint, dừng chờ duyệt và ghi biên nhận chống trùng. Workflow mẫu chạy được; adapter Ollama chưa inference thật.",
         icon: "Workflow",
         color: "teal",
         tags: ["LangGraph", "Tool calling", "Vue 3"],
@@ -447,6 +431,17 @@ export async function buildContent() {
       files: documents.length,
     },
   };
+  // Mục đích ở danh sách và trang chi tiết dùng chung một nguồn nội dung.
+  const projectGuides = JSON.parse(
+    await readFile(path.join(appRoot, "src/data/project-guides.json"), "utf8"),
+  );
+  catalog.projects = catalog.projects.map((project) => {
+    const guide = projectGuides.find((item) => item.id === project.id);
+    if (!guide?.purpose)
+      throw new Error(`Chưa có mục đích cho repo ${project.id}.`);
+    return { ...project, description: guide.purpose };
+  });
+  await buildProjectBlueprints({ appRoot, repositoryRoot, documents });
   await writeFile(path.join(output, "catalog.json"), JSON.stringify(catalog));
   await writeFile(path.join(output, "search.json"), JSON.stringify(search));
   console.log(

@@ -1,4 +1,4 @@
-export type Provider = "ollama" | "demo";
+export type Provider = "cloudflare" | "ollama" | "demo";
 export interface Policy {
   id: string;
   title: string;
@@ -53,21 +53,7 @@ export interface SendResult {
   replayed: boolean;
   message: Message;
 }
-export interface SystemInfo {
-  app_name: string;
-  version: string;
-  default_provider: Provider;
-  model: string | null;
-  ollama: {
-    state: "not_configured" | "unavailable" | "model_missing" | "available";
-    message: string;
-  };
-  demo_available: boolean;
-  session_scope: string;
-  store_data: string;
-}
 export interface StoreInfo {
   name: string;
   policies: Policy[];
-  sample_orders: { code: string; email: string }[];
 }

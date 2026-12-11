@@ -10,7 +10,6 @@ function composer() {
       conversation: null,
       waiting: false,
       loading: false,
-      isDemo: true,
     },
   });
 }

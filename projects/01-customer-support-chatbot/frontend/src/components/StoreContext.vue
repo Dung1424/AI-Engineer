@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import type { Source, StoreInfo, SystemInfo } from "../types";
+import type { Source, StoreInfo } from "../types";
 import AppIcon from "./AppIcon.vue";
 defineProps<{
   open: boolean;
   source: Source | null;
   store: StoreInfo | null;
-  system: SystemInfo | null;
-  copied: boolean;
 }>();
 defineEmits<{
   close: [];
   clearSource: [];
-  sample: [code: string, email: string];
 }>();
 function money(value?: string) {
   return value
@@ -84,9 +81,7 @@ function money(value?: string) {
               <dd>{{ source.expected_delivery }}</dd>
             </div>
           </dl></template
-        ><small
-          >Đầu ra trực tiếp của tool, dùng để đối chiếu câu trả lời.</small
-        >
+        ><small>Dữ liệu đã dùng để đối chiếu câu trả lời.</small>
       </section>
       <section class="context-section">
         <div class="section-title">
@@ -117,55 +112,6 @@ function money(value?: string) {
         <p v-if="!store" class="muted">
           Chính sách sẽ hiển thị khi kết nối backend.
         </p>
-      </section>
-      <section class="sample-card">
-        <span class="eyebrow">THỬ MỘT TÌNH HUỐNG THẬT</span>
-        <h2>Đơn hàng đang ở đâu?</h2>
-        <p>
-          Dùng thông tin giả lập dưới đây để kiểm tra tool tra cứu đơn hàng.
-        </p>
-        <button
-          v-for="order in store?.sample_orders"
-          :key="order.code"
-          class="sample-order"
-          @click="$emit('sample', order.code, order.email)"
-        >
-          <div>
-            <strong>{{ order.code }}</strong><span>{{ order.email }}</span>
-          </div>
-          <AppIcon :name="copied ? 'check' : 'plus'" :size="16" /></button
-        ><small>Chọn một đơn để điền câu hỏi, sau đó nhấn gửi.</small>
-      </section>
-      <section class="connection-card">
-        <div>
-          <span
-            class="connection-dot"
-            :class="{ connected: system?.ollama.state === 'available' }"
-          ></span
-          ><strong>{{
-            system?.ollama.state === "available"
-              ? "Ollama đã kết nối"
-              : "Kết nối model local"
-          }}</strong>
-        </div>
-        <p>
-          {{ system?.ollama.message ?? "Đang kiểm tra kết nối backend…" }}
-        </p>
-        <details v-if="system?.ollama.state !== 'available'">
-          <summary>Hướng dẫn cấu hình</summary>
-          <p>
-            Mở <code>backend/.env</code>, đặt
-            <code>SUPPORT_OLLAMA_MODEL</code> bằng tên model đã tải có hỗ trợ
-            tool calling, rồi khởi động lại backend.
-          </p>
-          <p>
-            Trong lúc chuẩn bị model, chọn <strong>Thử luồng mẫu</strong> để
-            kiểm tra ứng dụng.
-          </p>
-        </details>
-        <a href="http://127.0.0.1:8010/api/docs" target="_blank" rel="noopener"
-          >Xem tài liệu API<AppIcon name="right" :size="13"
-        /></a>
       </section>
     </div>
     <footer>

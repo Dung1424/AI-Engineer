@@ -57,18 +57,27 @@ const inKnowledge = computed(
     (route.name === "reader" &&
       isReferenceDocument(String(route.params.path ?? ""))),
 );
+const activeProject = computed(() =>
+  catalog.value?.projects.find(
+    (project) =>
+      route.params.projectId === project.id ||
+      String(route.params.path ?? "").startsWith(`projects/${project.id}/`),
+  ),
+);
 const breadcrumb = computed(() =>
   route.name === "home"
     ? "Tổng quan lộ trình"
     : route.name === "projects"
       ? "Dự án thực hành"
-      : inKnowledge.value
-        ? "Kiến thức mở rộng"
-        : route.name === "library"
-          ? "Thư viện tài liệu"
-          : route.name === "notebook"
-            ? "Sổ tay của tôi"
-            : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
+      : activeProject.value
+        ? activeProject.value.title
+        : inKnowledge.value
+          ? "Kiến thức mở rộng"
+          : route.name === "library"
+            ? "Thư viện tài liệu"
+            : route.name === "notebook"
+              ? "Sổ tay của tôi"
+              : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
 );
 function keyboard(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -129,7 +138,7 @@ onBeforeUnmount(() => {
           ><AppIcon name="LayoutDashboard" /><span>Tổng quan</span></RouterLink
         ><RouterLink
           to="/projects"
-          :class="{ active: route.name === 'projects' }"
+          :class="{ active: route.name === 'projects' || !!activeProject }"
           ><AppIcon name="FolderOpen" /><span>Dự án thực hành</span
           ><span class="nav-count">{{
             catalog.projects.length

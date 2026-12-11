@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue";
 import type { Router } from "vue-router";
 import type { Catalog } from "../types";
-import { readerPath } from "../services/content";
+import { readerPath, projectPath } from "../services/content";
 import { isReferenceDocument, referenceDetails } from "../services/references";
 
 export interface PageTab {
@@ -47,6 +47,18 @@ export function createPageTabs(
     )
       return;
     const route = router.resolve(path);
+    if (route.name === "project") {
+      const project = catalog.projects.find(
+        (item) => item.id === route.params.projectId,
+      );
+      if (project)
+        return {
+          path: projectPath(project.id),
+          title: `Repo ${project.id.slice(0, 2)} · ${project.title}`,
+          icon: project.icon,
+        };
+      return;
+    }
     if (route.name === "reader") {
       const document = documents.get(String(route.params.path ?? ""));
       if (!document) return;

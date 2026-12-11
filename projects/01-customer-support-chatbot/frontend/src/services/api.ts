@@ -2,10 +2,8 @@ import type {
   Conversation,
   ConversationDetail,
   ConversationPage,
-  Provider,
   SendResult,
   StoreInfo,
-  SystemInfo,
 } from "../types";
 
 export class ApiError extends Error {
@@ -48,12 +46,10 @@ async function request<T>(
   return response.status === 204 ? (undefined as T) : response.json();
 }
 export const api = {
-  system: () => request<SystemInfo>("/system"),
   store: () => request<StoreInfo>("/store"),
   conversations: (offset = 0) =>
     request<ConversationPage>(`/conversations?limit=20&offset=${offset}`),
-  create: (provider: Provider) =>
-    request<Conversation>("/conversations", "POST", { provider }),
+  create: () => request<Conversation>("/conversations", "POST", {}),
   conversation: (id: string) =>
     request<ConversationDetail>(`/conversations/${id}`),
   rename: (id: string, title: string) =>

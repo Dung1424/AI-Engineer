@@ -8,7 +8,12 @@ import {
 } from "vue";
 import { useRoute } from "vue-router";
 import { useCatalog, useLearning } from "../context";
-import { filePath, loadText, readerPath } from "../services/content";
+import {
+  filePath,
+  loadText,
+  readerPath,
+  projectPath,
+} from "../services/content";
 import { type Heading } from "../services/markdown";
 import { isReferenceDocument, referenceDetails } from "../services/references";
 import AppIcon from "../components/AppIcon.vue";
@@ -27,12 +32,19 @@ const current = computed(() =>
 const course = computed(() =>
   catalog.courses.find((course) => course.id === current.value?.courseId),
 );
+const project = computed(() =>
+  catalog.projects.find((item) =>
+    current.value?.path.startsWith(`projects/${item.id}/`),
+  ),
+);
 const backLink = computed(() =>
-  course.value
-    ? { path: "/learn/" + course.value.id, label: course.value.title }
-    : current.value && isReferenceDocument(current.value.path)
-      ? { path: "/knowledge", label: "Kiến thức mở rộng" }
-      : { path: "/library", label: "Thư viện tài liệu" },
+  project.value
+    ? { path: projectPath(project.value.id), label: project.value.title }
+    : course.value
+      ? { path: "/learn/" + course.value.id, label: course.value.title }
+      : current.value && isReferenceDocument(current.value.path)
+        ? { path: "/knowledge", label: "Kiến thức mở rộng" }
+        : { path: "/library", label: "Thư viện tài liệu" },
 );
 const reference = computed(() =>
   current.value && isReferenceDocument(current.value.path)
@@ -351,6 +363,18 @@ async function copyLink() {
         </footer>
       </article>
       <aside class="reader-rail">
+        <div v-if="project" class="reader-project-return">
+          <span>TRONG DỰ ÁN NÀY</span
+          ><RouterLink :to="projectPath(project.id)"
+            ><AppIcon name="Map" :size="16" />Khám phá dự án</RouterLink
+          ><RouterLink :to="projectPath(project.id) + '?section=flow'"
+            >Luồng hoạt động<AppIcon
+              name="ArrowUpRight"
+              :size="14" /></RouterLink
+          ><RouterLink :to="projectPath(project.id) + '?section=code'"
+            >Kiến trúc & code<AppIcon name="ArrowUpRight" :size="14"
+          /></RouterLink>
+        </div>
         <div v-if="tab === 'read' && headings.length" class="reader-toc">
           <span class="eyebrow">TRONG BÀI NÀY</span
           ><a

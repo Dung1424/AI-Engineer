@@ -2,5 +2,6 @@ node_modules/
 dist/
 .npm-cache/
 public/content/
+src/generated/
 *.local
 runtime/

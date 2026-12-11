@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useCatalog } from "../context";
-import { readerPath } from "../services/content";
+import { readerPath, projectPath } from "../services/content";
 import AppIcon from "../components/AppIcon.vue";
 import StageArt from "../components/StageArt.vue";
 const catalog = useCatalog();
@@ -17,7 +17,8 @@ const courseProjects = catalog.documents.filter(
         <p class="eyebrow">HỌC ĐỂ TỰ TAY XÂY DỰNG</p>
         <h1>Từ kiến thức đến ứng dụng<span class="heading-dot">.</span></h1>
         <p>
-          Mở hướng dẫn, hiểu luồng xử lý và chạy từng project trên máy của bạn.
+          Chọn một dự án để hiểu mục đích, lần theo luồng và mở đúng code phụ
+          trách từng bước.
         </p>
       </div>
     </div>
@@ -42,19 +43,21 @@ const courseProjects = catalog.documents.filter(
           >
         </div>
         <div class="project-body">
-          <h2>{{ project.title }}</h2>
+          <h2>
+            <RouterLink :to="projectPath(project.id)">{{
+              project.title
+            }}</RouterLink>
+          </h2>
           <p>{{ project.description }}</p>
           <div class="course-tags">
             <span v-for="tag in project.tags" :key="tag">{{ tag }}</span>
           </div>
           <div class="project-links">
-            <RouterLink
-              :to="readerPath(project.introPath)"
-              class="primary-button"
-              >Hướng dẫn & chạy project
+            <RouterLink :to="projectPath(project.id)" class="primary-button"
+              >Khám phá dự án
               <AppIcon name="ArrowRight" :size="16" /></RouterLink
             ><RouterLink
-              :to="readerPath(project.architecturePath)"
+              :to="projectPath(project.id) + '?section=flow'"
               class="text-button"
               >Kiến trúc & luồng <AppIcon name="ArrowUpRight" :size="15"
             /></RouterLink>

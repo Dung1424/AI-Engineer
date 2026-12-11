@@ -23,6 +23,11 @@ export const router = createRouter({
       component: () => import("./views/ProjectsView.vue"),
     },
     {
+      path: "/projects/:projectId",
+      name: "project",
+      component: () => import("./views/ProjectDetailView.vue"),
+    },
+    {
       path: "/knowledge",
       name: "knowledge",
       component: () => import("./views/KnowledgeView.vue"),
@@ -41,6 +46,7 @@ export const router = createRouter({
   ],
   scrollBehavior(to, from, saved) {
     if (saved) return saved;
+    if (to.path === from.path && !to.hash) return false;
     if (to.hash)
       return {
         el: to.hash,

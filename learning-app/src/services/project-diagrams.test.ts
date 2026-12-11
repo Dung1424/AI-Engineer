@@ -1,0 +1,38 @@
+import { expect, it } from "vitest";
+import mermaid from "mermaid";
+import { projectDiagrams } from "./project-diagrams";
+import { projectGuides } from "./project-guides";
+
+mermaid.initialize({
+  startOnLoad: false,
+  securityLevel: "strict",
+  flowchart: { htmlLabels: false },
+});
+it("10 kiến trúc và 19 luồng khớp đúng dự án, không dùng chung một sơ đồ mẫu", () => {
+  expect(Object.keys(projectDiagrams).sort()).toEqual(
+    projectGuides.map((guide) => guide.id).sort(),
+  );
+  expect(
+    new Set(
+      Object.values(projectDiagrams).map(
+        (diagram) => diagram.architecture.source,
+      ),
+    ).size,
+  ).toBe(10);
+  for (const guide of projectGuides)
+    expect(projectDiagrams[guide.id]!.flows.map((flow) => flow.title)).toEqual(
+      guide.flows.map((flow) => flow.title),
+    );
+});
+it.each(Object.entries(projectDiagrams))(
+  "%s: Mermaid parse được mọi nhánh kiến trúc và luồng",
+  async (_id, diagrams) => {
+    for (const diagram of [diagrams.architecture, ...diagrams.flows]) {
+      expect(diagram.source).toMatch(/^flowchart TD/);
+      expect(diagram.source).not.toMatch(/<br|click |%%\{/);
+      const parsed = await mermaid.parse(diagram.source);
+      expect(parsed && parsed.diagramType).toContain("flowchart");
+    }
+  },
+  15_000,
+);

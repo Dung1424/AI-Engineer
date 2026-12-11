@@ -1,8 +1,20 @@
 # Mây Support — Chatbot chăm sóc khách hàng
 
-Ứng dụng local gồm **Vue 3 + TypeScript**, **FastAPI**, **SQLAlchemy/SQLite**, migration **Alembic** và adapter **Ollama**. Đây là repo thực hành đầu tiên sau sáu chặng nền tảng, tổ chức thành các lớp có trách nhiệm rõ ràng.
+Ứng dụng local gồm **Vue 3 + TypeScript**, **FastAPI**, **SQLAlchemy/SQLite**, migration **Alembic** và model qua **Cloudflare Workers AI**. Đây là repo thực hành đầu tiên sau sáu chặng nền tảng, tổ chức thành các lớp có trách nhiệm rõ ràng.
 
 Chatbot giúp khách hàng hỏi chính sách, tra đơn bằng mã + email, xem lịch sử và tạo yêu cầu nhân viên hỗ trợ. Dữ liệu là cửa hàng **Mây Store giả lập**. Yêu cầu hỗ trợ chỉ được lưu vào database local, không gửi email hoặc nhắn tới người khác.
+
+## Kế hoạch phát triển bản dùng thật
+
+Xem [kế hoạch triển khai chi tiết](docs/IMPLEMENTATION_PLAN.md): phạm vi một cửa hàng, kiến trúc đích, tài khoản/phân quyền, dữ liệu chính sách/đơn, kiểm soát câu trả lời AI, nhân viên tiếp nhận và tiêu chí nghiệm thu từng mốc. Đây là kế hoạch đề xuất; các chức năng bên dưới vẫn mô tả bản hiện tại.
+
+## Tiến độ triển khai theo kế hoạch
+
+Đã tích hợp Cloudflare Workers AI. GLM-4.7-Flash với workflow intent đã qua cổng khả thi trên API thật: baseline 16/16, variations 31/31 lượt đạt; p95 tương ứng 8,187469 và 1,539482 giây. Chọn cấu hình này cho hướng tích hợp tiếp theo. Chatbot/.env vẫn giữ cấu hình cũ. Các lần hai pha không đạt được lưu trong [báo cáo M0](docs/M0_REPORT.md).
+
+## Thử workflow intent tại M0
+
+Đã triển khai [workflow ý định một lần gọi model](docs/INTENT_WORKFLOW.md): model phân loại, backend lấy mã và dựng nội dung từ nguồn. Cả hai bộ benchmark đã qua cổng; hiện vẫn chỉ nối fixture, chưa thay chatbot trên cổng 5174 hoặc nghiệm thu toàn bộ M0/M4. Bước tiếp theo là M1 theo [kế hoạch](docs/IMPLEMENTATION_PLAN.md).
 
 ## Chạy ngay trên máy
 
@@ -40,18 +52,15 @@ Mở **http://127.0.0.1:5174/**. API và Swagger: **http://127.0.0.1:8010/api/do
 
 Muốn chạy hai Terminal riêng: tại backend, kích hoạt `.venv`, chạy `python -m uvicorn support_chat.main:app --host 127.0.0.1 --port 8010`; tại frontend chạy `npm run dev`. Proxy Vite chuyển `/api` sang backend, giữ cookie cùng origin. Giữ đúng hostname `127.0.0.1` khi học; `localhost` có cookie/lịch sử trình duyệt khác.
 
-## Chọn chế độ rõ ràng
+## Bắt đầu trò chuyện
 
-| Chế độ | Thực sự chạy gì? | Khi nào dùng? |
-| --- | --- | --- |
-| **Model local qua Ollama** | LLM thật đề xuất tool; app kiểm và thực thi | Đã cài Ollama, tải model có tool calling và cấu hình tên model |
-| **Thử luồng mẫu** | Kịch bản cố định đi qua cùng tool/service/database | Thử chức năng khi chưa có model; không được coi là đánh giá LLM |
+Gửi câu đầu hoặc bấm **Bắt đầu trò chuyện**; ứng dụng tự tạo hội thoại theo cấu hình backend. Giao diện không còn hộp chọn model, nút thử luồng mẫu, thẻ điền đơn mẫu hoặc hướng dẫn cấu hình model. Chính sách và nguồn đối chiếu vẫn mở được trong khung thông tin.
 
-Mặc định cấu hình là Ollama. Thiếu model hoặc provider lỗi sẽ trả lỗi rõ ràng, **không tự chuyển sang câu trả lời mẫu**. Mỗi hội thoại cố định một chế độ; tạo hội thoại mới để đổi chế độ. Xem [MODEL_SETUP.md](docs/MODEL_SETUP.md).
+Cấu hình mặc định là Cloudflare, chỉ quản lý ở backend. Thiếu cấu hình hoặc provider lỗi sẽ trả lỗi rõ ràng, không tự chuyển sang câu trả lời mẫu. Hội thoại demo/Ollama đã lưu vẫn giữ provider và có nhãn riêng; tạo hội thoại mới để dùng trợ lý hiện tại. Adapter cũ và benchmark được giữ phục vụ kiểm thử/đối chiếu khi sang M1. Xem [MODEL_SETUP.md](docs/MODEL_SETUP.md).
 
 ## Thử toàn bộ luồng trong vài phút
 
-1. Chọn **Thử luồng mẫu trước**, tạo hội thoại và hỏi “Chính sách đổi trả thế nào?”. Mở nguồn bên dưới câu trả lời để đọc dữ liệu tool đã dùng.
+1. Đảm bảo backend đã cấu hình Cloudflare, mở app và hỏi “Chính sách đổi trả thế nào?”. Mở nguồn bên dưới câu trả lời để đọc dữ liệu tool đã dùng.
 2. Hỏi “Kiểm tra đơn MAY-1001, email linh@example.com.”. Kết quả mẫu là **Đang giao hàng**, tổng **289.000đ**. Thiếu email phải hỏi lại; email sai phải trả chưa tìm được thông tin khớp.
 3. Đánh giá câu trả lời, đổi tên hội thoại, tải lại trang và mở lịch sử. Dữ liệu được lưu vào SQLite, không chỉ trong bộ nhớ frontend.
 4. Chọn **Nhờ nhân viên hỗ trợ**: app lưu ticket local và tạm dừng bot; chọn **Quay lại chatbot** để tiếp tục.
@@ -66,7 +75,7 @@ Thông tin mẫu còn lại là `MAY-1002`, `nam@example.com`. Đây là fixture
 | `backend/src/support_chat/domain` | Schema, giá trị trao đổi và lỗi nghiệp vụ |
 | `backend/src/support_chat/services` | Điều phối chat và công cụ nghiệp vụ |
 | `backend/src/support_chat/repositories` | ORM, truy vấn, transaction và lưu lượt trả lời |
-| `backend/src/support_chat/providers` | Hợp đồng provider, Ollama và kịch bản demo |
+| `backend/src/support_chat/providers` | Client HTTP Cloudflare, provider điều phối tool, prompt chung, adapter Ollama cũ và demo |
 | `backend/migrations` | Lịch sử thay đổi schema database |
 | `frontend/src/services` | HTTP client duy nhất, kiểu lỗi thống nhất |
 | `frontend/src/composables` | Trạng thái hội thoại và xử lý request đến lệch thứ tự |

@@ -4,7 +4,7 @@ Mục tiêu là theo được câu “Chính sách đổi trả thế nào?” t
 
 ## Buổi 1: xem chương trình đang làm gì
 
-Chạy app, chọn Thử luồng mẫu, hỏi đổi trả rồi mở nguồn. Tool trả chính sách 7 ngày từ `services/store_tools.py`. Demo provider ghép thông tin đó thành câu trả lời; nó không có model suy luận. Khi chuyển Ollama, provider thật dùng tool calling để lấy cùng nguồn.
+Cấu hình Cloudflare ở backend, chạy app, hỏi đổi trả rồi mở nguồn. Giao diện tự tạo hội thoại theo cấu hình backend, không chọn model hoặc luồng mẫu. Tool trả chính sách 7 ngày từ `services/store_tools.py`; provider dùng tool calling để lấy nguồn. Demo/Ollama cũ chỉ giữ cho kiểm thử và đối chiếu.
 
 Mở `domain/schemas.py`: SendMessage có content và request_id. Thử gửi trường lạ ở Swagger, server trả 422. Schema là hợp đồng request, chưa phải phép kiểm owner hoặc quyền tra đơn.
 
@@ -15,8 +15,8 @@ Mở `domain/schemas.py`: SendMessage có content và request_id. Thử gửi tr
 | `api/routes.py` | Route messages chuyển input cho ChatService, không tính nghiệp vụ ở đây |
 | `services/chat.py` | Reserve, gọi provider, complete hoặc fail |
 | `repositories/turns.py` | Key được kiểm ở đâu, khóa được thả lúc nào, retry có thêm user message không |
-| `providers/demo.py` | Kịch bản dùng tool thật mà không có LLM |
-| `providers/ollama.py` | Assistant tool_calls được app kiểm rồi gửi role=tool về thế nào |
+| `providers/cloudflare.py` | Luồng model/tool hiện tại qua Workers AI |
+| `providers/cloudflare_client.py` | HTTP/envelope/lỗi được tách khỏi nghiệp vụ thế nào |
 | `services/store_tools.py` | Vì sao chỉ có hai tool, vì sao phải khớp mã và email |
 | `repositories/models.py` | Ràng buộc unique/cascade nào bảo vệ dữ liệu |
 | `main.py` | Những dependency trên được ghép ở đâu |

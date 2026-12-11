@@ -1,0 +1,215 @@
+.project-diagram-root {
+  margin: 24px 0 30px;
+  min-width: 0;
+}
+.project-diagram {
+  margin: 0;
+  border: 1px solid #dce6f2;
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+  min-width: 0;
+}
+.project-diagram-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px 12px;
+}
+.project-diagram-heading > div:first-child {
+  min-width: 0;
+}
+.project-diagram-heading > div > span {
+  display: block;
+  font-size: 8px;
+  color: #95a6be;
+  font-weight: 650;
+  letter-spacing: 1px;
+}
+.project-diagram-heading h3 {
+  font-size: 15px;
+  color: #4d688b;
+  line-height: 1.7;
+  margin: 5px 0 0;
+  font-weight: 600;
+}
+.project-diagram-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.project-diagram-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #e1e9f5;
+  border-radius: 7px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 7px 9px;
+  background: #f6f9fe;
+  color: #708db6;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.project-diagram-controls button:hover:not(:disabled) {
+  background: #eaf1fc;
+  color: #466ea8;
+}
+.project-diagram-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.project-diagram-controls output {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: #91a3bd;
+  min-width: 35px;
+}
+.project-diagram-description {
+  color: #8498b2;
+  font-size: 11px;
+  line-height: 1.9;
+  margin: 0;
+  padding: 0 22px 18px;
+}
+.project-diagram-viewport {
+  height: clamp(370px, 57vh, 590px);
+  padding: 18px;
+  overflow: auto;
+  background-color: #f8fafd;
+  background-image: radial-gradient(#dce5f1 0.65px, transparent 0.65px);
+  background-size: 16px 16px;
+  border-block: 1px solid #e7edf6;
+  cursor: grab;
+  scrollbar-width: thin;
+  user-select: none;
+  overscroll-behavior: contain;
+}
+.project-diagram-viewport:active {
+  cursor: grabbing;
+}
+.project-diagram-stage {
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+.project-diagram-stage svg {
+  display: block;
+}
+.project-diagram-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 10px;
+  line-height: 1.8;
+  color: #91a4be;
+  margin: 0;
+  padding: 12px 20px;
+}
+.project-diagram-help svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.project-diagram-loading,
+.project-diagram-error {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: #f8fafd;
+  border-block: 1px solid #e7edf6;
+  font-size: 12px;
+  line-height: 1.9;
+  color: #8aa0be;
+  text-align: center;
+}
+.project-diagram-error {
+  color: #ac8d6b;
+}
+.project-diagram-error p {
+  max-width: 450px;
+  margin: 0;
+}
+.project-diagram-dialog {
+  width: calc(100vw - 40px);
+  max-width: none;
+  height: calc(100dvh - 40px);
+  max-height: none;
+  border: 1px solid #d5dfed;
+  border-radius: 15px;
+  padding: 0;
+  background: white;
+  box-shadow: 0 20px 100px #16335438;
+}
+.project-diagram-dialog::backdrop {
+  background: #263d5d80;
+  backdrop-filter: blur(4px);
+}
+.project-diagram-dialog .project-diagram {
+  border: 0;
+  border-radius: 0;
+}
+.project-diagram-dialog .project-diagram-viewport {
+  height: calc(100dvh - 235px);
+  min-height: 200px;
+}
+.project-diagram-dialog .project-diagram-heading {
+  padding-top: 22px;
+}
+.project-diagram button:focus-visible,
+.project-diagram-viewport:focus-visible {
+  outline: 2px solid #7c9bd8;
+  outline-offset: -2px;
+}
+@media (max-width: 760px) {
+  .project-diagram-root {
+    margin: 20px 0 24px;
+  }
+  .project-diagram-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 17px 15px 12px;
+  }
+  .project-diagram-heading h3 {
+    font-size: 13px;
+  }
+  .project-diagram-controls {
+    width: 100%;
+    gap: 5px;
+  }
+  .project-diagram-controls button {
+    min-height: 36px;
+    padding: 7px 9px;
+  }
+  .project-diagram-controls button:last-child {
+    margin-left: auto;
+  }
+  .project-diagram-description {
+    padding: 0 15px 15px;
+    font-size: 10px;
+  }
+  .project-diagram-viewport {
+    height: 370px;
+    padding: 15px;
+  }
+  .project-diagram-help {
+    font-size: 9px;
+    padding: 11px 14px;
+  }
+  .project-diagram-dialog {
+    width: calc(100vw - 12px);
+    height: calc(100dvh - 18px);
+    border-radius: 12px;
+  }
+  .project-diagram-dialog .project-diagram-viewport {
+    height: calc(100dvh - 285px);
+  }
+}

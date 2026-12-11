@@ -32,7 +32,27 @@ Nếu trang đã mở nhưng khi chuyển bài/code/tìm kiếm báo mất kết
 
 Mỗi trang của sáu chặng có **một thanh Bài trước / Bài tiếp theo** ở đầu, giữ vị trí khi cuộn và dùng chung cho tab đọc, thực hành, ghi chú. Các dòng điều hướng riêng trong Markdown được bỏ khỏi bản hiển thị web để tránh lặp; file gốc vẫn giữ nguyên để đọc ngoài app. Trang mở riêng file code/tài liệu của phần có thêm **Về bài học**; các file cùng phần đi theo bài bạn vừa đọc. Mục lục ở giữa thanh giúp quay lại toàn chặng. Tài liệu chuẩn bị dẫn đến bài đầu, bài cuối dẫn sang chặng kế; cuối chặng 6 dẫn về mục lục để ôn tập. Chuyển bài không tự đánh dấu hoàn thành.
 
-Tìm kiếm toàn văn bằng nút trên thanh đầu trang hoặc **Cmd+K / Ctrl+K**, hỗ trợ từ khóa không dấu. **Thư viện** chứa bài học, workbook, đáp án đầy đủ, nguồn tham khảo, dữ liệu, hình và mã nguồn. **Dự án thực hành** liên kết hướng dẫn và kiến trúc của các project đã có.
+Tìm kiếm toàn văn bằng nút trên thanh đầu trang hoặc **Cmd+K / Ctrl+K**, hỗ trợ từ khóa không dấu. **Thư viện** chứa bài học, workbook, đáp án đầy đủ, nguồn tham khảo, dữ liệu, hình và mã nguồn. **Dự án thực hành** mở trang khám phá riêng của từng repo.
+
+### Khám phá 10 dự án
+
+Bấm **Khám phá dự án** hoặc tên repo trong danh sách để mở `/projects/:projectId`. Trang này có giao diện riêng với năm mục, thay vì đưa thẳng vào bài đọc README:
+
+| Mục | Cách dùng |
+| --- | --- |
+| Mục đích dự án | Hiểu ai dùng, đầu vào, kết quả và một tình huống xuyên suốt |
+| Luồng hoạt động | Chọn luồng chuẩn bị/sử dụng, bấm từng bước để xem input, xử lý, output, lý do và nhánh lỗi; mở đúng file phụ trách |
+| Kiến trúc & code | Chọn lớp trong danh sách để xem trách nhiệm và mở file liên quan; repo 01 có kiến trúc đích theo kế hoạch và tách rõ code hiện tại/file cần tạo |
+| Kế hoạch triển khai / Dữ liệu & AI | Repo 01 hiển thị các mốc M0–M7, công việc và điều kiện hoàn thành; các repo chưa có kế hoạch riêng vẫn giữ phần dữ liệu và AI |
+| Chạy thử & tự kiểm | Mở lệnh cài đặt, thực hiện ba tình huống có điều cần quan sát; tự mở phần giải thích và tra triệu chứng lỗi |
+
+Nội dung được biên soạn riêng theo code và tài liệu từng repo, lưu tại `src/data/project-guides.json`; cấu trúc ở `src/types/project-guide.ts`. Đây là hướng dẫn giải thích, không phải trạng thái model live, không tự gọi API hay khởi động các repo. Khi backend một repo đổi luồng/schema, cập nhật phần hướng dẫn tương ứng và chạy kiểm thử liên kết nguồn.
+
+Riêng repo 01, tab **Kế hoạch triển khai** (`?section=plan`) thay tab **Dữ liệu & AI**; URL cũ `?section=data` được chuyển sang kế hoạch. Mốc, điều kiện hoàn thành, phạm vi, sơ đồ và trách nhiệm các lớp lấy từ `projects/01-customer-support-chatbot/docs/IMPLEMENTATION_PLAN.md` mỗi lần chạy `npm run content` (cũng chạy trước dev/build/test). `src/data/project-code-map.json` chỉ bổ sung đường dẫn và ghi chú để đối chiếu code; file hiện có được kiểm theo mục lục để mở trong app, file chưa tạo được ghi rõ và không sinh liên kết hỏng. Kết quả dựng nằm trong `src/generated/`, được bỏ qua khi commit và tái tạo từ nguồn. Kiến trúc này là thiết kế đích; mục **Luồng hoạt động** tiếp tục giải thích code hiện có.
+
+Trang dự án có tab riêng trên thanh **Đang mở**. Đổi mục khám phá dùng query của URL, có thể tải lại hoặc mở trực tiếp; không tạo thêm một tab ứng dụng cho mỗi mục. Khi mở file code/tài liệu, nút quay lại và liên kết bên phải dẫn về đúng trang dự án. README, kiến trúc, hợp đồng API và đánh giá gốc vẫn mở được để đọc sâu hơn.
+
+Trong **Kiến trúc & code**, mỗi repo có sơ đồ khối và mũi tên riêng thể hiện API, service, xử lý/model, repository và database. Mục **Luồng hoạt động** có sơ đồ tương ứng với từng luồng, thể hiện cả nhánh điều kiện, chờ duyệt hoặc vòng lặp. Bộ sơ đồ code hiện tại nằm ở `src/data/project-diagrams.json`; riêng kiến trúc đích repo 01 lấy trực tiếp từ tài liệu kế hoạch như trên. Chọn **Phóng to**, dùng nút +/− hoặc **Vừa khung**; giữ chuột kéo hoặc cuộn để xem nhánh, nhấn Escape để đóng khung lớn. Các sơ đồ không biểu diễn tác vụ đang chạy trực tiếp.
 
 Thanh **Đang mở** dưới đầu trang giữ các trang/bài học đã mở để chuyển qua lại nhanh. Bấm tên để chuyển, **×** để đóng; nút cuối thanh chỉ giữ tab hiện tại. Đóng tab đang xem sẽ chuyển về tab bên trái (hoặc bên phải nếu không có tab bên trái). Danh sách tối đa 40 tab lưu trong `sessionStorage`, còn khi tải lại trang trong cùng phiên trình duyệt; các cửa sổ trình duyệt quản lý danh sách riêng. Đóng tab không xóa ghi chú hay tiến độ.
 

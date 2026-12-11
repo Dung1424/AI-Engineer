@@ -13,7 +13,6 @@ from support_chat.domain.schemas import (
     SendMessage,
     SendResponse,
 )
-from support_chat.seed import SAMPLE_ORDERS
 from support_chat.services.store_tools import POLICIES
 
 router = APIRouter(prefix="/api/v1")
@@ -26,8 +25,19 @@ def system(request: Request):
         "app_name": "Mây Support",
         "version": "0.1.0",
         "default_provider": settings.default_provider,
-        "model": settings.ollama_model or None,
+        "model": (
+            settings.cloudflare_model
+            if settings.default_provider == "cloudflare"
+            else settings.ollama_model
+            if settings.default_provider == "ollama"
+            else None
+        ),
+        "models": {
+            "cloudflare": settings.cloudflare_model,
+            "ollama": settings.ollama_model or None,
+        },
         "ollama": request.app.state.ollama.status(),
+        "cloudflare": request.app.state.cloudflare.status(),
         "demo_available": True,
         "session_scope": "anonymous_browser",
         "store_data": "fictional",
@@ -39,7 +49,6 @@ def store():
     return {
         "name": "Mây Store",
         "policies": POLICIES,
-        "sample_orders": [{"code": row["code"], "email": row["email"]} for row in SAMPLE_ORDERS],
     }
 
 
@@ -52,7 +61,8 @@ def list_conversations(
 
 @router.post("/conversations", status_code=201, response_model=ConversationResponse)
 def create_conversation(payload: CreateConversation, request: Request):
-    return request.app.state.conversations.create(request.state.owner_id, payload.provider)
+    provider = payload.provider or request.app.state.settings.default_provider
+    return request.app.state.conversations.create(request.state.owner_id, provider)
 
 
 @router.get("/conversations/{conversation_id}", response_model=ConversationDetail)

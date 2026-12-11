@@ -1,0 +1,29 @@
+{
+  "model": "qwen3:1.7b",
+  "ollama": "0.40.21",
+  "purpose": "Kiểm giao thức bằng yêu cầu chép lại JSON đã cho; không kiểm chọn tool, phân loại ý định hoặc chất lượng trả lời.",
+  "expected": {
+    "blocks": [
+      {
+        "kind": "order_status",
+        "source_id": "order:MAY-1001",
+        "section_id": null,
+        "template_code": null
+      }
+    ]
+  },
+  "observations": [
+    {
+      "mode": "schema",
+      "matched_expected": true,
+      "content": "{\"blocks\": [{\"kind\": \"order_status\", \"source_id\": \"order:MAY-1001\", \"section_id\": null, \"template_code\": null}]}",
+      "done_reason": "stop"
+    },
+    {
+      "mode": "json",
+      "matched_expected": true,
+      "content": "{\"blocks\": [{\"kind\": \"order_status\", \"source_id\": \"order:MAY-1001\", \"section_id\": null, \"template_code\": null}]}",
+      "done_reason": "stop"
+    }
+  ]
+}

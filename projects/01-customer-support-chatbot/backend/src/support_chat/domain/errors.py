@@ -23,6 +23,6 @@ class ProviderError(AppError):
     def __init__(
         self,
         code="provider_unavailable",
-        message="Chưa kết nối được model. Kiểm tra Ollama rồi thử lại.",
+        message="Chưa kết nối được model. Kiểm tra cấu hình nhà cung cấp rồi thử lại.",
     ):
         super().__init__(code, message, 503)

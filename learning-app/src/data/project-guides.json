@@ -1,0 +1,2517 @@
+[
+  {
+    "id": "01-customer-support-chatbot",
+    "purpose": "Xây một nhân viên hỗ trợ qua chat: trả lời chính sách cửa hàng, tra tình trạng đơn hàng và tạo phiếu để nhân viên tiếp nhận khi khách cần.",
+    "audience": "Khách mua hàng cần câu trả lời nhanh; nhân viên cửa hàng cần bớt trả lời đi trả lời lại cùng một câu hỏi.",
+    "outcome": "Một ứng dụng chat lưu được cuộc trò chuyện, cho mở nguồn chính sách/đơn hàng và tạo phiếu hỗ trợ trong hệ thống mẫu.",
+    "scenario": {
+      "title": "Khách vừa nhận hàng và muốn biết có được đổi trả không",
+      "input": "Khách nhắn: “Tôi nhận hàng rồi, còn đổi trả được không?”. Cửa hàng mẫu đã có chính sách đổi trả trong dữ liệu.",
+      "action": "Gửi câu hỏi trực tiếp, đọc câu trả lời rồi mở nguồn chính sách. Nếu cần nhân viên xem trường hợp của mình, bấm yêu cầu hỗ trợ.",
+      "output": "Khách biết thời hạn 7 ngày và điều kiện còn tem, chưa sử dụng; yêu cầu hỗ trợ được lưu thành phiếu riêng nếu khách chủ động tạo.",
+      "verify": "So câu trả lời với chính sách gốc. Bot giải thích điều kiện; nhân viên vẫn quyết định trường hợp đổi trả cụ thể. Toàn bộ dữ liệu thuộc cửa hàng giả lập."
+    },
+    "concepts": [
+      {
+        "term": "Tool calling",
+        "meaning": "Bộ trả lời yêu cầu ứng dụng thực hiện một thao tác có tên và schema cho phép.",
+        "example": "lookup_order chỉ đọc đơn; model không được chạy SQL tùy ý."
+      },
+      {
+        "term": "Idempotency",
+        "meaning": "Gửi lại cùng một yêu cầu logic nhận kết quả cũ, tránh nhân đôi tin nhắn.",
+        "example": "request_id giữ nguyên khi chưa biết server đã ghi hay chưa."
+      },
+      {
+        "term": "Handoff",
+        "meaning": "Chuyển cuộc hội thoại sang trạng thái cần người xử lý.",
+        "example": "Ticket chỉ được tạo sau thao tác của khách trên UI."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Một lượt hỏi và trả lời",
+        "summary": "Theo dõi một yêu cầu đồng bộ; bản này trả cả câu trả lời sau khi xử lý xong, chưa stream từng token.",
+        "steps": [
+          {
+            "title": "Khách gửi tin nhắn",
+            "actor": "Vue · useChat",
+            "input": "Nội dung và ID hội thoại.",
+            "action": "Tạo request_id cho lượt gửi; API client gửi nội dung và cookie phiên.",
+            "output": "Yêu cầu POST messages.",
+            "why": "UI chịu trách nhiệm gửi ý định; dữ liệu đơn hàng phải được đọc ở backend.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/composables/useChat.ts",
+            "branch": ""
+          },
+          {
+            "title": "Giữ chỗ lượt xử lý",
+            "actor": "TurnRepository",
+            "input": "Owner, hội thoại, request_id và nội dung.",
+            "action": "Kiểm quyền sở hữu, key trùng và lượt đang chạy; ghi user message rồi đóng transaction.",
+            "output": "Một reservation có attempt token.",
+            "why": "Model có thể chậm; không giữ khóa ghi DB trong lúc chờ.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
+            "branch": "Đã hoàn tất cùng key: trả lại reply cũ. Cùng key khác nội dung hoặc hội thoại đang bận: 409."
+          },
+          {
+            "title": "Chọn bộ trả lời",
+            "actor": "ChatService → provider",
+            "input": "Lịch sử đã hoàn tất và câu hỏi mới.",
+            "action": "CloudflareProvider gửi yêu cầu qua CloudflareClient tới Workers AI; DemoProvider dùng quy tắc. Backend kiểm và chạy các tool chỉ đọc mà model đề xuất.",
+            "output": "Câu trả lời hoặc yêu cầu đọc tool.",
+            "why": "Service điều phối; provider cô lập cách giao tiếp với model.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat.py",
+            "branch": "Thiếu cấu hình, sai quyền, hết quota hoặc lỗi mạng: lưu lượt thất bại, cho retry cùng request_id; không tự chuyển sang demo."
+          },
+          {
+            "title": "Đọc dữ liệu chính thức",
+            "actor": "StoreTools",
+            "input": "Tên tool và arguments đã kiểm schema.",
+            "action": "get_store_policy đọc chính sách; lookup_order khớp mã và email được cung cấp trong hội thoại.",
+            "output": "Tool result và nguồn để UI đối chiếu.",
+            "why": "Thông tin đơn/chính sách đến từ ứng dụng, không lấy trí nhớ của model làm dữ liệu cửa hàng.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/store_tools.py",
+            "branch": "Tool lạ, arguments sai hoặc định danh không hợp lệ bị chặn; không tự hoàn tiền."
+          },
+          {
+            "title": "Chốt và hiển thị",
+            "actor": "Repository → Vue",
+            "input": "BotReply, sources và attempt token.",
+            "action": "Kiểm lượt còn hiện hành; lưu assistant message và completed cùng transaction, UI tải lại hội thoại.",
+            "output": "Lịch sử nhất quán và nguồn có thể mở.",
+            "why": "Kết quả muộn của một attempt cũ không được ghi đè lần retry mới.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Giữ hội thoại đang chọn, trạng thái gửi và thao tác handoff.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/frontend/src/composables/useChat.ts",
+            "lookFor": "send, retry và phản hồi khi request chưa rõ kết quả."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Kiểm schema, phiên và chuyển yêu cầu tới use case.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/api/routes.py",
+            "lookFor": "send_message và handoff."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Nối reservation, lịch sử và provider; ghi lỗi/thành công đúng lượt.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat.py",
+            "lookFor": "ChatService.send."
+          }
+        ]
+      },
+      {
+        "name": "Tool và provider",
+        "role": "Quyết định cách trả lời và giới hạn dữ liệu được đọc.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/cloudflare.py",
+            "lookFor": "Vòng gọi model, tool_call_id và giới hạn tra đơn."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/cloudflare_client.py",
+            "lookFor": "HTTP Cloudflare, chuẩn hóa envelope và mã lỗi; không thực thi nghiệp vụ."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/demo.py",
+            "lookFor": "DemoProvider.reply."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/ollama.py",
+            "lookFor": "OllamaProvider và vòng tool cũ để đối chiếu khi chuyển sang API; môi trường Ollama đã gỡ."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/store_tools.py",
+            "lookFor": "StoreTools.execute."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Transaction bảo vệ lượt gửi; repository hội thoại lưu lịch sử và ticket.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
+            "lookFor": "reserve và complete."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/conversations.py",
+            "lookFor": "ConversationRepository."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "conversations / messages",
+        "content": "Phiên sở hữu, trạng thái bot, tin nhắn và nguồn.",
+        "lifecycle": "Lưu SQLite của repo; xóa hội thoại xóa dữ liệu liên quan."
+      },
+      {
+        "name": "turns",
+        "content": "Request key, lease, attempt và trạng thái mỗi lượt.",
+        "lifecycle": "Retry dùng lại lượt; lease cho phép phục hồi khi xử lý bị gián đoạn."
+      },
+      {
+        "name": "orders / tickets",
+        "content": "Đơn hàng fixture và ticket hỗ trợ local.",
+        "lifecycle": "Đơn là mẫu học; ticket không gửi tới helpdesk ngoài."
+      }
+    ],
+    "ai": {
+      "role": "Hiểu câu hỏi và ghép câu trả lời từ dữ liệu tool. Quyền đọc/ghi vẫn do backend quyết định.",
+      "training": "Không huấn luyện LLM. Model Llama 3.3 70B chạy trên Cloudflare; Vue, FastAPI và SQLite vẫn chạy trên máy.",
+      "inference": "Backend gọi Workers AI qua HTTPS, kiểm envelope và giới hạn vòng/tool. Token chỉ ở backend. DemoProvider dùng quy tắc, không gọi LLM.",
+      "available": "GLM-4.7-Flash + workflow intent đã qua cổng khả thi API thật: baseline 16/16, variations 31/31 lượt đạt; p95 8,19 và 1,54 giây. Đã chọn hướng tích hợp tiếp theo; hiện mới nối fixture, chưa thay chatbot hoặc nghiệm thu toàn bộ M0/M4.",
+      "limits": [
+        "Nguồn đính kèm chưa chứng minh mọi câu bot nói đều được nguồn hỗ trợ.",
+        "Tra mã đơn/email trong bản học không thay thế đăng nhập khách hàng thực tế.",
+        "Không có tool tự duyệt hoàn tiền hay gửi email."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Theo một câu chính sách",
+        "action": "Gửi câu hỏi đổi trả và mở nguồn; hội thoại mới dùng cấu hình backend.",
+        "observe": "Nguồn có chính sách 7 ngày và các điều kiện liên quan.",
+        "explanation": "Lần từ useChat → route → ChatService → StoreTools; phân biệt câu trả lời với bản ghi nguồn."
+      },
+      {
+        "title": "Tra đơn thiếu thông tin",
+        "action": "Chỉ gửi mã đơn, chưa có email đặt hàng.",
+        "observe": "Bot cần đủ định danh; không được tự chọn một khách hàng để thử.",
+        "explanation": "Tool đọc dữ liệu vẫn cần kiểm arguments và ràng buộc đối tượng."
+      },
+      {
+        "title": "Chuyển người hỗ trợ",
+        "action": "Tạo ticket từ UI, xem trạng thái rồi tiếp tục bot.",
+        "observe": "Trạng thái hội thoại thay đổi, không chỉ thêm một dòng văn bản chat.",
+        "explanation": "Handoff là nghiệp vụ lưu DB, tách với quyết định của provider."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Mở lịch sử thấy nhãn hội thoại mẫu hoặc local cũ",
+        "cause": "Hội thoại đã lưu vẫn giữ provider ban đầu.",
+        "check": "Tạo cuộc trò chuyện mới để dùng cấu hình backend hiện tại; UI không còn bộ chọn model hoặc nút thử mẫu."
+      },
+      {
+        "symptom": "Gửi tin nhận 409",
+        "cause": "Một lượt đang chạy hoặc key đã gắn với nội dung khác.",
+        "check": "Đọc trạng thái lượt và retry cùng key khi phù hợp, tránh gửi liên tiếp key mới."
+      }
+    ],
+    "intent": {
+      "problem": "Khách thường hỏi “Đổi trả trong bao lâu?” hoặc “Đơn của tôi đến đâu rồi?”. Thông tin đã có, nhưng nhân viên vẫn phải tra cứu và trả lời từng người.",
+      "manual": "Nhân viên đọc tin nhắn, tìm đúng chính sách hoặc đơn hàng, rồi gõ câu trả lời. Nếu cần xử lý thêm, họ ghi lại yêu cầu của khách.",
+      "assisted": "Khách nhắn trong một cửa sổ chat. Bot tra thông tin được cho phép, trả lời kèm nguồn; khi khách yêu cầu hỗ trợ, hệ thống tạo phiếu để người thật tiếp nhận.",
+      "aiRole": "AI hiểu câu hỏi và chọn công cụ tra chính sách hoặc đơn hàng. Backend đọc dữ liệu và tạo phiếu. Giao diện chat dùng cấu hình backend, không yêu cầu khách chọn model; adapter demo cũ chỉ giữ cho kiểm thử/lịch sử.",
+      "learningGoal": "Tự nối giao diện chat với API, lưu lịch sử và cho model gọi công cụ có giới hạn. Bạn sẽ hiểu vì sao câu trả lời phải dựa vào dữ liệu cửa hàng thay vì để model tự đoán.",
+      "comparison": {
+        "projectId": "10-task-agent",
+        "difference": "Repo 01 xoay quanh cuộc trò chuyện với khách: hỏi, tra cứu, trả lời và chuyển hỗ trợ. Repo 10 xoay quanh một nhiệm vụ nội bộ: kiểm nhiều điều kiện, đề xuất phân công rồi chờ người dùng duyệt để thực hiện."
+      }
+    }
+  },
+  {
+    "id": "02-document-rag",
+    "purpose": "Xây nơi hỏi đáp trên tài liệu của bạn: đặt một câu hỏi, nhận thông tin liên quan và mở đúng đoạn tài liệu để kiểm tra.",
+    "audience": "Nhân viên hoặc người đọc cần tra cứu trong nhiều hướng dẫn, nội quy, chính sách của một nhóm.",
+    "outcome": "Một kho tài liệu có ô hỏi đáp; mỗi lượt hỏi lưu được phần trả lời và các đoạn nguồn để mở lại.",
+    "scenario": {
+      "title": "Muốn biết thư viện mở cửa thứ Bảy lúc mấy giờ",
+      "input": "Kho mẫu có các tài liệu về thư viện, trong đó có lịch mở cửa. Bạn hỏi: “Thư viện mở cửa thứ Bảy lúc mấy giờ?”.",
+      "action": "Nạp 8 tài liệu mẫu, chọn TF-IDF và lập chỉ mục để chuẩn bị tìm kiếm. Chọn chế độ trích đoạn, gửi câu hỏi rồi bấm vào nguồn của kết quả.",
+      "output": "Bạn đọc được đoạn về giờ mở cửa và mở đúng vị trí trong tài liệu gốc. Lượt hỏi được lưu để tra lại.",
+      "verify": "Kiểm xem đoạn được tìm có thật sự nói về thứ Bảy không. Thử hỏi lịch Tết khi kho không có thông tin đó: có đoạn cùng chủ đề vẫn chưa đủ để kết luận. Thêm tài liệu thì cần lập lại chỉ mục."
+    },
+    "concepts": [
+      {
+        "term": "Chunk",
+        "meaning": "Một đoạn nhỏ có vị trí trong trang tài liệu.",
+        "example": "Nguồn giữ page/start/end để mở đúng trích dẫn."
+      },
+      {
+        "term": "Index",
+        "meaning": "Ảnh chụp vector và recipe của một phiên bản kho.",
+        "example": "Thêm tài liệu làm corpus_revision đổi; phải build lại."
+      },
+      {
+        "term": "Grounding",
+        "meaning": "Gắn câu trả lời với tài liệu được truy xuất.",
+        "example": "Citation hợp lệ về ID vẫn cần kiểm nội dung có hỗ trợ kết luận hay không."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Chuẩn bị kho tài liệu",
+        "summary": "Luồng này chạy khi upload hoặc lập lại chỉ mục; không làm lại toàn kho cho mỗi câu hỏi.",
+        "steps": [
+          {
+            "title": "Tiếp nhận và đọc file",
+            "actor": "LibraryService + parser",
+            "input": "TXT, MD hoặc PDF có chữ.",
+            "action": "Kiểm loại/dung lượng, chuẩn hóa Unicode và chia văn bản theo trang.",
+            "output": "Văn bản canonical và hash nguồn.",
+            "why": "Cần một bản text nhất quán để vị trí quote có nghĩa.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/parsing.py",
+            "branch": "PDF scan không có OCR ở repo này; file không hợp lệ phải báo lỗi."
+          },
+          {
+            "title": "Chia đoạn và lưu kho",
+            "actor": "Chunking + LibraryRepository",
+            "input": "Văn bản theo trang.",
+            "action": "Tạo chunk khoảng 800 ký tự với overlap 120; lưu vị trí và tăng revision kho.",
+            "output": "Tài liệu và các chunk có ID.",
+            "why": "Overlap giữ ngữ cảnh ở biên đoạn; revision nhận biết dữ liệu đã đổi.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/chunking.py",
+            "branch": ""
+          },
+          {
+            "title": "Tính vector",
+            "actor": "IndexingService",
+            "input": "Snapshot chunk của một revision.",
+            "action": "TF-IDF fit vocabulary/IDF hoặc dùng adapter E5; tạo matrix và recipe gắn thứ tự chunk.",
+            "output": "Bản index ứng viên.",
+            "why": "Query về sau phải dùng đúng recipe của dữ liệu đã index.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/indexing.py",
+            "branch": ""
+          },
+          {
+            "title": "Công bố chỉ mục",
+            "actor": "IndexRepository",
+            "input": "Matrix, recipe và revision lúc bắt đầu.",
+            "action": "Kiểm kho và active index còn khớp rồi publish trong transaction.",
+            "output": "Một active index hoàn chỉnh.",
+            "why": "Không để người hỏi thấy chỉ mục mới ghi được một nửa.",
+            "file": "projects/02-document-rag/backend/src/document_rag/repositories/indexes.py",
+            "branch": "Kho đổi khi đang build: từ chối kết quả cũ, cần thử lại."
+          }
+        ]
+      },
+      {
+        "title": "Từ câu hỏi đến nguồn",
+        "summary": "Đây là luồng online khi bạn bấm hỏi; cosine là điểm tương đồng, không phải xác suất trả lời đúng.",
+        "steps": [
+          {
+            "title": "Kiểm chỉ mục và giữ chỗ",
+            "actor": "AnswerService",
+            "input": "Câu hỏi, bộ lọc, top_k, min_score và request_id.",
+            "action": "Đọc snapshot hợp lệ, ràng buộc owner và reserve lượt hỏi.",
+            "output": "Một reservation gắn index cụ thể.",
+            "why": "Kết quả phải biết đang dựa vào phiên bản kho nào.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
+            "branch": "Index stale hoặc chưa có: chặn và yêu cầu lập chỉ mục."
+          },
+          {
+            "title": "Truy xuất và chọn context",
+            "actor": "RetrievalService",
+            "input": "Query và snapshot vector.",
+            "action": "Vector hóa câu hỏi; lọc tài liệu trước xếp hạng; cosine top-k, ngưỡng và budget context.",
+            "output": "Retrieved chunks và context_ids.",
+            "why": "Không phải mọi hit tìm thấy đều đủ liên quan để đưa vào câu trả lời.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
+            "branch": ""
+          },
+          {
+            "title": "Tạo câu trả lời",
+            "actor": "Generator",
+            "input": "Câu hỏi và các chunk context.",
+            "action": "Baseline trích đoạn hoặc Ollama sinh JSON có ID nguồn.",
+            "output": "Bản nháp câu trả lời và citation IDs.",
+            "why": "RAG ghép retrieval với generation; thay generator không phải build lại thuật toán tìm kiếm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/providers/generation.py",
+            "branch": "Không có context: trả chưa đủ thông tin thay vì suy đoán."
+          },
+          {
+            "title": "Kiểm nguồn và lưu",
+            "actor": "AnswerService + QuestionRepository",
+            "input": "Bản nháp và reservation.",
+            "action": "Kiểm citation nằm trong context; lấy quote từ chunk thật; kiểm revision/attempt trước commit.",
+            "output": "Câu trả lời, nguồn và trace đã lưu.",
+            "why": "Kho thay đổi trong lúc sinh thì không ghi câu trả lời từ snapshot cũ.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Tách quản lý kho với lịch sử câu hỏi.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/frontend/src/composables/useLibrary.ts",
+            "lookFor": "Upload và build index."
+          },
+          {
+            "path": "projects/02-document-rag/frontend/src/composables/useQuestions.ts",
+            "lookFor": "ask, retry và lịch sử."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận file/câu hỏi theo schema và phiên.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/api/routes.py",
+            "lookFor": "upload_document, build_index, ask."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Phân biệt nạp nguồn, lập chỉ mục và hỏi đáp.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/indexing.py",
+            "lookFor": "IndexingService."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
+            "lookFor": "AnswerService.ask."
+          }
+        ]
+      },
+      {
+        "name": "Truy xuất / model",
+        "role": "Cosine và recipe vector; sinh câu trả lời độc lập.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
+            "lookFor": "RetrievalService."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/providers/lexical.py",
+            "lookFor": "TfidfEmbedder."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/providers/generation.py",
+            "lookFor": "ExtractiveGenerator và OllamaGenerator."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Quản lý corpus revision, snapshot và câu hỏi theo owner.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/repositories/indexes.py",
+            "lookFor": "Publish index."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/repositories/questions.py",
+            "lookFor": "reserve và complete."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "documents / chunks",
+        "content": "Text canonical theo trang, hash, nội dung đoạn và offsets.",
+        "lifecycle": "Thêm/xóa làm đổi revision kho; xóa nguồn xử lý cả câu hỏi có liên quan."
+      },
+      {
+        "name": "index_snapshots / workspaces",
+        "content": "Matrix float32, recipe, thứ tự chunk và active index.",
+        "lifecycle": "Build thành công mới thay active snapshot; hiện chưa giữ mọi thế hệ cũ."
+      },
+      {
+        "name": "questions",
+        "content": "Payload, snapshot metadata, kết quả, nguồn, lease và attempt.",
+        "lifecycle": "Replay theo request key; lịch sử không tự được gửi thành chat nhiều lượt."
+      }
+    ],
+    "ai": {
+      "role": "Tìm đoạn liên quan rồi dùng đoạn đó trả lời. Đây là ứng dụng tri thức riêng, không phải huấn luyện lại LLM trên file tải lên.",
+      "training": "TF-IDF fit recipe trên kho tài liệu; E5/LLM nếu dùng là model đã có. Không fine-tune trong luồng upload.",
+      "inference": "Câu hỏi được biến thành vector; generation nhận context đã chọn.",
+      "available": "Baseline TF-IDF + trích đoạn chạy local. E5 và Ollama có adapter, cần model/cấu hình riêng.",
+      "limits": [
+        "Chưa có OCR, reranker hoặc vector database/ANN.",
+        "Budget context hiện đo ký tự, chưa tính token đầy đủ.",
+        "Citation đúng nguồn chưa đủ chứng minh câu trả lời trung thực về ngữ nghĩa."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Nhìn ba tập nguồn",
+        "action": "Hỏi một câu rồi mở phần retrieved/context/citations.",
+        "observe": "Số đoạn truy xuất có thể lớn hơn số đoạn thật sự dùng.",
+        "explanation": "Ngưỡng và budget quyết định context; generator chỉ được trích nguồn trong context."
+      },
+      {
+        "title": "Làm cũ index",
+        "action": "Thêm một file sau khi đã build, rồi hỏi tiếp.",
+        "observe": "App yêu cầu lập chỉ mục lại.",
+        "explanation": "Revision bảo vệ việc trả lời dựa trên dữ liệu lỗi thời."
+      },
+      {
+        "title": "Hỏi ngoài tài liệu",
+        "action": "Đặt câu hỏi mà kho không chứa câu trả lời.",
+        "observe": "Với cấu hình ngưỡng phù hợp, hệ thống báo thiếu nguồn thay vì có câu đúng cho mọi câu hỏi.",
+        "explanation": "Top-k gần nhất không đồng nghĩa các đoạn đủ trả lời."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Upload thành công nhưng chưa hỏi được",
+        "cause": "Kho có tài liệu nhưng index chưa có hoặc stale.",
+        "check": "Build index trên revision mới."
+      },
+      {
+        "symptom": "Có citation nhưng trả lời chưa đúng ý",
+        "cause": "Đoạn gần về từ vựng hoặc generator diễn giải sai.",
+        "check": "Đọc chunk thật và so retrieved/context trước khi đổi model."
+      }
+    ],
+    "intent": {
+      "problem": "Câu trả lời đã nằm trong tài liệu, nhưng người dùng không biết nó ở file nào, trang nào. Họ phải mở nhiều file và tự tìm từng đoạn.",
+      "manual": "Mở từng tài liệu, tìm từ khóa, đọc các đoạn rồi ghép thông tin để trả lời. Khi chia sẻ kết quả, phải tự ghi nguồn để người khác kiểm lại.",
+      "assisted": "Đưa tài liệu vào kho và chuẩn bị dữ liệu tìm kiếm một lần. Sau đó hỏi bằng câu tự nhiên; hệ thống tìm đoạn liên quan và đưa thông tin đó vào phần trả lời có liên kết nguồn.",
+      "aiRole": "Có hai việc riêng: tìm đoạn trong tài liệu và tạo câu trả lời từ đoạn đó. Bản mặc định tìm theo từ và trích nguyên đoạn, không gọi LLM. Có thể cấu hình thêm model tìm gần nghĩa và Ollama để tổng hợp câu trả lời.",
+      "learningGoal": "Tự xây luồng đưa tài liệu vào → chia thành đoạn → tìm đoạn phù hợp → trả lời → mở nguồn. Bạn sẽ hiểu RAG lấy kiến thức từ tài liệu như thế nào, và vì sao tìm đúng chủ đề chưa chắc đã trả lời đúng câu hỏi.",
+      "comparison": {
+        "projectId": "05-semantic-search",
+        "difference": "Repo 05 trả về danh sách tài liệu hoặc ảnh để bạn chọn. Repo 02 đi thêm một bước: dùng các đoạn tìm được làm phần trả lời cho câu hỏi và gắn nguồn. Việc tổng hợp bằng LLM là chế độ tùy chọn."
+      }
+    }
+  },
+  {
+    "id": "03-document-extraction",
+    "purpose": "Xây công cụ nhập liệu từ hóa đơn và hợp đồng: lấy các thông tin như số hóa đơn, ngày, bên bán, số tiền vào biểu mẫu để người dùng kiểm rồi xuất dữ liệu.",
+    "audience": "Người nhập liệu hoặc kế toán cần chuyển thông tin trong tài liệu thành các trường có thể đưa sang phần mềm khác.",
+    "outcome": "Một biểu mẫu điền sẵn phần đọc được, chỉ rõ nguồn từng trường; sau khi người dùng xác nhận, có thể xuất file JSON gồm các trường và giá trị.",
+    "scenario": {
+      "title": "Nhập một hóa đơn mà không phải chép lại mọi ô",
+      "input": "Một PDF có chữ hoặc tài liệu mẫu chứa số hóa đơn, ngày, bên bán và các khoản tiền.",
+      "action": "Chọn mẫu invoice, tải tài liệu lên rồi kiểm các ô đã điền. Bấm nguồn để xem giá trị trong tài liệu, sửa chỗ sai, lưu và xác nhận.",
+      "output": "Các thông tin nằm trong từng ô riêng; ứng dụng kiểm quan hệ tiền trước thuế + thuế = tổng tiền. Bản đã xác nhận mới được xuất JSON.",
+      "verify": "So từng ô với tài liệu gốc. Thử sửa tổng tiền cho lệch để xem cảnh báo; sửa một bản đã xác nhận sẽ yêu cầu rà soát lại. Bản hiện tại không tự đọc mọi bố cục hay toàn bộ bảng hàng hóa."
+    },
+    "concepts": [
+      {
+        "term": "Extraction",
+        "meaning": "Lấy giá trị từ nội dung nguồn theo schema.",
+        "example": "Baseline tìm nhãn đầu dòng, không hiểu tùy ý mọi hóa đơn."
+      },
+      {
+        "term": "Evidence",
+        "meaning": "Đoạn nguồn giải thích vì sao trường được gợi ý.",
+        "example": "suggested_value và evidence giữ nguyên khi người dùng sửa value."
+      },
+      {
+        "term": "Revision",
+        "meaning": "Phiên bản dữ liệu để chặn lưu từ cửa sổ cũ.",
+        "example": "Hai tab cùng mở revision 1; tab lưu sau nhận 409 nếu tab kia đã tạo revision 2."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Từ tài liệu đến bản gợi ý",
+        "summary": "Chưa có bước tự phân loại hóa đơn/hợp đồng: người dùng chủ động chọn loại.",
+        "steps": [
+          {
+            "title": "Chọn loại và upload",
+            "actor": "Vue → DocumentService",
+            "input": "File và kind invoice/contract.",
+            "action": "Gửi multipart; kiểm owner, hash trùng và giới hạn.",
+            "output": "Một nguồn cần parse hoặc tài liệu cũ nếu trùng.",
+            "why": "Không OCR/trích lại cùng bytes trong cùng loại và phiên.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
+            "branch": ""
+          },
+          {
+            "title": "Đọc trang",
+            "actor": "ParsingService → worker",
+            "input": "Bytes của tài liệu.",
+            "action": "PDF có chữ dùng pypdf; ảnh/trang cần OCR đi qua adapter PaddleOCR trong subprocess.",
+            "output": "Text canonical, dòng và metadata nguồn.",
+            "why": "Parser có trách nhiệm đọc tài liệu; chưa quyết định trường nghiệp vụ.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/providers/parser_worker.py",
+            "branch": "Trang cần OCR nhưng model chưa sẵn sàng: báo lỗi, không âm thầm bỏ trang."
+          },
+          {
+            "title": "Gợi ý trường",
+            "actor": "Extraction baseline",
+            "input": "Text và template loại tài liệu.",
+            "action": "Tìm nhãn, lấy phần sau dấu hai chấm, giữ mọi evidence; giá trị xung đột để trống.",
+            "output": "Các trường suggested_value và nguồn.",
+            "why": "Thiếu hay mâu thuẫn phải cho người nhập liệu thấy, không tự bịa một giá trị.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/services/extraction.py",
+            "branch": ""
+          },
+          {
+            "title": "Kiểm và lưu",
+            "actor": "Domain → Repository",
+            "input": "Trường trích được và văn bản nguồn.",
+            "action": "Chuẩn hóa ngày/tiền, kiểm chéo, lưu tài liệu + trường + event đầu trong transaction.",
+            "output": "Bản needs_review có revision.",
+            "why": "Trích được chữ chưa có nghĩa đủ điều kiện xuất dữ liệu nghiệp vụ.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/domain/validation.py",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Đối chiếu rồi xuất dữ liệu",
+        "summary": "Bản nháp frontend và bản đã lưu trên server là hai trạng thái khác nhau.",
+        "steps": [
+          {
+            "title": "Rà soát từng trường",
+            "actor": "Người dùng + Vue",
+            "input": "Gợi ý, evidence và lỗi kiểm tra.",
+            "action": "Mở nguồn, sửa value, đánh dấu đã đối chiếu.",
+            "output": "Bản nháp chưa tự ghi DB.",
+            "why": "Người học phải nhìn được ranh giới giữa sửa form và lưu thật.",
+            "file": "projects/03-document-extraction/frontend/src/composables/useDocuments.ts",
+            "branch": ""
+          },
+          {
+            "title": "Lưu có kiểm phiên bản",
+            "actor": "DocumentService",
+            "input": "Các trường và revision đang mở.",
+            "action": "Backend kiểm toàn bộ schema, áp dụng thay đổi và tăng revision trong transaction.",
+            "output": "Bản server mới và review event.",
+            "why": "Cửa sổ cũ không được ghi đè sửa đổi mới hơn.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/repositories/documents.py",
+            "branch": "Revision lệch: 409; UI giữ bản nháp cho người dùng quyết định."
+          },
+          {
+            "title": "Xác nhận và export",
+            "actor": "DocumentService",
+            "input": "Revision hiện tại, trạng thái các trường.",
+            "action": "Kiểm không còn lỗi bắt buộc, mọi trường đã được rà soát; xác nhận rồi cho xuất JSON.",
+            "output": "Bản approved có dữ liệu chuẩn hóa.",
+            "why": "Server kiểm điều kiện lại, không tin nút canApprove trên frontend.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
+            "branch": "Sửa tiếp bản approved đưa về needs_review; xác nhận không chứng minh tính pháp lý tài liệu."
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Hiển thị nguồn cạnh form; giữ draft và xử lý xung đột.",
+        "files": [
+          {
+            "path": "projects/03-document-extraction/frontend/src/composables/useDocuments.ts",
+            "lookFor": "Lưu bản nháp và review."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận upload/review/approve/export.",
+        "files": [
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/api/routes.py",
+            "lookFor": "review và approve."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Kết nối parse, trích, validation và lưu.",
+        "files": [
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
+            "lookFor": "DocumentService.upload, review, approve."
+          }
+        ]
+      },
+      {
+        "name": "Đọc và trích",
+        "role": "Tách đọc chữ với hiểu schema có nhãn.",
+        "files": [
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/services/parsing.py",
+            "lookFor": "ParsingService."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/services/extraction.py",
+            "lookFor": "extract_fields."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/domain/templates.py",
+            "lookFor": "TEMPLATES."
+          }
+        ]
+      },
+      {
+        "name": "Quy tắc và lưu",
+        "role": "Tiền/ngày kiểm thuần; repository lưu có revision.",
+        "files": [
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/domain/validation.py",
+            "lookFor": "normalize_money, normalize_date, validate_fields."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/repositories/documents.py",
+            "lookFor": "DocumentRepository."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "documents",
+        "content": "Raw file, pages, fields, kind, status và revision.",
+        "lifecycle": "Text/evidence giữ nguồn ban đầu; value/reviewed/normalized thay đổi khi duyệt."
+      },
+      {
+        "name": "review_events",
+        "content": "Action, revision và dữ liệu trước/sau.",
+        "lifecycle": "Giữ các lần sửa trong DB local; chưa là audit chống can thiệp."
+      }
+    ],
+    "ai": {
+      "role": "Hỗ trợ đọc tài liệu; giá trị cuối phải qua quy tắc và người đối chiếu.",
+      "training": "Không có huấn luyện hoặc LLM trong luồng mặc định.",
+      "inference": "OCR nếu chuẩn bị model; baseline trích trường theo nhãn và kiểm ngày/tiền là code xác định.",
+      "available": "TXT/MD/PDF có chữ và template baseline dùng được; adapter OCR có nhưng model cần chuẩn bị và chưa được kiểm inference trong lần triển khai trước.",
+      "limits": [
+        "Không tự hiểu mọi bố cục hóa đơn/bảng hàng hóa.",
+        "Nhiều giá trị nguồn khác nhau không tự chọn một giá trị.",
+        "Chỉ hỗ trợ tiền VND trong phạm vi schema; không xác minh con dấu, chữ ký hoặc hiệu lực hợp đồng."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Phân biệt gợi ý và dữ liệu đã sửa",
+        "action": "Mở nguồn một trường rồi sửa value.",
+        "observe": "Gợi ý ban đầu và quote nguồn vẫn còn để đối chiếu.",
+        "explanation": "Sửa trường nghiệp vụ không được làm thay lịch sử nguồn."
+      },
+      {
+        "title": "Thử ngày sai",
+        "action": "Nhập 31/02/2026 rồi lưu.",
+        "observe": "Có lỗi ngày không tồn tại, không đủ điều kiện xác nhận.",
+        "explanation": "Validation là logic backend thuần, không cần model."
+      },
+      {
+        "title": "Thử xung đột hai tab",
+        "action": "Mở cùng tài liệu ở hai cửa sổ; lưu tab A rồi lưu tab B.",
+        "observe": "Tab B bị từ chối do revision cũ và vẫn giữ draft.",
+        "explanation": "Kiểm phiên bản và ghi phải cùng transaction."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Không xuất được JSON",
+        "cause": "Chưa approved hoặc còn trường chưa đối chiếu/lỗi bắt buộc.",
+        "check": "Đọc danh sách kiểm tra, lưu bản mới rồi xác nhận đúng revision."
+      },
+      {
+        "symptom": "PDF/ảnh yêu cầu OCR bị lỗi",
+        "cause": "Không có chữ đọc được và model OCR chưa sẵn sàng.",
+        "check": "Thử PDF có text trước; xem hướng dẫn model của repo."
+      }
+    ],
+    "intent": {
+      "problem": "Thông tin nằm trong một file để đọc, trong khi phần mềm cần từng trường riêng: số hóa đơn, ngày lập, người bán, tiền trước thuế, thuế và tổng tiền.",
+      "manual": "Đọc tài liệu và gõ lại từng giá trị vào biểu mẫu. Sau đó kiểm ngày, cộng lại tiền và tìm trang gốc mỗi khi nghi ngờ một giá trị.",
+      "assisted": "Tải tài liệu lên, chọn mẫu hóa đơn hoặc hợp đồng. Ứng dụng lấy các trường nhận ra được, đánh dấu phần cần kiểm; bạn đối chiếu nguồn, sửa, xác nhận rồi xuất dữ liệu.",
+      "aiRole": "Luồng mặc định dùng bộ đọc PDF và quy tắc theo nhãn để lấy thông tin, chưa dùng LLM. Với ảnh hoặc PDF scan, nhận dạng chữ là một bước riêng; adapter OCR cần chuẩn bị model trước khi dùng.",
+      "learningGoal": "Tách rõ đọc chữ, lấy trường, chuẩn hóa, kiểm quy tắc và duyệt dữ liệu. Bạn sẽ hiểu vì sao “đọc ra chữ” chưa có nghĩa là “nhập đúng số tiền vào đúng trường”.",
+      "comparison": {
+        "projectId": "02-document-rag",
+        "difference": "Repo 02 dùng tài liệu để trả lời câu hỏi như “Điều kiện thanh toán là gì?”. Repo 03 dùng tài liệu để điền các trường cố định như ngày, bên bán và tổng tiền; đầu ra là dữ liệu cho phần mềm xử lý tiếp."
+      }
+    }
+  },
+  {
+    "id": "04-image-classification-moderation",
+    "purpose": "Xây bàn duyệt ảnh: xem máy nhận diện ảnh là gì, ảnh có tối hoặc mờ không, rồi để người duyệt chấp nhận hoặc từ chối kèm lý do.",
+    "audience": "Người quản lý kho ảnh hoặc người duyệt nội dung cần thông tin hỗ trợ trước khi đưa ra quyết định.",
+    "outcome": "Một hàng đợi ảnh có dự đoán chủ thể, các cảnh báo chất lượng, quyết định của người duyệt và lịch sử từng lần phân tích.",
+    "scenario": {
+      "title": "Duyệt ảnh bông hoa dù máy có thể nhận nhầm",
+      "input": "Ảnh mẫu “Cận cảnh một bông hoa”, hoặc một ảnh bạn tự tải lên.",
+      "action": "Bấm phân tích, xem ảnh cùng 5 nhãn model đề xuất và tín hiệu chất lượng. Sau đó chọn nhãn, quyết định duyệt và ghi lý do của mình.",
+      "output": "Một bản phân tích và một quyết định được lưu riêng. Bạn có thể không đồng ý với dự đoán của máy và xem lại các lần xử lý trước.",
+      "verify": "Nhìn ảnh thật để đối chiếu nhãn. Thử ảnh tối hoặc mờ và so cảnh báo. Bản hiện tại hỗ trợ phân loại/chất lượng; phần kiểm nội dung nhạy cảm mặc định tắt, cần chuẩn bị và kiểm riêng."
+    },
+    "concepts": [
+      {
+        "term": "Classification",
+        "meaning": "Gán điểm cho các lớp model đã học.",
+        "example": "MobileNet có 1.000 lớp ImageNet; không phải bộ phát hiện mọi vi phạm."
+      },
+      {
+        "term": "Policy signal",
+        "meaning": "Cờ từ số đo và ngưỡng của ứng dụng.",
+        "example": "Ít biên có thể do bố cục ảnh đơn giản, không chắc là ảnh mờ."
+      },
+      {
+        "term": "Human review",
+        "meaning": "Quyết định nghiệp vụ có người xác nhận.",
+        "example": "approved do thao tác duyệt, không tự sinh từ softmax."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Upload và phân tích",
+        "summary": "Model inference và xử lý ảnh chạy ngoài transaction ghi DB.",
+        "steps": [
+          {
+            "title": "Nhận ảnh và kiểm trùng",
+            "actor": "ImageService",
+            "input": "JPEG/PNG/WebP upload hoặc ảnh mẫu.",
+            "action": "Kiểm bytes/hash và owner; tạo yêu cầu phân tích nếu ảnh mới.",
+            "output": "Ảnh mới cần xử lý hoặc bản hiện có.",
+            "why": "Upload lại không tự làm mất quyết định đã lưu.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
+            "branch": ""
+          },
+          {
+            "title": "Chuẩn hóa ảnh",
+            "actor": "Pillow worker",
+            "input": "Bytes ảnh.",
+            "action": "Kiểm định dạng/frame/kích thước, xoay EXIF, ghép alpha, resize và encode JPEG bỏ metadata.",
+            "output": "JPEG canonical cho cả hiển thị và phân tích.",
+            "why": "Người duyệt và model cần dựa trên cùng ảnh đã làm sạch.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/providers/image_worker.py",
+            "branch": "Ảnh lỗi/động/quá lớn bị từ chối; chưa commit ảnh nếu xử lý thất bại."
+          },
+          {
+            "title": "Đo và dự đoán",
+            "actor": "Classifier + quality + safety",
+            "input": "JPEG canonical.",
+            "action": "Đo sáng/contrast/sharpness; MobileNet eval/inference_mode tạo top-5; safety là adapter riêng nếu được bật.",
+            "output": "Predictions, số đo và trạng thái từng provider.",
+            "why": "Thiếu model phải hiện unavailable, không trả nhãn mẫu hoặc điểm an toàn giả.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/providers/classifier.py",
+            "branch": "Safety chưa chạy cho điểm null; không dùng null như 0 nguy cơ."
+          },
+          {
+            "title": "Tạo tín hiệu và lưu",
+            "actor": "Policy → ImageRepository",
+            "input": "Kết quả provider và ngưỡng.",
+            "action": "Tạo snapshot bất biến, recommendation; lưu ảnh + analysis + event, trạng thái pending.",
+            "output": "Kết quả xem được và chờ người duyệt.",
+            "why": "Policy hỗ trợ quyết định; không tự đổi thành approved.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/domain/policy.py",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Duyệt và phân tích lại",
+        "summary": "Giữ lịch sử để biết quyết định nào dựa trên lần phân tích nào.",
+        "steps": [
+          {
+            "title": "Lưu quyết định",
+            "actor": "Người dùng → ImageService",
+            "input": "Decision, reason, inspected, category và revision.",
+            "action": "Kiểm đã xem, lý do, phiên bản rồi lưu quyết định và event.",
+            "output": "Trạng thái mới có lý do.",
+            "why": "UI radio chưa phải dữ liệu đã lưu; backend kiểm lại điều kiện.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
+            "branch": "Hai tab lưu cùng revision: chỉ một thành công, tab kia nhận 409."
+          },
+          {
+            "title": "Phân tích lại cùng ảnh",
+            "actor": "AnalysisService → Repository",
+            "input": "Bytes JPEG đã lưu và revision hiện tại.",
+            "action": "Chạy lại model, tạo analysis mới; kiểm revision khi commit.",
+            "output": "Snapshot mới, trở về pending; lịch sử cũ còn.",
+            "why": "Kết quả phân tích mới cần được rà soát lại, không thừa hưởng quyết định cũ tự động.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/services/analysis.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Kho ảnh, bản nháp quyết định và xem lịch sử.",
+        "files": [
+          {
+            "path": "projects/04-image-classification-moderation/frontend/src/composables/useImages.ts",
+            "lookFor": "Upload, save review và reanalyze."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Upload, preview, review, snapshot, export.",
+        "files": [
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/api/routes.py",
+            "lookFor": "review và reanalyze."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Tổ chức tác vụ và subprocess phân tích.",
+        "files": [
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
+            "lookFor": "ImageService."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/services/analysis.py",
+            "lookFor": "AnalysisService."
+          }
+        ]
+      },
+      {
+        "name": "Model và quy tắc",
+        "role": "Model phân loại, số đo và policy có trách nhiệm khác nhau.",
+        "files": [
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/classifier.py",
+            "lookFor": "classify."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/image_worker.py",
+            "lookFor": "sanitize và measure_quality."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/domain/policy.py",
+            "lookFor": "evaluate."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Ảnh, analyses và sự kiện quyết định theo owner/revision.",
+        "files": [
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/repositories/images.py",
+            "lookFor": "ImageRepository."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/repositories/models.py",
+            "lookFor": "ImageRecord, AnalysisRecord, ReviewEvent."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "images",
+        "content": "JPEG canonical, hash nguồn, trạng thái/revision và lý do hiện tại.",
+        "lifecycle": "Không giữ EXIF/raw upload lâu dài; thay quyết định tăng revision."
+      },
+      {
+        "name": "analyses / review_events",
+        "content": "Snapshot model, số đo, recipe/ngưỡng và các lần quyết định.",
+        "lifecycle": "Phân tích lại thêm snapshot; xóa ảnh cascade lịch sử liên quan."
+      }
+    ],
+    "ai": {
+      "role": "Phân loại chủ thể của toàn ảnh; hỗ trợ người duyệt, không tự kiểm duyệt toàn diện.",
+      "training": "Dùng trọng số MobileNetV3 ImageNet có sẵn; repo không train classifier mới từ ảnh upload.",
+      "inference": "Pillow chuẩn hóa rồi PyTorch chạy CPU và trả softmax top-5 trên 1.000 lớp.",
+      "available": "Classifier có bước chuẩn bị bundle local; NSFW hai lớp mặc định tắt và chưa inference thật ở lần triển khai trước.",
+      "limits": [
+        "Điểm softmax cao vẫn có thể sai trên ảnh ngoài phân phối.",
+        "NSFW không bao phủ bản quyền, bạo lực và mọi quy tắc cộng đồng.",
+        "Ngưỡng chất lượng là baseline tham khảo, chưa hiệu chỉnh cho dữ liệu sản phẩm."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Tự bác bỏ nhãn model",
+        "action": "Mở ảnh hoa, đọc top-5 rồi ghi nhãn người duyệt.",
+        "observe": "Có thể duyệt khác gợi ý mà vẫn giữ prediction gốc.",
+        "explanation": "Nhãn người duyệt không phải sửa trọng số model."
+      },
+      {
+        "title": "Làm tối ảnh mẫu",
+        "action": "So ảnh gốc với mẫu thiếu sáng/ít chi tiết.",
+        "observe": "Số đo và dự đoán có thể đổi theo biến đổi ảnh.",
+        "explanation": "Model và quy tắc đo hai khía cạnh; cùng một cờ không chứng minh vi phạm."
+      },
+      {
+        "title": "Xem lại quyết định cũ",
+        "action": "Lưu review rồi phân tích lại ảnh.",
+        "observe": "Ảnh về pending, snapshot và review cũ vẫn có trong lịch sử.",
+        "explanation": "Tách kết quả model khỏi quyết định nghiệp vụ giúp giải thích được quá trình."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Không có nhãn phân loại",
+        "cause": "Bundle classifier chưa có hoặc lỗi.",
+        "check": "Đọc trạng thái provider, chuẩn bị model; đừng coi predictions rỗng là ảnh hợp lệ."
+      },
+      {
+        "symptom": "Chưa đánh giá nội dung nhạy cảm",
+        "cause": "Safety mặc định tắt hoặc thiếu model.",
+        "check": "Xem MODEL_SETUP; trạng thái này không có nghĩa an toàn."
+      }
+    ],
+    "intent": {
+      "problem": "Khi có nhiều ảnh được gửi lên, người duyệt phải vừa nhận biết nội dung vừa kiểm chất lượng. Một nhãn máy đoán ra chưa đủ để quyết định ảnh có được chấp nhận hay không.",
+      "manual": "Mở từng ảnh, tự nhận biết chủ thể, xem ảnh có rõ không rồi ghi nhãn và lý do chấp nhận hoặc từ chối.",
+      "assisted": "Ứng dụng chạy model nhận diện chủ thể, đo các tín hiệu như độ sáng và độ nét, gom kết quả vào một màn hình. Người duyệt xem ảnh và quyết định cuối cùng.",
+      "aiRole": "MobileNetV3 đã được huấn luyện sẵn đề xuất ảnh có thể thuộc những lớp nào. Phần đo chất lượng và lưu quyết định do code xử lý. Ảnh mới tải lên không làm model tự học lại; nhãn dự đoán có thể sai.",
+      "learningGoal": "Tự đưa một model phân loại có sẵn vào ứng dụng, đọc kết quả rồi kết hợp với quy tắc và người duyệt. Bạn sẽ phân biệt dự đoán của model với quyết định nghiệp vụ.",
+      "comparison": {
+        "projectId": "05-semantic-search",
+        "difference": "Repo 04 xem một ảnh để đề xuất nhãn và hỗ trợ duyệt. Repo 05 tìm các ảnh phù hợp trong cả kho. Nhận ra “ảnh có thể là bông hoa” và tìm “những ảnh hoa giống ảnh này” là hai nhiệm vụ khác nhau."
+      }
+    }
+  },
+  {
+    "id": "05-semantic-search",
+    "purpose": "Xây ô tìm kiếm cho kho ghi chú và ảnh: gõ ý muốn tìm hoặc chọn một ảnh mẫu để nhận danh sách nội dung gần nhất.",
+    "audience": "Người dùng kho nội dung biết mình muốn tìm gì nhưng không nhớ tên file hoặc từ khóa chính xác.",
+    "outcome": "Một danh sách ghi chú hoặc ảnh được xếp từ gần đến xa với yêu cầu, kèm nội dung gốc để mở xem.",
+    "scenario": {
+      "title": "Có một ảnh hoa và muốn tìm ảnh tương tự trong kho",
+      "input": "Một kho ảnh mẫu và một ảnh hoa được chọn làm ảnh truy vấn.",
+      "action": "Nạp dữ liệu mẫu, tạo chỉ mục ảnh rồi chọn tìm ảnh tương tự. Ngoài ra có thể dùng mô tả tiếng Anh để tìm ảnh, hoặc câu tiếng Việt để tìm ghi chú.",
+      "output": "Ứng dụng trả các ảnh được xếp theo độ gần với ảnh truy vấn, không đưa chính ảnh nguồn trở lại danh sách tương tự.",
+      "verify": "Mở ảnh để tự đánh giá kết quả. Điểm gần nhau không phải xác suất ảnh “đúng”. Cần chuẩn bị model đúng loại và tạo lại chỉ mục khi thêm nội dung."
+    },
+    "concepts": [
+      {
+        "term": "Embedding space",
+        "meaning": "Một hệ tọa độ mà vector có thể so sánh theo ý nghĩa.",
+        "example": "MiniLM 384 chiều và CLIP 512 chiều là hai không gian riêng, không trộn lẫn."
+      },
+      {
+        "term": "Cosine",
+        "meaning": "Độ gần về hướng giữa hai vector đã chuẩn hóa.",
+        "example": "0,8 không có nghĩa 80% xác suất tài nguyên đúng."
+      },
+      {
+        "term": "Fingerprint",
+        "meaning": "Dấu nhận diện recipe/model gắn với chỉ mục.",
+        "example": "Query phải dùng cùng model/preprocess như dữ liệu đã index."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Chuẩn bị thư viện và vector",
+        "summary": "Văn bản và ảnh có revision/index riêng.",
+        "steps": [
+          {
+            "title": "Nhập nguồn",
+            "actor": "SearchService",
+            "input": "Văn bản hoặc ảnh tải lên.",
+            "action": "Kiểm schema/hash; ảnh decode và chuẩn hóa JPEG; lưu tài nguyên, tăng revision đúng loại.",
+            "output": "Assets thuộc thư viện phiên.",
+            "why": "Nguồn là thứ có thể mở lại để đối chiếu kết quả tìm kiếm.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
+            "branch": ""
+          },
+          {
+            "title": "Mã hóa đúng không gian",
+            "actor": "LocalEncoder worker",
+            "input": "Snapshot assets và loại index.",
+            "action": "Văn bản chia theo token rồi MiniLM; ảnh dùng CLIP image encoder và preprocess gắn trọng số.",
+            "output": "Vector, snippet và asset IDs.",
+            "why": "Không được dùng model khác chiều/recipe rồi tính cosine chung.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/worker.py",
+            "branch": ""
+          },
+          {
+            "title": "Ghi index nguyên tử",
+            "actor": "CatalogRepository",
+            "input": "Vector, revision và fingerprint.",
+            "action": "Kiểm shape/hữu hạn/khác zero, thay toàn bộ index khi snapshot nguồn vẫn khớp.",
+            "output": "Index hiện hành hoàn chỉnh.",
+            "why": "Lỗi giữa chừng không được làm mất một nửa index cũ.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
+            "branch": "Nguồn đổi lúc đang tính: 409, cần tạo index lại."
+          }
+        ]
+      },
+      {
+        "title": "Truy vấn và mở nguồn",
+        "summary": "Tìm kiếm là retrieval, chưa có bước sinh câu trả lời.",
+        "steps": [
+          {
+            "title": "Chọn cách tìm",
+            "actor": "SearchService",
+            "input": "Query text hoặc ảnh nguồn, top_k và min_score.",
+            "action": "Chọn index text/image; kiểm model và indexed_revision còn hợp lệ.",
+            "output": "Snapshot query/index phù hợp.",
+            "why": "Mỗi cách tìm quyết định encoder nào và tập ứng viên nào.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
+            "branch": "Thiếu model/index hoặc fingerprint không khớp: chặn, không bịa kết quả."
+          },
+          {
+            "title": "Vector hóa truy vấn",
+            "actor": "LocalEncoder",
+            "input": "Câu tiếng Việt, mô tả tiếng Anh hoặc ảnh nguồn.",
+            "action": "Dùng MiniLM cho text search; CLIP text cho mô tả ảnh; dùng embedding ảnh khi tìm ảnh tương tự.",
+            "output": "Query vector cùng không gian ứng viên.",
+            "why": "CLIP nối ảnh với mô tả; MiniLM chỉ phụ trách ghi chú.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/encoder.py",
+            "branch": ""
+          },
+          {
+            "title": "Xếp hạng và trả nguồn",
+            "actor": "Domain ranking",
+            "input": "Query vector và embeddings đã index.",
+            "action": "Cosine, loại ảnh nguồn, lọc ngưỡng, gộp chunk theo asset, sắp giảm dần và lấy top-k.",
+            "output": "Các hit có điểm và snippet/preview.",
+            "why": "Điểm phải giải thích được từ vector và nguồn; không qua một LLM chấm cảm tính.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/domain/ranking.py",
+            "branch": ""
+          },
+          {
+            "title": "Kiểm snapshot lần cuối",
+            "actor": "CatalogRepository → Vue",
+            "input": "Kết quả và revision/fingerprint ban đầu.",
+            "action": "Kiểm dữ liệu vẫn khớp trước trả response; UI mở nguồn của hit được chọn.",
+            "output": "Kết quả nhất quán với thư viện hiện hành.",
+            "why": "Một câu tìm có thể hoàn tất sau khi thư viện đã đổi.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Giữ chế độ tìm, query, bộ lọc và tài nguyên đang mở.",
+        "files": [
+          {
+            "path": "projects/05-semantic-search/frontend/src/composables/useSearch.ts",
+            "lookFor": "index và search."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Thêm nguồn, seed, tạo index và tìm.",
+        "files": [
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/api/routes.py",
+            "lookFor": "index và search."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Chọn không gian, kiểm model và snapshot.",
+        "files": [
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
+            "lookFor": "SearchService.index/search."
+          }
+        ]
+      },
+      {
+        "name": "Model / xếp hạng",
+        "role": "Worker tạo vector; ranking chỉ làm toán trên vector.",
+        "files": [
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/providers/worker.py",
+            "lookFor": "text_segments và execute."
+          },
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/domain/ranking.py",
+            "lookFor": "normalize và rank."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Thư viện và index hiện hành theo owner/kind.",
+        "files": [
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
+            "lookFor": "replace_index và confirm_snapshot."
+          },
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/repositories/models.py",
+            "lookFor": "Collection, Asset, Embedding."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "collections",
+        "content": "Revision nguồn/index, loại dữ liệu và fingerprint.",
+        "lifecycle": "Thêm/xóa assets làm index stale; mỗi loại có một index hiện hành."
+      },
+      {
+        "name": "assets / embeddings",
+        "content": "Text/JPEG canonical, hash, snippet và vector float32.",
+        "lifecycle": "Vector xóa theo asset; chưa lưu các thế hệ index cũ hoặc lịch sử truy vấn."
+      }
+    ],
+    "ai": {
+      "role": "Tạo biểu diễn vector để tìm gần nghĩa; không tạo câu trả lời hay nội dung ảnh.",
+      "training": "Sử dụng MiniLM/OpenCLIP có sẵn; tạo index là inference trên nguồn, không train lại model.",
+      "inference": "Encoder chạy local trong process riêng, sau đó quét cosine toàn bộ vector.",
+      "available": "Có tích hợp model local thật và bước tải/xác minh bundle riêng. Cần chuẩn bị đúng model cho loại tìm.",
+      "limits": [
+        "Bản local quét toàn bộ vector, chưa có ANN/vector database.",
+        "Text-image demo dùng mô tả tiếng Anh; chất lượng tùy model và dữ liệu.",
+        "Mỗi process xử lý model có chi phí nạp; không đồng nghĩa phục vụ tìm kiếm quy mô lớn."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Phân biệt hai không gian",
+        "action": "Tìm ghi chú tiếng Việt rồi chuyển sang tìm ảnh bằng mô tả tiếng Anh.",
+        "observe": "Encoder/loại index đổi; kết quả không dùng chung một matrix.",
+        "explanation": "Vector chỉ có thể so trực tiếp khi cùng không gian."
+      },
+      {
+        "title": "Thử tăng ngưỡng",
+        "action": "Giữ query và tăng min_score.",
+        "observe": "Số hit có thể giảm, thậm chí không còn kết quả.",
+        "explanation": "Top-k là trần số lượng; ngưỡng mới quyết định hit đủ điều kiện."
+      },
+      {
+        "title": "Tìm ảnh tương tự",
+        "action": "Chọn ảnh hoa đã index làm nguồn tìm.",
+        "observe": "Ảnh truy vấn bị loại khỏi hit; ảnh mờ cùng cảnh có thể xuất hiện gần.",
+        "explanation": "So kết quả bằng cả hình ảnh và điểm cosine, không gọi điểm là confidence."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Thêm nguồn xong không tìm được",
+        "cause": "Nguồn mới chưa có embedding trong snapshot hiện hành.",
+        "check": "Tạo index lại đúng loại."
+      },
+      {
+        "symptom": "Nguồn giống chủ đề nhưng xếp sai",
+        "cause": "Embedding không đủ phân biệt câu hỏi hoặc crop ảnh bỏ chi tiết.",
+        "check": "Mở snippet/ảnh, thử diễn đạt lại và đọc đánh giá model trong repo."
+      }
+    ],
+    "intent": {
+      "problem": "Tên file hoặc từ khóa không luôn diễn tả đúng thứ cần tìm. Bạn có thể nhớ ý của một ghi chú, hoặc muốn tìm ảnh giống một ảnh đang có mà không biết ảnh đó được đặt tên gì.",
+      "manual": "Thử nhiều từ khóa hoặc mở từng ghi chú, lướt từng ảnh để tự chọn nội dung phù hợp.",
+      "assisted": "Ứng dụng biến nội dung và yêu cầu tìm thành các dãy số biểu diễn ý nghĩa hoặc hình ảnh, rồi so độ gần nhau để xếp hạng. Bạn chọn kết quả và mở nguồn để xem.",
+      "aiRole": "Model có sẵn tạo ra các dãy số đó, gọi là embedding. Một model phục vụ ghi chú, một model phục vụ ảnh và mô tả ảnh. Sau đó code tính độ gần; không có chatbot viết câu trả lời.",
+      "learningGoal": "Tự xây luồng tạo embedding cho nguồn, lưu dữ liệu tìm kiếm, tạo embedding cho truy vấn và xếp hạng. Bạn sẽ hiểu nền tảng tìm gần nghĩa dùng lại trong RAG và tìm ảnh.",
+      "comparison": {
+        "projectId": "06-recommendation-system",
+        "difference": "Repo 05 cần một yêu cầu hiện tại: câu tìm hoặc ảnh mẫu. Repo 06 có thể gợi ý ngay từ lịch sử xem/thích mà bạn không cần gõ muốn tìm gì."
+      }
+    }
+  },
+  {
+    "id": "06-recommendation-system",
+    "purpose": "Xây mục “Dành cho bạn”: dựa vào nội dung người dùng đã xem hoặc thích để gợi ý tài nguyên tiếp theo và giải thích vì sao nó được đề xuất.",
+    "audience": "Người đọc một thư viện nội dung muốn khám phá thêm, kể cả khi chưa biết nên tìm từ khóa nào.",
+    "outcome": "Một danh sách đề xuất cho từng hồ sơ, kèm lý do và các thành phần điểm; người mới vẫn có danh sách nội dung phổ biến để bắt đầu.",
+    "scenario": {
+      "title": "Thích vài tài nguyên về AI rồi xem “Dành cho bạn” thay đổi",
+      "input": "Kho 24 tài nguyên mẫu và một hồ sơ mới chưa có lịch sử. Những lượt xem/thích bạn thực hiện sẽ bổ sung vào hồ sơ này.",
+      "action": "Xem gợi ý ban đầu, thích vài mục cùng chủ đề rồi lấy gợi ý lại. Chuyển giữa các cách gợi ý để so danh sách và phần giải thích.",
+      "output": "Danh sách có thể đổi thứ hạng theo sở thích vừa ghi nhận; mỗi đề xuất cho biết tín hiệu nào góp vào điểm.",
+      "verify": "Thử bỏ thích hoặc ẩn một mục để quan sát. Nếu thiếu tín hiệu, hệ thống báo chuyển sang cách phổ biến. Một lượt thích cập nhật hồ sơ, không tự huấn luyện lại dữ liệu cộng đồng mẫu."
+    },
+    "concepts": [
+      {
+        "term": "Content-based",
+        "meaning": "Gợi ý theo độ giống metadata với mục bạn quan tâm.",
+        "example": "TF-IDF trên tiêu đề, mô tả và nhãn tạo ma trận item–item."
+      },
+      {
+        "term": "Collaborative",
+        "meaning": "Gợi ý từ mẫu đồng tương tác của cộng đồng.",
+        "example": "Hai tài nguyên cùng được nhiều hồ sơ mẫu xem/thích có độ gần nhất định."
+      },
+      {
+        "term": "Cold start",
+        "meaning": "Chưa có đủ lịch sử để cá nhân hóa.",
+        "example": "Profile trống có thể dùng fallback phổ biến, response phải nói rõ."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Build model offline",
+        "summary": "Chuẩn bị ma trận từ dữ liệu mẫu trước mốc thời gian; không chạy lại mỗi khi bấm thích.",
+        "steps": [
+          {
+            "title": "Tách dữ liệu theo thời gian",
+            "actor": "Dataset provider",
+            "input": "Catalog và tương tác cộng đồng có timestamp.",
+            "action": "Kiểm IDs và loại event, chia train/tương lai theo mốc toàn cục.",
+            "output": "Nguồn fit và nguồn đánh giá riêng.",
+            "why": "Không cho tương tác tương lai rò vào model cần đánh giá.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/providers/dataset.py",
+            "branch": ""
+          },
+          {
+            "title": "Fit các kênh và lưu artifact",
+            "actor": "Model provider",
+            "input": "Metadata và tương tác trước mốc.",
+            "action": "Fit TF-IDF, item cosine/cooccurrence, popularity; ghi artifact JSON có fingerprint/checksum.",
+            "output": "Ma trận model có thứ tự item rõ ràng.",
+            "why": "Hàng/cột sai ID sẽ cho điểm sai dù phép tính cosine đúng.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/providers/model.py",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Cập nhật hồ sơ và gợi ý online",
+        "summary": "Backend đọc model đã build và trạng thái hiện tại, không cộng bừa toàn bộ lịch sử like.",
+        "steps": [
+          {
+            "title": "Ghi ý định người dùng",
+            "actor": "ProfileRepository",
+            "input": "Item, trạng thái muốn đặt, revision và request_id.",
+            "action": "Kiểm ledger trước revision; áp dụng xem/thích/ẩn và lưu trong transaction.",
+            "output": "Hồ sơ mới, revision và event.",
+            "why": "Retry lượt thích không được biến thành một tín hiệu mới mỗi lần gửi lại.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/repositories/profiles.py",
+            "branch": "Cùng key khác ý định hoặc revision cũ của lệnh mới: 409."
+          },
+          {
+            "title": "Chọn model và hồ sơ",
+            "actor": "RecommendationService",
+            "input": "Chế độ, bộ lọc, top-k và snapshot profile.",
+            "action": "Đọc model đã nạp, tạo trọng số từ trạng thái hiện tại.",
+            "output": "Thông tin để xếp hạng.",
+            "why": "Trạng thái bỏ thích phải được phản ánh; không chỉ cộng số event like.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
+            "branch": "Thiếu/lỗi artifact: catalog vẫn đọc được nhưng gợi ý trả unavailable."
+          },
+          {
+            "title": "Tính điểm có giải thích",
+            "actor": "Domain ranking",
+            "input": "Model content/CF/popularity và profile.",
+            "action": "Lọc ứng viên, chọn mode/fallback, phối điểm theo trọng số và xếp top-k.",
+            "output": "Hit, điểm thành phần, nguồn tín hiệu, fallback reason.",
+            "why": "Giải thích phải dùng chính hạng tử đã tạo điểm, không viết lý do ngẫu nhiên.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/domain/ranking.py",
+            "branch": ""
+          },
+          {
+            "title": "Xác nhận revision rồi hiển thị",
+            "actor": "Service → Vue",
+            "input": "Kết quả và revision profile đã dùng.",
+            "action": "Kiểm profile chưa đổi; UI hiện requested/effective mode và bằng chứng.",
+            "output": "Gợi ý nhất quán với hồ sơ.",
+            "why": "Một lượt gợi ý cũ không được giả thành kết quả cho lượt thích vừa thêm.",
+            "file": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Hiển thị catalog, phản hồi và gợi ý; xử lý retry cùng key.",
+        "files": [
+          {
+            "path": "projects/06-recommendation-system/frontend/src/composables/useRecommendations.ts",
+            "lookFor": "Feedback và recommendations."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Hai nhóm thao tác: feedback và lấy gợi ý.",
+        "files": [
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/api/routes.py",
+            "lookFor": "feedback và recommendations."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Ghép hồ sơ, model, domain và kiểm revision.",
+        "files": [
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
+            "lookFor": "RecommendationService."
+          }
+        ]
+      },
+      {
+        "name": "Thuật toán / model",
+        "role": "Fit offline tách với recommend online.",
+        "files": [
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/providers/model.py",
+            "lookFor": "fit_model, save_model, load_model."
+          },
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/domain/ranking.py",
+            "lookFor": "recommend."
+          },
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/domain/profile.py",
+            "lookFor": "signal_weight và apply_change."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Lưu trạng thái profile và ledger theo owner.",
+        "files": [
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/repositories/profiles.py",
+            "lookFor": "ProfileRepository."
+          },
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/repositories/models.py",
+            "lookFor": "Profile, ItemState, FeedbackEvent."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "Catalog / model JSON",
+        "content": "24 mục và ma trận được build từ cộng đồng mẫu.",
+        "lifecycle": "Nạp khi startup; sửa dữ liệu/recipe cần build lại và restart API."
+      },
+      {
+        "name": "profiles / item_states",
+        "content": "Revision và trạng thái xem/thích/ẩn của phiên.",
+        "lifecycle": "Đây là nguồn tính sở thích hiện hành, không phải tổng mọi event."
+      },
+      {
+        "name": "feedback_events",
+        "content": "Ý định, request key và revision đã áp dụng.",
+        "lifecycle": "Giữ ledger cả khi reset profile để retry lệnh reset cũ không xóa sở thích mới."
+      }
+    ],
+    "ai": {
+      "role": "Xếp hạng cá nhân hóa bằng tín hiệu hành vi và metadata; không có LLM viết câu gợi ý tự do.",
+      "training": "Build offline fit TF-IDF và thống kê item–item từ dữ liệu mô phỏng trước mốc.",
+      "inference": "Mỗi lần lấy gợi ý tính điểm với profile mới nhất và ma trận đã nạp.",
+      "available": "Bốn phương án để so: phổ biến, content-based, cộng đồng và hybrid. Có đánh giá theo thời gian trên bộ mẫu.",
+      "limits": [
+        "24 tài nguyên/72 hồ sơ cộng đồng là dữ liệu tự tạo, không đại diện người dùng thật.",
+        "Điểm và trọng số phối hợp không phải xác suất sẽ thích.",
+        "Chưa có thử nghiệm online, exposure log hay cập nhật model liên tục."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Tạo cold start",
+        "action": "Đặt lại hồ sơ rồi yêu cầu hybrid.",
+        "observe": "Đọc mode thực tế và lý do fallback.",
+        "explanation": "Hệ thống vẫn cần một cách xếp khi chưa biết sở thích."
+      },
+      {
+        "title": "So kênh gợi ý",
+        "action": "Thích vài mục rồi chuyển giữa content và collaborative.",
+        "observe": "Thứ hạng và nguồn giải thích có thể khác nhau.",
+        "explanation": "Hai phương pháp học hai kiểu quan hệ, không phải hai tên cho cùng thuật toán."
+      },
+      {
+        "title": "Bỏ thích sau khi đã xem",
+        "action": "Xem một mục, thích rồi bỏ thích.",
+        "observe": "Tín hiệu thích mất nhưng trọng số xem có thể còn.",
+        "explanation": "Trạng thái hiện hành gồm nhiều loại tín hiệu, không chỉ boolean like."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Gợi ý chưa cá nhân hóa",
+        "cause": "Hồ sơ thiếu tín hiệu hoặc đang fallback.",
+        "check": "Đọc effective mode và fallback_reason trước khi kết luận thuật toán hỏng."
+      },
+      {
+        "symptom": "Sửa catalog nhưng model chưa đổi",
+        "cause": "Artifact được build và nạp riêng.",
+        "check": "Build lại theo README rồi restart API, không chỉnh matrix bằng tay."
+      }
+    ],
+    "intent": {
+      "problem": "Một kho có nhiều nội dung nhưng người dùng không biết nên xem gì tiếp. Hiển thị cùng một danh sách cho mọi người sẽ bỏ qua sở thích khác nhau của họ.",
+      "manual": "Người dùng tự lướt danh mục và thử từng mục. Người quản lý chỉ chọn được vài nội dung nổi bật chung cho tất cả.",
+      "assisted": "Lưu lượt xem, thích và ẩn. Khi người dùng mở mục gợi ý, ứng dụng kết hợp các tín hiệu phù hợp để xếp nội dung; nếu chưa có lịch sử thì dùng nội dung phổ biến.",
+      "aiRole": "Các thuật toán tính mức phù hợp từ chủ đề nội dung và hành vi cộng đồng. Bản này không cần LLM: nó tính điểm và sắp xếp, không trò chuyện hay viết nội dung mới. Dữ liệu cộng đồng đang là mô phỏng.",
+      "learningGoal": "Tự xây từ ghi nhận hành vi đến tính điểm và trả gợi ý. Bạn sẽ hiểu cách xử lý người mới chưa có dữ liệu, tác dụng của từng tín hiệu và cách kiểm chất lượng danh sách đề xuất.",
+      "comparison": {
+        "projectId": "05-semantic-search",
+        "difference": "Repo 05 trả kết quả cho thứ bạn vừa yêu cầu tìm. Repo 06 đoán nội dung bạn có thể quan tâm từ hồ sơ, nên hai người có thể nhận gợi ý khác nhau dù không nhập câu tìm nào."
+      }
+    }
+  },
+  {
+    "id": "07-call-processing",
+    "purpose": "Xây công cụ xem lại cuộc gọi: đổi file ghi âm thành chữ có mốc thời gian, sửa lời nhận dạng và tạo ghi chú có thể bấm để nghe lại đoạn gốc.",
+    "audience": "Nhân viên hoặc người rà soát cần biết một cuộc gọi đã nói gì mà không phải nghe lại toàn bộ mỗi lần.",
+    "outcome": "Một hồ sơ cuộc gọi gồm audio, bản chép có thời gian, các lần sửa lời và ghi chú liên kết về đúng đoạn nguồn.",
+    "scenario": {
+      "title": "Tìm lại đúng đoạn được nhắc trong ghi chú cuộc gọi",
+      "input": "Một file ghi âm ngắn hoặc audio mẫu Việt/Anh trong ứng dụng.",
+      "action": "Chuẩn hóa audio, chạy Whisper để chép lời, đọc và sửa chỗ nhận dạng sai. Tạo ghi chú rồi bấm nguồn của một ý để nghe lại.",
+      "output": "Có thể đọc cuộc gọi bằng chữ, xem thời điểm của từng đoạn và quay lại audio để kiểm một ý trong ghi chú.",
+      "verify": "Nghe đối chiếu chữ với âm thanh. Chọn bản tham chiếu mẫu chỉ để xem giao diện, không phải đã chạy Whisper. Sau khi sửa lời, tạo ghi chú mới nếu muốn phản ánh bản sửa."
+    },
+    "concepts": [
+      {
+        "term": "ASR",
+        "meaning": "Nhận dạng âm thanh thành chữ.",
+        "example": "Whisper trả các đoạn có thời gian; chưa tự biết danh tính người nói."
+      },
+      {
+        "term": "Transcript version",
+        "meaning": "Một bản chụp lời chép tại một lần xử lý/sửa.",
+        "example": "Report version 1 phải mở nguồn version 1 dù hiện tại đã có version 2."
+      },
+      {
+        "term": "Background job",
+        "meaning": "Tác vụ chậm được nhận trước rồi theo dõi trạng thái.",
+        "example": "POST trả 202; Vue đọc queued/running/succeeded thay vì chờ một HTTP dài."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Nạp audio và chép lời",
+        "summary": "Âm thanh dùng để nghe và ASR xuất phát từ cùng bản WAV canonical.",
+        "steps": [
+          {
+            "title": "Kiểm và chuẩn hóa âm thanh",
+            "actor": "CallService → FFmpeg",
+            "input": "Audio upload.",
+            "action": "FFprobe kiểm track/duration; FFmpeg decode thành WAV mono 16 kHz; hash và lưu theo phiên.",
+            "output": "Audio canonical và bản ghi cuộc gọi.",
+            "why": "Chuẩn đầu vào giúp model xử lý nhất quán; không lấy đuôi file làm bằng chứng định dạng.",
+            "file": "projects/07-call-processing/backend/src/call_notes/providers/audio.py",
+            "branch": "Audio lỗi/quá dài bị từ chối; file trùng không reset transcript cũ."
+          },
+          {
+            "title": "Đặt job chép lời",
+            "actor": "CallService + Repository",
+            "input": "Call, revision, request_id, kind và provider.",
+            "action": "Kiểm readiness/replay; lưu queued và chụp phiên bản nguồn rồi trả 202.",
+            "output": "ID job để theo dõi.",
+            "why": "Cần tách tiếp nhận yêu cầu với kết quả model cuối cùng.",
+            "file": "projects/07-call-processing/backend/src/call_notes/services/calls.py",
+            "branch": "Một bản ghi không có hai job active; request key cũ khác payload bị 409."
+          },
+          {
+            "title": "Whisper xử lý",
+            "actor": "JobManager → ASR worker",
+            "input": "WAV đã lưu và cấu hình model.",
+            "action": "Worker claim running, chạy subprocess Whisper local, kiểm giới hạn và cấu trúc segments.",
+            "output": "Các đoạn chép lời và model fingerprint.",
+            "why": "Model có thể sai chữ; kết quả phải lưu được nguồn và phiên bản model.",
+            "file": "projects/07-call-processing/backend/src/call_notes/providers/asr.py",
+            "branch": "Timeout/model lỗi: job failed, không ghi một transcript dở dang."
+          },
+          {
+            "title": "Ghi version mới",
+            "actor": "CallRepository",
+            "input": "Segments hợp lệ và revision đã chụp.",
+            "action": "Kiểm nguồn còn khớp, thêm transcript version mới rồi chốt succeeded.",
+            "output": "Transcript bất biến có thể mở lại.",
+            "why": "Kết quả job cũ không được thay thế dữ liệu đã đổi trong lúc chờ.",
+            "file": "projects/07-call-processing/backend/src/call_notes/repositories/calls.py",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Từ lời chép đến ghi chú có nguồn",
+        "summary": "Sửa chữ và sinh ghi chú là hai thao tác khác nhau.",
+        "steps": [
+          {
+            "title": "Hiệu chỉnh lời chép",
+            "actor": "Vue → CallService",
+            "input": "Các segment text đã sửa và revision.",
+            "action": "Lưu chỉnh sửa thành version mới; giữ ID/timestamp các đoạn.",
+            "output": "Bản chép mới để dùng làm nguồn.",
+            "why": "Giữ các snapshot cũ giúp đọc lại report lịch sử đúng bối cảnh.",
+            "file": "projects/07-call-processing/backend/src/call_notes/services/calls.py",
+            "branch": "Có job active hoặc revision cũ: chặn lưu, giữ draft."
+          },
+          {
+            "title": "Tạo report từ một version",
+            "actor": "JobManager → baseline/provider",
+            "input": "Snapshot transcript khi đặt job.",
+            "action": "Baseline trích ý hoặc adapter Ollama tạo cấu trúc; worker trả report JSON.",
+            "output": "Ý chính, hành động và citation theo segment.",
+            "why": "Bộ sinh chỉ được dựa vào đúng bản chép đã chụp.",
+            "file": "projects/07-call-processing/backend/src/call_notes/domain/extractive.py",
+            "branch": ""
+          },
+          {
+            "title": "Kiểm và lưu report",
+            "actor": "Validation + Repository",
+            "input": "Report, segment IDs và quotes.",
+            "action": "Kiểm schema/citation rồi lưu report trỏ đúng call và transcript_version.",
+            "output": "Report có nguồn, review và export.",
+            "why": "ID nguồn hợp lệ chưa chứng minh mọi nhận định đúng; người dùng vẫn cần nghe đối chiếu.",
+            "file": "projects/07-call-processing/backend/src/call_notes/domain/validation.py",
+            "branch": "Citation không hợp lệ làm job failed; report trước vẫn giữ."
+          },
+          {
+            "title": "Mở nguồn để nghe lại",
+            "actor": "Vue · useCalls",
+            "input": "Citation trong report đang xem.",
+            "action": "Đọc đúng transcript snapshot và tua audio tới mốc liên quan.",
+            "output": "Kiểm chứng lời chép/ghi chú bằng âm thanh.",
+            "why": "Không ghép report cũ với text mới chỉ vì UI đang mở version mới nhất.",
+            "file": "projects/07-call-processing/frontend/src/composables/useCalls.ts",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Poll job, giữ draft, chọn citation và nghe audio.",
+        "files": [
+          {
+            "path": "projects/07-call-processing/frontend/src/composables/useCalls.ts",
+            "lookFor": "Luồng polling và chọn bản nguồn."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận upload/jobs/transcript/report, phục vụ audio và export.",
+        "files": [
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/api/routes.py",
+            "lookFor": "start_job, edit, audio."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối tác vụ",
+        "role": "CallService tổ chức nghiệp vụ; JobManager xử lý nền một worker.",
+        "files": [
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/services/calls.py",
+            "lookFor": "CallService."
+          },
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/services/jobs.py",
+            "lookFor": "Claim job và chốt kết quả."
+          }
+        ]
+      },
+      {
+        "name": "Provider và quy tắc",
+        "role": "FFmpeg/Whisper tách với baseline ghi chú và kiểm nguồn.",
+        "files": [
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/providers/audio.py",
+            "lookFor": "Chuẩn hóa audio."
+          },
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/providers/asr.py",
+            "lookFor": "transcribe."
+          },
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/domain/validation.py",
+            "lookFor": "validate_segments và validate_report."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Lưu call, version, report và job theo owner/revision.",
+        "files": [
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/repositories/calls.py",
+            "lookFor": "CallRepository."
+          },
+          {
+            "path": "projects/07-call-processing/backend/src/call_notes/repositories/models.py",
+            "lookFor": "Các model call/transcript/report/job."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "calls",
+        "content": "WAV canonical, duration, hash, revision và current_version.",
+        "lifecycle": "Audio để nghe/ASR lưu SQLite; raw upload không giữ riêng lâu dài."
+      },
+      {
+        "name": "transcripts / reports",
+        "content": "Text theo version và report trỏ chính xác version nguồn.",
+        "lifecycle": "Sửa lời tạo version mới; report lịch sử vẫn gắn bản nguồn cũ."
+      },
+      {
+        "name": "jobs",
+        "content": "Request key, trạng thái, source version và lỗi.",
+        "lifecycle": "Server restart đánh dấu job dở interrupted; chưa tự resume bằng queue bền vững."
+      }
+    ],
+    "ai": {
+      "role": "Whisper làm ASR; phần tạo ghi chú dùng baseline trích đoạn hoặc adapter LLM tùy cấu hình.",
+      "training": "Không train Whisper từ cuộc gọi upload; dùng trọng số base đa ngôn ngữ đã có.",
+      "inference": "Chuẩn hóa âm thanh rồi suy luận trong subprocess; baseline ghi chú chạy trên text.",
+      "available": "FFmpeg, Whisper và baseline có tích hợp local. Bản tham chiếu là dữ liệu mẫu gắn nhãn; Ollama có adapter nhưng chưa inference thật ở lần triển khai trước.",
+      "limits": [
+        "Chưa có diarization xác định từng người nói hay chấm chất lượng cuộc gọi toàn diện.",
+        "Audio mẫu giọng máy không đại diện mọi giọng/tiếng ồn thực tế.",
+        "Một worker local; job dở không tự tiếp tục sau restart."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Phân biệt bản tham chiếu và ASR",
+        "action": "Mở mẫu rồi chạy Whisper và so với bản tham chiếu.",
+        "observe": "Có thể có khác biệt câu chữ dù cùng audio.",
+        "explanation": "Mẫu text sẵn không phải bằng chứng độ chính xác của ASR."
+      },
+      {
+        "title": "Làm report cũ bằng việc sửa lời",
+        "action": "Tạo report, sửa một segment rồi lưu transcript mới.",
+        "observe": "Report cũ giữ version nguồn cũ; cần tạo lại cho bản mới.",
+        "explanation": "Version là quan hệ dữ liệu, không chỉ một nhãn hiển thị."
+      },
+      {
+        "title": "Nghe kiểm một citation",
+        "action": "Chọn một ý trong ghi chú, mở đoạn dẫn và nghe tại timestamp.",
+        "observe": "Bạn tự đánh giá ý có được đoạn nguồn hỗ trợ hay không.",
+        "explanation": "Kiểm nguồn kỹ thuật và kiểm đúng ý nghĩa là hai việc bổ sung nhau."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Job interrupted sau khi mở lại API",
+        "cause": "Executor local đã dừng khi server restart.",
+        "check": "Xem job cũ và chủ động tạo lần chạy mới; kết quả đã commit vẫn còn."
+      },
+      {
+        "symptom": "Không có report cho lời chép mới",
+        "cause": "Report đang có thuộc version cũ.",
+        "check": "Tạo ghi chú lại từ transcript hiện hành và kiểm source version."
+      }
+    ],
+    "intent": {
+      "problem": "Thông tin nằm trong file âm thanh. Muốn tìm lại một lời hẹn hoặc một yêu cầu, người dùng phải tua và nghe; ghi chú bằng tay dễ bỏ sót và khó đối chiếu.",
+      "manual": "Nghe toàn bộ cuộc gọi, tự chép ý, ghi thời điểm và nghe lại khi cần xác minh một câu.",
+      "assisted": "Tải audio lên, chuẩn hóa để model đọc, chuyển lời nói thành các đoạn chữ. Bạn sửa chữ sai, tạo ghi chú rồi bấm nguồn của ghi chú để nghe lại.",
+      "aiRole": "Whisper nhận dạng lời nói thành chữ. Ghi chú mặc định chọn đoạn từ bản chép, không gọi LLM; có adapter Ollama tùy chọn. Việc chuẩn hóa âm thanh, lưu phiên bản và phát lại do code xử lý.",
+      "learningGoal": "Tự nối xử lý audio, tác vụ chạy lâu và nhận dạng lời nói thành một ứng dụng. Bạn sẽ hiểu vì sao cần lưu mốc thời gian và giữ ghi chú gắn với đúng bản chép đã dùng.",
+      "comparison": {
+        "projectId": "03-document-extraction",
+        "difference": "Repo 03 bắt đầu từ tài liệu để lấy các trường cố định. Repo 07 bắt đầu từ âm thanh để lấy lời nói và ghi chú theo thời gian. Bản hiện tại chưa chấm điểm chất lượng cuộc gọi hay tự tách từng người nói."
+      }
+    }
+  },
+  {
+    "id": "08-csv-reporting",
+    "purpose": "Xây công cụ báo cáo từ CSV: tải bảng số liệu, lọc và tính tổng theo nhóm, rồi mở các dòng gốc để biết mỗi con số được tính từ đâu.",
+    "audience": "Người tổng hợp báo cáo cần số liệu kiểm được và biết rõ dòng nào được dùng hoặc bị loại.",
+    "outcome": "Bảng kết quả theo nhóm, dòng nguồn cho từng số, nhận xét dựa trên kết quả đã tính và file xuất CSV/JSON.",
+    "scenario": {
+      "title": "Biết tổng nhóm “Khóa học” và kiểm lại từng đơn",
+      "input": "Bộ CSV mẫu “Doanh số 24 đơn hư cấu”, gồm nhóm sản phẩm và giá trị đơn.",
+      "action": "Chọn tính tổng cột amount và nhóm theo category, chưa lọc trạng thái. Chạy phân tích rồi bấm nhóm “Khóa học” để mở các dòng nguồn.",
+      "output": "Tổng toàn bảng là 3.730.000; nhóm “Khóa học” có 6 dòng, tổng 2.390.000. Có thể tạo nhận xét từ kết quả và xuất bảng.",
+      "verify": "Cộng lại 6 dòng của nhóm. Đây là tổng giá trị đơn ở mọi trạng thái, chưa phải doanh thu hoàn tất. Lọc status = completed và chạy lại để có kết quả cho phạm vi mới."
+    },
+    "concepts": [
+      {
+        "term": "Deterministic analytics",
+        "meaning": "Cùng dữ liệu và query cho phép tính có thể kiểm lại.",
+        "example": "Go dùng số hữu tỷ để tránh làm tròn sớm khi cộng thập phân."
+      },
+      {
+        "term": "Snapshot",
+        "meaning": "Bản chụp kết quả gắn nguồn và query tại lúc tính.",
+        "example": "Đổi filter trên form không sửa snapshot phân tích đã lưu."
+      },
+      {
+        "term": "Fact selection",
+        "meaning": "Chọn thông tin đã được hệ thống tính sẵn để nhận xét.",
+        "example": "Model trả fact IDs, không tự viết lại số tổng hoặc thêm số mới."
+      }
+    ],
+    "flows": [
+      {
+        "title": "CSV → báo cáo có dòng nguồn",
+        "summary": "Phần quyết định số liệu không cần LLM.",
+        "steps": [
+          {
+            "title": "Đọc CSV có kiểm tra",
+            "actor": "Ingest parser",
+            "input": "File, delimiter và tiêu đề.",
+            "action": "Kiểm UTF-8, header trùng, cấu trúc dòng; giữ cell và vị trí bản ghi, profile cột.",
+            "output": "Dataset đã parse và hash.",
+            "why": "Sai cấu trúc phải được phát hiện trước khi cộng số.",
+            "file": "projects/08-csv-reporting/backend/internal/ingest/csv.go",
+            "branch": "Header trùng, số cột lệch hoặc file quá giới hạn bị từ chối."
+          },
+          {
+            "title": "Lưu dữ liệu nguồn",
+            "actor": "Workspace → Store",
+            "input": "Dataset theo owner.",
+            "action": "Kiểm hash trùng và quota trong transaction rồi lưu nguồn bất biến.",
+            "output": "Dataset ID dùng cho các query sau.",
+            "why": "Phân tích cần tham chiếu một bản nguồn cố định.",
+            "file": "projects/08-csv-reporting/backend/internal/service/workspace.go",
+            "branch": ""
+          },
+          {
+            "title": "Kiểm query và chọn dòng",
+            "actor": "Analytics",
+            "input": "Dataset, filters, cột nhóm/giá trị, metric và chính sách dữ liệu lỗi.",
+            "action": "Kiểm phép tính/cột, lọc dòng rồi phân loại dùng/loại/thiếu.",
+            "output": "Tập record IDs và giá trị hợp lệ.",
+            "why": "Quy tắc loại dòng ảnh hưởng ý nghĩa mẫu số và tổng.",
+            "file": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
+            "branch": "Chính sách reject dừng khi gặp giá trị lỗi; exclude bỏ có ghi nhận, không thay bằng 0."
+          },
+          {
+            "title": "Tổng hợp và lưu snapshot",
+            "actor": "Analytics → Repository",
+            "input": "Các giá trị hợp lệ.",
+            "action": "Cộng/đếm/min/max/mean bằng big.Rat, nhóm ổn định; tạo facts và lưu snapshot.",
+            "output": "Số exact/display, nhóm và evidence IDs.",
+            "why": "Mean toàn bộ phải từ tổng/số dòng, không trung bình các mean nhóm.",
+            "file": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
+            "branch": ""
+          },
+          {
+            "title": "Mở dòng hoặc export",
+            "actor": "HTTP API → Vue",
+            "input": "Analysis ID, nhóm hoặc phạm vi evidence.",
+            "action": "Đọc record IDs từ snapshot rồi mở dòng nguồn; xuất JSON hoặc CSV kết quả.",
+            "output": "Nguồn đối chiếu và file báo cáo.",
+            "why": "Evidence không chạy lại query từ form đang sửa.",
+            "file": "projects/08-csv-reporting/backend/internal/httpapi/server.go",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Nhận xét từ fact đã có",
+        "summary": "Model chỉ đề xuất chọn fact; backend giữ quyền xác nhận và lưu.",
+        "steps": [
+          {
+            "title": "Nhận yêu cầu nhận xét",
+            "actor": "Worker.Start",
+            "input": "Analysis, provider và request_id.",
+            "action": "Kiểm replay/readiness; reserve note queued rồi đưa vào worker.",
+            "output": "Note ID để poll.",
+            "why": "Retry cùng yêu cầu không tạo thêm note khi ACK bị mất.",
+            "file": "projects/08-csv-reporting/backend/internal/service/worker.go",
+            "branch": ""
+          },
+          {
+            "title": "Chọn và kiểm fact",
+            "actor": "Provider + domain",
+            "input": "Facts thuộc đúng snapshot.",
+            "action": "Mẫu xác định hoặc Ollama chọn 1–4 IDs; chặn IDs lạ/trùng và JSON sai.",
+            "output": "Danh sách fact hợp lệ.",
+            "why": "Không nhận narrative tự do làm nguồn số liệu đã kiểm.",
+            "file": "projects/08-csv-reporting/backend/internal/domain/models.go",
+            "branch": "Output model sai: note failed, analysis không bị đổi."
+          },
+          {
+            "title": "Lưu, đối chiếu và export",
+            "actor": "Repository notes",
+            "input": "Fact IDs, fingerprint và note review.",
+            "action": "Lưu lựa chọn gắn analysis; review có revision; UI hiện câu từ fact của snapshot.",
+            "output": "Nhận xét có nguồn, không thay số phân tích.",
+            "why": "Lựa chọn model và dữ liệu tính toán có vòng đời độc lập.",
+            "file": "projects/08-csv-reporting/backend/internal/repository/notes.go",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Giữ query form tách snapshot; poll note và mở evidence.",
+        "files": [
+          {
+            "path": "projects/08-csv-reporting/frontend/src/composables/useReports.ts",
+            "lookFor": "analyze, queryChanged, showEvidence."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận CSV/query và trả dataset, analysis, note, export.",
+        "files": [
+          {
+            "path": "projects/08-csv-reporting/backend/internal/httpapi/server.go",
+            "lookFor": "Handler, analyze, evidence và export."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối",
+        "role": "Workspace điều phối tính toán; worker xử lý note.",
+        "files": [
+          {
+            "path": "projects/08-csv-reporting/backend/internal/service/workspace.go",
+            "lookFor": "Import và Analyze."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/service/worker.go",
+            "lookFor": "Start, claim và Finish."
+          }
+        ]
+      },
+      {
+        "name": "Parser / phép tính",
+        "role": "Parse cấu trúc, grammar số, tính exact và tạo facts.",
+        "files": [
+          {
+            "path": "projects/08-csv-reporting/backend/internal/ingest/csv.go",
+            "lookFor": "Parse."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
+            "lookFor": "Analyze."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/domain/models.go",
+            "lookFor": "Number, Format và CheckSelection."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "SQL/transaction, snapshot và review CAS.",
+        "files": [
+          {
+            "path": "projects/08-csv-reporting/backend/internal/repository/store.go",
+            "lookFor": "PutDataset và lưu analysis."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/repository/notes.go",
+            "lookFor": "ReserveNote và review."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "datasets",
+        "content": "Cột, cell, row/profile, hash upload + delimiter.",
+        "lifecycle": "Nguồn parsed bất biến; không giữ raw file riêng."
+      },
+      {
+        "name": "analyses",
+        "content": "Query/engine, số nhóm/tổng, record IDs và facts.",
+        "lifecycle": "Cùng dataset/engine/query có thể tái dùng snapshot; sửa form không sửa bản cũ."
+      },
+      {
+        "name": "notes / schema_versions",
+        "content": "Job chọn fact, kết quả/review và schema v1.",
+        "lifecycle": "Job dở thành interrupted khi restart; hiện chưa có chuỗi migration nâng cấp schema."
+      }
+    ],
+    "ai": {
+      "role": "Chọn fact nổi bật để trình bày; không tính tổng, không chỉnh CSV và không tự sinh số liệu.",
+      "training": "Không train model trong repo. Analytics là Go xác định.",
+      "inference": "Chế độ mẫu chọn fact bằng quy tắc; Ollama nếu dùng nhận facts và trả IDs theo schema.",
+      "available": "Import/tính/evidence/export và note mẫu chạy local. Adapter Ollama có nhưng chưa inference thật ở lần triển khai trước.",
+      "limits": [
+        "Bản này đọc CSV, chưa xử lý Excel/PDF hoặc join nhiều file.",
+        "Cộng số đúng chưa chứng minh query/bộ lọc đúng nghiệp vụ.",
+        "SQLite và một worker phù hợp bài học local, chưa phục vụ dữ liệu lớn."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Tự kiểm một tổng",
+        "action": "Chạy sum theo nhóm, mở evidence và tự cộng các dòng của một nhóm.",
+        "observe": "Tổng từ dòng nguồn phải khớp snapshot.",
+        "explanation": "Đây là cơ sở kiểm tính đúng, không chỉ thấy một bảng đẹp."
+      },
+      {
+        "title": "So reject và exclude",
+        "action": "Dùng dữ liệu có một ô sai số, chạy lại với hai chính sách.",
+        "observe": "Một cách dừng báo lỗi; cách kia cho biết dòng bị loại.",
+        "explanation": "Không âm thầm đổi ô sai thành 0 vì sẽ sai ý nghĩa thống kê."
+      },
+      {
+        "title": "Sửa form nhưng chưa tính",
+        "action": "Đổi metric/filter sau khi có snapshot.",
+        "observe": "UI báo kết quả vẫn thuộc cấu hình cũ, chưa dùng form mới cho nhận xét.",
+        "explanation": "State form và kết quả xác nhận cần tách biệt."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Tổng có vẻ khác phép cộng đang tự làm",
+        "cause": "Filter hoặc exclude đã thay tập dòng được dùng.",
+        "check": "Mở used/excluded/filtered và query trong snapshot."
+      },
+      {
+        "symptom": "Nhận xét lỗi nhưng bảng số vẫn còn",
+        "cause": "Worker chọn fact thất bại độc lập với analytics.",
+        "check": "Đọc trạng thái note; không chạy tính lại chỉ để sửa lỗi model."
+      }
+    ],
+    "intent": {
+      "problem": "Bảng dữ liệu có ô thiếu hoặc sai số; một tổng hiển thị trên báo cáo chưa cho biết đã tính những dòng nào và dùng bộ lọc gì. Nếu giao hết cho model, bạn khó kiểm lại phép tính.",
+      "manual": "Mở bảng, kiểm từng ô, lọc dòng, tính tổng theo nhóm và tự ghi lại cách tính cùng các dòng đã dùng.",
+      "assisted": "Tải CSV, chọn cột và phép tính. Ứng dụng kiểm dữ liệu, tính bằng code, lưu kết quả cùng cấu hình và cho mở từng dòng đóng góp. Nhận xét chỉ lấy từ các kết quả đã tính.",
+      "aiRole": "Go đọc, kiểm và tính toàn bộ số liệu. Chế độ mẫu chọn vài kết quả để trình bày; Ollama tùy chọn cũng chỉ chọn trong các kết quả có sẵn. Model không tự cộng số hoặc sửa dữ liệu.",
+      "learningGoal": "Tự xây đường đi từ file bảng đến báo cáo có thể kiểm lại. Bạn sẽ hiểu phần nào phải tính bằng code và cách giới hạn AI vào dữ liệu đã được xác minh.",
+      "comparison": {
+        "projectId": "09-prediction-anomaly",
+        "difference": "Repo 08 tính điều đã xảy ra, ví dụ tổng giá trị các đơn trong file. Repo 09 học từ dữ liệu quá khứ để ước lượng điều chưa biết, ví dụ số yêu cầu hỗ trợ ở giờ tiếp theo; kết quả dự đoán có sai số."
+      }
+    }
+  },
+  {
+    "id": "09-prediction-anomaly",
+    "purpose": "Xây công cụ hỗ trợ vận hành: ước lượng số yêu cầu hỗ trợ ở giờ tiếp theo và chỉ ra những giờ có số liệu khác thường để người phụ trách kiểm tra.",
+    "audience": "Người vận hành muốn tham khảo tải hỗ trợ sắp tới và tìm các thời điểm cần rà soát trong số liệu hệ thống.",
+    "outcome": "Một số dự đoán cho giờ tiếp theo, danh sách thời điểm khác thường và bảng đánh giá cho biết model đoán tốt hoặc sai đến đâu trên dữ liệu kiểm tra.",
+    "scenario": {
+      "title": "Ước lượng giờ sau có bao nhiêu yêu cầu hỗ trợ",
+      "input": "Dữ liệu mẫu mô phỏng theo giờ: khung giờ, lượng người dùng, lượng request, tỷ lệ lỗi và các chỉ số khác; có số yêu cầu giờ sau để đối chiếu khi học.",
+      "action": "Chọn mẫu, huấn luyện, xem kết quả trên phần dữ liệu giữ riêng để kiểm tra. Sau đó nhập 7 chỉ số đầu vào để dự đoán mới và xem các thời điểm được đánh dấu khác thường.",
+      "output": "Một con số ước lượng cho giờ tiếp theo và các cảnh báo để rà soát. Bảng đánh giá cho thấy dự đoán lệch bao nhiêu và cảnh báo có nhầm hoặc bỏ sót không.",
+      "verify": "Đối chiếu dự đoán với số thực trên phần kiểm tra. Chỉ nhập các chỉ số đã biết ở thời điểm dự đoán. Dữ liệu là mô phỏng; thử bộ đổi quy luật để thấy model tốt trước đó vẫn có thể đoán kém."
+    },
+    "concepts": [
+      {
+        "term": "Train / validation / test",
+        "meaning": "Các khoảng thời gian có vai trò fit, chọn phương án và kiểm cuối.",
+        "example": "Không dùng test để chọn model rồi gọi kết quả là đánh giá độc lập."
+      },
+      {
+        "term": "Anomaly score",
+        "meaning": "Điểm mức độ khác với phân phối đã học.",
+        "example": "Ngưỡng quyết định cảnh báo; cảnh báo không tự chứng minh có sự cố."
+      },
+      {
+        "term": "Model artifact",
+        "meaning": "Model đã fit cùng recipe và metadata cần để suy luận.",
+        "example": "Run ready chứa artifact/hash, không fit lại cho mỗi dự đoán."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Huấn luyện và đánh giá",
+        "summary": "Đây là repo có fit model thật, khác các repo chỉ gọi model có sẵn.",
+        "steps": [
+          {
+            "title": "Nạp dữ liệu chuỗi thời gian",
+            "actor": "Dataset provider",
+            "input": "CSV hoặc mẫu mô phỏng.",
+            "action": "Kiểm schema/giá trị/thứ tự nguồn, chuẩn hóa và lưu dataset theo owner/hash.",
+            "output": "Nguồn bất biến có ID.",
+            "why": "Cần biết cột nào đã quan sát được tại lúc dự đoán.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/dataset.py",
+            "branch": ""
+          },
+          {
+            "title": "Đặt một lần train",
+            "actor": "WorkspaceService → Store",
+            "input": "Dataset ID, tail_percent và request_id.",
+            "action": "Kiểm quota/replay; reserve run queued, trả 202 cho UI theo dõi.",
+            "output": "Run ID gắn nguồn và cấu hình.",
+            "why": "Huấn luyện chậm; API không giả rằng nhận yêu cầu đã có model.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
+            "branch": "Một dataset chỉ có một run active; restart đánh dấu job dở interrupted."
+          },
+          {
+            "title": "Fit trên train, chọn bằng validation",
+            "actor": "Model worker",
+            "input": "Nguồn và cấu hình run.",
+            "action": "Chia thời gian; fit ứng viên dự đoán, chọn bằng validation; fit Isolation Forest và ngưỡng trên train.",
+            "output": "Model và threshold, chưa dùng test để chọn.",
+            "why": "Bảo vệ phép đánh giá khỏi việc biết trước tương lai.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
+            "branch": ""
+          },
+          {
+            "title": "Chấm và chốt artifact",
+            "actor": "Pipeline + Store",
+            "input": "Model, báo cáo, cấu hình/hash nguồn.",
+            "action": "Tính metrics/baseline trên các split; kiểm output rồi lưu artifact/hash/report khi run còn hợp lệ.",
+            "output": "Run ready có model và bằng chứng đánh giá.",
+            "why": "Metric và model phải thuộc cùng một lần huấn luyện.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/jobs.py",
+            "branch": "Timeout/output sai: failed, không lưu model nửa chừng."
+          }
+        ]
+      },
+      {
+        "title": "Suy luận và đối chiếu cảnh báo",
+        "summary": "Dùng model của một run ready, không tự cập nhật model khi review cảnh báo.",
+        "steps": [
+          {
+            "title": "Nhận đúng feature",
+            "actor": "API → WorkspaceService",
+            "input": "hour, day_of_week, active_users, requests_per_minute, error_rate, latency_ms, previous_tickets.",
+            "action": "Kiểm schema strict, miền giá trị, owner và run ready.",
+            "output": "Input hợp lệ cho model đã chọn.",
+            "why": "Target next_hour_tickets và incident không được nhận vào đầu vào suy luận.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/schemas.py",
+            "branch": ""
+          },
+          {
+            "title": "Nạp artifact và dự đoán",
+            "actor": "Service → model provider",
+            "input": "Artifact do app tạo và feature mới.",
+            "action": "Kiểm SHA-256/metadata/phiên bản sklearn trước nạp; tính dự đoán và anomaly score.",
+            "output": "Giá trị dự báo, score, threshold và flag.",
+            "why": "Artifact phải tin cậy; điểm score chưa phải xác suất sự cố.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
+            "branch": ""
+          },
+          {
+            "title": "Lưu nguồn model và review",
+            "actor": "Store",
+            "input": "Kết quả, request key, model/source hash.",
+            "action": "Lưu prediction idempotent; review dòng cảnh báo có revision, không sửa model/incident.",
+            "output": "Lịch sử dự đoán và đánh giá hiện tại.",
+            "why": "Ý kiến người rà soát không được làm metric lịch sử tự thay đổi.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/store.py",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Giữ dataset/run đang xem, poll train và nhập suy luận.",
+        "files": [
+          {
+            "path": "projects/09-prediction-anomaly/frontend/src/composables/useLab.ts",
+            "lookFor": "Start run, polling và predict."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận dataset/train/predict/review theo schema.",
+        "files": [
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/api/routes.py",
+            "lookFor": "start và predict."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối / job",
+        "role": "Chọn model đúng run, đưa train vào subprocess và chốt trạng thái.",
+        "files": [
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
+            "lookFor": "WorkspaceService."
+          },
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/services/jobs.py",
+            "lookFor": "JobManager."
+          }
+        ]
+      },
+      {
+        "name": "Thuật toán / đánh giá",
+        "role": "Đọc nguồn, split thời gian, fit và tính metrics.",
+        "files": [
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
+            "lookFor": "Model fit và suy luận."
+          },
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/evaluation.py",
+            "lookFor": "Các phép đánh giá."
+          },
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/schemas.py",
+            "lookFor": "FEATURES và Features."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Gắn nguồn/run/model/prediction và chống ghi trùng.",
+        "files": [
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/store.py",
+            "lookFor": "Store."
+          },
+          {
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/models.py",
+            "lookFor": "Dataset, run, prediction và review."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "datasets",
+        "content": "Nguồn parsed, owner và source hash.",
+        "lifecycle": "Bất biến; xóa khi không có job active sẽ cascade kết quả liên quan."
+      },
+      {
+        "name": "runs",
+        "content": "Cấu hình, report, artifact BLOB, hash và trạng thái job.",
+        "lifecycle": "Run ready dùng lại cho inference; run failed/interrupted vẫn nằm lịch sử."
+      },
+      {
+        "name": "predictions / reviews",
+        "content": "Feature/kết quả/model hash và đánh giá dòng cảnh báo.",
+        "lifecycle": "Review giữ bản mới nhất, chưa có audit tất cả lần sửa; không tự huấn luyện lại."
+      }
+    ],
+    "ai": {
+      "role": "Nhánh dự đoán chọn giữa Random Forest và baseline theo validation; Isolation Forest phát hiện khác thường. Cần đánh giá độc lập hai mục tiêu.",
+      "training": "Fit model trên train; dùng validation chọn ứng viên dự đoán; threshold bất thường xuất phát từ train.",
+      "inference": "Chỉ nhận 7 feature đã định nghĩa và dùng artifact của run ready.",
+      "available": "Có huấn luyện và inference scikit-learn thật trên dữ liệu mô phỏng, so baseline và chia thời gian.",
+      "limits": [
+        "Dữ liệu mô phỏng không bảo đảm chất lượng trên dữ liệu vận hành thật.",
+        "Anomaly không đồng nhất incident; có thể cảnh báo nhầm hoặc bỏ sót.",
+        "Khi quy luật dữ liệu thay đổi, hiệu quả dự báo có thể giảm mạnh."
+      ]
+    },
+    "practice": [
+      {
+        "title": "So với cách đoán đơn giản",
+        "action": "Train một mẫu rồi đọc metric model và baseline trên test.",
+        "observe": "Model không được coi là tốt chỉ vì chạy xong.",
+        "explanation": "Chỉ có thêm giá trị nếu cải thiện mục tiêu thực tế so với baseline phù hợp."
+      },
+      {
+        "title": "Thay ngưỡng cảnh báo",
+        "action": "Train với tail_percent khác rồi so flag/false alarm/miss.",
+        "observe": "Số cảnh báo và cân bằng nhầm/bỏ sót thay đổi.",
+        "explanation": "Ngưỡng là một lựa chọn vận hành, không phải thuộc tính đúng tuyệt đối của dữ liệu."
+      },
+      {
+        "title": "Thử dữ liệu đổi cơ chế",
+        "action": "So kết quả giữa mẫu ổn định và mẫu thay đổi quy luật.",
+        "observe": "Một model có thể tệ hơn baseline dù pipeline đúng.",
+        "explanation": "Pipeline chạy đúng khác với model dự báo tốt trên mọi phân phối."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Run ready nhưng dự đoán bị từ chối",
+        "cause": "Input sai feature/miền giá trị hoặc artifact không qua kiểm tra.",
+        "check": "Đối chiếu FEATURES và trạng thái run; không tải artifact không rõ nguồn."
+      },
+      {
+        "symptom": "Metric tốt mà cảnh báo vẫn nhầm",
+        "cause": "Dự đoán và anomaly là hai bài toán khác nhau.",
+        "check": "Đọc đúng báo cáo riêng của từng mục tiêu, không dùng một metric thay tất cả."
+      }
+    ],
+    "intent": {
+      "problem": "Số liệu hiện tại chỉ nói hệ thống đang ra sao. Người vận hành còn muốn biết tải hỗ trợ có thể tăng ở giờ sau và thời điểm nào có hành vi khác với thường ngày.",
+      "manual": "Nhìn biểu đồ để ước lượng giờ sau, tự đặt ngưỡng và kiểm từng đoạn số liệu. Các mối quan hệ giữa nhiều chỉ số khó nhận ra chỉ bằng mắt.",
+      "assisted": "Dùng dữ liệu quá khứ để huấn luyện và kiểm model. Một nhánh dự đoán số yêu cầu giờ sau; nhánh khác đánh dấu thời điểm lạ. Người dùng xem sai số và đối chiếu cảnh báo trước khi quyết định.",
+      "aiRole": "Đây là repo có huấn luyện ML thật: thử Random Forest so với cách đoán đơn giản cho dự báo, dùng Isolation Forest cho bất thường. Hai việc dùng model và cách đánh giá riêng; không cần LLM.",
+      "learningGoal": "Tự đi hết vòng chuẩn bị dữ liệu → chia theo thời gian → huấn luyện → kiểm tra → lưu model → dự đoán mới. Bạn sẽ hiểu vì sao cần so với cách đoán đơn giản và vì sao cảnh báo lạ chưa chứng minh có sự cố.",
+      "comparison": {
+        "projectId": "08-csv-reporting",
+        "difference": "Repo 08 tính một đáp án xác định từ các dòng đã có. Repo 09 tạo một ước lượng từ quy luật đã học: có thể sai, cần đo sai số và kiểm lại khi dữ liệu thay đổi."
+      }
+    }
+  },
+  {
+    "id": "10-task-agent",
+    "purpose": "Xây trợ lý phân công phiếu hỗ trợ: đọc nội dung, tra quy định, kiểm tải các nhóm và đề xuất nhóm nhận; chỉ cập nhật sau khi người dùng duyệt.",
+    "audience": "Người điều phối phiếu hỗ trợ (ticket) cần phân công đúng nhóm, đúng mức ưu tiên và kiểm được lý do đề xuất.",
+    "outcome": "Một đề xuất có nguồn, các bước đã thực hiện và màn hình phê duyệt; sau khi duyệt hợp lệ, phiếu được cập nhật trong hệ thống local và có biên nhận.",
+    "scenario": {
+      "title": "Đưa phiếu lỗi thanh toán đến đúng nhóm xử lý",
+      "input": "Phiếu mẫu TK-1001 về lỗi thanh toán 500, các quy định phân công và tải hiện tại của nhóm. Đây đều là dữ liệu hư cấu trong repo.",
+      "action": "Chạy Workflow mẫu, xem các lần đọc phiếu, tra quy định và kiểm tải. Đọc đề xuất chuyển cho nhóm Kỹ thuật với ưu tiên Cao, rồi duyệt hoặc từ chối.",
+      "output": "Trước khi duyệt, phiếu giữ nguyên. Sau khi duyệt và vượt qua kiểm tra, phiếu được phân công trong ứng dụng local, có lý do và biên nhận để đối chiếu.",
+      "verify": "Thử từ chối để thấy phiếu không đổi. Nếu phiếu đã bị thay đổi bởi lần chạy khác, đề xuất cũ bị chặn. Repo chưa nối hệ thống helpdesk bên ngoài; adapter Ollama cần cấu hình và chưa được kiểm với LLM thật trong lần triển khai trước."
+    },
+    "concepts": [
+      {
+        "term": "Planner / tool",
+        "meaning": "Planner chọn bước; backend kiểm và thực hiện tool hợp lệ.",
+        "example": "Một lời nói “đã xong” của model không thay thế kết quả tool/receipt."
+      },
+      {
+        "term": "Checkpoint / interrupt",
+        "meaning": "Lưu state graph và tạm dừng chờ quyết định.",
+        "example": "Review dùng interrupt; resume cùng thread sau khi người dùng bấm duyệt."
+      },
+      {
+        "term": "Receipt / idempotency",
+        "meaning": "Biên nhận hiệu ứng ghi gắn run để thực thi lại không ghi hai lần.",
+        "example": "Ticket và Action receipt được commit cùng transaction."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Đọc nguồn và tạo đề xuất",
+        "summary": "Đây là vòng lặp có giới hạn; bước đọc tool quay về planner cho tới khi có đề xuất hoặc phải dừng.",
+        "steps": [
+          {
+            "title": "Tạo run",
+            "actor": "Vue → WorkspaceService → Store",
+            "input": "Ticket ID, mục tiêu, mode và request_id.",
+            "action": "Kiểm owner/quota/key; lưu queued, gửi JobManager và trả 202.",
+            "output": "Run ID để theo dõi.",
+            "why": "Một yêu cầu logic phải có danh tính trước khi graph bắt đầu.",
+            "file": "projects/10-task-agent/backend/src/task_agent/services/workspace.py",
+            "branch": ""
+          },
+          {
+            "title": "Mở graph theo checkpoint",
+            "actor": "JobManager",
+            "input": "Run và thread_id nội bộ bằng run UUID.",
+            "action": "Mở SqliteSaver, đọc state rồi khởi tạo/tiếp tục graph phù hợp.",
+            "output": "State hiện hành của công việc.",
+            "why": "Checkpoint giúp biết đang ở node nào, không phải suy lại từ log văn bản.",
+            "file": "projects/10-task-agent/backend/src/task_agent/services/jobs.py",
+            "branch": ""
+          },
+          {
+            "title": "Planner chọn một tool",
+            "actor": "Planner provider",
+            "input": "State, nguồn đã đọc và ngân sách còn lại.",
+            "action": "DemoPlanner chọn bằng quy tắc; OllamaPlanner nếu cấu hình gọi model. Backend kiểm tên và arguments theo schema.",
+            "output": "Một tool call hợp lệ hoặc trạng thái dừng.",
+            "why": "Model không có quyền chọn tùy ý hàm hệ thống để chạy.",
+            "file": "projects/10-task-agent/backend/src/task_agent/providers/planner.py",
+            "branch": "Tool không có allowlist/schema sai hoặc hết budget: chặn/dừng; không ghi ticket."
+          },
+          {
+            "title": "Đọc và quay lại planner",
+            "actor": "Graph tools",
+            "input": "Tool call đã kiểm.",
+            "action": "Đọc ticket đã ràng buộc, tra quy định theo từ khóa và tải nhóm; cache output theo key bước.",
+            "output": "Nguồn và event; quay về plan nếu còn cần đọc.",
+            "why": "Chạy lại node có thể dùng output đã lưu, không nhân đôi việc đã xác nhận.",
+            "file": "projects/10-task-agent/backend/src/task_agent/services/graph.py",
+            "branch": "Không đủ căn cứ/không có nhóm còn chỗ: không tự bịa một phân công."
+          },
+          {
+            "title": "Đề xuất có căn cứ",
+            "actor": "Domain policy + Store",
+            "input": "Ticket/revision, trích quy định, tải nhóm và đề xuất.",
+            "action": "Kiểm đủ nguồn, routing/priority/capacity; chuẩn hóa proposal và hash; dừng tại review.",
+            "output": "awaiting_review và proposal snapshot.",
+            "why": "Đề xuất chưa phải quyền ghi; người duyệt cần biết chính xác sẽ thay gì.",
+            "file": "projects/10-task-agent/backend/src/task_agent/domain/policy.py",
+            "branch": ""
+          }
+        ]
+      },
+      {
+        "title": "Phê duyệt → ghi có biên nhận",
+        "summary": "Hai nhánh: từ chối kết thúc không ghi; phê duyệt resume nhưng vẫn phải kiểm lại trạng thái thật.",
+        "steps": [
+          {
+            "title": "Người dùng quyết định",
+            "actor": "ProposalPanel → API",
+            "input": "Approve/reject, proposal hash và request key.",
+            "action": "Gửi quyết định đúng đề xuất đang chờ; Store kiểm owner/state/hash và lưu.",
+            "output": "Quyết định đã xác nhận.",
+            "why": "Không nhận nhóm/ghi chú mới lén sửa tại endpoint duyệt.",
+            "file": "projects/10-task-agent/frontend/src/components/ProposalPanel.vue",
+            "branch": "Từ chối: run kết thúc rejected, ticket giữ nguyên."
+          },
+          {
+            "title": "Resume cùng graph",
+            "actor": "JobManager → review node",
+            "input": "Quyết định đã lưu và checkpoint của run.",
+            "action": "Dùng Command(resume=...) cho interrupt, không tạo run/thread mới.",
+            "output": "Graph đi tới apply nếu được approve.",
+            "why": "Tiếp tục công việc cũ khác với khởi động lại một công việc mới.",
+            "file": "projects/10-task-agent/backend/src/task_agent/services/jobs.py",
+            "branch": ""
+          },
+          {
+            "title": "Kiểm lại rồi commit",
+            "actor": "Store.apply",
+            "input": "Approval, proposal hash, ticket revision và capacity hiện tại.",
+            "action": "Kiểm điều kiện trong transaction; cập nhật ticket và tạo Action receipt theo run ID cùng commit.",
+            "output": "Ticket mới + receipt hoặc blocked.",
+            "why": "Dữ liệu/tải nhóm có thể đổi sau lúc đề xuất; duyệt không bỏ qua phép kiểm này.",
+            "file": "projects/10-task-agent/backend/src/task_agent/repositories/store.py",
+            "branch": "Receipt đã có: trả biên nhận cũ. Revision/capacity lệch: blocked, cần đề xuất mới."
+          },
+          {
+            "title": "Đọc kết quả thật",
+            "actor": "TracePanel + Vue",
+            "input": "Run, event và receipt từ DB.",
+            "action": "Hiển thị trạng thái cuối, nguồn và hiệu ứng đã commit.",
+            "output": "Bằng chứng công việc đã hoàn thành hoặc lý do dừng.",
+            "why": "Chỉ receipt là bằng chứng ghi local; văn bản planner không đủ.",
+            "file": "projects/10-task-agent/frontend/src/components/TracePanel.vue",
+            "branch": ""
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện",
+        "role": "Tạo mục tiêu, xem trace và chủ động duyệt.",
+        "files": [
+          {
+            "path": "projects/10-task-agent/frontend/src/composables/useWorkspace.ts",
+            "lookFor": "start, send và polling."
+          },
+          {
+            "path": "projects/10-task-agent/frontend/src/components/ProposalPanel.vue",
+            "lookFor": "Thao tác quyết định."
+          }
+        ]
+      },
+      {
+        "name": "Biên HTTP",
+        "role": "Nhận run/decision/resume và kiểm phiên.",
+        "files": [
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/api/routes.py",
+            "lookFor": "Endpoint runs và quyết định."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối / graph",
+        "role": "Tách job lifecycle khỏi state machine plan/tools/review/apply.",
+        "files": [
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/services/jobs.py",
+            "lookFor": "Mở checkpoint, invoke/resume."
+          },
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/services/graph.py",
+            "lookFor": "StateGraph và conditional edges."
+          }
+        ]
+      },
+      {
+        "name": "Planner / quyền nghiệp vụ",
+        "role": "Provider chỉ chọn bước; schema và policy cấp quyền cụ thể.",
+        "files": [
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/providers/planner.py",
+            "lookFor": "DemoPlanner và OllamaPlanner."
+          },
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/domain/schemas.py",
+            "lookFor": "TOOL_MODELS."
+          },
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/domain/policy.py",
+            "lookFor": "Kiểm nguồn và quy định."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ",
+        "role": "Transaction nghiệp vụ và Action receipt; checkpoint ở DB riêng.",
+        "files": [
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/repositories/store.py",
+            "lookFor": "decide và apply."
+          },
+          {
+            "path": "projects/10-task-agent/backend/src/task_agent/repositories/models.py",
+            "lookFor": "Ticket, Run, Event, Action."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "tasks.sqlite3",
+        "content": "tickets, runs, events, actions thuộc owner.",
+        "lifecycle": "Ticket và receipt commit cùng nhau; event cache giữ output của bước."
+      },
+      {
+        "name": "checkpoints.sqlite3",
+        "content": "State graph do LangGraph SqliteSaver quản lý.",
+        "lifecycle": "Tách DB nghiệp vụ; receipt bù khoảng lỗi giữa commit ticket và ghi checkpoint."
+      },
+      {
+        "name": "Fixture quy định/nhóm",
+        "content": "Ticket mẫu, quy định version và capacity.",
+        "lifecycle": "Không tra Internet, không nối helpdesk; keyword search chỉ trên quy định mẫu."
+      }
+    ],
+    "ai": {
+      "role": "Có thể chọn tool tiếp theo để thực hiện mục tiêu; backend vẫn kiểm quyền, nguồn và yêu cầu duyệt trước ghi.",
+      "training": "Không train agent/LLM trong repo. Mode mẫu dùng quy tắc; Ollama sử dụng model có sẵn nếu chuẩn bị riêng.",
+      "inference": "LangGraph/tool/checkpoint chạy thật ở mode mẫu; planner mẫu không phải suy luận LLM.",
+      "available": "Workflow mẫu dùng được không cần LLM. Có OllamaPlanner adapter nhưng chưa kiểm inference thật ở lần triển khai trước.",
+      "limits": [
+        "Chỉ hỗ trợ phân công ticket local trong phạm vi tool đã định nghĩa.",
+        "Search quy định là từ khóa, không phải RAG embedding hay duyệt web.",
+        "Checkpoint không thay transaction; không bảo đảm exactly-once cho mọi tool/hệ thống ngoài."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Dừng trước thao tác ghi",
+        "action": "Chạy TK-1001 rồi dừng ở awaiting_review, mở ticket.",
+        "observe": "Ticket chưa được phân công dù graph đã có đề xuất.",
+        "explanation": "Interrupt là ranh giới quyền; đề xuất khác với hiệu ứng đã commit."
+      },
+      {
+        "title": "So approve với reject",
+        "action": "Chạy hai trường hợp, duyệt một và từ chối một.",
+        "observe": "Approve có thể tạo receipt sau kiểm lại; reject không cập nhật ticket.",
+        "explanation": "Người dùng quyết định hiệu ứng, không chỉ xác nhận văn bản."
+      },
+      {
+        "title": "Đọc đường chống ghi hai lần",
+        "action": "Mở Store.apply và tìm kiểm Action theo run ID trước update.",
+        "observe": "Biên nhận cũ được trả nếu node chạy lại sau commit.",
+        "explanation": "Checkpoint và transaction không chung DB; idempotency bảo vệ khoảng lỗi giữa chúng."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Mode mẫu chạy nhưng không thông minh linh hoạt",
+        "cause": "DemoPlanner theo trình tự/quy tắc cố định.",
+        "check": "Đây là cách học graph/tool/review; không lấy làm benchmark LLM."
+      },
+      {
+        "symptom": "Approve rồi vẫn bị blocked",
+        "cause": "Revision ticket hoặc tải nhóm đã đổi so với proposal.",
+        "check": "Đọc lỗi và nguồn đề xuất; cần run mới thay vì bỏ qua kiểm điều kiện."
+      }
+    ],
+    "intent": {
+      "problem": "Để phân công một phiếu, người điều phối phải đọc yêu cầu, tìm quy định, xem nhóm nào còn khả năng nhận rồi mới cập nhật. Đây là một việc cần nhiều bước và có thay đổi dữ liệu thật.",
+      "manual": "Mở phiếu, tự tra quy định và tải nhóm, chọn nơi nhận rồi ghi lại mức ưu tiên cùng lý do phân công.",
+      "assisted": "Trợ lý thực hiện các bước tra cứu bằng công cụ, gom thành đề xuất rồi dừng. Bạn xem đề xuất và nguồn; nếu duyệt, backend kiểm lại dữ liệu trước khi cập nhật phiếu.",
+      "aiRole": "Ở chế độ Ollama, model có thể chọn công cụ và bước tiếp theo; backend giới hạn các hành động được phép. Workflow mẫu hiện chạy theo quy tắc, không cần LLM. Cả hai đều phải qua người duyệt trước khi ghi.",
+      "learningGoal": "Tự xây một nhiệm vụ có nhiều bước, lưu được trạng thái, dừng chờ người dùng rồi tiếp tục. Bạn sẽ hiểu khác biệt giữa model đề xuất hành động và backend thực sự thay đổi dữ liệu.",
+      "comparison": {
+        "projectId": "01-customer-support-chatbot",
+        "difference": "Repo 01 giúp khách hỏi đáp qua chat và gửi yêu cầu hỗ trợ. Repo 10 giúp người điều phối xử lý phiếu đã có: tra nhiều nguồn, đề xuất rồi thực hiện một thay đổi có phê duyệt."
+      }
+    }
+  }
+]

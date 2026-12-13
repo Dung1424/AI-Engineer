@@ -49,14 +49,18 @@ function money(value?: string) {
             <AppIcon name="close" :size="14" />
           </button>
         </div>
-        <strong>{{ source.title }}</strong><template
-          v-if="source.type === 'policy'"
+        <strong>{{ source.title }}</strong><small v-if="source.fixture"
+          >Đơn hàng mẫu</small
+        ><template v-if="source.type === 'policy'"
           ><div
             v-for="policy in source.items"
             :key="policy.id"
             class="evidence-policy"
           >
             <h3>{{ policy.title }}</h3>
+            <small v-if="policy.revision"
+              >Phiên bản {{ policy.revision }}</small
+            >
             <p>{{ policy.content }}</p>
           </div></template
         ><template v-else
@@ -79,6 +83,16 @@ function money(value?: string) {
             <div>
               <dt>Dự kiến</dt>
               <dd>{{ source.expected_delivery }}</dd>
+            </div>
+            <div v-if="source.fetched_at">
+              <dt>Cập nhật lúc</dt>
+              <dd>
+                {{
+                  new Date(source.fetched_at).toLocaleString("vi-VN", {
+                    timeZone: "Asia/Ho_Chi_Minh",
+                  })
+                }}
+              </dd>
             </div>
           </dl></template
         ><small>Dữ liệu đã dùng để đối chiếu câu trả lời.</small>

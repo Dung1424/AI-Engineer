@@ -6,7 +6,7 @@ const suggestions = [
   {
     icon: "box",
     title: "Đơn hàng của tôi",
-    subtitle: "Tra trạng thái với mã và email",
+    subtitle: "Tra đơn thuộc tài khoản của bạn",
     query: "Tôi muốn kiểm tra đơn hàng của mình.",
   },
   {

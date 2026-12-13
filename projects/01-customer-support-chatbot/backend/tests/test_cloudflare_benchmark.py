@@ -23,6 +23,7 @@ from support_chat.providers.cloudflare_client import CloudflareClient
 
 
 def options(**updates):
+    updates = {"cloudflare_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast", **updates}
     return Settings(
         _env_file=None,
         cloudflare_account_id="b" * 32,

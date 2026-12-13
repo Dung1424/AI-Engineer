@@ -1,15 +1,30 @@
 {
   "01-customer-support-chatbot": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Chatbot chăm sóc khách hàng",
-      "description": "Mũi tên là đường gọi giữa các thành phần. Provider đọc tool; ChatService và repository chốt lượt. Tool không có quyền tự hoàn tiền hoặc ghi đơn.",
-      "source": "flowchart TD\nUI[\"Vue: hội thoại và nguồn\"] --> API[\"FastAPI: schema và phiên\"]\nAPI --> S[\"ChatService: điều phối lượt chat\"]\nAPI --> C[\"ConversationRepository: lịch sử, ticket\"]\nS --> T[\"TurnRepository: reserve và finalize\"]\nS --> P[\"Provider: Cloudflare, Demo hoặc Ollama\"]\nP --> Tools[\"StoreTools: allowlist và schema\"]\nTools --> Policy[\"Chính sách cửa hàng\"]\nTools --> O[\"OrderRepository: tra mã và email\"]\nC --> DB[(\"SQLite\")]\nT --> DB\nO --> DB\n"
+      "title": "Sơ đồ kiến trúc · Mây Support M5",
+      "description": "Luồng sản phẩm hiện tại: câu hỏi bot đi một lần phân loại rồi đọc nguồn; tin nhân viên đi TicketRepository. Cả hai dùng phiên/quyền và database chung.",
+      "source": "flowchart TD\nUI[\"Vue: khách, nhân viên và Admin\"] --> API[\"FastAPI: phiên, CSRF và schema\"]\nAPI --> CHAT[\"ChatService: chọn nhánh\"]\nAPI --> SUPPORT[\"SupportService: ticket và nhân viên\"]\nAPI --> STORE[\"CommerceService và PolicyService\"]\nCHAT -->|\"waiting_staff hoặc staff_active\"| TICKETS[\"TicketRepository: tin trực tiếp\"]\nSUPPORT --> TICKETS\nCHAT -->|\"active\"| TURN[\"TurnRepository: reserve và finalize\"]\nCHAT -->|\"câu hỏi bot\"| BOT[\"BoundedChatProvider\"]\nBOT --> CLASSIFY[\"SupportClassifier: một lần gọi GLM\"]\nBOT --> READ[\"Chính sách công bố và đơn có quyền\"]\nBOT --> REPLY[\"ReplyValidator và AnswerRenderer\"]\nREAD --> DB[(\"SQLite: nguồn và lịch sử\")]\nSTORE --> DB\nTURN --> DB\nTICKETS --> DB\n"
     },
     "flows": [
       {
         "title": "Một lượt hỏi và trả lời",
-        "description": "Theo dõi một yêu cầu đồng bộ; bản này trả cả câu trả lời sau khi xử lý xong, chưa stream từng token.",
-        "source": "flowchart TD\nA[\"Khách gửi nội dung và request_id\"] --> B[\"API kiểm schema, lấy owner\"]\nB --> C{\"Đã có lượt hoàn tất cùng key?\"}\nC -->|Có| R[\"Trả reply đã lưu\"]\nC -->|Không| D[\"Reserve user message, đóng transaction\"]\nD --> E[\"Cloudflare hoặc Demo xử lý\"]\nE --> F{\"Cần đọc tool?\"}\nF -->|Có| G[\"Kiểm tool, đọc chính sách hoặc đơn\"]\nG --> E\nF -->|Không| H[\"Kiểm attempt, lưu reply và nguồn\"]\nH --> I[\"Vue hiển thị kết quả\"]\nE -->|Lỗi| X[\"Lưu failed, cho retry cùng key\"]\n"
+        "description": "Bạn hỏi chatbot và nhận câu trả lời có nguồn. AI giúp hiểu câu hỏi; backend mới là phần kiểm quyền, đọc dữ liệu và dựng câu trả lời.",
+        "source": "flowchart TD\nA[\"Khách gửi câu hỏi\"] --> B[\"Xác minh người gửi\"]\nB --> C{\"Đang nói chuyện với ai?\"}\nC -->|\"Nhân viên hoặc chờ nhân viên\"| STAFF[\"Lưu tin trực tiếp, không gọi AI\"]\nC -->|\"Đã kết thúc\"| CLOSED[\"Khách chọn hướng tiếp\"]\nC -->|\"Bot\"| D{\"Yêu cầu đã xử lý rồi?\"}\nD -->|\"Rồi\"| OLD[\"Trả kết quả đã lưu\"]\nD -->|\"Chưa\"| E[\"Ghi nhận câu hỏi đang xử lý\"]\nE --> F[\"AI nhận diện ý định một lần\"]\nF --> G[\"Backend tra nguồn có quyền\"]\nG --> H[\"Kiểm nguồn và dựng câu\"]\nH --> I{\"Kết quả còn hợp lệ?\"}\nI -->|\"Có\"| J[\"Lưu và hiển thị kèm nguồn\"]\nI -->|\"Không\"| X[\"Chặn kết quả cũ, báo cho khách\"]\n"
+      },
+      {
+        "title": "Mua hàng và quản trị dữ liệu",
+        "description": "Theo một đơn hàng từ lúc Admin chuẩn bị dữ liệu, khách đặt hàng, tới khi chatbot có thể tra đơn đó.",
+        "source": "flowchart TD\nA[\"Admin chuẩn bị sản phẩm và chính sách\"] --> B[\"Công bố cho khách sử dụng\"]\nB --> C[\"Khách chọn hàng và xác nhận đặt\"]\nC --> D{\"Dữ liệu đặt hàng còn hợp lệ?\"}\nD -->|\"Không\"| X[\"Yêu cầu kiểm tra và xác nhận lại\"]\nD -->|\"Có\"| E[\"Backend tính tiền và lưu đơn\"]\nE --> F[\"Khách xem đơn, Admin cập nhật\"]\nF --> G[\"Bot tra cùng dữ liệu theo chủ đơn\"]\n"
+      },
+      {
+        "title": "Khách và nhân viên hỗ trợ",
+        "description": "Theo cách khách chuyển từ bot sang người thật, nhắn qua lại và hoàn tất hỗ trợ.",
+        "source": "flowchart TD\nA[\"Khách chọn gặp nhân viên\"] --> B[\"Tạo phiếu, dừng lượt bot cũ\"]\nB --> C[\"Chờ nhân viên, khách vẫn nhắn được\"]\nC -->|\"Khách hủy chờ\"| BOT[\"Quay lại chatbot\"]\nC --> D{\"Nhân viên tiếp nhận thành công?\"}\nD -->|\"Người khác đã nhận\"| X[\"Báo trạng thái mới\"]\nD -->|\"Có\"| E[\"Có người phụ trách\"]\nE --> F[\"Hai bên nhắn trực tiếp, không gọi AI\"]\nF --> G{\"Nhân viên chọn cách hoàn tất\"}\nG -->|\"Bàn giao bot\"| BOT\nG -->|\"Kết thúc\"| H[\"Đóng hỗ trợ, khách chọn hướng tiếp\"]\nH -->|\"Quay lại bot\"| BOT\nH -->|\"Cần hỗ trợ lần mới\"| A\n"
+      },
+      {
+        "title": "Đồng bộ và đọc lịch sử",
+        "description": "Theo cách hai màn hình nhận tin mới, giữ thứ tự và giữ vị trí người đang đọc.",
+        "source": "flowchart TD\nA[\"Mỗi 3 giây hỏi có cập nhật không\"] --> B{\"Phản hồi còn đúng màn hình?\"}\nB -->|\"Không\"| X[\"Bỏ cập nhật đã cũ\"]\nB -->|\"Có\"| C[\"Ghép tin, giữ đúng thứ tự\"]\nC --> D[\"Cập nhật trạng thái lượt bot cũ\"]\nD --> E{\"Còn tin ở trang tiếp?\"}\nE -->|\"Có\"| A\nE -->|\"Không\"| F{\"Người đọc đang ở đâu?\"}\nF -->|\"Gần cuối và có tin mới\"| G[\"Theo tin mới\"]\nF -->|\"Đang đọc phía trên\"| H[\"Giữ nguyên vị trí cuộn\"]\n"
       }
     ]
   },

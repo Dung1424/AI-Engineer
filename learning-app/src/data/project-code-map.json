@@ -5,31 +5,31 @@
       {
         "id": "api",
         "name": "API/dependencies",
-        "phase": "M1–M2",
+        "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/support_chat/api/routes.py",
-            "note": "Hiện nhận HTTP và gọi service/repository; đối chiếu send_message, handoff và resume."
+            "note": "Route nhận schema và dependency, chỉ gọi service; không lấy repository từ app.state."
           },
           {
             "path": "backend/src/support_chat/api/dependencies.py",
-            "note": "Đích: lấy ActorContext từ phiên và cung cấp service cho route."
+            "note": "M2: lấy ActorContext từ cookie/DB, kiểm vai trò customer và cấp service."
           },
           {
-            "path": "backend/src/support_chat/api/routes/auth.py",
-            "note": "Đích: nhóm route đăng nhập, đăng xuất và CSRF."
+            "path": "backend/src/support_chat/api/auth_routes.py",
+            "note": "M2: bootstrap CSRF, đăng ký/login/logout/me; cookie do server phát."
           },
           {
-            "path": "backend/src/support_chat/api/routes/conversations.py",
-            "note": "Đích: route hội thoại; không chứa nghiệp vụ model."
+            "path": "backend/src/support_chat/services/application.py",
+            "note": "Bundle service được ghép tại main.py, dependency cấp đúng service cho route."
           },
           {
-            "path": "backend/src/support_chat/api/routes/support.py",
-            "note": "Đích: nhóm route nhân viên tiếp nhận và xử lý ticket."
+            "path": "backend/src/support_chat/api/commerce_routes.py",
+            "note": "M3: sản phẩm, checkout/đơn theo khách và khu admin; route gọi service."
           },
           {
-            "path": "backend/src/support_chat/api/routes/admin.py",
-            "note": "Đích: quản lý chính sách, đơn và tài khoản."
+            "path": "backend/src/support_chat/api/support_routes.py",
+            "note": "M5: inbox/detail/events, claim/message/resolve; ActorContext từ phiên, nghiệp vụ qua SupportService."
           }
         ]
       },
@@ -40,41 +40,45 @@
         "files": [
           {
             "path": "backend/src/support_chat/api/middleware.py",
-            "note": "Hiện chỉ tạo scope phiên ẩn danh; chưa phải đăng nhập khách hàng."
+            "note": "M2: Origin/CSRF, giới hạn body và metadata log; không tự cấp phiên ẩn danh."
           },
           {
             "path": "backend/src/support_chat/services/auth.py",
-            "note": "Đích: pre-session, đăng nhập, thu hồi phiên và kiểm vai trò."
+            "note": "M2: pre-session, CSRF, Argon2id, xoay/thu hồi phiên và giới hạn thử một process."
           },
           {
             "path": "backend/src/support_chat/domain/actors.py",
-            "note": "Đích: ActorContext do backend tạo, không nhận quyền từ model."
+            "note": "M2: ActorContext do backend xác thực; không nhận customer_id/role từ model."
+          },
+          {
+            "path": "backend/src/support_chat/services/passwords.py",
+            "note": "Argon2id qua argon2-cffi, không log mật khẩu thô."
           }
         ]
       },
       {
         "id": "conversations",
         "name": "ConversationService",
-        "phase": "M1–M2",
+        "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/support_chat/repositories/conversations.py",
-            "note": "Hiện nhiều thao tác hội thoại nằm ở đây; đây là điểm bắt đầu để tách nghiệp vụ."
+            "note": "CRUD theo khách, detail_data ghép lịch sử, ticket mới nhất, sequence/cursor và turn_updates."
           },
           {
             "path": "backend/src/support_chat/services/conversations.py",
-            "note": "Đích: quyền và thao tác tạo/đọc/gửi tin theo trạng thái hội thoại."
+            "note": "M2: CRUD có customer scope; repository giữ transaction và kiểm phiên mới nhất."
           }
         ]
       },
       {
         "id": "chat",
         "name": "ChatService",
-        "phase": "M1–M4",
+        "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/support_chat/services/chat.py",
-            "note": "Mở ChatService.send: reserve → gọi provider → complete/fail; sẽ chuyển sang gọi orchestrator."
+            "note": "M5: tin hỗ trợ đi TicketRepository và trả ngay; active mới reserve → BoundedChatProvider ngoài transaction → complete/fail."
           },
           {
             "path": "backend/src/support_chat/repositories/turns.py",
@@ -84,20 +88,24 @@
       },
       {
         "id": "orchestrator",
-        "name": "ChatOrchestrator",
-        "phase": "M1–M4",
+        "name": "BoundedChatProvider",
+        "phase": "M4",
         "files": [
           {
-            "path": "backend/src/support_chat/providers/ollama.py",
-            "note": "Adapter cũ để đối chiếu khi refactor; trọng số và bộ chạy Ollama đã gỡ, hướng đích dùng API."
+            "path": "backend/src/support_chat/services/bounded_chat.py",
+            "note": "M4: một lần phân loại, ngữ cảnh lời khách, giới hạn đọc và ReplyPlan."
+          },
+          {
+            "path": "backend/src/support_chat/providers/support_classifier.py",
+            "note": "Schema sản phẩm/topic động; không gửi nguồn để model tự viết câu."
+          },
+          {
+            "path": "backend/src/support_chat/services/inference_limits.py",
+            "note": "Giới hạn theo khách và process, từ chối bận ngay."
           },
           {
             "path": "backend/src/support_chat/services/chat_orchestrator.py",
-            "note": "Đích: context, vòng model/tool, ngân sách và các block của ReplyPlan."
-          },
-          {
-            "path": "backend/src/support_chat/services/intent_workflow.py",
-            "note": "Workflow thử nghiệm: lấy mã từ câu khách, kiểm kế hoạch/ngân sách/nguồn và dựng nội dung; adapter fixture chưa thay phân quyền sản phẩm."
+            "note": "Tham chiếu native M1; không là provider mặc định sau M4."
           }
         ]
       },
@@ -108,34 +116,30 @@
         "files": [
           {
             "path": "backend/src/support_chat/services/store_tools.py",
-            "note": "Hiện có definitions/execute và schema tool; quyền tra đơn còn kiểm một phần trong provider."
+            "note": "M3: tool đọc chính sách từ PolicyService/database, topic động và đơn theo ActorContext; không dùng hằng số mẫu runtime."
           },
           {
             "path": "backend/src/support_chat/services/tool_executor.py",
-            "note": "Đích: allowlist, schema, ActorContext và gọi service nghiệp vụ."
+            "note": "Allowlist/schema và ngân sách cho đường native/demo tham chiếu; đường sản phẩm M4 giới hạn đọc trực tiếp trong BoundedChatProvider."
           }
         ]
       },
       {
         "id": "business",
-        "name": "PolicyService/OrderService",
+        "name": "PolicyService/CommerceService",
         "phase": "M3",
         "files": [
           {
-            "path": "backend/src/support_chat/services/store_tools.py",
-            "note": "Hiện chính sách là hằng số POLICIES; chưa có revision công bố động."
-          },
-          {
-            "path": "backend/src/support_chat/repositories/orders.py",
-            "note": "Hiện find theo code/email; cần chuyển sang truy vấn có customer_id đã xác minh."
+            "path": "backend/src/support_chat/services/commerce.py",
+            "note": "M3: nghiệp vụ cửa hàng qua repository; API không dùng SQL."
           },
           {
             "path": "backend/src/support_chat/services/policies.py",
-            "note": "Đích: topic động, bản nháp/công bố và section theo revision."
+            "note": "M3: nguồn chính sách đang công bố cho tool/store và thao tác admin."
           },
           {
-            "path": "backend/src/support_chat/services/orders.py",
-            "note": "Đích: kiểm sở hữu và trả snapshot đơn có fetched_at."
+            "path": "backend/src/support_chat/repositories/orders.py",
+            "note": "Đọc snapshot đơn trong phạm vi ActorContext; có revision/fetched_at."
           }
         ]
       },
@@ -145,12 +149,48 @@
         "phase": "M1–M5",
         "files": [
           {
-            "path": "backend/src/support_chat/repositories/conversations.py",
-            "note": "Hiện handoff/resume chỉ thay trạng thái và ticket local; chưa có người nhận hoặc tin staff."
+            "path": "backend/src/support_chat/services/support.py",
+            "note": "M5: handoff/resume, inbox/detail/events và handle; feedback qua repository hội thoại."
           },
           {
-            "path": "backend/src/support_chat/services/support.py",
-            "note": "Đích: tiếp nhận, kiểm assignee/revision, nhắn, kết thúc hoặc trả về bot."
+            "path": "backend/src/support_chat/repositories/tickets.py",
+            "note": "M5: lịch sử ticket, cạnh tranh claim, assignee/Admin, revision và replay cùng transaction; tin hỗ trợ không gọi model."
+          },
+          {
+            "path": "backend/src/support_chat/domain/support_schemas.py",
+            "note": "Schema claim/message/resolve với key và revision ticket; role/assignee không do client chọn."
+          },
+          {
+            "path": "frontend/src/views/staff/SupportView.vue",
+            "note": "Hộp thư /staff, trả lời và bàn giao; bảng nguồn chỉ mở khi cần."
+          },
+          {
+            "path": "frontend/src/composables/useSupport.ts",
+            "note": "Polling 3 giây, cursor, retry giữ payload/key và chống response ticket cũ."
+          },
+          {
+            "path": "frontend/src/composables/useChat.ts",
+            "note": "Tin khách, handoff/resume, giữ nội dung khi chưa lưu và polling events."
+          },
+          {
+            "path": "frontend/src/composables/useChatScroll.ts",
+            "note": "Giữ vị trí khi đọc tin cũ; chỉ theo tin mới nếu đang gần cuối."
+          },
+          {
+            "path": "frontend/src/services/conversation-events.ts",
+            "note": "Ghép ID/sequence, cursor/revision chỉ tăng và cancellation trước cursor."
+          },
+          {
+            "path": "backend/tests/test_staff_support.py",
+            "note": "Claim đồng thời, không gọi bot khi hỗ trợ, replay, quyền và chặn bot muộn."
+          },
+          {
+            "path": "backend/tests/test_staff_migration.py",
+            "note": "Nâng M4 có dữ liệu khách/legacy sang 0005 không mất lịch sử."
+          },
+          {
+            "path": "frontend/src/views/staff/support.test.ts",
+            "note": "Kiểm nhận/trả lời/bàn giao và mở/đóng nguồn qua giao diện."
           }
         ]
       },
@@ -160,16 +200,16 @@
         "phase": "M4",
         "files": [
           {
-            "path": "backend/src/support_chat/domain/entities.py",
-            "note": "Hiện BotReply chứa text và nguồn; chưa có ReplyPlan.blocks và kiểm tham chiếu nguồn."
+            "path": "backend/src/support_chat/domain/reply_plan.py",
+            "note": "Một block/ý với trạng thái và tham chiếu nguồn; backend tạo kế hoạch."
           },
           {
             "path": "backend/src/support_chat/services/reply_validator.py",
-            "note": "Đích: schema nhiều ý, kiểm nguồn/quyền/revision và giới hạn từng block."
+            "note": "M4: kiểm source/section/field, không nhận văn bản tự do."
           },
           {
             "path": "backend/src/support_chat/services/answer_renderer.py",
-            "note": "Đích: dựng nội dung từ section chính sách hoặc field đơn, không lấy số nghiệp vụ do model tự viết."
+            "note": "M4: dựng câu từ nguồn/mẫu cố định, thời điểm tra theo giờ Việt Nam."
           }
         ]
       },
@@ -180,15 +220,15 @@
         "files": [
           {
             "path": "backend/src/support_chat/providers/cloudflare_client.py",
-            "note": "Đã có client Workers AI: HTTPS, envelope Chat Completions và ánh xạ lỗi. Chưa xác minh API thật do giới hạn mạng của phiên triển khai."
+            "note": "HTTP Workers AI, chuẩn hóa envelope/usage và lỗi; không có repository hoặc quyền thực thi tool."
           },
           {
             "path": "backend/src/support_chat/providers/base.py",
-            "note": "Hợp đồng hiện tại là ChatProvider.reply; sẽ thu hẹp về dữ liệu gửi/nhận của model."
+            "note": "LLMClient.complete là giao thức HTTP/message; ChatProvider.reply giữ giao ước BotReply với ChatService."
           },
           {
             "path": "backend/src/support_chat/providers/ollama.py",
-            "note": "Adapter cũ để đối chiếu khi refactor; trọng số và bộ chạy Ollama đã gỡ, hướng đích dùng API."
+            "note": "Lớp tương thích mỏng gọi ChatOrchestrator; giao thức native nằm trong OllamaClient."
           },
           {
             "path": "backend/src/support_chat/providers/demo.py",
@@ -197,6 +237,10 @@
           {
             "path": "backend/src/support_chat/providers/intent_classifier.py",
             "note": "Đã có bộ phân loại ý định một lần gọi; hiện dùng trong benchmark intent, chưa thay provider của chatbot."
+          },
+          {
+            "path": "backend/src/support_chat/providers/ollama_client.py",
+            "note": "Client tham chiếu chuyển message chuẩn sang Ollama native, không chạy tool."
           }
         ]
       },
@@ -207,11 +251,11 @@
         "files": [
           {
             "path": "backend/src/support_chat/repositories/models.py",
-            "note": "Schema hiện tại: conversations, turns, messages, orders, tickets."
+            "note": "Schema accounts, commerce, turns và M5: author/sequence, ticket history, support_operations cùng constraint."
           },
           {
             "path": "backend/src/support_chat/database.py",
-            "note": "Engine/session và transaction; kế hoạch bổ sung WAL, busy_timeout và kiểm lỗi khóa."
+            "note": "Session, foreign_keys/busy_timeout/synchronous; BEGIN IMMEDIATE, chuyển lỗi khóa thành database_busy. init-db bật WAL."
           },
           {
             "path": "backend/migrations/versions/0001_initial.py",
@@ -219,19 +263,43 @@
           },
           {
             "path": "backend/src/support_chat/repositories/users.py",
-            "note": "Đích: tài khoản và truy vấn danh tính."
+            "note": "M2: tài khoản, đổi mật khẩu/disable và thu hồi phiên nguyên tử."
           },
           {
             "path": "backend/src/support_chat/repositories/sessions.py",
-            "note": "Đích: pre-session/authenticated session và thu hồi phiên."
+            "note": "M2: hash phiên, hết hạn, trạng thái và kiểm lại actor từ database."
           },
           {
             "path": "backend/src/support_chat/repositories/policies.py",
-            "note": "Đích: bản nháp, revision và bản đang công bố."
+            "note": "M3: revision bất biến, bản công bố và audit."
           },
           {
             "path": "backend/src/support_chat/repositories/tickets.py",
-            "note": "Đích: lịch sử ticket, claim có điều kiện và unique ticket đang mở."
+            "note": "M5 đã có: ticket history, claim trong khóa writer, quyền người nhận/Admin, replay và partial unique ticket đang mở."
+          },
+          {
+            "path": "backend/migrations/versions/0002_accounts_and_sessions.py",
+            "note": "Migration M2 giữ legacy/fixture và thêm users/sessions/customer_id; 0001 giữ nguyên."
+          },
+          {
+            "path": "backend/src/support_chat/repositories/commerce.py",
+            "note": "M3: kiểm quyền trong transaction, checkout chống trùng và snapshot đơn."
+          },
+          {
+            "path": "backend/migrations/versions/0003_storefront_and_policies.py",
+            "note": "M3: revision bất biến, bản công bố và audit."
+          },
+          {
+            "path": "backend/migrations/versions/0004_bounded_replies.py",
+            "note": "M4: trace, ReplyPlan, action và bot_epoch; local migrate có backup."
+          },
+          {
+            "path": "backend/src/support_chat/repositories/messages.py",
+            "note": "append_message cấp sequence và tăng message_cursor trong cùng transaction."
+          },
+          {
+            "path": "backend/migrations/versions/0005_staff_support.py",
+            "note": "M5: ticket history, staff/system message, author/sequence, CHECK/partial unique index và support_operations."
           }
         ]
       }

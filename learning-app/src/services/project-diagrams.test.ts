@@ -8,7 +8,7 @@ mermaid.initialize({
   securityLevel: "strict",
   flowchart: { htmlLabels: false },
 });
-it("10 kiến trúc và 19 luồng khớp đúng dự án, không dùng chung một sơ đồ mẫu", () => {
+it("kiến trúc và các luồng khớp đúng 10 dự án, không dùng chung một sơ đồ mẫu", () => {
   expect(Object.keys(projectDiagrams).sort()).toEqual(
     projectGuides.map((guide) => guide.id).sort(),
   );

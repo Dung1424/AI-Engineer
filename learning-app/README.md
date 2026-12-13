@@ -44,13 +44,19 @@ Bấm **Khám phá dự án** hoặc tên repo trong danh sách để mở `/pro
 | Luồng hoạt động | Chọn luồng chuẩn bị/sử dụng, bấm từng bước để xem input, xử lý, output, lý do và nhánh lỗi; mở đúng file phụ trách |
 | Kiến trúc & code | Chọn lớp trong danh sách để xem trách nhiệm và mở file liên quan; repo 01 có kiến trúc đích theo kế hoạch và tách rõ code hiện tại/file cần tạo |
 | Kế hoạch triển khai / Dữ liệu & AI | Repo 01 hiển thị các mốc M0–M7, công việc và điều kiện hoàn thành; các repo chưa có kế hoạch riêng vẫn giữ phần dữ liệu và AI |
-| Chạy thử & tự kiểm | Mở lệnh cài đặt, thực hiện ba tình huống có điều cần quan sát; tự mở phần giải thích và tra triệu chứng lỗi |
+| Chạy thử & tự kiểm | Mở lệnh cài đặt, thực hiện các tình huống có điều cần quan sát; tự mở phần giải thích và tra triệu chứng lỗi |
 
 Nội dung được biên soạn riêng theo code và tài liệu từng repo, lưu tại `src/data/project-guides.json`; cấu trúc ở `src/types/project-guide.ts`. Đây là hướng dẫn giải thích, không phải trạng thái model live, không tự gọi API hay khởi động các repo. Khi backend một repo đổi luồng/schema, cập nhật phần hướng dẫn tương ứng và chạy kiểm thử liên kết nguồn.
+
+Sau khi thêm hoặc sửa tài liệu, chạy `npm run content` rồi tải lại trang đang đọc. Server phát triển cần theo dõi `public/content` để nhận file mới; không bỏ thư mục này khỏi watcher, nếu không liên kết có thể mở nhầm HTML của app thay vì nội dung tài liệu.
 
 Riêng repo 01, tab **Kế hoạch triển khai** (`?section=plan`) thay tab **Dữ liệu & AI**; URL cũ `?section=data` được chuyển sang kế hoạch. Mốc, điều kiện hoàn thành, phạm vi, sơ đồ và trách nhiệm các lớp lấy từ `projects/01-customer-support-chatbot/docs/IMPLEMENTATION_PLAN.md` mỗi lần chạy `npm run content` (cũng chạy trước dev/build/test). `src/data/project-code-map.json` chỉ bổ sung đường dẫn và ghi chú để đối chiếu code; file hiện có được kiểm theo mục lục để mở trong app, file chưa tạo được ghi rõ và không sinh liên kết hỏng. Kết quả dựng nằm trong `src/generated/`, được bỏ qua khi commit và tái tạo từ nguồn. Kiến trúc này là thiết kế đích; mục **Luồng hoạt động** tiếp tục giải thích code hiện có.
 
 Trang dự án có tab riêng trên thanh **Đang mở**. Đổi mục khám phá dùng query của URL, có thể tải lại hoặc mở trực tiếp; không tạo thêm một tab ứng dụng cho mỗi mục. Khi mở file code/tài liệu, nút quay lại và liên kết bên phải dẫn về đúng trang dự án. README, kiến trúc, hợp đồng API và đánh giá gốc vẫn mở được để đọc sâu hơn.
+
+Repo 01 đã đồng bộ nội dung đến M5: bốn luồng bot có nguồn, mua hàng/quản trị, khách–nhân viên và đồng bộ lịch sử. Bài thực hành có kiểm không gọi AI khi hỗ trợ, claim/retry, chặn bot muộn và giữ vị trí cuộn. Bản đồ code dẫn đến route staff, TicketRepository, migration 0005 và các phần frontend hiện có. Tab kế hoạch hiển thị trạng thái và báo cáo M5; M6/M7 vẫn chưa hoàn tất. Kết quả model thật ở M4/M5 được phân biệt với test tất định và nghiệm thu độc lập còn lại.
+
+Phần Luồng hoạt động của repo 01 được viết như bài giải thích liền mạch cho từng tình huống. Thuật ngữ được giải nghĩa ngay trong đoạn kể khi xuất hiện, không tách thành bảng từ vựng hoặc các ô đầu vào/đầu ra. Người học đọc từ thao tác khách đến cách backend xử lý và kết quả; code cùng sơ đồ để mở thêm khi muốn đối chiếu.
 
 Trong **Kiến trúc & code**, mỗi repo có sơ đồ khối và mũi tên riêng thể hiện API, service, xử lý/model, repository và database. Mục **Luồng hoạt động** có sơ đồ tương ứng với từng luồng, thể hiện cả nhánh điều kiện, chờ duyệt hoặc vòng lặp. Bộ sơ đồ code hiện tại nằm ở `src/data/project-diagrams.json`; riêng kiến trúc đích repo 01 lấy trực tiếp từ tài liệu kế hoạch như trên. Chọn **Phóng to**, dùng nút +/− hoặc **Vừa khung**; giữ chuột kéo hoặc cuộn để xem nhánh, nhấn Escape để đóng khung lớn. Các sơ đồ không biểu diễn tác vụ đang chạy trực tiếp.
 

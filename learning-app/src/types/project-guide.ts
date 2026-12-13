@@ -7,11 +7,14 @@ export interface ProjectStep {
   why: string;
   file: string;
   branch: string;
+  technicalActor?: string;
+  narrative?: string[];
 }
 export interface ProjectFlow {
   title: string;
   summary: string;
   steps: ProjectStep[];
+  example?: string;
 }
 export interface ProjectGuide {
   id: string;

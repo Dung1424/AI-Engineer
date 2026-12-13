@@ -30,6 +30,9 @@ def test_browser_isolation_for_every_mutation(client, settings):
     conversation_id = new_conversation(client)
     assistant_id = send(client, conversation_id).json()["message"]["id"]
     with TestClient(create_app(settings), base_url="http://localhost") as stranger:
+        from conftest import authenticate_client
+
+        authenticate_client(stranger, "other@example.com")
         assert stranger.get("/api/v1/conversations").json()["total"] == 0
         path = f"/api/v1/conversations/{conversation_id}"
         for method, url, body in [
@@ -63,16 +66,19 @@ def test_message_schema(client, payload):
     )
 
 
-def test_handoff_is_local_idempotent_and_pauses_chat(client):
+def test_handoff_reuses_waiting_ticket_and_routes_messages_without_bot(client):
     conversation_id = new_conversation(client)
     path = f"/api/v1/conversations/{conversation_id}"
     first = client.post(path + "/handoff", json={"reason": "Tôi cần nhân viên"}).json()
     second = client.post(path + "/handoff", json={"reason": "Gửi lại yêu cầu"}).json()
-    assert first["id"] == second["id"] and first["status"] == "open"
-    assert send(client, conversation_id).status_code == 409
+    assert first["id"] == second["id"] and first["status"] == "waiting"
+    assert (
+        send(client, conversation_id, request_id="support-message-001").json()["message"]["turn_id"]
+        is None
+    )
     assert client.post(path + "/resume", json={}).json()["status"] == "active"
     assert send(client, conversation_id).status_code == 200
-    assert client.get(path).json()["ticket"]["status"] == "closed"
+    assert client.get(path).json()["ticket"]["status"] == "cancelled"
 
 
 def test_feedback_only_owned_assistant_messages(client):
@@ -151,7 +157,7 @@ def test_unexpected_errors_return_safe_json(client, app, monkeypatch, caplog):
     def broken_list(*args):
         raise RuntimeError("sensitive-debug-value")
 
-    monkeypatch.setattr(app.state.conversations, "list", broken_list)
+    monkeypatch.setattr(app.state.services.conversations, "list", broken_list)
     response = client.get("/api/v1/conversations")
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "internal_error"

@@ -1,6 +1,7 @@
 """Kiểm kết nối, tool và JSON trên Cloudflare thật bằng dữ liệu mẫu, không sửa DB đang học."""
 
 import json
+import secrets
 import sys
 import tempfile
 import time
@@ -9,10 +10,12 @@ from pathlib import Path
 from support_chat.cli import initialize_database
 from support_chat.config import Settings
 from support_chat.database import create_database
-from support_chat.domain.errors import ProviderError
+from support_chat.domain.errors import AppError
 from support_chat.maintenance import utc_now
 from support_chat.providers.cloudflare import CloudflareProvider
 from support_chat.repositories.orders import OrderRepository
+from support_chat.seed import seed_database
+from support_chat.services.auth import AuthService
 from support_chat.services.store_tools import StoreTools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,29 +33,32 @@ def main():
         "passed": False,
     }
     with tempfile.TemporaryDirectory(prefix="support-cloudflare-") as directory:
-        settings = settings.model_copy(
-            update={"database_path": Path(directory) / "smoke.sqlite3"}
-        )
+        settings = settings.model_copy(update={"database_path": Path(directory) / "smoke.sqlite3"})
         initialize_database(settings)
         engine, session_factory = create_database(settings.database_path)
-        provider = CloudflareProvider(
-            settings, StoreTools(OrderRepository(session_factory))
-        )
+        seed_database(session_factory)
+        auth = AuthService(session_factory, settings)
+        csrf, preauth = auth.bootstrap(None, "smoke")
+        password = secrets.token_urlsafe(24)
+        auth.register(preauth, "smoke@example.com", password, "smoke")
+        _, raw, _ = auth.login(preauth, csrf, "smoke@example.com", password, "smoke")
+        actor = auth.authenticate(raw)
+        OrderRepository(session_factory).assign("MAY-1001", "smoke@example.com", True)
+        provider = CloudflareProvider(settings, StoreTools(OrderRepository(session_factory)))
         try:
             for name, question, source_type in [
                 ("greeting", "Xin chào", None),
                 ("policy_tool", "Chính sách đổi trả của cửa hàng thế nào?", "policy"),
                 (
                     "order_tool",
-                    "Kiểm tra đơn MAY-1001, email linh@example.com.",
+                    "Kiểm tra đơn MAY-1001.",
                     "order",
                 ),
             ]:
                 started = time.perf_counter()
-                reply = provider.reply([{"role": "user", "content": question}])
+                reply = provider.reply([{"role": "user", "content": question}], actor=actor)
                 passed = bool(reply.content) and (
-                    source_type is None
-                    or any(row["type"] == source_type for row in reply.sources)
+                    source_type is None or any(row["type"] == source_type for row in reply.sources)
                 )
                 report["checks"].append(
                     {
@@ -64,9 +70,7 @@ def main():
                     }
                 )
                 if not passed:
-                    raise ValueError(
-                        "Model chưa gọi đúng công cụ trong tình huống mẫu."
-                    )
+                    raise ValueError("Model chưa gọi đúng công cụ trong tình huống mẫu.")
             started = time.perf_counter()
             message = provider.client.complete(
                 [
@@ -95,7 +99,7 @@ def main():
                 }
             )
             report["passed"] = valid
-        except ProviderError as error:
+        except AppError as error:
             report.update(error_code=error.code, error=error.message)
         except (ValueError, KeyError, TypeError):
             report.update(
@@ -107,9 +111,7 @@ def main():
             engine.dispose()
     destination = ROOT / "backend/runtime/cloudflare-smoke.json"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf8"
-    )
+    destination.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     print("Báo cáo:", destination.relative_to(ROOT))
     return 0 if report["passed"] else 2

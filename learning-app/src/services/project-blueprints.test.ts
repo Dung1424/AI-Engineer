@@ -34,7 +34,7 @@ it("kế hoạch trên app được dựng từ đúng bản tài liệu đang l
     expect(source.replace(/[`*]/g, "")).toContain(phase.tasks[0]!);
   }
   expect(blueprint.journey).toHaveLength(8);
-  expect(blueprint.scope).toHaveLength(8);
+  expect(blueprint.scope).toHaveLength(11);
   expect(blueprint.deliveries).toHaveLength(2);
   const m0Source = source.split("### M0")[1]!.split("### M1")[0]!;
   expect(blueprint.phases[0]!.status).toBe(
@@ -48,6 +48,28 @@ it("kế hoạch trên app được dựng từ đúng bản tài liệu đang l
       (document) => document.path === blueprint.phases[0]!.reportPath,
     ),
   ).toBe(true);
+  const m1 = blueprint.phases.find((phase) => phase.id === "M1")!;
+  expect(m1.status).toBe("completed");
+  expect(m1.reportPath).toBe(
+    "projects/01-customer-support-chatbot/docs/M1_REPORT.md",
+  );
+  expect(
+    catalog.documents.some((document) => document.path === m1.reportPath),
+  ).toBe(true);
+  const m5 = blueprint.phases.find((phase) => phase.id === "M5")!;
+  expect(m5.status).toBe("completed");
+  expect(m5.reportPath).toBe(
+    "projects/01-customer-support-chatbot/docs/M5_REPORT.md",
+  );
+  expect(
+    catalog.documents.some((document) => document.path === m5.reportPath),
+  ).toBe(true);
+  expect(blueprint.phases.find((phase) => phase.id === "M6")!.status).toBe(
+    "planned",
+  );
+  expect(blueprint.phases.find((phase) => phase.id === "M7")!.status).toBe(
+    "planned",
+  );
   expect(
     catalog.documents.some(
       (document) => document.path === blueprint.sourcePath,
@@ -78,7 +100,13 @@ it("đường dẫn code có thể mở chỉ trỏ tới file tồn tại trong
   expect(orchestrator.files.some((file) => file.available)).toBe(true);
   expect(
     orchestrator.files.some(
-      (file) => !file.available && file.path.endsWith("chat_orchestrator.py"),
+      (file) => file.available && file.path.endsWith("bounded_chat.py"),
+    ),
+  ).toBe(true);
+  const reply = blueprint.layers.find((layer) => layer.id === "reply")!;
+  expect(
+    reply.files.some(
+      (file) => file.available && file.path.endsWith("reply_validator.py"),
     ),
   ).toBe(true);
   expect(blueprintFor("02-document-rag")).toBeUndefined();

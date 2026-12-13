@@ -531,6 +531,71 @@
   gap: 24px;
   align-items: start;
 }
+.flow-story {
+  max-width: 820px;
+  margin: 24px auto 0;
+  padding: 32px 40px;
+  border: 1px solid var(--explorer-border);
+  border-radius: 14px;
+  background: #fff;
+}
+.flow-story p {
+  font-size: 15px;
+  line-height: 1.95;
+  color: #43546b;
+  margin: 0 0 18px;
+  overflow-wrap: anywhere;
+}
+.flow-story .flow-story-lead {
+  font-size: 17px;
+  color: #304d70;
+}
+.flow-story-opening {
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e5ebf3;
+}
+.flow-story-section {
+  margin-top: 34px;
+}
+.flow-story-section h3 {
+  font-size: 21px;
+  line-height: 1.5;
+  color: #304d70;
+  margin: 0 0 16px;
+}
+.flow-story-code {
+  margin: 4px 0 28px;
+}
+.flow-story-code summary,
+.flow-diagram-details summary {
+  cursor: pointer;
+  color: #58769b;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.flow-story-code[open] summary,
+.flow-diagram-details[open] summary {
+  margin-bottom: 16px;
+}
+.flow-story-code p {
+  font-size: 13px;
+}
+.flow-diagram-details {
+  border-top: 1px solid #e5ebf3;
+  padding-top: 22px;
+  margin-top: 30px;
+}
+@media (max-width: 650px) {
+  .flow-story {
+    padding: 23px 20px;
+  }
+  .flow-story p {
+    font-size: 15px;
+  }
+  .flow-story-section h3 {
+    font-size: 19px;
+  }
+}
 .explorer-steps {
   list-style: none;
   margin: 0;

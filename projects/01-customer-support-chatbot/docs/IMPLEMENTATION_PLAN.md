@@ -1,18 +1,20 @@
 # Kế hoạch triển khai Repo 01 — Mây Support
 
-Ngày lập: 10/12/2026. Bản chỉnh sau review: 5. Trạng thái: **Phần model/workflow M0 đạt với GLM + intent; chưa nghiệm thu toàn bộ M0 hoặc tích hợp vào chatbot**.
+Ngày lập: 10/12/2026. Bản chỉnh sau review: 14. Trạng thái: **M3–M5 đã hoàn tất trong phạm vi local: cửa hàng/admin, bot có nguồn và nhân viên tiếp quản hai chiều. M4 đạt 24/24 ca phát triển với GLM thật; M5 đạt 24 ca hỗ trợ/migration, kiểm hai phiên khách/nhân viên, reload/đăng nhập lại và bot thật sau bàn giao. Bước tiếp theo M6: đánh giá nghiệm thu giữ riêng.**
 
-Quyết định ngày 11/12/2026: chọn `@cf/zai-org/glm-4.7-flash` trên Cloudflare Workers AI với workflow intent một lần gọi làm hướng tích hợp tiếp theo. Baseline đạt 16/16 lượt, p95 8,187469 giây; variations đạt 31/31 lượt, p95 1,539482 giây. Đây là kết quả API thật trên fixture, đã lưu báo cáo gốc. Chatbot/.env hiện vẫn dùng cấu hình cũ; chưa đổi hành vi sản phẩm. Vue, FastAPI và SQLite vẫn chạy trên máy. Các thử nghiệm hai pha không đạt được giữ nguyên làm bằng chứng lịch sử.
+Quyết định ngày 11/12/2026: chọn `@cf/zai-org/glm-4.7-flash` trên Cloudflare Workers AI với workflow intent một lần gọi làm hướng tích hợp tiếp theo. Baseline đạt 16/16 lượt, p95 8,187469 giây; variations đạt 31/31 lượt, p95 1,539482 giây. Đây là kết quả API thật trên fixture, đã lưu báo cáo gốc. Ghi nhận lịch sử M0: khi đo, chatbot/.env còn dùng cấu hình cũ. Đến 12/12, M4 đã đổi cấu hình local sang GLM và luồng intent sản phẩm; script smoke trong sandbox từng bị chặn kết nối; bộ phát triển qua trình duyệt sau đó đạt 24/24 với nguồn DB thật. Vue, FastAPI và SQLite vẫn chạy trên máy. Các thử nghiệm hai pha không đạt được giữ nguyên làm bằng chứng lịch sử.
 
 ## 1. Đích đến của bản đầu tiên
 
-Xây một ứng dụng hỗ trợ cho **một cửa hàng**, chạy trên máy: khách đăng nhập, hỏi chính sách hoặc tình trạng đơn của mình; khi cần, khách chuyển cuộc trò chuyện cho nhân viên. Nhân viên có màn hình nhận và trả lời yêu cầu thật trong ứng dụng. Quản trị viên quản lý chính sách và dữ liệu đơn.
+Xây một ứng dụng hỗ trợ cho **một cửa hàng**, chạy trên máy: khách chọn sản phẩm, đặt hàng/thanh toán đơn giản, hỏi chính sách hoặc tình trạng đơn của mình; khi cần, khách chuyển cuộc trò chuyện cho nhân viên. Nhân viên có khu hỗ trợ riêng để nhận và trả lời yêu cầu thật trong ứng dụng. Quản trị viên có khu quản lý sản phẩm, chính sách và dữ liệu đơn riêng.
+
+Bổ sung theo yêu cầu ngày 11/12/2026: phải có ba giao diện theo vai trò — khách mua hàng và chat, admin quản lý, staff hỗ trợ. Phần mua hàng là luồng tối giản phục vụ tạo đơn để thực hành chăm sóc khách hàng; trọng tâm vẫn là chatbot, nguồn dữ liệu, phân quyền và chuyển tiếp cho nhân viên. Phạm vi này nằm ở M3 cho khách/admin và M5 cho staff; hiện cả ba khu đã có code và kiểm chứng local, chi tiết trong báo cáo từng mốc.
 
 “Làm thật” trong đợt này nghĩa là API, database, phân quyền, model và luồng nhân viên hoạt động từ đầu đến cuối, có kiểm chứng. Dữ liệu được nhập trong ứng dụng có thể dùng được; dữ liệu mẫu phải có nhãn riêng. Chưa đồng nghĩa với đã mở dịch vụ public hoặc đã kết nối một cửa hàng bên ngoài.
 
 ### Một hành trình để nghiệm thu
 
-1. Quản trị viên tạo khách A, khách B, chính sách đổi trả 7 ngày và đơn hàng thuộc A.
+1. Quản trị viên tạo sản phẩm và công bố chính sách đổi trả 7 ngày. Khách A, B có tài khoản; A chọn sản phẩm, thêm giỏ và hoàn tất đặt hàng qua màn hình thanh toán đơn giản; backend tạo đơn thuộc A. Admin nhìn thấy đơn trong khu quản lý.
 2. A đăng nhập, hỏi “Đơn của tôi đến đâu rồi?”; nếu chưa có mã đơn trong ngữ cảnh, bot hỏi lại mã.
 3. A gửi mã; backend kiểm quyền rồi trả trạng thái đúng từ database, có thời điểm tra cứu.
 4. B gửi cùng mã; hệ thống không trả dữ liệu của A và không tiết lộ đơn có tồn tại hay không.
@@ -27,6 +29,9 @@ Xây một ứng dụng hỗ trợ cho **một cửa hàng**, chạy trên máy:
 | ---------------------------------------------- | -------------------------------------------------------------- |
 | Một cửa hàng; vai trò customer, staff, admin   | Nhiều cửa hàng/tenant                                          |
 | Tài khoản và phiên đăng nhập trên backend      | Đăng nhập Google, xác minh email, khôi phục mật khẩu qua email |
+| Danh sách/chi tiết sản phẩm, giỏ hàng, đặt hàng và thanh toán đơn giản | Biến thể sản phẩm, mã giảm giá, quản lý kho và vận chuyển nâng cao |
+| Mặc định COD và thanh toán mô phỏng có nhãn rõ | Cổng thanh toán thu tiền thật, webhook và hoàn tiền tự động |
+| Ba khu giao diện riêng cho khách, admin và staff | Tách thành nhiều ứng dụng triển khai độc lập |
 | Chính sách quản lý qua giao diện, có phiên bản | Kho tài liệu lớn, RAG, vector database                         |
 | Đơn hàng quản lý trong database của repo       | Đồng bộ Shopify, WooCommerce hoặc hệ thống bán hàng khác       |
 | LLM qua API và chế độ demo tách biệt  | Fine-tuning, lựa chọn nhiều model trên giao diện khách         |
@@ -43,7 +48,7 @@ Các mục xác minh email và khôi phục tài khoản cần được giải q
 | Lõi chạy được sau M5   | Hành trình 8 bước, quyền khách/nhân viên, dữ liệu quản trị tối giản, model thật và bộ smoke đạt | UI diff chính sách, dashboard quản trị, hủy chờ hỗ trợ, mở rộng feedback, báo cáo đánh giá đầy đủ |
 | Bản bàn giao sau M6–M7 | Đánh giá nghiệm thu giữ riêng, hướng dẫn cài/chạy, giới hạn đã đo, app học khớp code            | Các hạng mục đã để sau trong bảng phạm vi                                                         |
 
-Mốc M5 là bản dùng thử local có chức năng đầy đủ cho hành trình trên, chưa thay cho nghiệm thu cuối. Có thể để admin tạo khách/nhân viên bằng CLI trước khi có UI quản lý tài khoản. M3 chỉ cần danh sách, biểu mẫu chỉnh sửa, xem nội dung và nút công bố; chưa làm diff trực quan. Feedback hiện có vẫn được giữ và kiểm quyền khi sửa auth, không triển khai lại hoặc mở rộng ở giai đoạn lõi. Các bảng đích được thêm theo mốc cần dùng, không tạo toàn bộ ở M2.
+Mốc M5 là bản dùng thử local có chức năng đầy đủ cho hành trình trên, chưa thay cho nghiệm thu cuối. Có thể để admin tạo khách/nhân viên bằng CLI trước khi có UI quản lý tài khoản. M3 gồm cửa hàng tối giản cho khách và khu admin với danh sách, biểu mẫu chỉnh sửa, xem nội dung và nút công bố; chưa làm diff trực quan hoặc nghiệp vụ thương mại nâng cao. Feedback hiện có vẫn được giữ và kiểm quyền khi sửa auth, không triển khai lại hoặc mở rộng ở giai đoạn lõi. Các bảng đích được thêm theo mốc cần dùng, không tạo toàn bộ ở M2.
 
 ## 2. Điểm xuất phát đã kiểm
 
@@ -70,10 +75,10 @@ Giữ một backend, chia module theo trách nhiệm. Không thêm lớp chỉ �
 flowchart TD
     UI["Vue: khách, nhân viên, quản trị"] --> API["API: schema và danh tính"]
     API --> APP["Application services"]
-    APP --> CHAT["ChatOrchestrator"]
+    APP --> CHAT["BoundedChatProvider"]
     APP --> REPO["Repositories"]
     CHAT --> LLM["LLM client: API hoặc demo"]
-    CHAT --> TOOLS["ToolExecutor"]
+    CHAT --> TOOLS["Hai nhánh đọc có giới hạn"]
     TOOLS --> BIZ["PolicyService và OrderService"]
     BIZ --> REPO
     CHAT --> GUARD["ReplyValidator và AnswerRenderer"]
@@ -90,9 +95,9 @@ Sơ đồ thể hiện trách nhiệm và nơi gọi xuống. Kết quả đi ng
 | AuthService                | Đăng nhập, quản lý phiên, kiểm vai trò                                                 | Không tin role/user_id do client hoặc model tự gửi          |
 | ConversationService        | Tạo/đọc hội thoại, gửi tin, lịch sử và quyền thao tác                                  | Không biết giao thức nhà cung cấp model                                 |
 | ChatService                | Reserve lượt, gọi orchestrator ngoài transaction, finalize kết quả                     | Không thực thi tool hoặc tự viết prompt                     |
-| ChatOrchestrator           | Chuẩn bị context, điều phối vòng model/tool, giới hạn ngân sách, kiểm kế hoạch trả lời | Không tự chạy SQL hay quyết định khách được xem đơn nào     |
+| BoundedChatProvider | Catalogue/ngữ cảnh, một lần phân loại intent, giới hạn đọc, ReplyPlan và renderer | Không gửi nguồn cho model tự viết câu; quyền đơn kiểm tại repository |
 | ToolExecutor               | Allowlist, kiểm schema, truyền ActorContext thật và gọi service nghiệp vụ              | Không nhận quyền từ prompt; không có tool ghi đơn/hoàn tiền |
-| PolicyService/OrderService | Chính sách đang công bố, quyền sở hữu đơn, dữ liệu cho phép trả                        | Không phụ thuộc model nào đang chạy                         |
+| PolicyService/CommerceService | Chính sách đang công bố, sản phẩm, checkout và quản lý đơn                        | Không phụ thuộc model nào đang chạy                         |
 | SupportService             | Tạo yêu cầu, tiếp nhận, gửi tin nhân viên, đóng/trả bot                                | Kiểm trạng thái và quyền ở backend                          |
 | ReplyValidator/AnswerRenderer | Kiểm ReplyPlan.blocks và dựng câu/thẻ từ dữ liệu nguồn đã xác minh | Không nhận số tiền, thời hạn hoặc trạng thái đơn do model tự viết |
 | LLM client                 | Gửi/nhận dữ liệu model, chuyển đổi envelope và lỗi                                     | Không giữ repository, không chứa quy tắc xác thực khách     |
@@ -120,7 +125,7 @@ Sơ đồ thể hiện trách nhiệm và nơi gọi xuống. Kết quả đi ng
 | main.py                                                                                            | Ghép dependency và quản lý tài nguyên                                 |
 | migrations/versions                                                                                | Các migration mới nối tiếp 0001                                       |
 
-Frontend giữ components, composables và services hiện có; thêm Vue Router cho /login, /chat, /staff và /admin. Tổ chức màn hình trong views/auth, views/chat, views/staff, views/admin. Chia useChat khi màn hình hỗ trợ và quản trị xuất hiện; chưa cần Pinia nếu trạng thái dùng chung vẫn quản lý được bằng composable có phạm vi rõ.
+Frontend giữ components, composables và services hiện có; thêm Vue Router cho /login, /shop, /cart, /checkout, /orders, /chat, /staff và /admin. Tổ chức màn hình trong views/auth, views/shop, views/chat, views/staff, views/admin. Khách có bố cục mua hàng/chat, admin có bố cục quản lý, staff có bố cục hỗ trợ riêng trong cùng ứng dụng Vue. Chia useChat khi màn hình hỗ trợ và quản trị xuất hiện; chưa cần Pinia nếu trạng thái dùng chung vẫn quản lý được bằng composable có phạm vi rõ.
 
 ## 4. Dữ liệu, danh tính và phân quyền
 
@@ -132,6 +137,8 @@ Frontend giữ components, composables và services hiện có; thêm Vue Router
 | sessions         | token_hash, phase, user_id nullable chỉ ở preauth, csrf_token riêng, thời điểm tạo/hết hạn/thu hồi; không lưu session token thô              |
 | policies         | topic_code duy nhất, published_revision_id; mã topic động do quản trị viên tạo, backend xác thực                                             |
 | policy_revisions | Các section có ID và nội dung bất biến, revision, người sửa, thời điểm; công bố bằng đổi con trỏ revision                                    |
+| products         | Mã, tên, mô tả, ảnh qua URL, giá nguyên VND và trạng thái đang bán/ngừng bán; không có biến thể hoặc quản lý kho nâng cao trong bản đầu |
+| order_items      | product_id và snapshot mã/tên/đơn giá/số lượng tại lúc đặt; thay đổi sản phẩm không sửa nội dung đơn cũ |
 | orders           | customer_id, trạng thái có schema, tổng tiền dạng số nguyên VND, ngày giao dự kiến, revision, updated_at                                     |
 | conversations    | customer_id, trạng thái bot/nhân viên, revision, bot_epoch; giữ định danh legacy cho dữ liệu cũ                                              |
 | turns            | Giữ request_id/hash/attempt/lease; thêm cancelled, phiên bản model/prompt, kết quả có cấu trúc và metadata thời gian                         |
@@ -139,6 +146,8 @@ Frontend giữ components, composables và services hiện có; thêm Vue Router
 | tickets          | Nhiều lần hỗ trợ trong một hội thoại; assignee_id, trạng thái, revision, các mốc tiếp nhận/kết thúc; tối đa một ticket đang mở/hội thoại     |
 | turn_tool_calls  | turn_id/attempt, tool, trạng thái, thời gian, nguồn/revision đã dùng; tránh lưu tham số nhạy cảm nguyên văn                                  |
 | audit_events     | Ai đã đổi chính sách/đơn, nhận ticket, thay trạng thái; metadata được giới hạn                                                               |
+
+M3 bổ sung thông tin nhận hàng, payment_method/payment_status và khóa chống đặt trùng cho orders. Giỏ hàng giữ tạm trên giao diện; đặt hàng phải đăng nhập, backend tự lấy customer_id từ phiên, kiểm sản phẩm/số lượng và tính giá từ database. Ghi đơn và các dòng hàng trong cùng transaction. Tách trạng thái giao hàng khỏi thanh toán: chọn COD tạo đơn chưa thanh toán; chế độ mô phỏng có nhãn riêng và không ghi nhận là đã thu tiền thật. Không nhận tổng tiền, trạng thái đã thanh toán hoặc chủ đơn do trình duyệt tự quyết định.
 
 ### SQLite và bất biến khóa tại database
 
@@ -208,6 +217,9 @@ Tiền tố tiếp tục là /api/v1. Hợp đồng chi tiết sẽ cập nhật
 | Nhóm          | Endpoint dự kiến                                                             | Hành vi chính                                                                            |
 | ------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | Phiên         | GET /auth/csrf; POST /auth/register, /auth/login, /auth/logout; GET /auth/me | Tài khoản, phiên và danh tính; có giới hạn thử đăng nhập                                 |
+| Sản phẩm khách | GET /products; GET /products/{id} | Chỉ trả sản phẩm đang bán; danh sách phân trang đơn giản |
+| Đặt hàng khách | POST /orders; GET /orders; GET /orders/{code} | Đăng nhập, tính tiền ở backend, chống đặt trùng và chỉ xem đơn thuộc tài khoản |
+| Sản phẩm admin | GET/POST /admin/products; GET/PATCH /admin/products/{id} | Quản lý thông tin, giá và trạng thái bán; kiểm quyền admin tại API |
 | Hội thoại     | GET/POST /conversations; GET/PATCH/DELETE /conversations/{id}                | Phạm vi customer; chốt quy định archive/xóa và lưu trữ trước khi đổi hành vi endpoint cũ |
 | Tin nhắn      | POST /conversations/{id}/messages                                            | Có client request ID; bot_active tạo lượt bot, chờ nhân viên thì lưu tin không gọi model |
 | Đánh giá      | PATCH /conversations/{id}/messages/{message_id}/feedback                     | Giữ chức năng hiện có và kiểm quyền; không mở rộng trong lõi M0–M5                       |
@@ -221,7 +233,13 @@ Tiền tố tiếp tục là /api/v1. Hợp đồng chi tiết sẽ cập nhật
 
 Response lỗi giữ code, message, request_id; dùng 401 khi chưa có phiên, 403 cho thao tác không đủ vai trò, 404 cho tài nguyên ngoài phạm vi để không lộ sự tồn tại, 409 cho xung đột trạng thái/revision, 429/503 khi vượt giới hạn hoặc model bận. Không đổi toàn bộ tên field/API cũ nếu không có lý do nghiệp vụ.
 
-Màn hình khách có chat, nguồn, trạng thái bot/nhân viên, retry và lịch sử. Màn hình nhân viên có danh sách chờ/đã nhận, nội dung hội thoại và ô trả lời; trạng thái “đã gửi” chỉ hiện sau khi backend xác nhận. Màn hình quản trị có chính sách, lịch sử công bố và quản lý đơn. Route guard ở Vue chỉ hỗ trợ trải nghiệm; quyền thực tế luôn kiểm ở API.
+| Giao diện | Phạm vi bắt buộc | Mốc |
+| --- | --- | --- |
+| Khách hàng | Danh sách/chi tiết sản phẩm, giỏ hàng đổi số lượng/xóa món, thông tin nhận hàng, chọn phương thức thanh toán, xác nhận đơn và danh sách/chi tiết đơn của mình; có lối vào chat hỗ trợ | M3 cho mua hàng; M4 cho AI có nguồn; M5 cho hỗ trợ nhân viên đầy đủ |
+| Admin | Điều hướng riêng cho sản phẩm, chính sách/bản công bố và đơn hàng; tạo/sửa/ngừng bán sản phẩm, cập nhật đơn và công bố chính sách | M3 |
+| Staff | Điều hướng riêng cho danh sách chờ/đã nhận, nội dung hội thoại, ô trả lời, kết thúc và trả về bot | M5 |
+
+Màn hình khách vẫn có nguồn, trạng thái bot/nhân viên, retry và lịch sử chat. Trang thanh toán hiển thị rõ COD hoặc mô phỏng, tổng tiền và kết quả tạo đơn; dữ liệu đặt hàng thực sự lưu vào database. Khi giỏ hoặc giá thay đổi, khách được xem và xác nhận lại trước khi đặt. Trạng thái tin nhân viên “đã gửi” chỉ hiện sau khi backend xác nhận. Route guard ở Vue chỉ hỗ trợ trải nghiệm; quyền thực tế luôn kiểm ở API. Không tự cấp quyền quản trị sản phẩm/đơn cho staff vì họ có màn hình hỗ trợ.
 
 ## 6. Luồng AI và kiểm soát câu trả lời
 
@@ -255,7 +273,7 @@ sequenceDiagram
     APP-->>UI: Tin nhắn và nguồn đã lưu
 ```
 
-Lượt chào/hỏi lại thông tin có thể không cần tool. Theo kết quả M0, câu hỏi tự do đi qua một lần phân loại intent; backend lấy định danh, đọc nguồn và tạo ReplyPlan. Không gửi dữ liệu nguồn trở lại model để soạn câu. Đây là hướng tích hợp, chưa là hành vi chatbot hiện tại. Schema intent cố định hai topic của prototype cần mở rộng và đo lại cho danh mục động; ngữ cảnh nhiều lượt cần bổ sung ở M4.
+Lượt chào/hỏi lại thông tin có thể không cần tool. Theo kết quả M0, câu hỏi tự do đi qua một lần phân loại intent; backend lấy định danh, đọc nguồn và tạo ReplyPlan. Không gửi dữ liệu nguồn trở lại model để soạn câu. Đây đã là luồng sản phẩm M4; nghiệm thu model thật còn bị chặn kết nối. Prototype M0 vẫn được giữ riêng. Schema sản phẩm nhận topic động từ bản công bố; ngữ cảnh chỉ dùng lời khách đã hoàn tất trong cùng hội thoại. Chưa dùng lời assistant làm nguồn định danh.
 
 ### Chặn trường hợp model tự bịa “30 ngày”
 
@@ -275,7 +293,7 @@ Ví dụ “Đơn MAY-1001 đến đâu và đổi trả trong bao lâu?” cầ
 
 ReplyPlan cần ghi trạng thái từng ý model đã nhận ra: answered, needs_input hoặc unavailable, gắn với block tương ứng. Validator kiểm sự nhất quán, số block và nguồn; không tuyên bố chứng minh được model đã nhận ra mọi ý trong câu tự do. Bộ eval phải chấm riêng độ đầy đủ nhiều ý, không chỉ chấm con số trong một block.
 
-Trong policy_revisions, nội dung được quản trị viên viết theo section có ID ổn định trong revision, tiêu đề và câu chữ đủ điều kiện áp dụng. Ví dụ tách “Thời hạn” và “Điều kiện nguyên tem/chưa sử dụng”, nhưng không cắt mất điều kiện đi kèm. Model chọn section; renderer trả nguyên phần liên quan với nguồn, thay vì nhắc lại toàn bộ chính sách dài. Câu “cắt tag rồi có đổi được không?” trả điều kiện chính thức để đối chiếu và hướng dẫn nhân viên xác nhận nếu chưa đủ căn cứ, không tự suy ra một phán quyết ngoại lệ.
+Trong policy_revisions, nội dung được quản trị viên viết theo section có ID ổn định trong revision, tiêu đề và câu chữ đủ điều kiện áp dụng. Ví dụ tách “Thời hạn” và “Điều kiện nguyên tem/chưa sử dụng”, nhưng không cắt mất điều kiện đi kèm. M4 hiện trả đầy đủ section của topic được chọn để giữ điều kiện đi kèm; khi nội dung vượt 8.000 ký tự, báo quá lớn thay vì cắt ngầm. Tối ưu chọn riêng section phù hợp cần đánh giá thêm. Câu “cắt tag rồi có đổi được không?” trả điều kiện chính thức để đối chiếu và hướng dẫn nhân viên xác nhận nếu chưa đủ căn cứ, không tự suy ra một phán quyết ngoại lệ.
 
 ### Topic động: lấy danh mục từ chính sách đang công bố
 
@@ -287,7 +305,7 @@ Topic mới sau khi công bố dùng được ở lượt kế tiếp, không c�
 
 Bản đầu cho phép thao tác có cấu trúc như nút “Tra trạng thái đơn” gửi action_type=order_status và order_code trong schema riêng, không kèm câu hỏi tự do cần giải nghĩa. Backend chạy cùng kiểm quyền/tool/validator/renderer và dựng block trực tiếp, có thể không gọi LLM. Tin hiển thị được tạo từ action, không lấy một đoạn chat tùy ý rồi đoán rằng action đã đại diện hết nội dung.
 
-Với câu tự do, **một tool call thành công chưa đủ điều kiện bỏ lần gọi model cuối**, vì có thể còn ý chưa xử lý. Chưa bật tối ưu này trong lõi. Chỉ nghiên cứu sau khi có request plan liệt kê các ý, kiểm được độ phủ và benchmark/eval đạt; không đổi quyền, source checks hoặc bộ kiểm nghiệm thu để đạt tốc độ đẹp hơn.
+Với câu tự do, **một tool call thành công chưa đủ điều kiện bỏ lần gọi model cuối**, vì có thể còn ý chưa xử lý. M4 có endpoint action tra đúng một mã đơn; câu tự do vẫn luôn qua một lần phân loại intent. Chỉ nghiên cứu sau khi có request plan liệt kê các ý, kiểm được độ phủ và benchmark/eval đạt; không đổi quyền, source checks hoặc bộ kiểm nghiệm thu để đạt tốc độ đẹp hơn.
 
 ### Tool được phép
 
@@ -298,7 +316,7 @@ Với câu tự do, **một tool call thành công chưa đủ điều kiện b�
 
 Không thêm tool tạo ticket, sửa đơn, hủy đơn, hoàn tiền, chạy code/SQL hoặc đọc file tùy ý. Khách tạo yêu cầu nhân viên bằng thao tác ứng dụng, không do model tự quyết định ghi.
 
-Giữ trần ban đầu: tối đa 4 lần gọi model tổng cộng cho một lượt, bao gồm pha ReplyPlan và lần sửa định dạng, cùng 6 tool calls; message 2.000 ký tự, context có giới hạn. Phải trừ ngân sách cho bước cuối, không dùng hết 4 lần ở pha tool rồi phát sinh thêm lần gọi ngoài trần. Xác nhận lại các ngưỡng sau benchmark M0. Không gọi số ký tự là số token. Giới hạn đồng thời khởi điểm 1 lượt/khách, 2 lượt model toàn process, cấu hình được; khi hết chỗ trả mã bận và Retry-After thay vì giữ hàng đợi vô hạn. Có timeout HTTP và ngân sách giữa vòng; việc HTTP bị hủy không bảo đảm nhà cung cấp đã dừng xử lý hoặc ngừng tính phí.
+M4 sản phẩm dùng tối đa một lần phân loại model, không sửa JSON hoặc gọi model soạn câu; action có cấu trúc dùng không lần model. Giữ 6 lần đọc nguồn tối đa; message 2.000 ký tự, context có giới hạn. Phải trừ ngân sách cho bước cuối, không dùng hết 4 lần ở pha tool rồi phát sinh thêm lần gọi ngoài trần. Xác nhận lại các ngưỡng sau benchmark M0. Không gọi số ký tự là số token. Giới hạn đồng thời khởi điểm 1 lượt/khách, 2 lượt model toàn process, cấu hình được; khi hết chỗ trả mã bận và Retry-After thay vì giữ hàng đợi vô hạn. Có timeout HTTP và ngân sách giữa vòng; việc HTTP bị hủy không bảo đảm nhà cung cấp đã dừng xử lý hoặc ngừng tính phí.
 
 ## 7. Luồng chuyển nhân viên và cạnh tranh
 
@@ -326,7 +344,7 @@ Mỗi mốc là một thay đổi có thể review và chạy thử. Thứ tự 
 
 ### M0 — Chốt môi trường, phạm vi và đường lui
 
-**Trạng thái:** in_progress — Phần model/workflow đạt. GLM + intent qua cổng ở cả hai suite, 47/47 lượt đúng, 47 HTTP request, không sửa JSON hoặc vi phạm công cụ. Chưa nghiệm thu toàn bộ M0/M4 từ benchmark fixture. Môi trường, backup, phạm vi và quyền đối chiếu trong M0_REPORT.md; bước triển khai tiếp theo là M1.
+**Trạng thái:** in_progress — Phần model/workflow đạt trên fixture: GLM + intent qua cổng ở cả hai suite, 47/47 lượt đúng, 47 HTTP request, không sửa JSON hoặc vi phạm công cụ. Không lấy benchmark fixture để nghiệm thu toàn bộ M0 hoặc sản phẩm. Môi trường, backup, phạm vi và quyền đối chiếu trong M0_REPORT.md. M3–M5 hiện đã kiểm local qua các báo cáo riêng; các giới hạn và bằng chứng lịch sử M0 được giữ nguyên.
 
 Báo cáo triển khai: [M0_REPORT.md](M0_REPORT.md).
 
@@ -343,9 +361,13 @@ Thử nghiệm bổ sung được người dùng yêu cầu: [workflow intent](I
 
 **Qua mốc:** môi trường mục tiêu và model thật chạy được, có bảng benchmark đạt cổng khả thi hoặc một thay đổi phạm vi được ghi nhận rõ, có bản backup đọc lại được, phạm vi và mô hình quyền được ghi rõ. Chỉ có demo/mock thì chưa qua cổng AI. Commit dự kiến: `docs: define support app implementation baseline`.
 
-Dọn giao diện trước M1 (11/12/2026): đã xóa bộ chọn provider, nút thử mẫu, thẻ điền đơn mẫu và thông tin kỹ thuật model. Khách chat trực tiếp theo cấu hình backend; lịch sử cũ và bằng chứng benchmark được giữ. Đây là bước dọn giao diện, chưa triển khai M1.
+Dọn giao diện trước M1 (11/12/2026): đã xóa bộ chọn provider, nút thử mẫu, thẻ điền đơn mẫu và thông tin kỹ thuật model. Khách chat trực tiếp theo cấu hình backend; lịch sử cũ và bằng chứng benchmark được giữ. Bước dọn đã hoàn tất trước khi refactor M1; xem báo cáo ở mốc kế tiếp.
 
 ### M1 — Tách điều phối khỏi adapter, giữ hành vi hiện tại
+
+**Trạng thái:** completed — Đã có LLMClient, ChatOrchestrator, ToolExecutor theo lượt, ConversationService/SupportService và dependency FastAPI. Giữ hợp đồng API/DB; 157 test backend và 13 test frontend đạt, xfail cũ của M4 còn nguyên. Chưa tích hợp intent vào chatbot.
+
+Báo cáo triển khai: [M1_REPORT.md](M1_REPORT.md).
 
 - Thêm LLM client protocol, ChatOrchestrator và ToolExecutor; tách điều phối khỏi adapter, chuẩn bị nối intent đã chọn ở M0. Giữ provider cũ làm tham chiếu cho tới khi thay thế và kiểm hồi quy; chưa nối adapter fixture vào chatbot.
 - Chuyển system prompt về cấu hình/version của luồng chat; model client chỉ còn HTTP/envelope/error mapping.
@@ -353,9 +375,13 @@ Dọn giao diện trước M1 (11/12/2026): đã xóa bộ chọn provider, nút
 - Thêm ConversationService/SupportService cho các thao tác có nghiệp vụ; route gọi service, repository giữ phần transaction nguyên tử.
 - Chuẩn hóa dependency theo request; không làm service locator rải rác qua request.app.state ở mọi route.
 
-**Qua mốc:** 31 test backend và 10 test frontend hiện tại vẫn đạt hoặc được cập nhật có giải thích cho thay đổi hợp đồng; thêm test chuyển provider vẫn giữ cùng allowlist/budget. Không coi đây là đã sửa xong vấn đề câu trả lời không nguồn. Commit: `refactor: separate chat orchestration from model transport`.
+**Qua mốc:** các kiểm thử hồi quy vẫn đạt; có test chuyển client giữ cùng allowlist/budget, chạy đồng thời và dependency theo phiên. Kết quả sau M1: 157 test backend trên Python 3.9/3.12, 13 test frontend và build đạt; cập nhật test tiêm service theo cấu trúc mới, không đổi tiêu chí nghiệp vụ. Không coi đây là đã sửa xong vấn đề câu trả lời không nguồn. Commit: `refactor: separate chat orchestration from model transport`.
 
 ### M2 — Tài khoản, phiên và quyền dữ liệu
+
+**Trạng thái:** completed — Đã có Argon2id, pre-session/CSRF, đăng nhập/đăng xuất, ActorContext, quyền hội thoại/đơn, CLI và giao diện theo tài khoản. Migration 0002 đã được kiểm trên bản sao rồi áp dụng có backup; giữ nguyên dữ liệu legacy.
+
+Báo cáo triển khai: [M2_REPORT.md](M2_REPORT.md).
 
 - Thêm users/sessions với preauth/authenticated, password hashing, đăng nhập/đăng xuất, /auth/me, bootstrap/xoay CSRF theo mục 4 và giới hạn thử đăng nhập.
 - CLI bootstrap admin/staff/reset mật khẩu; mật khẩu nhập qua prompt ẩn, không nằm trong shell history.
@@ -365,17 +391,28 @@ Dọn giao diện trước M1 (11/12/2026): đã xóa bộ chọn provider, nút
 
 **Qua mốc:** A/B không đọc hội thoại/đơn của nhau; token cũ sau logout/reset không dùng lại được; customer không tự nâng role; sai/mất CSRF bị từ chối; upgrade từ bản sao DB cũ giữ được dữ liệu. Commit: `feat: add authenticated sessions and scoped order access`.
 
-### M3 — Chính sách và đơn hàng quản lý được
+### M3 — Cửa hàng tối giản và quản lý sản phẩm, chính sách, đơn hàng
 
+**Trạng thái:** completed — API/component đạt, migration local có backup. Ngày 12/12 đã kiểm giao diện mua hàng/login giữ giỏ, đơn MAY-1004 của khách/Admin, sửa rồi khôi phục giá sản phẩm, nháp/công bố policy warranty và chặn sai vai trò. Kiểm AI tiếp tục ở M4; không gộp ca phân loại lỗi vào kết quả M3.
+
+Báo cáo triển khai: [M3_REPORT.md](M3_REPORT.md).
+
+- Xây giao diện khách riêng: danh sách/chi tiết sản phẩm, giỏ hàng, thông tin nhận hàng, thanh toán đơn giản, xác nhận và xem đơn của mình; đặt lối vào chatbot rõ ràng. Giữ UI gọn, có loading/empty/error và dùng được trên màn hình nhỏ.
+- Mặc định COD và thanh toán mô phỏng có nhãn; chưa tích hợp thu tiền thật. Backend xác thực chủ đơn, tính tiền từ giá hiện tại, kiểm số lượng/trạng thái bán và chống gửi trùng; lưu snapshot sản phẩm/giá và đơn trong cùng transaction. Giá đổi phải yêu cầu khách xác nhận lại.
+- Thêm quản lý sản phẩm tối giản trong khu admin: tên, mô tả, ảnh qua URL, giá, đang bán/ngừng bán. Không mở rộng biến thể, mã giảm giá, kho hoặc vận chuyển nâng cao.
 - Thêm bảng/chức năng soạn theo section, xem nội dung đơn giản và công bố chính sách theo revision; giữ nguồn lịch sử; dựng danh mục topic động từ policy đang công bố. Diff trực quan và trình biên tập nâng cao để sau M5.
 - Thêm quản lý đơn nội bộ, customer assignment, trạng thái/tiền/ngày đúng kiểu và revision khi sửa.
-- Tool đọc qua PolicyService/OrderService; bỏ đường đọc trực tiếp hằng số và mẫu công khai khỏi chế độ thật.
-- Khu admin tối giản trong Vue; xác nhận trước công bố, thông báo lỗi/xung đột và phân trang danh sách đơn. Dùng CLI cấp tài khoản cho lõi, chưa làm UI quản trị tài khoản/dashboard đầy đủ.
+- Tool đọc chính sách qua PolicyService và đơn qua OrderRepository có ActorContext; bỏ đường đọc trực tiếp hằng số và mẫu công khai khỏi chế độ thật.
+- Khu admin có bố cục và điều hướng quản lý riêng trong Vue; xác nhận trước công bố, thông báo lỗi/xung đột và phân trang danh sách sản phẩm/đơn. Dùng CLI cấp tài khoản cho lõi, chưa làm UI quản trị tài khoản/dashboard đầy đủ. Khu staff riêng sẽ hoàn thiện ở M5.
 - Đặt hợp đồng nguồn đơn có thể thay adapter khi đã biết hệ thống bán hàng thật; chưa gọi API bên ngoài giả định.
 
-**Qua mốc:** sửa bản nháp chưa ảnh hưởng bot; công bố mới làm lượt hỏi mới dùng revision mới; lịch sử cũ vẫn mở đúng nguồn cũ; đơn thay trạng thái phản ánh đúng vào lần tra mới. Commit: `feat: manage versioned policies and customer orders`.
+**Qua mốc:** khách chọn sản phẩm → giỏ → đặt hàng/thanh toán đơn giản → nhận mã và xem lại đơn của mình; admin thấy và quản lý cùng đơn; gửi trùng không tạo hai đơn, sửa giá/tổng tiền/chủ đơn từ client không vượt được kiểm quyền hoặc làm sai số tiền; COD không hiện đã thanh toán, mô phỏng không hiện đã thu tiền thật. Sửa bản nháp chưa ảnh hưởng bot; công bố mới làm lượt hỏi mới dùng revision mới; lịch sử cũ vẫn mở đúng nguồn cũ; đơn thay trạng thái phản ánh đúng vào lần tra mới. Commit: `feat: add minimal storefront and manage products policies orders`.
 
 ### M4 — Câu trả lời có nguồn và LLM trong luồng thật
+
+**Trạng thái:** completed — BoundedChatProvider, topic động, hỏi nối tiếp, ReplyPlan/validator/renderer, action tra đơn, giới hạn đồng thời và trace đã triển khai; migration 0004 có backup và kiểm dữ liệu giữ nguyên. Bộ phát triển 24 ca qua UI/backend local với GLM-4.7-Flash thật đạt 24/24 trên prompt support.intent.4, đúng 24 lần gọi model. p50 0,758 giây; p95 9,248 giây; lượt chậm nhất 20,224 giây (thời gian xử lý backend, không tính thao tác trình duyệt). Ca model bịa 30 ngày, nguồn sai revision/đơn ngoài quyền, replay và nguồn đổi được kiểm tự động. Lưu cả lỗi v2 và kết quả v3 22/24; v4 bổ sung hướng dẫn phân loại nhiều ý và tham chiếu đơn từ lời khách, không nới validator. Đây là smoke phát triển, không thay tập nghiệm thu giữ riêng M6.
+
+Báo cáo triển khai: [M4_REPORT.md](M4_REPORT.md).
 
 - Triển khai ReplyPlan.blocks, kiểm nhiều ý, topic động, ReplyValidator, AnswerRenderer và source snapshots theo mục 6; tách freshness chính sách khỏi snapshot đơn + kiểm lại quyền.
 - Phân loại rõ lỗi model/thiếu cấu hình/tool bị từ chối/dữ liệu không đủ/nguồn đã đổi.
@@ -387,8 +424,12 @@ Dọn giao diện trước M1 (11/12/2026): đã xóa bộ chọn provider, nút
 
 ### M5 — Nhân viên tiếp nhận và trả lời đầy đủ
 
+**Trạng thái:** completed — Đã triển khai và kiểm chứng local ngày 12/12/2026: 24 ca hỗ trợ/migration tất định ở thời điểm chốt, hai phiên khách/nhân viên, reload/đăng nhập lại và một lượt bot thật sau bàn giao. Đã bổ sung kiểm không gọi bot ở nhánh hỗ trợ, giữ vị trí khi đọc lịch sử và ẩn hiệu ứng bot khi nhắn nhân viên. App học đã đồng bộ luồng và bản đồ code M5; M6/M7 chưa hoàn tất. Đây không phải bộ 24 ca LLM mới hay tập nghiệm thu độc lập M6.
+
+Báo cáo triển khai: [M5_REPORT.md](M5_REPORT.md).
+
 - Migration ticket history, trạng thái conversation, message staff và idempotency cho claim/message/resolve; partial unique index ticket waiting/assigned và message cùng CHECK ở mục 4.
-- Màn hình danh sách chờ, ticket đã nhận, hội thoại và trả lời khách; quyền admin/assignee kiểm ở backend.
+- Khu giao diện staff riêng có danh sách chờ, ticket đã nhận, hội thoại và trả lời khách; quyền admin/assignee kiểm ở backend. Hoàn thiện trạng thái chờ/đã có nhân viên trên giao diện khách, giữ khu quản lý admin riêng.
 - Tạo system events khi chuyển chế độ, tiếp nhận, kết thúc hoặc trả về bot.
 - Polling có cursor, chống stale response; xử lý mất mạng và retry giữ request ID.
 - Kiểm handoff khi bot đang chạy và hai nhân viên claim đồng thời.

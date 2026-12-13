@@ -27,14 +27,14 @@ def test_provider_failure_retry_keeps_single_user_message(client, app):
     class FlakyProvider:
         calls = 0
 
-        def reply(self, history):
+        def reply(self, history, actor=None):
             self.calls += 1
             if self.calls == 1:
                 raise ProviderError("provider_timeout", "Hết thời gian.")
             return BotReply("Đã thử lại thành công.")
 
     provider = FlakyProvider()
-    app.state.chat.providers["demo"] = provider
+    app.state.services.chat.providers["demo"] = provider
     conversation_id = new_conversation(client)
     assert send(client, conversation_id).status_code == 503
     assert send(client, conversation_id).status_code == 200
@@ -47,12 +47,12 @@ def test_inflight_request_rejects_overlap_without_holding_database_lock(client, 
     entered, release = Event(), Event()
 
     class SlowProvider:
-        def reply(self, history):
+        def reply(self, history, actor=None):
             entered.set()
             assert release.wait(5)
             return BotReply("Đã xử lý.")
 
-    app.state.chat.providers["demo"] = SlowProvider()
+    app.state.services.chat.providers["demo"] = SlowProvider()
     conversation_id = new_conversation(client)
     path = f"/api/v1/conversations/{conversation_id}"
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -62,12 +62,12 @@ def test_inflight_request_rejects_overlap_without_holding_database_lock(client, 
             assert send(client, conversation_id).status_code == 409
             assert send(client, conversation_id, request_id="different-key-001").status_code == 409
             assert client.delete(path).status_code == 409
-            assert client.post(path + "/handoff", json={"reason": "Cần hỗ trợ"}).status_code == 409
+            assert client.post(path + "/handoff", json={"reason": "Cần hỗ trợ"}).status_code == 200
             # Tạo một hội thoại khác vẫn ghi được DB trong khi model đang chờ.
             assert new_conversation(client) != conversation_id
         finally:
             release.set()
-        assert future.result().status_code == 200
+        assert future.result().status_code == 409
 
 
 def test_expired_attempt_can_resume_and_old_result_is_rejected(client, app):
@@ -92,8 +92,10 @@ def test_expired_attempt_can_resume_and_old_result_is_rejected(client, app):
 def test_history_only_contains_completed_pairs_and_is_bounded(client, app):
     conversation_id = new_conversation(client)
     send(client, conversation_id, request_id="history-completed-001")
-    app.state.chat.providers["demo"] = type(
-        "Failing", (), {"reply": lambda self, history: (_ for _ in ()).throw(ProviderError())}
+    app.state.services.chat.providers["demo"] = type(
+        "Failing",
+        (),
+        {"reply": lambda self, history, actor=None: (_ for _ in ()).throw(ProviderError())},
     )()
     assert (
         send(client, conversation_id, "Tin nhắn thất bại", "history-failed-001").status_code == 503
@@ -101,11 +103,11 @@ def test_history_only_contains_completed_pairs_and_is_bounded(client, app):
     captured = []
 
     class Capture:
-        def reply(self, history):
+        def reply(self, history, actor=None):
             captured.extend(history)
             return BotReply("Đã nhận")
 
-    app.state.chat.providers["demo"] = Capture()
+    app.state.services.chat.providers["demo"] = Capture()
     assert send(client, conversation_id, "Câu tiếp theo", "history-next-001").status_code == 200
     assert [row["role"] for row in captured] == ["user", "assistant", "user"]
     assert all(row["content"] != "Tin nhắn thất bại" for row in captured)

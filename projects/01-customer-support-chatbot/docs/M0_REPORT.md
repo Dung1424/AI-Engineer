@@ -129,4 +129,4 @@ Phần khả thi model/workflow đã đạt với intent; giữ nguyên toàn b�
 
 Các script preflight.py/benchmark_model.py cùng probe Ollama hiện vẫn là công cụ của lần thử local cũ. Không dùng chúng để kết luận về Cloudflare hoặc chạy lại lệnh tải model local trong luồng triển khai hiện tại.
 
-Không còn blocker về tính khả thi của model/workflow trong phạm vi bộ ca này. Chưa đánh dấu nghiệm thu toàn bộ M0 chỉ từ benchmark; các điều kiện môi trường, backup và phạm vi quyền vẫn đối chiếu theo kế hoạch. Chưa refactor M1, chưa thay schema/đăng nhập M2, chưa tích hợp workflow mới vào chatbot M4. Xem [kế hoạch cập nhật](IMPLEMENTATION_PLAN.md) và [hướng kết nối model](MODEL_SETUP.md).
+Không còn blocker về tính khả thi của model/workflow trong phạm vi bộ ca này. Chưa đánh dấu nghiệm thu toàn bộ M0 chỉ từ benchmark; các điều kiện môi trường, backup và phạm vi quyền vẫn đối chiếu theo kế hoạch. M1 đã tách điều phối/transport; xem [báo cáo M1](M1_REPORT.md). M2 đã thêm đăng nhập/quyền và migration 0002, xem [báo cáo M2](M2_REPORT.md); chưa tích hợp workflow intent vào chatbot M4. Xem [kế hoạch cập nhật](IMPLEMENTATION_PLAN.md) và [hướng kết nối model](MODEL_SETUP.md).

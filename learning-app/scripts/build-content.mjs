@@ -321,7 +321,7 @@ export async function buildContent() {
         title: "Chatbot chăm sóc khách hàng",
         icon: "MessagesSquare",
         color: "blue",
-        tags: ["FastAPI", "Vue 3", "Ollama"],
+        tags: ["FastAPI", "Vue 3", "Cloudflare Workers AI"],
         introPath: "projects/01-customer-support-chatbot/README.md",
         architecturePath:
           "projects/01-customer-support-chatbot/docs/ARCHITECTURE.md",

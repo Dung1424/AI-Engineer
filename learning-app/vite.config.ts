@@ -22,7 +22,8 @@ export default defineConfig({
       strict: true,
       deny: [".env", ".env.*", "**/*.{crt,pem}", "**/.git/**", "**/runtime/**"],
     },
-    watch: { ignored: ["**/runtime/**", "**/public/content/**"] },
+    // Vite cần theo dõi content để nhận file mới sau mỗi lần cập nhật tài liệu.
+    watch: { ignored: ["**/runtime/**"] },
   },
   build: {
     rollupOptions: {

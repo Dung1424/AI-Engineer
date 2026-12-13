@@ -26,7 +26,8 @@ def main():
     processes = []
     try:
         processes.append(subprocess.Popen([str(python), '-m', 'uvicorn', 'support_chat.main:app',
-            '--host', '127.0.0.1', '--port', '8010', '--no-access-log'],
+            '--host', '127.0.0.1', '--port', '8010', '--no-access-log',
+            '--reload', '--reload-dir', str(ROOT / 'backend' / 'src')],
             cwd=ROOT / 'backend', env=environment, start_new_session=True))
         processes.append(subprocess.Popen(['npm', 'run', 'dev'], cwd=ROOT / 'frontend', start_new_session=True))
         print('Giao diện: http://127.0.0.1:5174/\nAPI: http://127.0.0.1:8010/api/docs\nCtrl+C để dừng.', flush=True)

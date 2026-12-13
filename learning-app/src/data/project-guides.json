@@ -1,159 +1,520 @@
 [
   {
     "id": "01-customer-support-chatbot",
-    "purpose": "Xây một nhân viên hỗ trợ qua chat: trả lời chính sách cửa hàng, tra tình trạng đơn hàng và tạo phiếu để nhân viên tiếp nhận khi khách cần.",
-    "audience": "Khách mua hàng cần câu trả lời nhanh; nhân viên cửa hàng cần bớt trả lời đi trả lời lại cùng một câu hỏi.",
-    "outcome": "Một ứng dụng chat lưu được cuộc trò chuyện, cho mở nguồn chính sách/đơn hàng và tạo phiếu hỗ trợ trong hệ thống mẫu.",
+    "purpose": "Xây cửa hàng thực hành có chatbot trả lời từ nguồn và nhân viên tiếp nhận, nhắn trực tiếp khi khách cần hỗ trợ.",
+    "audience": "Khách mua hàng và hỏi thông tin; nhân viên tiếp nhận hỗ trợ; quản trị viên quản lý sản phẩm, đơn và chính sách.",
+    "outcome": "Ba khu khách, nhân viên và Admin đã chạy local: mua hàng, hỏi bot có nguồn, chuyển hỗ trợ hai chiều và lưu lịch sử. M6 đánh giá độc lập và M7 bàn giao đầy đủ chưa hoàn tất.",
     "scenario": {
-      "title": "Khách vừa nhận hàng và muốn biết có được đổi trả không",
-      "input": "Khách nhắn: “Tôi nhận hàng rồi, còn đổi trả được không?”. Cửa hàng mẫu đã có chính sách đổi trả trong dữ liệu.",
-      "action": "Gửi câu hỏi trực tiếp, đọc câu trả lời rồi mở nguồn chính sách. Nếu cần nhân viên xem trường hợp của mình, bấm yêu cầu hỗ trợ.",
-      "output": "Khách biết thời hạn 7 ngày và điều kiện còn tem, chưa sử dụng; yêu cầu hỗ trợ được lưu thành phiếu riêng nếu khách chủ động tạo.",
-      "verify": "So câu trả lời với chính sách gốc. Bot giải thích điều kiện; nhân viên vẫn quyết định trường hợp đổi trả cụ thể. Toàn bộ dữ liệu thuộc cửa hàng giả lập."
+      "title": "Khách muốn đổi sản phẩm và cần người thật hỗ trợ",
+      "input": "Khách đã đặt hàng, có mã đơn thuộc tài khoản và hỏi điều kiện đổi trả. Cửa hàng thực hành có chính sách mẫu 7 ngày.",
+      "action": "Khách đăng nhập, hỏi bot và mở nguồn; chọn Nhờ nhân viên hỗ trợ. Nhân viên đăng nhập ở phiên riêng, nhận yêu cầu rồi trả lời.",
+      "output": "Bot trả thông tin từ nguồn đã công bố; khách và nhân viên nhắn hai chiều. Nhân viên chuyển về bot hoặc kết thúc hỗ trợ, mỗi lần có ticket riêng.",
+      "verify": "Đối chiếu nguồn và quyền chủ đơn. Trong lúc chờ hoặc đang có nhân viên, tin khách không gọi AI; reload và đăng nhập lại vẫn có lịch sử đã lưu. Thanh toán mô phỏng không thu tiền thật."
     },
     "concepts": [
       {
-        "term": "Tool calling",
-        "meaning": "Bộ trả lời yêu cầu ứng dụng thực hiện một thao tác có tên và schema cho phép.",
-        "example": "lookup_order chỉ đọc đơn; model không được chạy SQL tùy ý."
+        "term": "Idempotency / retry",
+        "meaning": "Retry là thử lại. Idempotency giúp cùng yêu cầu không bị ghi hoặc thực hiện thêm lần nữa.",
+        "example": "Bấm thử gửi lại cùng mã và nội dung vẫn chỉ có một tin đã lưu."
       },
       {
-        "term": "Idempotency",
-        "meaning": "Gửi lại cùng một yêu cầu logic nhận kết quả cũ, tránh nhân đôi tin nhắn.",
-        "example": "request_id giữ nguyên khi chưa biết server đã ghi hay chưa."
+        "term": "Intent / topic / evidence",
+        "meaning": "Intent là ý định; topic là chủ đề cụ thể; evidence là phần lời khách làm căn cứ phân loại.",
+        "example": "“Tôi muốn hỏi đổi trả” có ý định hỏi chính sách, chủ đề đổi trả và căn cứ là chính câu bạn viết."
       },
       {
-        "term": "Handoff",
-        "meaning": "Chuyển cuộc hội thoại sang trạng thái cần người xử lý.",
-        "example": "Ticket chỉ được tạo sau thao tác của khách trên UI."
+        "term": "Revision / conflict",
+        "meaning": "Revision là phiên bản đang xem; conflict là xung đột khi bạn thao tác dựa trên phiên bản đã cũ.",
+        "example": "Hai người cùng sửa: người sau cần tải bản mới thay vì ghi đè thay đổi của người trước."
+      },
+      {
+        "term": "Handoff / ticket",
+        "meaning": "Handoff là chuyển sang nhân viên; ticket là phiếu theo dõi một lần yêu cầu hỗ trợ.",
+        "example": "Cùng một hội thoại có thể tạo hai ticket vào hai lần cần hỗ trợ khác nhau."
+      },
+      {
+        "term": "Cursor / has_more",
+        "meaning": "Cursor là mốc đã nhận tới đâu; has_more cho biết còn dữ liệu cần tải tiếp không.",
+        "example": "Đã có tới tin 20 thì hỏi tin sau mốc 20; nếu còn trang tiếp thì tiếp tục tải."
       }
     ],
     "flows": [
       {
         "title": "Một lượt hỏi và trả lời",
-        "summary": "Theo dõi một yêu cầu đồng bộ; bản này trả cả câu trả lời sau khi xử lý xong, chưa stream từng token.",
+        "summary": "Bạn hỏi chatbot và nhận câu trả lời có nguồn. AI giúp hiểu câu hỏi; backend mới là phần kiểm quyền, đọc dữ liệu và dựng câu trả lời.",
         "steps": [
           {
-            "title": "Khách gửi tin nhắn",
-            "actor": "Vue · useChat",
-            "input": "Nội dung và ID hội thoại.",
-            "action": "Tạo request_id cho lượt gửi; API client gửi nội dung và cookie phiên.",
-            "output": "Yêu cầu POST messages.",
-            "why": "UI chịu trách nhiệm gửi ý định; dữ liệu đơn hàng phải được đọc ở backend.",
+            "title": "Khách gửi câu hỏi",
+            "actor": "Giao diện khách",
+            "input": "Câu “Đơn MAY-1004 đến đâu rồi?” và cuộc trò chuyện đang mở.",
+            "action": "Giao diện gửi câu hỏi, thông tin phiên đăng nhập và mã nhận diện lần gửi tới backend.",
+            "output": "Backend nhận được câu hỏi gắn với tài khoản đã đăng nhập.",
+            "why": "Backend phải tự xác minh người gửi; không tin danh tính chỉ vì giao diện tự khai.",
             "file": "projects/01-customer-support-chatbot/frontend/src/composables/useChat.ts",
-            "branch": ""
+            "branch": "",
+            "technicalActor": "Vue · useChat",
+            "narrative": [
+              "Khi bạn nhập “Đơn MAY-1004 đến đâu rồi?” và bấm Gửi, phần giao diện đang mở trong trình duyệt, gọi là frontend hay UI, chuyển câu hỏi tới backend. Backend là chương trình phía sau màn hình, chịu trách nhiệm kiểm quyền, đọc dữ liệu và xử lý yêu cầu. Hai bên trao đổi qua API: mỗi địa chỉ API, còn gọi là endpoint, tiếp nhận một công việc cụ thể, chẳng hạn gửi tin nhắn.",
+              "Bạn không cần nhập lại tài khoản mỗi lần hỏi. Sau khi đăng nhập, trình duyệt giữ cookie chứa mã phiên, hay session, và gửi kèm để backend nhận ra bạn. Với thao tác ghi như gửi tin, app còn gửi CSRF token, một mã kiểm tra giúp ngăn trang khác lợi dụng phiên đăng nhập của bạn. Câu hỏi cũng có request_id, tức mã nhận diện lần gửi: nếu mạng đứt và bạn thử lại cùng câu hỏi, mã cũ giúp hệ thống nhận ra đây vẫn là một yêu cầu."
+            ]
           },
           {
-            "title": "Giữ chỗ lượt xử lý",
-            "actor": "TurnRepository",
-            "input": "Owner, hội thoại, request_id và nội dung.",
-            "action": "Kiểm quyền sở hữu, key trùng và lượt đang chạy; ghi user message rồi đóng transaction.",
-            "output": "Một reservation có attempt token.",
-            "why": "Model có thể chậm; không giữ khóa ghi DB trong lúc chờ.",
-            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
-            "branch": "Đã hoàn tất cùng key: trả lại reply cũ. Cùng key khác nội dung hoặc hội thoại đang bận: 409."
-          },
-          {
-            "title": "Chọn bộ trả lời",
-            "actor": "ChatService → provider",
-            "input": "Lịch sử đã hoàn tất và câu hỏi mới.",
-            "action": "CloudflareProvider gửi yêu cầu qua CloudflareClient tới Workers AI; DemoProvider dùng quy tắc. Backend kiểm và chạy các tool chỉ đọc mà model đề xuất.",
-            "output": "Câu trả lời hoặc yêu cầu đọc tool.",
-            "why": "Service điều phối; provider cô lập cách giao tiếp với model.",
+            "title": "Chọn nơi xử lý và ghi nhận lượt bot",
+            "actor": "Bộ điều phối và nơi lưu lượt bot",
+            "input": "Người gửi đã được xác minh, câu hỏi và trạng thái cuộc hội thoại.",
+            "action": "Kiểm xem cuộc trò chuyện đang dùng bot hay nhân viên. Nếu dùng bot, ghi lại câu hỏi và đánh dấu lượt đang xử lý, rồi kết thúc phần ghi dữ liệu trước khi đợi AI.",
+            "output": "Một lượt bot đang xử lý, có mã để phân biệt kết quả lần này với lần cũ.",
+            "why": "AI có thể trả chậm. Những việc ghi dữ liệu khác không nên phải chờ nó.",
             "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat.py",
-            "branch": "Thiếu cấu hình, sai quyền, hết quota hoặc lỗi mạng: lưu lượt thất bại, cho retry cùng request_id; không tự chuyển sang demo."
+            "branch": "Đang chờ hoặc có nhân viên: chỉ lưu tin trực tiếp. Đã kết thúc hỗ trợ: cần chọn quay lại bot hoặc yêu cầu hỗ trợ mới. Cùng mã nhưng đổi nội dung sẽ bị từ chối.",
+            "technicalActor": "ChatService → TurnRepository",
+            "narrative": [
+              "Nhận câu hỏi xong, backend xác minh người gửi và tạo ActorContext, nghĩa là thông tin danh tính đã được kiểm tra: bạn là ai và có vai trò gì. Bộ điều phối ChatService dựa vào danh tính này và trạng thái cuộc trò chuyện để chọn nơi xử lý. Nếu đang chờ hoặc có nhân viên hỗ trợ, tin chỉ được lưu để nhân viên đọc; AI không được gọi. Phần còn lại của luồng này chỉ diễn ra khi bạn đang nói chuyện với bot.",
+              "Ở nhánh bot, hệ thống ghi nhận một turn, tức một lượt bot xử lý câu hỏi. Việc ghi nhận trước khi gọi AI được gọi là reserve, và kết quả ghi nhận đó là reservation. Cả conversation là cuộc hội thoại dài, mỗi message là một tin trong đó, còn turn gắn với lượt xử lý bot. Hệ thống chỉ giữ transaction — nhóm thao tác ghi phải cùng thành công hoặc cùng hủy — trong thời gian ngắn, rồi thả khóa trước khi đợi AI, để những việc ghi khác không bị chờ theo.",
+              "Nếu bạn gửi lại cùng request_id và cùng nội dung, hệ thống có thể trả kết quả đã lưu thay vì tạo thêm lượt. Đây là idempotency, cơ chế chống thực hiện trùng khi retry, tức thử lại. Vì vậy, mạng đứt sau khi server đã nhận tin không phải lý do để tạo một mã gửi mới."
+            ]
           },
           {
-            "title": "Đọc dữ liệu chính thức",
-            "actor": "StoreTools",
-            "input": "Tên tool và arguments đã kiểm schema.",
-            "action": "get_store_policy đọc chính sách; lookup_order khớp mã và email được cung cấp trong hội thoại.",
-            "output": "Tool result và nguồn để UI đối chiếu.",
-            "why": "Thông tin đơn/chính sách đến từ ứng dụng, không lấy trí nhớ của model làm dữ liệu cửa hàng.",
-            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/store_tools.py",
-            "branch": "Tool lạ, arguments sai hoặc định danh không hợp lệ bị chặn; không tự hoàn tiền."
+            "title": "AI nhận ra bạn đang hỏi điều gì",
+            "actor": "AI nhận diện câu hỏi",
+            "input": "Câu hỏi mới, ngữ cảnh những câu khách đã nói và danh mục chủ đề của cửa hàng.",
+            "action": "Phân tích toàn câu một lần; chọn các mốc lời gốc và mã ứng viên, phân biệt yêu cầu thật với phủ định/thông tin nền. Kiểm riêng từng ý.",
+            "output": "Phân biệt yêu cầu nghiệp vụ, xã giao, ngoài chủ đề và câu cần hỏi lại; chưa có số liệu đơn hàng ở bước này.",
+            "why": "Hiểu câu hỏi và biết dữ liệu thật là hai việc khác nhau. Model không được tự nghĩ ra trạng thái đơn.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/support_classifier.py",
+            "branch": "Một ý lỗi: giữ phần còn hợp lệ và báo phần chưa xử lý. JSON hỏng: báo lỗi xử lý; lỗi kết nối hoặc quá thời gian vẫn cho thử lại.",
+            "technicalActor": "BoundedChatProvider → SupportClassifier",
+            "narrative": [
+              "Bây giờ model, hay LLM — mô hình ngôn ngữ — nhận câu hỏi và ngữ cảnh cần thiết để hiểu bạn muốn gì. Trong repo này, model GLM-4.7-Flash chạy qua Cloudflare Workers AI. Cloudflare là provider, bên cung cấp dịch vụ chạy model; khóa truy cập được giữ ở backend. Mỗi câu hỏi tự do ở nhánh bot dùng một lần phân loại, không phải một vòng AI tự tìm kiếm không giới hạn.",
+              "Với “Bạn tôi mua MAY-1009, tôi mua MAY-1003; xem đơn của tôi tới đâu, đừng hủy nhé; phí giao bao nhiêu?”, tìm thấy hai mã chưa có nghĩa phải tra cả hai. Model cần nhận ra mã của bạn là đích tra, mã người bạn là thông tin nền, việc hủy bị phủ định và phí giao là yêu cầu độc lập. Intent nghĩa là ý định, topic là chủ đề, còn disposition cho biết đó là yêu cầu thật, lời phủ định hay chuyện được nhắc để giải thích.",
+              "Backend giữ nguyên toàn câu rồi đánh số các đoạn lời gốc và mã đơn tìm được. Model chọn evidence_ids — mốc làm căn cứ — và order_refs — mã ứng viên cần tra — theo schema, tức khuôn các trường được chấp nhận. Các đoạn đánh số chỉ giúp tham chiếu chính xác, không có nghĩa cứ gặp dấu câu là có một nghiệp vụ. Model không còn phải chép lại lời khách rồi bị lỗi chỉ vì tự sửa một chữ như “hôm này” thành “hôm nay”.",
+              "Một chi tiết quan trọng là mã đơn và lời yêu cầu có thể ở hai câu khác nhau: “Tôi mua MAY-1003. Xem đơn của tôi tới đâu rồi.” Model chọn mã từ danh sách ứng viên và mốc lời yêu cầu; backend tự gắn thêm vị trí mã được nhắc trong câu trước. Nhờ vậy, câu sau dùng “đơn của tôi” không bị loại chỉ vì chưa nhắc lại mã. Backend vẫn kiểm quyền và nguồn như mọi lần tra khác.",
+              "Backend kiểm từng ý riêng. Nếu phần tra đơn chứa tham chiếu sai nhưng phần hỏi phí hợp lệ, app vẫn trả chính sách phí và báo một phần tin nhắn chưa xử lý được. Nếu cả JSON, dạng dữ liệu model trả về, bị hỏng thì bot báo lỗi xử lý, không nói khách diễn đạt chưa rõ chỉ vì model tạo dữ liệu sai. Trace là metadata ghi trạng thái và mã lỗi để kiểm tra, không phải bằng chứng model đã hiểu đúng. Lỗi mạng hoặc hết thời gian vẫn là sự cố có thể thử lại.",
+              "Xã giao và cảm ơn không tự kích hoạt tra lại đơn. Riêng câu “đúng đơn đó” khi bot vừa hỏi xác nhận là tín hiệu tiếp tục tra đơn, khác với lời “ok” thông thường. Khi khách hỏi nghiệp vụ, câu trả lời tập trung vào việc đó thay vì lặp lời mời hỗ trợ. Việc model chọn đúng mốc và đúng schema cũng chưa chứng minh nó hiểu đúng phủ định hay mã cần tra; bộ đánh giá model thật phải kiểm riêng các câu nhiễu này. Sau khi sửa kết nối proxy và liên kết mã ở đoạn trước, ba tình huống giả lập được chọn đã đạt với AI thật; chưa dùng ba mẫu này để kết luận toàn bộ 43 tình huống đều đúng."
+            ]
           },
           {
-            "title": "Chốt và hiển thị",
-            "actor": "Repository → Vue",
-            "input": "BotReply, sources và attempt token.",
-            "action": "Kiểm lượt còn hiện hành; lưu assistant message và completed cùng transaction, UI tải lại hội thoại.",
-            "output": "Lịch sử nhất quán và nguồn có thể mở.",
-            "why": "Kết quả muộn của một attempt cũ không được ghi đè lần retry mới.",
+            "title": "Tra dữ liệu bạn được phép xem",
+            "actor": "Backend tra dữ liệu cửa hàng",
+            "input": "Các yêu cầu đã kiểm, đích mã đơn được chọn và trạng thái hội thoại còn hiệu lực.",
+            "action": "Kiểm đơn thuộc người đang đăng nhập rồi đọc dữ liệu. Nếu hỏi chính sách, chỉ lấy bản đã công bố. Ghi kế hoạch trả lời từng ý cùng nguồn tương ứng.",
+            "output": "Có dữ liệu để trả lời, kèm phiên bản chính sách hoặc thời điểm tra đơn.",
+            "why": "Người khác biết mã đơn không có nghĩa họ được xem đơn. Chính sách còn nháp cũng chưa được dùng.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/bounded_chat.py",
+            "branch": "Đơn không tồn tại và đơn ngoài quyền đều trả thông báo chung. Nút Tra trạng thái đơn đã có sẵn mã dùng đường tra trực tiếp, bỏ qua bước gọi AI.",
+            "technicalActor": "BoundedChatProvider → PolicyService/OrderRepository",
+            "narrative": [
+              "Biết cần tra đơn rồi, backend lấy đúng mã mà yêu cầu đó chọn trong các ứng viên và tìm trong database, nơi lưu dữ liệu lâu dài; repo này dùng SQLite. Mã chỉ được nhắc trong chuyện kể không tự trở thành đích tra. Hệ thống kiểm đơn thuộc tài khoản đã xác minh ở mỗi lần đọc; việc từng tra được một mã không thay thế kiểm quyền lần sau. Nếu thiếu mã thì riêng phần tra đơn hỏi lại, các yêu cầu chính sách vẫn được trả lời. Đơn không tồn tại và đơn ngoài quyền đều nhận thông báo chung.",
+              "Nếu bạn chỉ gửi “MAY-1003”, dữ liệu đã có khuôn rõ ràng nên backend tra trực tiếp, không cần gọi AI để đoán bạn muốn gì. Cách này cũng áp dụng khi bot vừa hỏi mã và bạn gửi mã bổ sung. Một mã không tìm được trong tài khoản sẽ nhận thông báo kiểm tra lại mã, thay vì lỗi hiểu câu hỏi. Chỉ một mã đứng riêng mới đi đường này; câu có nhiều mã hoặc kèm yêu cầu khác vẫn cần phân tích đầy đủ.",
+              "Dữ liệu đọc được trở thành source, tức nguồn cho câu trả lời. Nguồn đơn ghi thời điểm tra, còn nguồn chính sách có revision, số phiên bản đang được công bố. Từ những nguồn này, backend tạo ReplyPlan, một bản kế hoạch có cấu trúc nói rõ phải trả lời ý nào bằng nguồn nào. Nếu bạn hỏi cả đơn và đổi trả, kế hoạch có thể có hai phần. Riêng nút Tra trạng thái đơn đã cung cấp mã có cấu trúc thì đi đường tra trực tiếp, không cần gọi model để hiểu câu hỏi nữa.",
+              "Kết thúc lượt, backend lưu dialogue_state, nghĩa là trạng thái hội thoại. Cần tách ba điều: đang nói về đơn nào, còn chờ khách cung cấp hay chọn mã nào và đang hỏi chính sách gì. Giả sử bạn đã tra MAY-1003, hỏi tiếp phí giao hàng rồi hỏi “Đơn đó khi nào đến?”: chủ đề vừa chuyển sang chính sách nhưng đối tượng đơn vẫn là MAY-1003, nên bot tra lại đúng đơn. Cảm ơn hoặc xã giao vài lần cũng không làm bot tự quên mã.",
+              "Nếu bot đang chờ mã mà bạn hỏi thêm chính sách rồi mới gửi mã, việc chờ vẫn được giữ để tiếp tục tra đơn. Khi có hai đơn cùng được yêu cầu, bot hỏi rõ “Bạn đang hỏi MAY-1003 hay MAY-1004?” thay vì tự chọn mã đầu. Những mã khách đưa ra chỉ là thông tin tham chiếu; phải kiểm quyền khi thực sự đọc đơn. Bạn nói “tra đơn khác” mà chưa có mã hoặc “bỏ qua đơn đó” thì mã cũ không được âm thầm dùng lại. Câu “đừng hủy, chỉ tra” vẫn giữ mã, vì bạn đang phủ định việc hủy chứ không yêu cầu quên đơn.",
+              "Thông tin đã nhớ cũng có thời hạn sử dụng. Hiện mặc định sau 30 phút không trao đổi về đơn đó, bot giữ mã nhưng hỏi “Bạn vẫn đang hỏi đơn MAY-1003 phải không?”. Bạn có thể xác nhận thay vì nhập lại từ đầu; cung cấp mã rõ ràng thì không cần bước hỏi thêm. Mốc 30 phút là cấu hình sản phẩm có thể điều chỉnh, không phải quy tắc chung cho mọi chatbot. Mỗi lần tra vẫn đọc dữ liệu mới và kiểm quyền, vì nhớ mã không có nghĩa trạng thái đơn cũ vẫn đúng.",
+              "Khi nhân viên bàn giao về bot, mã đã xác minh có thể được giữ để hỏi xác nhận, nhưng việc đang chờ xử lý trước đó bị hủy. Bot không tự tiếp tục một thao tác cũ và chưa tự đoán mã mới từ lời nhân viên. Sau khi bạn xác nhận hoặc đưa mã mới, backend mới kiểm quyền và tra dữ liệu. Lịch sử trên màn hình vẫn còn; việc lưu lịch sử khác với tự tiếp tục công việc."
+            ]
+          },
+          {
+            "title": "Kiểm nguồn và viết câu trả lời",
+            "actor": "Bộ kiểm tra và bộ dựng câu",
+            "input": "Kế hoạch trả lời cùng dữ liệu đơn hoặc chính sách đã đọc.",
+            "action": "Kiểm từng phần trả lời có nguồn hợp lệ. Sau đó dựng câu bằng mẫu và giá trị lấy từ nguồn, không chép câu nghiệp vụ do model tự viết.",
+            "output": "Một câu trả lời hoàn chỉnh kèm nguồn để bạn mở xem.",
+            "why": "Số tiền, thời hạn và trạng thái phải đến từ dữ liệu cửa hàng.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/answer_renderer.py",
+            "branch": "",
+            "technicalActor": "ReplyValidator → AnswerRenderer",
+            "narrative": [
+              "Có kế hoạch chưa có nghĩa được phép trả ngay. ReplyValidator là bộ kiểm tra xem mỗi phần trong kế hoạch có tham chiếu đúng nguồn và trường dữ liệu được phép dùng hay không. Sau khi qua kiểm tra, AnswerRenderer mới dựng câu bằng mẫu và giá trị lấy từ nguồn. Validator là phần kiểm tính hợp lệ; renderer là phần biến dữ liệu đã kiểm thành câu chữ để người dùng đọc.",
+              "Chẳng hạn nguồn ghi đổi trả trong 7 ngày, thì câu trả lời dùng 7 ngày, kể cả lời khách nhắc tới 30 ngày. Tương tự, đơn trong database đang giao thì dùng trạng thái đang giao. AI giúp hiểu câu hỏi ở bước trước; số tiền, thời hạn và trạng thái trong câu trả lời được backend dựng từ dữ liệu cửa hàng, không lấy từ lời model tự viết."
+            ]
+          },
+          {
+            "title": "Kiểm lần cuối, lưu và hiện kết quả",
+            "actor": "Nơi lưu lịch sử và giao diện khách",
+            "input": "Câu trả lời vừa dựng, nguồn đã dùng và mã lần xử lý.",
+            "action": "Kiểm lần cuối quyền truy cập, phiên bản chính sách và xem hội thoại còn ở chế độ bot hay không. Hợp lệ thì chốt câu trả lời vào database và hiện lên giao diện.",
+            "output": "Câu trả lời được lưu trong lịch sử, đọc lại được sau khi tải trang.",
+            "why": "Trong lúc AI xử lý, bạn có thể đã chuyển nhân viên hoặc một lần thử lại mới đã bắt đầu. Kết quả cũ không được ghi chen vào.",
             "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
-            "branch": ""
+            "branch": "Nếu chính sách vừa đổi hoặc quyền xem đơn bị thu hồi, không lưu câu trả lời cũ. Bạn nhận thông báo để tra lại.",
+            "technicalActor": "TurnRepository → Vue",
+            "narrative": [
+              "Trước khi hiện kết quả, backend kiểm lại quyền xem đơn, phiên bản chính sách và trạng thái hội thoại. Nếu vẫn hợp lệ, nó commit, nghĩa là chốt câu trả lời cùng nguồn vào database trong một transaction, rồi giao diện hiển thị. Nhờ vậy, tin đã lưu vẫn còn khi bạn tải lại trang. Hệ thống cũng lưu trace, thông tin theo dõi như thời gian xử lý và số lần gọi model để kiểm tra lỗi; trace không phải câu trả lời cho khách và không chứa mật khẩu hay cookie.",
+              "Việc kiểm lần cuối rất cần thiết vì trong lúc AI xử lý, bạn có thể đã thử lại hoặc chuyển sang nhân viên. Attempt token là mã phân biệt từng lần xử lý của cùng một yêu cầu, giúp chặn kết quả của lần cũ. bot_epoch là mốc hoạt động của bot, tăng khi hội thoại đổi chế độ hỗ trợ. Nếu bot đang nghĩ, bạn chuyển nhân viên rồi quay lại bot, thì kết quả thuộc mốc bot cũ vẫn không được chen vào lịch sử mới. Chính sách vừa thay đổi hoặc quyền bị thu hồi cũng khiến câu trả lời cũ bị chặn để tra lại."
+            ]
           }
-        ]
+        ],
+        "example": "Giả sử bạn đã đăng nhập và hỏi: “Đơn MAY-1004 đến đâu rồi?”. Hãy theo câu này từ lúc bấm Gửi đến lúc nhận kết quả."
+      },
+      {
+        "title": "Mua hàng và quản trị dữ liệu",
+        "summary": "Theo một đơn hàng từ lúc Admin chuẩn bị dữ liệu, khách đặt hàng, tới khi chatbot có thể tra đơn đó.",
+        "steps": [
+          {
+            "title": "Admin quản lý sản phẩm và chính sách",
+            "actor": "Quản trị viên",
+            "input": "Thông tin sản phẩm, giá và nội dung chính sách.",
+            "action": "Admin lưu sản phẩm, soạn bản nháp chính sách rồi công bố khi sẵn sàng.",
+            "output": "Khách thấy sản phẩm đang bán; bot đọc được chính sách đã công bố.",
+            "why": "Cần phân biệt nội dung đang soạn với nội dung đã cho khách sử dụng.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/views/admin/PoliciesView.vue",
+            "branch": "",
+            "technicalActor": "Vue · khu Admin",
+            "narrative": [
+              "Luồng bắt đầu từ Admin, tức quản trị viên cửa hàng. Admin tạo sản phẩm và soạn chính sách; khách hàng được gọi là customer, còn nhân viên hỗ trợ được gọi là staff. Các vai trò này có quyền khác nhau: staff được hỗ trợ khách nhưng không tự sửa giá sản phẩm trong khu quản trị.",
+              "Một chính sách mới được lưu dưới dạng draft, nghĩa là bản nháp, để Admin còn xem và chỉnh sửa. Chỉ khi publish, tức công bố, nội dung đó mới được khách và bot sử dụng. Mỗi phiên bản có số revision riêng. Nếu Admin đang soạn bản 2 mà chưa công bố, bot vẫn dùng bản 1 đang có hiệu lực, thay vì lấy nội dung còn dang dở."
+            ]
+          },
+          {
+            "title": "Khách chọn sản phẩm và đặt hàng",
+            "actor": "Khách mua hàng",
+            "input": "Sản phẩm, số lượng và thông tin nhận hàng.",
+            "action": "Khách thêm giỏ, sang bước xác nhận đặt hàng, chọn COD hoặc thanh toán mô phỏng rồi gửi đơn kèm mã yêu cầu.",
+            "output": "Backend nhận yêu cầu tạo đơn cho khách đang đăng nhập.",
+            "why": "Giao diện gửi lựa chọn của khách; giá cuối và chủ đơn phải do backend kiểm.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/views/shop/CheckoutView.vue",
+            "branch": "Nếu chưa rõ đơn đã tạo hay chưa do mạng lỗi, thử lại cùng dữ liệu và mã cũ. Giỏ chưa được giữ qua tải lại trang.",
+            "technicalActor": "Vue · cửa hàng và checkout",
+            "narrative": [
+              "Khách xem sản phẩm, thêm vào giỏ rồi tới checkout, bước xác nhận thông tin và hoàn tất đặt hàng. Ở đây bạn nhập địa chỉ, kiểm số lượng và chọn COD — thanh toán khi nhận hàng — hoặc thanh toán mô phỏng cho bản thực hành. Chọn COD chưa có nghĩa hệ thống đã thu được tiền, còn thanh toán mô phỏng không thu tiền thật.",
+              "Giao diện gửi payload, tức nhóm dữ liệu của yêu cầu đặt hàng, gồm sản phẩm, số lượng, thông tin nhận hàng và request_id để nhận diện lần đặt. Backend lấy chủ đơn từ phiên đăng nhập, không để giao diện tự chọn customer_id của người khác. Nếu mạng lỗi và chưa rõ đơn đã được tạo hay chưa, app giữ nguyên dữ liệu cùng mã yêu cầu để thử lại, tránh vô tình đặt hai đơn."
+            ]
+          },
+          {
+            "title": "Backend tính tiền và lưu đơn",
+            "actor": "Backend xử lý đơn hàng",
+            "input": "Phiên đăng nhập, dữ liệu đặt hàng và giá hiện tại của sản phẩm.",
+            "action": "Kiểm giá và quyền, tính tiền cùng phí giao hàng rồi lưu đơn và bản chụp thông tin sản phẩm trong một lần ghi trọn vẹn.",
+            "output": "Mã đơn, chủ đơn và số tiền đã được xác định ở backend.",
+            "why": "Đơn đã đặt phải giữ thông tin lúc mua, kể cả sản phẩm đổi giá sau đó.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/commerce.py",
+            "branch": "Giá đã đổi hoặc sản phẩm ngừng bán: yêu cầu bạn xác nhận lại. Thử lại cùng đơn không tạo đơn thứ hai.",
+            "technicalActor": "CommerceService → CommerceRepository",
+            "narrative": [
+              "Backend đối chiếu giá hiện tại của sản phẩm với giá khách đã xác nhận, tính tiền và phí giao hàng, rồi lưu đơn. Việc tạo đơn, lưu các dòng sản phẩm và ghi nhận mã yêu cầu nằm trong một transaction: các phần cần cùng thành công, tránh có đơn mà thiếu hàng hoặc sai tổng tiền. Nếu giá đã đổi hoặc sản phẩm ngừng bán, app báo để khách kiểm tra và xác nhận lại.",
+              "Đơn giữ snapshot, tức bản chụp thông tin tại lúc đặt. Nếu bạn mua túi giá 289.000đ rồi ngày mai Admin tăng giá, đơn đã đặt vẫn giữ giá cũ. Cùng với mã yêu cầu và cơ chế idempotency chống ghi trùng, snapshot giúp đơn phản ánh đúng điều khách đã xác nhận thay vì thay đổi theo giá sản phẩm về sau."
+            ]
+          },
+          {
+            "title": "Khách xem đơn, Admin cập nhật",
+            "actor": "Khách và quản trị viên",
+            "input": "Đơn đã tạo và phiên bản dữ liệu đang xem.",
+            "action": "Khách xem đơn của mình. Admin cập nhật trạng thái giao hàng bằng phiên bản hiện tại. Chatbot tra cùng dữ liệu khi khách hỏi.",
+            "output": "Giao diện khách, Admin và bot cùng đối chiếu một nguồn đơn hàng.",
+            "why": "Tránh mỗi màn hình giữ một trạng thái riêng hoặc một thay đổi cũ ghi đè thay đổi mới.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/api/commerce_routes.py",
+            "branch": "Staff không được tự sửa đơn qua khu Admin. Khách không xem được đơn ngoài quyền.",
+            "technicalActor": "Vue · đơn khách và Admin",
+            "narrative": [
+              "Sau khi đặt, khách xem đơn của mình; Admin có thể cập nhật trạng thái hoặc dự kiến giao. Khi lưu thay đổi, Admin gửi kèm revision đang xem. Nếu dữ liệu đã được cập nhật bởi người khác, backend phát hiện conflict, tức xung đột phiên bản, thay vì cho thông tin cũ ghi đè bản mới.",
+              "Mã phản hồi HTTP 409 thường báo loại xung đột cần tải lại trạng thái này. Còn 404 dùng khi không có nội dung mà người hỏi được phép truy cập; đơn của người khác cũng không được tiết lộ. Khi Admin chuyển đơn sang đang giao và khách hỏi bot lần tiếp theo, bot tra chính database đó. Giao diện đơn, khu Admin và chatbot vì vậy cùng dựa vào một nguồn, dù câu trả lời đã lưu trước đó vẫn là thông tin tại thời điểm tra cũ."
+            ]
+          }
+        ],
+        "example": "Admin bán túi giá 289.000đ. Bạn đặt một chiếc và muốn biết đơn đang được xử lý tới đâu. Đây là cửa hàng thực hành, chưa thu tiền thật qua cổng thanh toán."
+      },
+      {
+        "title": "Khách và nhân viên hỗ trợ",
+        "summary": "Theo cách khách chuyển từ bot sang người thật, nhắn qua lại và hoàn tất hỗ trợ.",
+        "steps": [
+          {
+            "title": "Khách yêu cầu nhân viên",
+            "actor": "Khách cần hỗ trợ",
+            "input": "Cuộc trò chuyện đang mở và yêu cầu gặp người thật.",
+            "action": "Khách bấm Nhờ nhân viên hỗ trợ. Giao diện gửi mã thao tác và phiên bản hội thoại đang xem.",
+            "output": "Backend nhận yêu cầu chuyển sang nhân viên.",
+            "why": "Đây là lựa chọn của khách, không phải quyền AI tự quyết.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/composables/useChat.ts",
+            "branch": "",
+            "technicalActor": "Vue · ChatComposer/useChat",
+            "narrative": [
+              "Giả sử bạn muốn đổi một sản phẩm và cần người thật giải quyết. Bạn bấm Nhờ nhân viên hỗ trợ; thao tác chuyển hội thoại này được gọi là handoff. Nó bắt đầu từ lựa chọn của khách, chứ model không tự có quyền tạo yêu cầu hỗ trợ hoặc giành quyền điều khiển cuộc trò chuyện.",
+              "Giao diện gửi lý do, request_id của thao tác và revision của hội thoại đang xem. Hai mã phục vụ hai việc: request_id giúp nhận ra lần thử lại của cùng yêu cầu, còn revision cho biết yêu cầu được đưa ra từ phiên bản trạng thái nào. Nhờ vậy, bấm lại sau một lần mạng lỗi không đồng nghĩa mở thêm một lần hỗ trợ mới."
+            ]
+          },
+          {
+            "title": "Tạo ticket và dừng bot",
+            "actor": "Backend quản lý hỗ trợ",
+            "input": "Khách đã xác minh và trạng thái cuộc trò chuyện.",
+            "action": "Tạo phiếu hỗ trợ, đổi hội thoại sang chờ nhân viên và ghi thông báo. Nếu bot đang xử lý, hủy lượt đó và tăng mốc hoạt động của bot. Các thay đổi được ghi cùng nhau.",
+            "output": "Khách thấy Đang chờ nhân viên và vẫn có thể nhắn thêm thông tin.",
+            "why": "Bot cũ không được chen câu trả lời vào sau khi khách đã chuyển chế độ.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/tickets.py",
+            "branch": "Chưa có người nhận thì khách có thể quay lại chatbot để hủy chờ. Thử lại thao tác chuyển cũ không mở lại phiếu đã đóng.",
+            "technicalActor": "SupportService → TicketRepository",
+            "narrative": [
+              "Backend tạo ticket, một phiếu theo dõi lần yêu cầu hỗ trợ này, rồi chuyển conversation — cả cuộc hội thoại — sang waiting_staff, nghĩa là đang chờ nhân viên. Phiếu ticket ở trạng thái waiting, cũng nghĩa là đang chờ, nhưng đây là trạng thái của phiếu, không phải tên trạng thái hội thoại. Những thay đổi đó được ghi cùng nhau trong một transaction để tránh có phiếu mà màn hình vẫn dùng bot.",
+              "Hệ thống ghi một system event, tức tin thông báo tự sinh như “Khách đã yêu cầu nhân viên hỗ trợ”. Khách vẫn nhắn thêm được, còn bot tạm dừng. Nếu đang có một turn, tức lượt bot xử lý, nó bị hủy và bot_epoch — mốc hoạt động bot — được tăng lên để chặn câu trả lời cũ về muộn. Khi chưa có người nhận, khách có thể tự quay lại chatbot để hủy chờ; lịch sử lần yêu cầu đó vẫn được lưu."
+            ]
+          },
+          {
+            "title": "Nhân viên đọc và tiếp nhận",
+            "actor": "Nhân viên hỗ trợ",
+            "input": "Phiếu đang chờ và lịch sử trò chuyện của khách.",
+            "action": "Nhân viên đăng nhập ở phiên trình duyệt riêng, mở hộp thư hỗ trợ, chọn phiếu và bấm Tiếp nhận yêu cầu. Backend kiểm phiên bản trước khi nhận.",
+            "output": "Có nhân viên phụ trách; khách thấy Nhân viên đang hỗ trợ.",
+            "why": "Hai người cùng nhìn thấy phiếu không được cùng nhận thành công.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/api/support_routes.py",
+            "branch": "Cần nhận phiếu trước khi trả lời. Chỉ người phụ trách hoặc Admin được xử lý tiếp.",
+            "technicalActor": "Vue · /staff → API staff",
+            "narrative": [
+              "Nhân viên Lan đăng nhập ở một phiên trình duyệt riêng, mở hộp thư hỗ trợ và xem yêu cầu đang chờ cùng lịch sử trò chuyện. Khi Lan bấm Tiếp nhận yêu cầu, thao tác đó gọi là claim. Lan trở thành assignee, tức người phụ trách ticket. Phiếu chuyển sang assigned, nghĩa là đã phân công, còn hội thoại chuyển sang staff_active, nghĩa là nhân viên đang hỗ trợ.",
+              "Nếu Lan và Nam cùng bấm nhận, backend kiểm việc nhận trong khóa ghi và đối chiếu revision của ticket; chỉ một người thành công. Người còn lại nhận HTTP 409, thông báo dữ liệu đã thay đổi và cần tải lại. Vì thế, có thể cùng nhìn thấy một phiếu nhưng không có hai người đồng thời nhận thành công. Sau khi nhận, chỉ người phụ trách hoặc Admin được trả lời và hoàn tất phiếu."
+            ]
+          },
+          {
+            "title": "Hai bên nhắn trực tiếp",
+            "actor": "Khách và nhân viên",
+            "input": "Tin nhắn bên gửi vừa nhập và mã nhận diện lần gửi.",
+            "action": "Lưu tin vào lịch sử rồi để phía còn lại nhận qua cập nhật định kỳ. Tin khách khi đang chờ hoặc có nhân viên không đi qua AI. Tin nhân viên được kiểm đúng người phụ trách hoặc Admin.",
+            "output": "Hai bên thấy tin có nhãn khách hoặc nhân viên và thứ tự đúng.",
+            "why": "Trao đổi với người thật không cần AI đọc, viết lại hay quyết định câu trả lời.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat.py",
+            "branch": "Biểu tượng chờ ở nút gửi chỉ là đang gửi tin qua mạng. Không hiển thị hiệu ứng bot. Mất mạng thì thử lại đúng mã và nội dung.",
+            "technicalActor": "ChatService/SupportService → TicketRepository",
+            "narrative": [
+              "Lan hỏi mã đơn, bạn nhắn “Sản phẩm còn tem”. Các tin này được lưu trực tiếp vào database để phía còn lại nhận qua cập nhật định kỳ; cả waiting_staff lẫn staff_active đều không gọi AI cho tin khách mới. Tin nhân viên được kiểm xem người gửi có đúng assignee hoặc là Admin không, rồi mới được lưu.",
+              "Mỗi tin có author, thông tin người gửi, và sequence, số thứ tự trong hội thoại để giữ đúng trình tự. Giao diện có thể hiện tin tạm ngay sau khi bấm gửi, gọi là optimistic message; khi backend xác nhận thì ghép với tin đã lưu, không tạo hai bản. Spinner ở nút gửi chỉ báo đang gửi qua mạng, không phải bot đang nghĩ. Tin trao đổi với nhân viên không tạo turn bot; nếu mạng lỗi, thử lại cùng request_id và nội dung giúp tránh gửi trùng."
+            ]
+          },
+          {
+            "title": "Nhân viên hoàn tất",
+            "actor": "Nhân viên đã nhận hoặc Admin",
+            "input": "Phiếu đang xử lý và lựa chọn hoàn tất.",
+            "action": "Chuyển về chatbot sẽ đóng phiếu và bật bot. Kết thúc hỗ trợ sẽ đóng phiếu và ngừng nhận tin cho tới khi khách chọn quay lại bot hoặc yêu cầu mới.",
+            "output": "Hội thoại trở về bot hoặc kết thúc hỗ trợ; lịch sử phiếu cũ vẫn còn.",
+            "why": "Phải nói rõ nhân viên đã bàn giao cho bot hay đã kết thúc để khách biết bước tiếp.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/views/staff/SupportView.vue",
+            "branch": "Khách không tự chuyển lại bot khi nhân viên đang hỗ trợ. Lần cần hỗ trợ tiếp theo tạo phiếu mới, không ghi đè phiếu cũ.",
+            "technicalActor": "Vue · SupportView → TicketRepository",
+            "narrative": [
+              "Khi trao đổi xong, Lan hoặc Admin thực hiện resolve, nghĩa là đóng ticket. Có hai cách hoàn tất cần phân biệt: Chuyển về chatbot đóng phiếu và đưa hội thoại về active, cho phép bot xử lý câu mới; Kết thúc hỗ trợ cũng đóng phiếu nhưng đưa hội thoại về resolved, để khách chọn quay lại bot hoặc yêu cầu hỗ trợ mới trước khi nhắn tiếp.",
+              "Mỗi lần thay đổi được ghi thành thông báo trong lịch sử, nên khách biết đang nói chuyện với ai. Khách không tự chuyển về bot khi nhân viên đang xử lý, tránh gián đoạn cuộc hỗ trợ. Nếu sau này lại cần người thật, hệ thống tạo ticket mới trong cùng cuộc hội thoại; phiếu cũ và tin nhắn cũ vẫn còn để xem lại."
+            ]
+          }
+        ],
+        "example": "Bạn muốn đổi sản phẩm nên bấm Nhờ nhân viên hỗ trợ. Lan là nhân viên sẽ nhận phiếu và trả lời bạn."
+      },
+      {
+        "title": "Đồng bộ và đọc lịch sử",
+        "summary": "Theo cách hai màn hình nhận tin mới, giữ thứ tự và giữ vị trí người đang đọc.",
+        "steps": [
+          {
+            "title": "Định kỳ nhận tin và trạng thái mới",
+            "actor": "Giao diện khách và nhân viên",
+            "input": "Cuộc hội thoại đang mở và mốc tin cuối đã nhận.",
+            "action": "Mỗi 3 giây hỏi backend có tin hoặc trạng thái mới không. Nếu còn dữ liệu ở trang tiếp theo thì tiếp tục nhận.",
+            "output": "Nhận những tin sau mốc đang có, cùng thay đổi trạng thái của các lượt bot cũ.",
+            "why": "Không cần tải lại toàn bộ lịch sử sau mỗi vài giây.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/composables/useSupport.ts",
+            "branch": "Nếu mất kết nối, app báo lỗi và tự thử kết nối lại; không chuyển sang nội dung mẫu.",
+            "technicalActor": "Vue · useChat/useSupport",
+            "narrative": [
+              "Khi bạn và Lan mở hai phiên chat riêng, mỗi giao diện định kỳ hỏi backend có thay đổi không. Cách hỏi lặp này gọi là polling; repo hiện dùng chu kỳ 3 giây. Phần dữ liệu thay đổi trả về qua events gồm tin mới và thông tin trạng thái, nên việc nhận tin có thể chậm tới một chu kỳ chứ chưa phải kết nối đẩy tức thì.",
+              "Để không tải lại toàn bộ lịch sử, giao diện gửi cursor, mốc tin cuối đã nhận. Nếu đã có tới sequence 20, nó hỏi các tin sau số 20; has_more cho biết còn trang tiếp để tiếp tục tải. Ngoài tin mới còn có turn_updates, phần cập nhật những lượt bot cũ: chẳng hạn câu hỏi trước đây đang xử lý nay phải hiện đã hủy vì khách chuyển nhân viên. Mất mạng thì app báo và tự thử kết nối lại, không thay bằng dữ liệu mẫu."
+            ]
+          },
+          {
+            "title": "Ghép tin đúng chỗ, bỏ cập nhật đã cũ",
+            "actor": "Giao diện ghép dữ liệu",
+            "input": "Tin đang hiển thị và phản hồi cập nhật từ backend.",
+            "action": "Ghép tin theo mã và số thứ tự, cập nhật trạng thái lượt bot. Nếu bạn đã đổi cuộc trò chuyện hoặc phản hồi cũ hơn dữ liệu đang có thì bỏ qua.",
+            "output": "Không có tin trùng, không lẫn hai cuộc trò chuyện và không lùi trạng thái.",
+            "why": "Mạng chậm có thể làm phản hồi về khác thứ tự gửi.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/services/conversation-events.ts",
+            "branch": "",
+            "technicalActor": "mergeEvents",
+            "narrative": [
+              "Phản hồi từ backend được gọi là response. Mạng chậm có thể làm phản hồi về khác thứ tự: bạn vừa mở A rồi chuyển sang B, nhưng dữ liệu A lúc này mới về. Đó là một stale response, phản hồi đã lỗi thời so với màn hình đang xem, nên app bỏ qua thay vì biến B thành A.",
+              "Với phản hồi còn hợp lệ, app ghép tin theo mã định danh và sequence để không thêm trùng và giữ đúng thứ tự. Nó cũng đối chiếu cursor cùng revision, phiên bản trạng thái, để thông tin cũ không kéo lùi màn hình từ “nhân viên đang hỗ trợ” về “đang chờ”. Những cập nhật turn_updates được áp vào lượt bot cũ đã hiển thị, ngay cả khi các tin ấy nằm trước mốc cursor hiện tại."
+            ]
+          },
+          {
+            "title": "Giữ vị trí người đang đọc",
+            "actor": "Giao diện theo vị trí đọc",
+            "input": "Vị trí cuộn và việc có thêm tin hay không.",
+            "action": "Đang gần cuối thì theo tin mới. Nếu bạn cuộn lên đọc lịch sử thì giữ vị trí đó. Khi chuyển sang cuộc trò chuyện khác thì mở cuối lịch sử của cuộc mới.",
+            "output": "Bạn đọc tin cũ mà không bị kéo xuống sau mỗi lần cập nhật.",
+            "why": "Có tin mới không có nghĩa người đang đọc muốn bỏ dở tin cũ.",
+            "file": "projects/01-customer-support-chatbot/frontend/src/composables/useChatScroll.ts",
+            "branch": "",
+            "technicalActor": "useChatScroll",
+            "narrative": [
+              "Nhận tin mới và kéo người đọc xuống cuối là hai việc khác nhau. Nếu bạn đang ở gần cuối hội thoại, giao diện tự theo tin mới để cuộc trao đổi thuận tiện. Nhưng khi bạn cuộn lên đọc tin cũ, nó giữ nguyên vị trí, kể cả phía bên kia vừa nhắn hoặc một chu kỳ polling vừa cập nhật dữ liệu.",
+              "Ví dụ bạn đang đọc tin số 5 và Lan gửi tin số 21: bạn vẫn đọc tiếp ở chỗ cũ. Khi cuộn về gần cuối, giao diện mới tiếp tục theo tin mới. Chuyển sang cuộc hội thoại khác thì mở cuối lịch sử của cuộc mới. Cách này áp dụng cả phía khách và nhân viên, tránh việc cứ vài giây màn hình lại giành vị trí đang đọc."
+            ]
+          },
+          {
+            "title": "Tải lại hoặc đăng nhập lại",
+            "actor": "Backend và giao diện sau đăng nhập",
+            "input": "Tài khoản đã xác thực và lịch sử đã lưu trong database.",
+            "action": "Đọc lại các tin, phiếu hỗ trợ và trạng thái. Nhân viên chọn phiếu ở danh sách phù hợp để mở tiếp.",
+            "output": "Dữ liệu đã lưu vẫn còn sau khi tải trang hoặc đăng nhập lại.",
+            "why": "Tin đã lưu lâu dài khác với nội dung bạn mới gõ và chưa gửi.",
+            "file": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/conversations.py",
+            "branch": "Tải lại trang có thể mất bản nháp chưa gửi hoặc thao tác chưa xác nhận trong bộ nhớ trang; không làm mất lịch sử đã chốt lưu.",
+            "technicalActor": "Backend database → Vue",
+            "narrative": [
+              "Khi tải lại trang hoặc đăng nhập lại, app đọc dữ liệu đã commit, tức đã chốt lưu, từ database. Phiên đăng nhập giúp backend kiểm bạn có quyền xem cuộc hội thoại đó không; các tin, ticket và trạng thái được đọc lại từ dữ liệu lưu lâu dài. Lan có thể mở lại phiếu ở tab đang phụ trách hoặc đã kết thúc để tiếp tục xem lịch sử.",
+              "Cần phân biệt dữ liệu đã lưu với dữ liệu chỉ còn trong bộ nhớ của trang. Tin Lan đã gửi thành công vẫn còn, nhưng một câu bạn mới gõ dở có thể mất khi reload vì chưa được lưu. Giỏ hàng và thao tác chưa xác nhận cũng chưa được giữ bền qua tải lại trang. Vì vậy, thử lại khi vẫn còn mã yêu cầu trong phiên trang khác với tải lại rồi tự tạo một thao tác mới khi chưa rõ kết quả cũ."
+            ]
+          }
+        ],
+        "example": "Bạn và Lan đang chat ở hai phiên trình duyệt riêng. Bạn cuộn lên đọc tin cũ trong lúc Lan gửi thêm thông tin."
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Giữ hội thoại đang chọn, trạng thái gửi và thao tác handoff.",
+        "name": "Giao diện và đồng bộ",
+        "role": "Ba khu theo vai trò; giữ draft, retry, cursor và vị trí cuộn.",
         "files": [
           {
+            "path": "projects/01-customer-support-chatbot/frontend/src/views/chat/ChatView.vue",
+            "lookFor": "Chỉ hiện hiệu ứng bot khi active; nối composer và lịch sử khách."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/frontend/src/views/staff/SupportView.vue",
+            "lookFor": "Nhận, trả lời, kết thúc và mở nguồn khi cần."
+          },
+          {
             "path": "projects/01-customer-support-chatbot/frontend/src/composables/useChat.ts",
-            "lookFor": "send, retry và phản hồi khi request chưa rõ kết quả."
+            "lookFor": "Nhánh gửi, handoff/resume, retry và polling khách."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/frontend/src/composables/useSupport.ts",
+            "lookFor": "Inbox, cursor, claim/message/resolve, version chống response cũ."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/frontend/src/services/conversation-events.ts",
+            "lookFor": "Ghép tin, giữ cursor/revision và turn_updates."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/frontend/src/composables/useChatScroll.ts",
+            "lookFor": "Theo tin mới khi gần cuối, giữ vị trí khi đang đọc lịch sử."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Kiểm schema, phiên và chuyển yêu cầu tới use case.",
+        "name": "Biên HTTP và phân quyền",
+        "role": "Schema và ActorContext từ phiên; route gọi service.",
         "files": [
           {
             "path": "projects/01-customer-support-chatbot/backend/src/support_chat/api/routes.py",
-            "lookFor": "send_message và handoff."
+            "lookFor": "Tin khách, handoff/resume và events thuộc customer."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/api/support_routes.py",
+            "lookFor": "Inbox, detail/events và thao tác nhân viên."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/domain/support_schemas.py",
+            "lookFor": "request_id, expected_revision, content và mode."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/auth.py",
+            "lookFor": "CSRF, phiên và vai trò; không nhận quyền từ model."
           }
         ]
       },
       {
-        "name": "Điều phối",
-        "role": "Nối reservation, lịch sử và provider; ghi lỗi/thành công đúng lượt.",
+        "name": "Điều phối bot và nhân viên",
+        "role": "Chọn nhánh theo trạng thái, không gọi model khi khách đang ở nhánh hỗ trợ.",
         "files": [
           {
             "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat.py",
-            "lookFor": "ChatService.send."
+            "lookFor": "customer_message trước reserve; có kết quả hỗ trợ thì trả ngay."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/support.py",
+            "lookFor": "Handoff/resume, inbox/detail/events và handle."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/main.py",
+            "lookFor": "Ghép BoundedChatProvider mặc định và TicketRepository vào ChatService."
           }
         ]
       },
       {
-        "name": "Tool và provider",
-        "role": "Quyết định cách trả lời và giới hạn dữ liệu được đọc.",
+        "name": "Phân loại và dựng câu có nguồn",
+        "role": "Một lần phân loại, backend đọc nguồn có quyền và dựng câu; không để model tự viết số liệu.",
         "files": [
           {
-            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/cloudflare.py",
-            "lookFor": "Vòng gọi model, tool_call_id và giới hạn tra đơn."
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/bounded_chat.py",
+            "lookFor": "Catalogue, giới hạn đọc, mã từ lời khách và ReplyPlan."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/support_classifier.py",
+            "lookFor": "support.intent.9: chọn evidence_ids/order_refs và phân biệt requested/negated/background; kiểm từng ý độc lập.; đối tượng đơn, việc chờ và chủ đề được cập nhật riêng."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/reply_validator.py",
+            "lookFor": "Kiểm section/field và nguồn tham chiếu."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/answer_renderer.py",
+            "lookFor": "Dựng câu từ nguồn và mẫu cố định."
           },
           {
             "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/cloudflare_client.py",
-            "lookFor": "HTTP Cloudflare, chuẩn hóa envelope và mã lỗi; không thực thi nghiệp vụ."
-          },
-          {
-            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/demo.py",
-            "lookFor": "DemoProvider.reply."
-          },
-          {
-            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/ollama.py",
-            "lookFor": "OllamaProvider và vòng tool cũ để đối chiếu khi chuyển sang API; môi trường Ollama đã gỡ."
-          },
-          {
-            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/store_tools.py",
-            "lookFor": "StoreTools.execute."
+            "lookFor": "HTTP/envelope/usage/lỗi; không có repository hoặc quyền nghiệp vụ."
           }
         ]
       },
       {
-        "name": "Lưu trữ",
-        "role": "Transaction bảo vệ lượt gửi; repository hội thoại lưu lịch sử và ticket.",
+        "name": "Lưu lượt, tin và lịch sử hỗ trợ",
+        "role": "Khóa writer ngắn, replay, attempt/epoch, quyền người nhận và sequence.",
         "files": [
           {
             "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/turns.py",
-            "lookFor": "reserve và complete."
+            "lookFor": "Reserve/complete/fail và chặn kết quả bot đến muộn."
           },
           {
-            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/conversations.py",
-            "lookFor": "ConversationRepository."
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/tickets.py",
+            "lookFor": "Claim cạnh tranh, idempotency, assignee/Admin và lịch sử ticket."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/messages.py",
+            "lookFor": "append_message tăng sequence/cursor cùng transaction."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/migrations/versions/0005_staff_support.py",
+            "lookFor": "CHECK/partial unique index, staff/system message và support_operations."
+          }
+        ]
+      },
+      {
+        "name": "Cửa hàng và chính sách",
+        "role": "Tạo đơn nguyên tử, quản lý sản phẩm và công bố nội dung theo phiên bản.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/commerce.py",
+            "lookFor": "Checkout, snapshot, request key và revision."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/policies.py",
+            "lookFor": "Bản nháp bất biến, con trỏ công bố và audit."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/repositories/orders.py",
+            "lookFor": "Tra đơn theo ActorContext; không tin email do model chọn."
+          }
+        ]
+      },
+      {
+        "name": "Luồng tham chiếu trước M4",
+        "role": "Giữ code native/demo và benchmark để đối chiếu; không nhầm với đường Cloudflare mặc định hiện tại.",
+        "files": [
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/chat_orchestrator.py",
+            "lookFor": "Vòng model/tool native tham chiếu."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/services/tool_executor.py",
+            "lookFor": "Allowlist và ngân sách cho luồng native/demo."
+          },
+          {
+            "path": "projects/01-customer-support-chatbot/backend/src/support_chat/providers/intent_classifier.py",
+            "lookFor": "Prototype benchmark M0; sản phẩm dùng support_classifier.py."
           }
         ]
       }
@@ -161,69 +522,123 @@
     "storage": [
       {
         "name": "conversations / messages",
-        "content": "Phiên sở hữu, trạng thái bot, tin nhắn và nguồn.",
-        "lifecycle": "Lưu SQLite của repo; xóa hội thoại xóa dữ liệu liên quan."
+        "content": "Chủ hội thoại, trạng thái active/waiting_staff/staff_active/resolved, revision/cursor; tin user/assistant/staff/system có sequence và author.",
+        "lifecycle": "SQLite local; dữ liệu đã commit còn qua reload/đăng nhập lại. Xóa hội thoại xóa dữ liệu liên quan."
       },
       {
         "name": "turns",
-        "content": "Request key, lease, attempt và trạng thái mỗi lượt.",
-        "lifecycle": "Retry dùng lại lượt; lease cho phép phục hồi khi xử lý bị gián đoạn."
+        "content": "Chỉ lượt bot/action: request key, lease/attempt, ReplyPlan, nguồn và trace.",
+        "lifecycle": "Retry cùng key; handoff hủy turn đang chạy và bot_epoch chặn kết quả cũ. Tin hỗ trợ không tạo Turn."
       },
       {
-        "name": "orders / tickets",
-        "content": "Đơn hàng fixture và ticket hỗ trợ local.",
-        "lifecycle": "Đơn là mẫu học; ticket không gửi tới helpdesk ngoài."
+        "name": "tickets / support_operations",
+        "content": "Lịch sử mỗi lần hỗ trợ, assignee, waiting/assigned/resolved/cancelled, revision; fingerprint và kết quả thao tác theo actor/request_id.",
+        "lifecycle": "Chỉ một ticket waiting/assigned mỗi hội thoại. Đóng rồi yêu cầu lại tạo ticket mới; retry cũ không mở lại ticket."
+      },
+      {
+        "name": "orders / order_items / checkout_requests",
+        "content": "Đơn khách đặt, snapshot sản phẩm/giá và request key; đơn mẫu có nhãn riêng.",
+        "lifecycle": "Chủ đơn lấy từ phiên, chống checkout trùng. COD/unpaid hoặc demo/simulated; chưa thu tiền thật."
+      },
+      {
+        "name": "users / sessions",
+        "content": "Tài khoản, Argon2id, hash phiên và CSRF riêng.",
+        "lifecycle": "Hết hạn/thu hồi khi logout/reset/disable; không lưu cookie thô hoặc mật khẩu thô trong DB."
+      },
+      {
+        "name": "products / policies / policy_revisions",
+        "content": "Sản phẩm và các bản chính sách nháp/công bố.",
+        "lifecycle": "Admin quản lý; bot/store chỉ đọc bản công bố. seed-demo chỉ chạy khi gọi riêng."
       }
     ],
     "ai": {
-      "role": "Hiểu câu hỏi và ghép câu trả lời từ dữ liệu tool. Quyền đọc/ghi vẫn do backend quyết định.",
-      "training": "Không huấn luyện LLM. Model Llama 3.3 70B chạy trên Cloudflare; Vue, FastAPI và SQLite vẫn chạy trên máy.",
-      "inference": "Backend gọi Workers AI qua HTTPS, kiểm envelope và giới hạn vòng/tool. Token chỉ ở backend. DemoProvider dùng quy tắc, không gọi LLM.",
-      "available": "GLM-4.7-Flash + workflow intent đã qua cổng khả thi API thật: baseline 16/16, variations 31/31 lượt đạt; p95 8,19 và 1,54 giây. Đã chọn hướng tích hợp tiếp theo; hiện mới nối fixture, chưa thay chatbot hoặc nghiệm thu toàn bộ M0/M4.",
+      "role": "AI phân tích ý định, chủ đề, mốc căn cứ và đích mã đơn từ ứng viên backend. Backend kiểm quyền, đọc nguồn, lưu trạng thái đã xác minh và dựng câu; tin chat với nhân viên không gọi AI.",
+      "training": "Không huấn luyện LLM; GLM-4.7-Flash chạy qua Cloudflare Workers AI, Vue/FastAPI/SQLite chạy local.",
+      "inference": "Một lần gọi model cho câu hỏi tự do khi active. Action tra đơn có cấu trúc và tin hỗ trợ không gọi model. Token ở backend; lỗi không tự fallback demo.",
+      "available": "M3–M5 đã hoàn tất trong phạm vi local: cửa hàng/Admin, bot có nguồn và hỗ trợ hai chiều. M4 đạt 24/24 câu phát triển với GLM thật trên support.intent.4; M5 đã kiểm hai phiên, reload/đăng nhập lại và một lượt bot thật sau bàn giao. Đây không phải tập nghiệm thu giữ riêng M6; M6/M7 chưa hoàn tất.",
       "limits": [
-        "Nguồn đính kèm chưa chứng minh mọi câu bot nói đều được nguồn hỗ trợ.",
-        "Tra mã đơn/email trong bản học không thay thế đăng nhập khách hàng thực tế.",
-        "Không có tool tự duyệt hoàn tiền hay gửi email."
+        "Model vẫn có thể hiểu sai hoặc thiếu ý; kết quả bộ phát triển không chứng minh chất lượng trên tập độc lập. M6 còn kiểm nghiệm thu, tải, mất kết nối và restart.",
+        "Một cửa hàng local, một API process và SQLite; polling mỗi 3 giây, chưa có WebSocket hoặc đính kèm. Bản nháp và command chưa xác nhận chỉ giữ trong bộ nhớ trang.",
+        "Email chưa xác minh, chưa đồng bộ cửa hàng ngoài hoặc thu tiền thật. Mọi staff được đọc hộp thư cửa hàng; chỉ assignee/Admin được ghi.",
+        "Handoff ngăn lưu câu trả lời bot đến muộn, không bảo đảm dừng inference hoặc tính phí tại nhà cung cấp. Không có tool tự duyệt hoàn tiền hay gửi email."
       ]
     },
     "practice": [
       {
-        "title": "Theo một câu chính sách",
-        "action": "Gửi câu hỏi đổi trả và mở nguồn; hội thoại mới dùng cấu hình backend.",
-        "observe": "Nguồn có chính sách 7 ngày và các điều kiện liên quan.",
-        "explanation": "Lần từ useChat → route → ChatService → StoreTools; phân biệt câu trả lời với bản ghi nguồn."
+        "title": "Theo câu chính sách đến nguồn",
+        "action": "Đăng nhập khách, hỏi đổi trả rồi mở nguồn và revision.",
+        "observe": "Câu trả lời lấy chính sách công bố; có thể đối chiếu thời hạn và điều kiện.",
+        "explanation": "Theo useChat → ChatService → BoundedChatProvider → SupportClassifier → nguồn → validator/renderer. Đường hiện tại không cho model tự viết câu trả lời nghiệp vụ."
       },
       {
-        "title": "Tra đơn thiếu thông tin",
-        "action": "Chỉ gửi mã đơn, chưa có email đặt hàng.",
-        "observe": "Bot cần đủ định danh; không được tự chọn một khách hàng để thử.",
-        "explanation": "Tool đọc dữ liệu vẫn cần kiểm arguments và ràng buộc đối tượng."
+        "title": "Tạo đơn và kiểm quyền",
+        "action": "Đặt COD/mô phỏng, tra mã đơn bằng tài khoản chủ đơn rồi thử bằng một khách khác ở phiên riêng.",
+        "observe": "Chủ đơn thấy dữ liệu; người khác nhận thông báo chung giống mã không tồn tại. Không thu tiền thật.",
+        "explanation": "ActorContext quyết định quyền. Snapshot giữ giá lúc đặt; Admin, UI đơn và bot dùng chung database."
       },
       {
-        "title": "Chuyển người hỗ trợ",
-        "action": "Tạo ticket từ UI, xem trạng thái rồi tiếp tục bot.",
-        "observe": "Trạng thái hội thoại thay đổi, không chỉ thêm một dòng văn bản chat.",
-        "explanation": "Handoff là nghiệp vụ lưu DB, tách với quyết định của provider."
+        "title": "Nhắn với nhân viên từ đầu đến cuối",
+        "action": "Mở hai trình duyệt hoặc phiên riêng tư cùng hostname. Khách yêu cầu hỗ trợ và nhắn thêm; staff vào /staff nhận, trả lời, rồi chuyển bot. Lặp lại và chọn kết thúc.",
+        "observe": "Tin có nhãn nhân viên; khi waiting_staff/staff_active không có hiệu ứng bot hoặc lượt AI mới. Chuyển bot hoạt động lại; kết thúc khóa ô gửi tới khi chọn hướng tiếp.",
+        "explanation": "TicketRepository lưu tin trực tiếp và kiểm assignee/Admin. Mỗi lần hỗ trợ mới có ticket riêng; reload/đăng nhập lại vẫn có lịch sử đã lưu."
+      },
+      {
+        "title": "Hai người cùng nhận và thử lại tin",
+        "action": "Chạy test_staff_support.py, chú ý claim đồng thời, retry sau resume và replay sau resolve.",
+        "observe": "Chỉ một staff claim thành công; gửi trùng không tạo hai tin; retry tin hỗ trợ cũ không gọi AI.",
+        "explanation": "BEGIN IMMEDIATE, revision, fingerprint/request_id và unique index bảo vệ việc ghi. Test tất định không dùng để chấm chất lượng model thật."
+      },
+      {
+        "title": "Đọc lịch sử khi có cập nhật",
+        "action": "Tạo lịch sử đủ dài, cuộn lên rồi để polling chạy hoặc để phía còn lại gửi thêm tin; sau đó cuộn về cuối.",
+        "observe": "Đang đọc phía trên giữ nguyên vị trí. Ở gần cuối thì theo tin mới; đổi hội thoại mở cuối lịch sử mới.",
+        "explanation": "useChatScroll theo ID/số tin/trạng thái riêng, chỉ tự cuộn khi người đọc đang gần cuối. mergeEvents ghép theo cursor và bỏ response cũ."
+      },
+      {
+        "title": "Chặn bot muộn và câu trả lời không nguồn",
+        "action": "Chạy test_handoff_cancels_inflight_bot_and_epoch_fences_late_answer trong test_staff_support.py và các ca nguồn trong test_bounded_chat.py.",
+        "observe": "Handoff hủy lượt cũ; kết quả muộn không được lưu. ReplyPlan/evidence sai bị từ chối thay vì trả số liệu bịa.",
+        "explanation": "Attempt token/bot_epoch và kiểm nguồn là hai lớp khác nhau. Kiểm mock không thay bộ nghiệm thu độc lập M6."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Mở lịch sử thấy nhãn hội thoại mẫu hoặc local cũ",
-        "cause": "Hội thoại đã lưu vẫn giữ provider ban đầu.",
-        "check": "Tạo cuộc trò chuyện mới để dùng cấu hình backend hiện tại; UI không còn bộ chọn model hoặc nút thử mẫu."
+        "symptom": "Không thấy yêu cầu ở Tôi phụ trách",
+        "cause": "Chưa claim, đang xem sai tab hoặc ticket đã kết thúc; reload đưa staff về danh sách chờ.",
+        "check": "Xem số lượng Chờ tiếp nhận/Tôi phụ trách/Đã kết thúc. Chọn đúng ticket; Admin có tab Đang xử lý cho tất cả ticket assigned."
       },
       {
-        "symptom": "Gửi tin nhận 409",
-        "cause": "Một lượt đang chạy hoặc key đã gắn với nội dung khác.",
-        "check": "Đọc trạng thái lượt và retry cùng key khi phù hợp, tránh gửi liên tiếp key mới."
+        "symptom": "Nhân viên không trả lời được hoặc gặp 409",
+        "cause": "Chưa nhận, không phải người nhận, ticket đóng hoặc revision đã đổi.",
+        "check": "Tải trạng thái mới rồi kiểm quyền và nút nhận. Không tự tạo request_id mới để lặp thao tác chưa rõ kết quả."
+      },
+      {
+        "symptom": "Hai tab đổi tài khoản cùng nhau",
+        "cause": "Hai tab cùng hostname dùng chung cookie.",
+        "check": "Dùng trình duyệt khác hoặc cửa sổ riêng tư cho khách và staff. Không đăng nhập hai vai trò bằng hai tab thường cùng origin."
+      },
+      {
+        "symptom": "Tưởng gửi cho nhân viên nhưng thấy hiệu ứng bot",
+        "cause": "Bản giao diện cũ dùng chung hiệu ứng chờ gửi và bot.",
+        "check": "Tải lại bản mới: hiệu ứng bot chỉ hiện khi active; backend waiting_staff/staff_active chỉ lưu tin, không gọi model. Spinner ở nút gửi chỉ là đang gửi HTTP."
+      },
+      {
+        "symptom": "Đọc tin cũ bị kéo xuống cuối",
+        "cause": "Bản cũ tự cuộn sau mỗi lần thay dữ liệu polling, kể cả không có tin mới.",
+        "check": "Bản mới dùng useChatScroll ở cả khách và staff; cuộn lên dừng theo tin mới, cuộn về gần cuối để theo lại."
+      },
+      {
+        "symptom": "Mất bản nháp sau tải lại trang",
+        "cause": "Bản nháp, giỏ và thao tác chưa xác nhận chưa được lưu bền ở trình duyệt.",
+        "check": "Phân biệt với lịch sử đã commit trong database. Tránh reload khi chưa biết thao tác đã ghi hay chưa; retry giữ nguyên key khi còn phiên trang."
       }
     ],
     "intent": {
       "problem": "Khách thường hỏi “Đổi trả trong bao lâu?” hoặc “Đơn của tôi đến đâu rồi?”. Thông tin đã có, nhưng nhân viên vẫn phải tra cứu và trả lời từng người.",
       "manual": "Nhân viên đọc tin nhắn, tìm đúng chính sách hoặc đơn hàng, rồi gõ câu trả lời. Nếu cần xử lý thêm, họ ghi lại yêu cầu của khách.",
-      "assisted": "Khách nhắn trong một cửa sổ chat. Bot tra thông tin được cho phép, trả lời kèm nguồn; khi khách yêu cầu hỗ trợ, hệ thống tạo phiếu để người thật tiếp nhận.",
-      "aiRole": "AI hiểu câu hỏi và chọn công cụ tra chính sách hoặc đơn hàng. Backend đọc dữ liệu và tạo phiếu. Giao diện chat dùng cấu hình backend, không yêu cầu khách chọn model; adapter demo cũ chỉ giữ cho kiểm thử/lịch sử.",
-      "learningGoal": "Tự nối giao diện chat với API, lưu lịch sử và cho model gọi công cụ có giới hạn. Bạn sẽ hiểu vì sao câu trả lời phải dựa vào dữ liệu cửa hàng thay vì để model tự đoán.",
+      "assisted": "Khách mua hàng và hỏi bot có nguồn. Khi cần người thật, khách tạo ticket; nhân viên nhận và nhắn trực tiếp, rồi chuyển lại bot hoặc kết thúc. Admin quản lý dữ liệu cửa hàng.",
+      "aiRole": "AI phân loại ý định một lần khi chat với bot. Backend lấy mã từ lời khách, kiểm quyền và dựng câu từ nguồn. Chat với nhân viên và action tra đơn không gọi AI.",
+      "learningGoal": "Nối ba giao diện theo vai trò với API/database; hiểu nguồn đáng tin, retry, quyền chủ đơn, nhân viên tiếp quản và cách đồng bộ lịch sử mà không làm mất vị trí đang đọc.",
       "comparison": {
         "projectId": "10-task-agent",
         "difference": "Repo 01 xoay quanh cuộc trò chuyện với khách: hỏi, tra cứu, trả lời và chuyển hỗ trợ. Repo 10 xoay quanh một nhiệm vụ nội bộ: kiểm nhiều điều kiện, đề xuất phân công rồi chờ người dùng duyệt để thực hiện."

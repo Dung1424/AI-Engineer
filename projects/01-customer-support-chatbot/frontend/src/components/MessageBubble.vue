@@ -2,7 +2,7 @@
 import { ref } from "vue";
 import type { Message, Source } from "../types";
 import AppIcon from "./AppIcon.vue";
-defineProps<{ message: Message; disabled: boolean }>();
+defineProps<{ message: Message; disabled: boolean; staffView?: boolean }>();
 defineEmits<{
   retry: [message: Message];
   rate: [message: Message, rating: -1 | 1];
@@ -36,7 +36,16 @@ function formatTime(date: string) {
     </div>
     <div class="message-body">
       <div class="message-label">
-        {{ message.role === "assistant" ? "Mây Assistant" : "Bạn"
+        {{
+          message.role === "assistant"
+            ? "Mây Assistant"
+            : message.role === "staff"
+              ? "Nhân viên hỗ trợ"
+              : message.role === "system"
+                ? "Thông báo"
+                : staffView
+                  ? "Khách hàng"
+                  : "Bạn"
         }}<time :datetime="message.created_at">{{
           formatTime(message.created_at)
         }}</time>
@@ -54,7 +63,10 @@ function formatTime(date: string) {
           />{{ item.title }}<AppIcon name="right" :size="12" />
         </button>
       </div>
-      <div v-if="message.role === 'assistant'" class="message-actions">
+      <div
+        v-if="message.role === 'assistant' && !staffView"
+        class="message-actions"
+      >
         <button
           :aria-label="
             message.rating === 1 ? 'Bỏ đánh giá hữu ích' : 'Đánh giá hữu ích'
@@ -76,7 +88,11 @@ function formatTime(date: string) {
         >
       </div>
       <div
-        v-if="message.role === 'user' && message.turn_status === 'failed'"
+        v-if="
+          !staffView &&
+          message.role === 'user' &&
+          message.turn_status === 'failed'
+        "
         class="turn-error"
       >
         <span>{{ message.error_message }}</span><button

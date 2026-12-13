@@ -1,10 +1,42 @@
 """Giao tiếp Workers AI qua Chat Completions, không chứa nghiệp vụ cửa hàng."""
 
 import json
+import os
+from urllib.parse import urlsplit
 
 import httpx
 
 from support_chat.domain.errors import ProviderError
+
+
+def resolve_http_proxy(settings):
+    """Ưu tiên proxy khai báo riêng, rồi HTTPS/HTTP; không tự nạp ALL_PROXY/SOCKS."""
+    value = settings.cloudflare_proxy_url.get_secret_value().strip()
+    if not value and settings.cloudflare_use_environment_proxy:
+        value = next(
+            (
+                os.environ[key].strip()
+                for key in ["https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY"]
+                if os.environ.get(key, "").strip()
+            ),
+            "",
+        )
+    if not value:
+        return None
+    try:
+        url = urlsplit(value)
+        if url.scheme not in {"http", "https"} or not url.hostname or url.query or url.fragment:
+            raise ValueError("Proxy không hợp lệ.")
+        if url.path not in {"", "/"}:
+            raise ValueError("Proxy không nhận đường dẫn.")
+        _ = url.port
+    except ValueError as exc:
+        # Không nối URL vì có thể chứa tên đăng nhập/mật khẩu proxy.
+        raise ProviderError(
+            "provider_proxy_error",
+            "Cấu hình proxy AI không hợp lệ. Chỉ hỗ trợ URL proxy HTTP hoặc HTTPS.",
+        ) from exc
+    return value
 
 
 class CloudflareClient:
@@ -35,6 +67,8 @@ class CloudflareClient:
             },
             timeout=settings.reply_timeout_seconds,
             transport=transport,
+            # Transport do kiểm thử cấp tự quản lý kết nối; không để proxy vượt MockTransport.
+            proxy=resolve_http_proxy(settings) if transport is None else None,
             trust_env=False,
             follow_redirects=False,
             limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),

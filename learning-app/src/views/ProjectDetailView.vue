@@ -64,6 +64,9 @@ const flowIndex = ref(0),
   stepIndex = ref(0),
   layerIndex = ref(0);
 const flow = computed(() => guide.value?.flows[flowIndex.value]);
+const narrativeFlow = computed(() =>
+  Boolean(flow.value?.steps.every((item) => item.narrative?.length)),
+);
 const step = computed(() => flow.value?.steps[stepIndex.value]);
 const layer = computed(() => guide.value?.layers[layerIndex.value]);
 const sourceFiles = computed(
@@ -88,6 +91,8 @@ const resources = computed(() => {
     "docs/API.md": "Hợp đồng API",
     "docs/IMPLEMENTATION_PLAN.md": "Kế hoạch triển khai mới nhất",
     "docs/M0_REPORT.md": "Báo cáo môi trường & cổng khả thi M0",
+    "docs/M1_REPORT.md": "Báo cáo tách điều phối & client M1",
+    "docs/M2_REPORT.md": "Báo cáo tài khoản, phiên & quyền M2",
     "docs/BENCHMARK.md": "Chạy benchmark Cloudflare M0",
     "docs/INTENT_WORKFLOW.md": "Thử workflow ý định một lần gọi model",
   };
@@ -303,9 +308,15 @@ watch(
       <div class="explorer-section-heading">
         <div>
           <span class="explorer-label">TỪ THAO TÁC ĐẾN KẾT QUẢ</span>
-          <h2>Một yêu cầu thật đi qua đâu?</h2>
+          <h2>
+            {{ narrativeFlow ? flow.title : "Một yêu cầu thật đi qua đâu?" }}
+          </h2>
         </div>
-        <span class="explorer-hint">Bấm một bước để xem bên trong</span>
+        <span class="explorer-hint">{{
+          narrativeFlow
+            ? "Theo dõi câu chuyện từ đầu đến cuối"
+            : "Bấm một bước để xem bên trong"
+        }}</span>
       </div>
       <div class="explorer-flow-switch" aria-label="Chọn luồng">
         <button
@@ -318,83 +329,117 @@ watch(
           <span>{{ String(index + 1).padStart(2, "0") }}</span>{{ item.title }}
         </button>
       </div>
-      <p v-if="!diagrams?.flows[flowIndex]" class="explorer-flow-summary">
-        {{ flow.summary }}
-      </p>
-      <ProjectDiagram
-        v-if="diagrams?.flows[flowIndex]"
-        :definition="diagrams.flows[flowIndex]!"
-      />
-      <div class="explorer-flow-layout">
-        <ol class="explorer-steps" aria-label="Các bước xử lý">
-          <li v-for="(item, index) in flow.steps" :key="item.title">
-            <button
-              :aria-pressed="stepIndex === index"
-              :class="{ active: stepIndex === index }"
-              @click="stepIndex = index"
-            >
-              <span class="step-dot">{{ index + 1 }}</span><span
-                ><strong>{{ item.title }}</strong
-                ><small>{{ item.actor }}</small></span
-              ><AppIcon name="ChevronRight" :size="15" />
-            </button>
-          </li>
-        </ol>
-        <article class="explorer-step-detail" aria-live="polite">
-          <div class="explorer-step-top">
-            <span class="explorer-label"
-              >BƯỚC {{ stepIndex + 1 }} / {{ flow.steps.length }}</span
-            ><span>{{ step.actor }}</span>
-          </div>
-          <h3>{{ step.title }}</h3>
-          <div class="explorer-input-output">
-            <div>
-              <span class="explorer-label">ĐẦU VÀO</span>
-              <p>{{ step.input }}</p>
+      <article
+        v-if="narrativeFlow"
+        :key="flow.title"
+        class="flow-story"
+        aria-label="Bài giải thích luồng hoạt động"
+      >
+        <p class="flow-story-lead">{{ flow.summary }}</p>
+        <p v-if="flow.example" class="flow-story-opening">{{ flow.example }}</p>
+        <section
+          v-for="item in flow.steps"
+          :key="item.title"
+          class="flow-story-section"
+        >
+          <h3>{{ item.title }}</h3>
+          <p v-for="(paragraph, index) in item.narrative" :key="index">
+            {{ paragraph }}
+          </p>
+          <details class="flow-story-code">
+            <summary>Đọc code phụ trách phần này</summary>
+            <p>{{ item.technicalActor || item.actor }}</p>
+            <RouterLink class="explorer-source" :to="readerPath(item.file)">
+              <AppIcon name="FileCode2" :size="17" /><span
+                ><code>{{ relative(item.file) }}</code></span
+              ><AppIcon name="ArrowUpRight" :size="17" />
+            </RouterLink>
+          </details>
+        </section>
+        <details v-if="diagrams?.flows[flowIndex]" class="flow-diagram-details">
+          <summary>Đối chiếu câu chuyện với sơ đồ</summary>
+          <ProjectDiagram :definition="diagrams.flows[flowIndex]!" />
+        </details>
+      </article>
+      <template v-else>
+        <p v-if="!diagrams?.flows[flowIndex]" class="explorer-flow-summary">
+          {{ flow.summary }}
+        </p>
+        <ProjectDiagram
+          v-if="diagrams?.flows[flowIndex]"
+          :definition="diagrams.flows[flowIndex]!"
+        />
+        <div class="explorer-flow-layout">
+          <ol class="explorer-steps" aria-label="Các bước xử lý">
+            <li v-for="(item, index) in flow.steps" :key="item.title">
+              <button
+                :aria-pressed="stepIndex === index"
+                :class="{ active: stepIndex === index }"
+                @click="stepIndex = index"
+              >
+                <span class="step-dot">{{ index + 1 }}</span><span
+                  ><strong>{{ item.title }}</strong
+                  ><small>{{ item.actor }}</small></span
+                ><AppIcon name="ChevronRight" :size="15" />
+              </button>
+            </li>
+          </ol>
+          <article class="explorer-step-detail" aria-live="polite">
+            <div class="explorer-step-top">
+              <span class="explorer-label"
+                >BƯỚC {{ stepIndex + 1 }} / {{ flow.steps.length }}</span
+              ><span>{{ step.actor }}</span>
             </div>
-            <AppIcon name="ArrowRight" :size="19" />
-            <div>
-              <span class="explorer-label">ĐẦU RA</span>
-              <p>{{ step.output }}</p>
+            <h3>{{ step.title }}</h3>
+            <div class="explorer-input-output">
+              <div>
+                <span class="explorer-label">ĐẦU VÀO</span>
+                <p>{{ step.input }}</p>
+              </div>
+              <AppIcon name="ArrowRight" :size="19" />
+              <div>
+                <span class="explorer-label">ĐẦU RA</span>
+                <p>{{ step.output }}</p>
+              </div>
             </div>
-          </div>
-          <div class="explorer-step-action">
-            <h4>Code thực hiện việc gì?</h4>
-            <p>{{ step.action }}</p>
-          </div>
-          <div class="explorer-step-why">
-            <AppIcon name="Lightbulb" :size="19" />
-            <div>
-              <h4>Vì sao cần bước này?</h4>
-              <p>{{ step.why }}</p>
+            <div class="explorer-step-action">
+              <h4>Code thực hiện việc gì?</h4>
+              <p>{{ step.action }}</p>
             </div>
-          </div>
-          <div v-if="step.branch" class="explorer-branch">
-            <AppIcon name="Workflow" :size="18" />
-            <div>
-              <h4>Nhánh lỗi hoặc điều kiện rẽ</h4>
-              <p>{{ step.branch }}</p>
+            <div class="explorer-step-why">
+              <AppIcon name="Lightbulb" :size="19" />
+              <div>
+                <h4>Vì sao cần bước này?</h4>
+                <p>{{ step.why }}</p>
+              </div>
             </div>
-          </div>
-          <RouterLink class="explorer-source" :to="readerPath(step.file)"
-            ><AppIcon name="FileCode2" :size="17" /><span
-              ><small>MỞ CODE CỦA BƯỚC NÀY</small
-              ><code>{{ relative(step.file) }}</code></span
-            ><AppIcon name="ArrowUpRight" :size="17"
-          /></RouterLink>
-          <div class="explorer-step-controls">
-            <button :disabled="stepIndex === 0" @click="stepIndex--">
-              <AppIcon name="ArrowLeft" :size="15" />Bước trước</button
-            ><span>{{ stepIndex + 1 }} / {{ flow.steps.length }}</span
-            ><button
-              :disabled="stepIndex === flow.steps.length - 1"
-              @click="stepIndex++"
-            >
-              Bước tiếp<AppIcon name="ArrowRight" :size="15" />
-            </button>
-          </div>
-        </article>
-      </div>
+            <div v-if="step.branch" class="explorer-branch">
+              <AppIcon name="Workflow" :size="18" />
+              <div>
+                <h4>Nhánh lỗi hoặc điều kiện rẽ</h4>
+                <p>{{ step.branch }}</p>
+              </div>
+            </div>
+            <RouterLink class="explorer-source" :to="readerPath(step.file)"
+              ><AppIcon name="FileCode2" :size="17" /><span
+                ><small>MỞ CODE CỦA BƯỚC NÀY</small
+                ><code>{{ relative(step.file) }}</code></span
+              ><AppIcon name="ArrowUpRight" :size="17"
+            /></RouterLink>
+            <div class="explorer-step-controls">
+              <button :disabled="stepIndex === 0" @click="stepIndex--">
+                <AppIcon name="ArrowLeft" :size="15" />Bước trước</button
+              ><span>{{ stepIndex + 1 }} / {{ flow.steps.length }}</span
+              ><button
+                :disabled="stepIndex === flow.steps.length - 1"
+                @click="stepIndex++"
+              >
+                Bước tiếp<AppIcon name="ArrowRight" :size="15" />
+              </button>
+            </div>
+          </article>
+        </div>
+      </template>
     </section>
 
     <ProjectBlueprint

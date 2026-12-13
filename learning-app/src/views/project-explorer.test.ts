@@ -92,6 +92,22 @@ it.each(catalog.projects)(
     await section(wrapper, "Luồng hoạt động").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.query.section).toBe("flow");
+    if (guide.flows[0]!.steps[0]!.narrative) {
+      expect(wrapper.get(".flow-story").text()).toContain(
+        guide.flows[0]!.steps[0]!.narrative[0],
+      );
+      expect(wrapper.find(".explorer-steps").exists()).toBe(false);
+      expect(
+        wrapper.get(".flow-story-code .explorer-source").attributes("href"),
+      ).toBe("/read/" + guide.flows[0]!.steps[0]!.file);
+      await wrapper
+        .findAll(".explorer-flow-switch button")[1]!
+        .trigger("click");
+      expect(wrapper.get(".flow-story").text()).toContain(
+        guide.flows[1]!.steps[0]!.narrative![0],
+      );
+      return;
+    }
     expect(wrapper.get(".explorer-step-detail").text()).toContain(
       guide.flows[0]!.steps[0]!.input,
     );
@@ -153,7 +169,9 @@ it("kiến trúc, dữ liệu, tự kiểm và liên kết nguồn mở đúng n
   expect(answer.text()).toContain(guide.practice[0]!.explanation);
   await router.push("/projects/" + catalog.projects[0]!.id + "?section=flow");
   await flushPromises();
-  expect(wrapper.get(".explorer-step-top").text()).toContain("BƯỚC 1");
+  expect(wrapper.get(".flow-story-section h3").text()).toBe(
+    guideFor(catalog.projects[0]!.id)!.flows[0]!.steps[0]!.title,
+  );
   expect(wrapper.get("h1").text()).toBe(catalog.projects[0]!.title);
 });
 it("URL không tồn tại không mở nhầm repo đầu tiên; section lạ về tổng quan", async () => {
@@ -224,20 +242,58 @@ it("kiến trúc repo 01 dùng lớp thật trong kế hoạch, chỉ file hiệ
     .findAll(".blueprint-class-list button")
     [index]!.trigger("click");
   expect(wrapper.get(".blueprint-class-detail h3").text()).toBe(
-    "ChatOrchestrator",
+    "BoundedChatProvider",
   );
   expect(wrapper.get(".blueprint-boundary").text()).toContain(
     blueprint.layers[index]!.boundary,
   );
-  expect(wrapper.get(".blueprint-files-planned").text()).toContain(
-    "services/chat_orchestrator.py",
+  expect(wrapper.find(".blueprint-files-planned").exists()).toBe(false);
+  const replyIndex = blueprint.layers.findIndex(
+    (layer) => layer.id === "reply",
   );
-  expect(wrapper.findAll(".blueprint-files-planned a")).toHaveLength(0);
-  const source = wrapper.get(".blueprint-files a");
+  await wrapper
+    .findAll(".blueprint-class-list button")
+    [replyIndex]!.trigger("click");
+  expect(wrapper.find(".blueprint-files-planned").exists()).toBe(false);
+  expect(wrapper.find('a[href$="services/reply_validator.py"]').exists()).toBe(
+    true,
+  );
+  await wrapper
+    .findAll(".blueprint-class-list button")
+    [index]!.trigger("click");
+  const source = wrapper.get(
+    '.blueprint-files a[href$="services/bounded_chat.py"]',
+  );
   expect(source.attributes("href")).toBe(
-    "/read/projects/01-customer-support-chatbot/backend/src/support_chat/providers/ollama.py",
+    "/read/projects/01-customer-support-chatbot/backend/src/support_chat/services/bounded_chat.py",
   );
   await source.trigger("click");
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("reader");
+});
+
+it("repo 01 kể luồng liền mạch, giải nghĩa trong đoạn văn và đổi bài theo luồng", async () => {
+  const { wrapper } = await setup(
+    "/projects/01-customer-support-chatbot?section=flow",
+  );
+  const story = () =>
+    wrapper.get('[aria-label="Bài giải thích luồng hoạt động"]');
+  expect(story().text()).toContain("request_id, tức mã nhận diện lần gửi");
+  expect(story().text()).toContain("Intent nghĩa là ý định");
+  expect(wrapper.find(".flow-step-terms").exists()).toBe(false);
+  expect(wrapper.find(".explorer-input-output").exists()).toBe(false);
+  expect(wrapper.find(".explorer-step-controls").exists()).toBe(false);
+  expect(story().findAll(".flow-story-section")).toHaveLength(6);
+  expect(story().get(".flow-story-code").attributes("open")).toBeUndefined();
+  expect(
+    story().get(".flow-diagram-details").attributes("open"),
+  ).toBeUndefined();
+  await wrapper.findAll(".explorer-flow-switch button")[2]!.trigger("click");
+  expect(story().text()).toContain("ticket, một phiếu theo dõi");
+  expect(story().text()).toContain("Lan");
+  expect(story().findAll(".flow-story-section")).toHaveLength(5);
+  expect(story().text()).not.toContain("Giả sử bạn đã đăng nhập và hỏi");
+  await story().get(".flow-story-code .explorer-source").trigger("click");
+  await flushPromises();
+  expect(wrapper.find(".flow-story").exists()).toBe(false);
 });

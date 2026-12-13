@@ -90,8 +90,7 @@ const visibleConversations = computed(() =>
       <div class="workspace-person">
         <div class="person-avatar">D</div>
         <div>
-          <strong>Không gian của bạn</strong
-          ><span>Lịch sử theo trình duyệt</span>
+          <strong>Không gian của bạn</strong><span>Lịch sử theo tài khoản</span>
         </div>
         <AppIcon name="shield" :size="17" />
       </div>

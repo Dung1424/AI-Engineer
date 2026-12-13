@@ -1486,3 +1486,63 @@ textarea::placeholder {
 .evidence-policy p {
   color: #697b5b;
 }
+
+.auth-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f3f6ef;
+}
+.auth-card {
+  width: min(100%, 420px);
+  padding: 32px;
+  background: white;
+  border: 1px solid #dfe7d9;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.auth-card h1 {
+  font-size: 24px;
+  color: #35553e;
+}
+.auth-card p,
+.auth-card small {
+  color: #6b7e69;
+  line-height: 1.6;
+}
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.auth-card input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #cad7c5;
+  border-radius: 8px;
+}
+.auth-card a {
+  color: #426c38;
+}
+.auth-card .auth-error {
+  color: #9b372d;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.auth-page { height: 100dvh; overflow-y: auto; }
+
+/* Tin nhắn nhân viên và sự kiện hỗ trợ có nhãn riêng. */
+.message-row.staff .message-body {background:#f0f5e8;border:1px solid #dbe6cc;border-radius:12px;padding:16px 20px;max-width:min(90%,700px)}
+.message-row.staff .message-label {color:#557447}
+.message-row.system {justify-content:center;margin:18px 0}
+.message-row.system .message-body {text-align:center;max-width:95%}
+.message-row.system .message-label {justify-content:center;font-size:10px;color:#8b987f}
+.message-row.system .message-content {font-size:11px;line-height:1.8;color:#839176}
+.support-connection {padding:10px 24px;background:#f7f1df;color:#8a703f;font-size:12px;line-height:1.6}
+.support-connection button {margin-left:10px;color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer}

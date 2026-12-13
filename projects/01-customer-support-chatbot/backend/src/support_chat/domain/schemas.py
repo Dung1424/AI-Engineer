@@ -1,5 +1,6 @@
 """Hợp đồng API và tool; dùng kiểu strict, cấm trường không thuộc giao ước."""
 
+import uuid
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -38,7 +39,15 @@ class SendMessage(StrictSchema):
         return value
 
 
-class HandoffRequest(StrictSchema):
+class SupportRequest(StrictSchema):
+    # Tương thích client trước M5; giao diện mới luôn gửi key tường minh.
+    request_id: str = Field(
+        default_factory=lambda: uuid.uuid4().hex, pattern=r"^[a-zA-Z0-9_-]{8,80}$"
+    )
+    expected_revision: Optional[int] = Field(default=None, ge=1)
+
+
+class HandoffRequest(SupportRequest):
     reason: str = Field(min_length=3, max_length=500)
 
     @field_validator("reason")
@@ -62,37 +71,40 @@ class FeedbackRequest(StrictSchema):
 
 
 class PolicyArguments(StrictSchema):
-    topic: Literal["all", "shipping", "returns", "payment", "contact"] = "all"
+    topic: str = Field(default="all", pattern=r"^[a-z][a-z0-9_-]{0,39}$")
 
 
 class OrderArguments(StrictSchema):
     order_code: str = Field(pattern=r"^MAY-[0-9]{4}$")
-    email: str = Field(min_length=3, max_length=120)
 
 
 class ConversationResponse(BaseModel):
     id: str
     title: str
     provider: Literal["cloudflare", "ollama", "demo"]
-    status: Literal["active", "handoff"]
+    status: Literal["active", "waiting_staff", "staff_active", "resolved"]
+    revision: int = 1
     created_at: str
     updated_at: str
 
 
 class MessageResponse(BaseModel):
     id: str
-    turn_id: str
+    turn_id: Optional[str]
     request_id: str
-    role: Literal["user", "assistant"]
+    role: Literal["user", "assistant", "staff", "system"]
+    sequence: int
+    author_id: Optional[str] = None
     content: str
     rating: Optional[int]
     created_at: str
-    turn_status: Literal["running", "completed", "failed"]
+    turn_status: Literal["running", "completed", "failed", "cancelled"]
     error_code: Optional[str]
     error_message: Optional[str]
     sources: list[dict]
     tool_calls: int
     model_rounds: int
+    action: Optional[dict] = None
 
 
 class ConversationPage(BaseModel):
@@ -103,10 +115,33 @@ class ConversationPage(BaseModel):
 class ConversationDetail(ConversationResponse):
     messages: list[MessageResponse]
     ticket: Optional[dict]
+    cursor: int
+    has_more: bool = False
+    turn_updates: list[dict] = Field(default_factory=list)
 
 
 class SendResponse(BaseModel):
-    turn_id: str
+    turn_id: Optional[str]
     request_id: str
     replayed: bool
     message: MessageResponse
+
+
+class Credentials(StrictSchema):
+    email: str = Field(min_length=3, max_length=254)
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value):
+        import re
+
+        value = value.strip().casefold()
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+            raise ValueError("Email chưa đúng định dạng.")
+        return value
+
+
+class StructuredOrderAction(StrictSchema):
+    order_code: str = Field(pattern=r"^MAY-[0-9]{4}$")
+    request_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")

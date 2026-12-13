@@ -20,24 +20,51 @@ defineExpose({ focus: () => textarea.value?.focus() });
 </script>
 <template>
   <div class="composer-area">
-    <div v-if="conversation?.status === 'handoff'" class="handoff-card">
+    <div
+      v-if="conversation && conversation.status !== 'active'"
+      class="handoff-card"
+      role="status"
+    >
       <AppIcon name="user" :size="21" />
       <div>
-        <strong>Đã ghi nhận yêu cầu hỗ trợ</strong
-        ><span
-          >Mã {{ conversation.ticket?.id.slice(0, 8).toUpperCase() }} · Lưu
-          local, chưa gửi tới nhân viên thật.</span
-        >
+        <strong>{{
+          conversation.status === "waiting_staff"
+            ? "Đang chờ nhân viên"
+            : conversation.status === "staff_active"
+              ? "Nhân viên đang hỗ trợ"
+              : "Đã kết thúc hỗ trợ"
+        }}</strong>
+        <span>{{
+          conversation.status === "waiting_staff"
+            ? "Bạn có thể gửi thêm thông tin trong lúc chờ tiếp nhận."
+            : conversation.status === "staff_active"
+              ? "Tin nhắn được gửi tới nhân viên; bot đang tạm dừng."
+              : "Quay lại chatbot hoặc gửi yêu cầu hỗ trợ mới để tiếp tục."
+        }}</span>
       </div>
-      <button @click="emit('resume')">Quay lại chatbot</button>
+      <button
+        v-if="conversation.status !== 'staff_active'"
+        :disabled="loading"
+        @click="emit('resume')"
+      >
+        Quay lại chatbot
+      </button>
     </div>
-    <form v-else class="composer" @submit.prevent="emit('send')">
+    <form
+      v-if="conversation?.status !== 'resolved'"
+      class="composer"
+      @submit.prevent="emit('send')"
+    >
       <textarea
         ref="textarea"
         v-model="draft"
         rows="2"
         maxlength="2000"
-        placeholder="Bạn muốn Mây hỗ trợ điều gì?"
+        :placeholder="
+          conversation && conversation.status !== 'active'
+            ? 'Nhắn cho nhân viên hỗ trợ…'
+            : 'Bạn muốn Mây hỗ trợ điều gì?'
+        "
         aria-label="Tin nhắn cho Mây"
         :disabled="waiting || loading"
         @keydown="keydown"
@@ -63,8 +90,10 @@ defineExpose({ focus: () => textarea.value?.focus() });
         >Enter để gửi<span class="caption-dot">·</span>Shift + Enter để xuống
         dòng</span
       ><button
-        v-if="conversation && conversation.status !== 'handoff'"
-        :disabled="waiting"
+        v-if="
+          conversation && ['active', 'resolved'].includes(conversation.status)
+        "
+        :disabled="loading"
         @click="emit('handoff')"
       >
         <AppIcon name="user" :size="13" />Nhờ nhân viên hỗ trợ

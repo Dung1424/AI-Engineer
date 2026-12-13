@@ -1,8 +1,18 @@
+vi.mock("vue-router", async () => {
+  const actual =
+    await vi.importActual<typeof import("vue-router")>("vue-router");
+  return { ...actual, useRoute: () => ({ query: {} }) };
+});
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import App from "./App.vue";
+import App from "./views/chat/ChatView.vue";
 import { api } from "./services/api";
 import type { ConversationDetail, SendResult } from "./types";
+
+vi.mock("./services/auth", () => ({
+  user: { value: { id: "test", email: "test@example.com" } },
+  logout: vi.fn(),
+}));
 
 vi.mock("./services/api", () => ({
   api: {
@@ -40,7 +50,9 @@ beforeEach(() => {
     messages: [],
   }));
   vi.mocked(api.send).mockResolvedValue({} as SendResult);
-  wrapper = mount(App);
+  wrapper = mount(App, {
+    global: { stubs: { RouterLink: { template: "<a><slot /></a>" } } },
+  });
 });
 afterEach(() => wrapper.unmount());
 
@@ -93,3 +105,35 @@ it("nút bắt đầu mở chat trực tiếp, lịch sử demo cũ được ghi
   expect(wrapper.find(".sample-card").exists()).toBe(false);
   expect(wrapper.find(".connection-card").exists()).toBe(false);
 });
+
+it.each(["waiting_staff", "staff_active", "active"] as const)(
+  "gửi tin trong trạng thái %s chỉ hiện hiệu ứng bot khi đang chat với bot",
+  async (status) => {
+    await flushPromises();
+    vi.mocked(api.create).mockResolvedValue({ ...conversation, status });
+    vi.mocked(api.conversation).mockImplementation(async () => ({
+      ...conversation,
+      status,
+      messages: [],
+    }));
+    await wrapper.get(".welcome-start button").trigger("click");
+    await flushPromises();
+    let finish!: (value: SendResult) => void;
+    vi.mocked(api.send).mockReturnValue(
+      new Promise((resolve) => (finish = resolve)),
+    );
+    await wrapper.get("textarea").setValue("Tôi gửi thêm thông tin");
+    await wrapper.get("form.composer").trigger("submit");
+    try {
+      expect(wrapper.find(".typing-indicator").exists()).toBe(
+        status === "active",
+      );
+      expect(wrapper.find(".send-button .spinner").exists()).toBe(true);
+      if (status !== "active")
+        expect(wrapper.text()).not.toContain("Mây đang xử lý yêu cầu");
+    } finally {
+      finish({} as SendResult);
+      await flushPromises();
+    }
+  },
+);

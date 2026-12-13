@@ -10,6 +10,7 @@ class Reservation:
     history: list
     provider: str
     completed_reply: object = None
+    bot_epoch: int = 0
 
 
 @dataclass(frozen=True)
@@ -25,3 +26,5 @@ class BotReply:
     sources: list = field(default_factory=list)
     tool_calls: int = 0
     model_rounds: int = 0
+    reply_plan: dict = field(default_factory=dict)
+    trace: dict = field(default_factory=dict)

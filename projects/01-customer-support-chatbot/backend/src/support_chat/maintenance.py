@@ -58,6 +58,7 @@ def backup_database(source, directory):
         if restored_summary != snapshot_summary:
             raise ValueError("Bản phục hồi không khớp snapshot; giữ nguyên database nguồn.")
         temporary.rename(destination)
+        destination.chmod(0o600)
         digest = hashlib.sha256(destination.read_bytes()).hexdigest()
         result = {
             "created_at": utc_now(),

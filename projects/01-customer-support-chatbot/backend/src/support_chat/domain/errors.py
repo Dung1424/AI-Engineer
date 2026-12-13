@@ -26,3 +26,8 @@ class ProviderError(AppError):
         message="Chưa kết nối được model. Kiểm tra cấu hình nhà cung cấp rồi thử lại.",
     ):
         super().__init__(code, message, 503)
+
+
+class AuthenticationError(AppError):
+    def __init__(self):
+        super().__init__("authentication_required", "Phiên đã hết hạn hoặc chưa đăng nhập.", 401)

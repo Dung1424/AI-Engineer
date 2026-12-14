@@ -10,6 +10,7 @@ import { diagramsFor } from "../services/project-diagrams";
 import { blueprintFor } from "../services/project-blueprints";
 import ProjectPlan from "../components/ProjectPlan.vue";
 import ProjectBlueprint from "../components/ProjectBlueprint.vue";
+import CommandBlock from "../components/CommandBlock.vue";
 
 const catalog = useCatalog(),
   route = useRoute(),
@@ -41,7 +42,11 @@ const sections = computed(() => [
   blueprint.value
     ? { id: "plan", label: "Kế hoạch triển khai", icon: "Map" }
     : { id: "data", label: "Dữ liệu & AI", icon: "BrainCircuit" },
-  { id: "practice", label: "Chạy thử & tự kiểm", icon: "Play" },
+  {
+    id: "practice",
+    label: guide.value?.runGuide ? "Chạy dự án" : "Chạy thử & tự kiểm",
+    icon: "Play",
+  },
 ]);
 const section = computed(() => {
   const requested =
@@ -64,6 +69,14 @@ const flowIndex = ref(0),
   stepIndex = ref(0),
   layerIndex = ref(0);
 const flow = computed(() => guide.value?.flows[flowIndex.value]);
+const flowChapters = computed(
+  () =>
+    guide.value?.flowStory?.chapters.map((chapter) => ({
+      ...chapter,
+      flow: guide.value!.flows[chapter.flowIndex]!,
+      diagram: diagrams.value?.flows[chapter.flowIndex],
+    })) ?? [],
+);
 const narrativeFlow = computed(() =>
   Boolean(flow.value?.steps.every((item) => item.narrative?.length)),
 );
@@ -185,119 +198,204 @@ watch(
       class="explorer-content"
       aria-label="Mục đích dự án"
     >
-      <section class="explorer-purpose" aria-labelledby="purpose-heading">
-        <span class="explorer-label">BẮT ĐẦU TỪ NHU CẦU THỰC TẾ</span>
-        <h2 id="purpose-heading">Vì sao cần dự án này?</h2>
-        <p class="purpose-audience">
-          <strong>Ai sử dụng?</strong> {{ guide.audience }}
-        </p>
-        <p class="purpose-problem">{{ guide.intent.problem }}</p>
-        <div class="purpose-change">
-          <article>
-            <h3>Nếu làm thủ công</h3>
-            <p>{{ guide.intent.manual }}</p>
-          </article>
-          <article>
-            <h3>Ứng dụng giúp bạn làm gì?</h3>
-            <p>{{ guide.intent.assisted }}</p>
-          </article>
-        </div>
-        <div class="purpose-deliverable">
-          <AppIcon name="CheckCircle2" :size="20" />
-          <p><strong>Sản phẩm bạn xây được</strong>{{ guide.outcome }}</p>
-        </div>
-      </section>
-      <section class="explorer-scenario">
-        <div class="explorer-section-title">
-          <span class="explorer-number">01</span>
-          <div>
-            <span class="explorer-label"
-              >THỬ ĐẶT MÌNH VÀO VỊ TRÍ NGƯỜI DÙNG</span
-            >
-            <h2>{{ guide.scenario.title }}</h2>
-          </div>
-        </div>
-        <div class="scenario-journey">
-          <article>
-            <span class="scenario-marker"
-              ><AppIcon name="Upload" :size="17"
-            /></span>
-            <h3>Đưa gì vào?</h3>
-            <p>{{ guide.scenario.input }}</p>
-          </article>
-          <article>
-            <span class="scenario-marker"
-              ><AppIcon name="Play" :size="17"
-            /></span>
-            <h3>Người dùng làm gì?</h3>
-            <p>{{ guide.scenario.action }}</p>
-          </article>
-          <article>
-            <span class="scenario-marker"
-              ><AppIcon name="CheckCircle2" :size="17"
-            /></span>
-            <h3>Nhận lại điều gì?</h3>
-            <p>{{ guide.scenario.output }}</p>
-          </article>
-        </div>
-        <div class="explorer-verification">
-          <AppIcon name="Search" :size="18" />
-          <p>
-            <strong>Cách tự kiểm kết quả</strong>{{ guide.scenario.verify }}
+      <article
+        v-if="guide.purposeStory"
+        class="explorer-purpose purpose-story"
+        aria-labelledby="purpose-heading"
+      >
+        <h2 id="purpose-heading">{{ guide.purposeStory.title }}</h2>
+        <p class="purpose-story-intro">{{ guide.purposeStory.introduction }}</p>
+        <section v-for="part in guide.purposeStory.sections" :key="part.title">
+          <h3>{{ part.title }}</h3>
+          <p v-for="paragraph in part.paragraphs" :key="paragraph">
+            {{ paragraph }}
           </p>
-        </div>
-      </section>
-      <section class="purpose-learning" aria-labelledby="learning-heading">
-        <div class="explorer-section-title">
-          <span class="explorer-number">02</span>
-          <div>
-            <span class="explorer-label">TỪ NHU CẦU ĐẾN KIẾN THỨC</span>
-            <h2 id="learning-heading">AI làm phần nào, bạn học được gì?</h2>
+        </section>
+      </article>
+      <template v-else>
+        <section class="explorer-purpose" aria-labelledby="purpose-heading">
+          <span class="explorer-label">BẮT ĐẦU TỪ NHU CẦU THỰC TẾ</span>
+          <h2 id="purpose-heading">Vì sao cần dự án này?</h2>
+          <p class="purpose-audience">
+            <strong>Ai sử dụng?</strong> {{ guide.audience }}
+          </p>
+          <p class="purpose-problem">{{ guide.intent.problem }}</p>
+          <div class="purpose-change">
+            <article>
+              <h3>Nếu làm thủ công</h3>
+              <p>{{ guide.intent.manual }}</p>
+            </article>
+            <article>
+              <h3>Ứng dụng giúp bạn làm gì?</h3>
+              <p>{{ guide.intent.assisted }}</p>
+            </article>
           </div>
-        </div>
-        <div class="explorer-intro-grid">
-          <article>
-            <h3>Vai trò của AI trong bản hiện tại</h3>
-            <p>{{ guide.intent.aiRole }}</p>
-          </article>
-          <article>
-            <h3>Sau repo này, bạn hiểu và tự làm được gì?</h3>
-            <p>{{ guide.intent.learningGoal }}</p>
-          </article>
-        </div>
-        <aside v-if="relatedProject" class="purpose-comparison">
-          <span class="explorer-label">PHÂN BIỆT HAI BÀI TOÁN</span>
-          <h3>Khác gì với repo {{ relatedProject.id.slice(0, 2) }}?</h3>
-          <p>{{ guide.intent.comparison.difference }}</p>
-          <RouterLink :to="projectPath(relatedProject.id)">
-            Xem {{ relatedProject.title
-            }}<AppIcon name="ArrowUpRight" :size="15" />
-          </RouterLink>
-        </aside>
-      </section>
-      <details :key="project.id" class="purpose-terms">
-        <summary>
-          Giải nghĩa {{ guide.concepts.length }} thuật ngữ sẽ gặp trong code
-        </summary>
-        <div class="explorer-concepts">
-          <article v-for="item in guide.concepts" :key="item.term">
-            <h3>{{ item.term }}</h3>
-            <p>{{ item.meaning }}</p>
-            <small>{{ item.example }}</small>
-          </article>
-        </div>
-      </details>
+          <div class="purpose-deliverable">
+            <AppIcon name="CheckCircle2" :size="20" />
+            <p><strong>Sản phẩm bạn xây được</strong>{{ guide.outcome }}</p>
+          </div>
+        </section>
+        <section class="explorer-scenario">
+          <div class="explorer-section-title">
+            <span class="explorer-number">01</span>
+            <div>
+              <span class="explorer-label"
+                >THỬ ĐẶT MÌNH VÀO VỊ TRÍ NGƯỜI DÙNG</span
+              >
+              <h2>{{ guide.scenario.title }}</h2>
+            </div>
+          </div>
+          <div class="scenario-journey">
+            <article>
+              <span class="scenario-marker"
+                ><AppIcon name="Upload" :size="17"
+              /></span>
+              <h3>Đưa gì vào?</h3>
+              <p>{{ guide.scenario.input }}</p>
+            </article>
+            <article>
+              <span class="scenario-marker"
+                ><AppIcon name="Play" :size="17"
+              /></span>
+              <h3>Người dùng làm gì?</h3>
+              <p>{{ guide.scenario.action }}</p>
+            </article>
+            <article>
+              <span class="scenario-marker"
+                ><AppIcon name="CheckCircle2" :size="17"
+              /></span>
+              <h3>Nhận lại điều gì?</h3>
+              <p>{{ guide.scenario.output }}</p>
+            </article>
+          </div>
+          <div class="explorer-verification">
+            <AppIcon name="Search" :size="18" />
+            <p>
+              <strong>Cách tự kiểm kết quả</strong>{{ guide.scenario.verify }}
+            </p>
+          </div>
+        </section>
+        <section class="purpose-learning" aria-labelledby="learning-heading">
+          <div class="explorer-section-title">
+            <span class="explorer-number">02</span>
+            <div>
+              <span class="explorer-label">TỪ NHU CẦU ĐẾN KIẾN THỨC</span>
+              <h2 id="learning-heading">AI làm phần nào, bạn học được gì?</h2>
+            </div>
+          </div>
+          <div class="explorer-intro-grid">
+            <article>
+              <h3>Vai trò của AI trong bản hiện tại</h3>
+              <p>{{ guide.intent.aiRole }}</p>
+            </article>
+            <article>
+              <h3>Sau repo này, bạn hiểu và tự làm được gì?</h3>
+              <p>{{ guide.intent.learningGoal }}</p>
+            </article>
+          </div>
+          <aside v-if="relatedProject" class="purpose-comparison">
+            <span class="explorer-label">PHÂN BIỆT HAI BÀI TOÁN</span>
+            <h3>Khác gì với repo {{ relatedProject.id.slice(0, 2) }}?</h3>
+            <p>{{ guide.intent.comparison.difference }}</p>
+            <RouterLink :to="projectPath(relatedProject.id)">
+              Xem {{ relatedProject.title
+              }}<AppIcon name="ArrowUpRight" :size="15" />
+            </RouterLink>
+          </aside>
+        </section>
+        <details :key="project.id" class="purpose-terms">
+          <summary>
+            Giải nghĩa {{ guide.concepts.length }} thuật ngữ sẽ gặp trong code
+          </summary>
+          <div class="explorer-concepts">
+            <article v-for="item in guide.concepts" :key="item.term">
+              <h3>{{ item.term }}</h3>
+              <p>{{ item.meaning }}</p>
+              <small>{{ item.example }}</small>
+            </article>
+          </div>
+        </details>
+      </template>
       <button class="explorer-start" @click="selectSection('flow')">
         <span
           ><AppIcon name="Workflow" :size="23" /><span
-            ><strong>Theo dõi từng bước bên trong</strong
-            ><small
-              >{{ guide.flows.length }} luồng · đầu vào, xử lý, đầu ra và code
-              phụ trách</small
-            ></span
+            ><strong>{{
+              guide.purposeStory
+                ? "Xem ứng dụng xử lý một câu hỏi như thế nào"
+                : "Theo dõi từng bước bên trong"
+            }}</strong
+            ><small>{{
+              guide.purposeStory
+                ? "Tiếp tục sang phần Luồng hoạt động"
+                : guide.flows.length +
+                  " luồng · đầu vào, xử lý, đầu ra và code phụ trách"
+            }}</small></span
           ></span
         ><AppIcon name="ArrowRight" :size="21" />
       </button>
+    </section>
+
+    <section
+      v-else-if="section === 'flow' && guide.flowStory"
+      class="explorer-content"
+      aria-label="Luồng hoạt động"
+    >
+      <div class="explorer-section-heading">
+        <h2>{{ guide.flowStory.title }}</h2>
+      </div>
+      <article
+        class="flow-story flow-story-continuous"
+        aria-label="Bài giải thích luồng hoạt động"
+      >
+        <p class="flow-story-lead">{{ guide.flowStory.introduction }}</p>
+        <p v-if="guide.flowStory.background">
+          {{ guide.flowStory.background }}
+        </p>
+        <section
+          v-for="chapter in flowChapters"
+          :key="chapter.flowIndex"
+          class="flow-chapter"
+        >
+          <h3>{{ chapter.title }}</h3>
+          <p class="flow-chapter-intro">{{ chapter.introduction }}</p>
+          <p v-if="chapter.flow.example" class="flow-story-opening">
+            {{ chapter.flow.example }}
+          </p>
+          <ProjectDiagram
+            v-if="chapter.diagram && !chapter.diagram.stages?.length"
+            :definition="chapter.diagram"
+          />
+          <section
+            v-for="(item, index) in chapter.flow.steps"
+            :key="item.title"
+            class="flow-story-section"
+          >
+            <h4>{{ item.title }}</h4>
+            <p v-for="paragraph in item.narrative" :key="paragraph">
+              {{ paragraph }}
+            </p>
+            <template
+              v-for="stage in chapter.diagram?.stages"
+              :key="stage.diagram.title"
+            >
+              <ProjectDiagram
+                v-if="stage.afterStep === index"
+                :definition="stage.diagram"
+              />
+            </template>
+            <details class="flow-story-code">
+              <summary>Đọc code phụ trách phần này</summary>
+              <p>{{ item.technicalActor || item.actor }}</p>
+              <RouterLink class="explorer-source" :to="readerPath(item.file)">
+                <AppIcon name="FileCode2" :size="17" /><code>{{
+                  relative(item.file)
+                }}</code
+                ><AppIcon name="ArrowUpRight" :size="17" />
+              </RouterLink>
+            </details>
+          </section>
+        </section>
+      </article>
     </section>
 
     <section
@@ -337,8 +435,15 @@ watch(
       >
         <p class="flow-story-lead">{{ flow.summary }}</p>
         <p v-if="flow.example" class="flow-story-opening">{{ flow.example }}</p>
+        <ProjectDiagram
+          v-if="
+            diagrams?.flows[flowIndex] &&
+            !diagrams.flows[flowIndex]!.stages?.length
+          "
+          :definition="diagrams.flows[flowIndex]!"
+        />
         <section
-          v-for="item in flow.steps"
+          v-for="(item, stepIndex) in flow.steps"
           :key="item.title"
           class="flow-story-section"
         >
@@ -346,6 +451,15 @@ watch(
           <p v-for="(paragraph, index) in item.narrative" :key="index">
             {{ paragraph }}
           </p>
+          <template
+            v-for="stage in diagrams?.flows[flowIndex]?.stages"
+            :key="stage.diagram.title"
+          >
+            <ProjectDiagram
+              v-if="stage.afterStep === stepIndex"
+              :definition="stage.diagram"
+            />
+          </template>
           <details class="flow-story-code">
             <summary>Đọc code phụ trách phần này</summary>
             <p>{{ item.technicalActor || item.actor }}</p>
@@ -356,10 +470,6 @@ watch(
             </RouterLink>
           </details>
         </section>
-        <details v-if="diagrams?.flows[flowIndex]" class="flow-diagram-details">
-          <summary>Đối chiếu câu chuyện với sơ đồ</summary>
-          <ProjectDiagram :definition="diagrams.flows[flowIndex]!" />
-        </details>
       </article>
       <template v-else>
         <p v-if="!diagrams?.flows[flowIndex]" class="explorer-flow-summary">
@@ -601,6 +711,91 @@ watch(
           <li v-for="item in guide.ai.limits" :key="item">{{ item }}</li>
         </ul>
       </div>
+    </section>
+
+    <section
+      v-else-if="section === 'practice' && guide.runGuide"
+      class="explorer-content project-run"
+      aria-label="Chạy dự án"
+    >
+      <div class="explorer-section-heading"><h2>Chạy dự án</h2></div>
+      <p class="run-intro">{{ guide.runGuide.introduction }}</p>
+      <section class="run-command">
+        <h3>Khởi động backend và frontend</h3>
+        <p>Mở Terminal và chạy:</p>
+        <CommandBlock
+          :command="guide.runGuide.command"
+          label="Khởi động backend và frontend"
+        />
+        <p>Giữ Terminal này mở trong lúc sử dụng ứng dụng.</p>
+      </section>
+      <section
+        v-if="guide.runGuide.portReset"
+        class="run-command run-port-reset"
+      >
+        <h3>Khi báo cổng 8010 hoặc 5174 đã được sử dụng</h3>
+        <p>
+          Chạy lệnh sau để dừng các tiến trình đang giữ hai cổng này. Ứng dụng
+          đang dùng các cổng đó sẽ mất kết nối cho tới khi được khởi động lại.
+        </p>
+        <CommandBlock
+          :command="guide.runGuide.portReset.stopCommand"
+          label="Dừng tiến trình ở cổng 8010 và 5174"
+        />
+        <p>Kiểm tra lại hai cổng:</p>
+        <CommandBlock
+          :command="guide.runGuide.portReset.checkCommand"
+          label="Kiểm tra hai cổng"
+        />
+        <p>
+          Khi không còn dòng tiến trình nào được liệt kê, hai cổng đã trống. Nếu
+          vẫn còn dòng LISTEN, đợi vài giây rồi kiểm tra lại. Sau đó khởi động
+          cả backend và frontend:
+        </p>
+        <CommandBlock
+          :command="guide.runGuide.command"
+          label="Khởi động lại sau khi giải phóng cổng"
+        />
+      </section>
+      <section class="run-links">
+        <h3>Địa chỉ truy cập</h3>
+        <ul>
+          <li v-for="link in guide.runGuide.links" :key="link.url">
+            <a :href="link.url" target="_blank" rel="noopener noreferrer"
+              >{{ link.label }} — {{ link.url }}</a
+            >
+          </li>
+        </ul>
+      </section>
+      <section class="run-stop">
+        <h3>Dừng hoặc chạy lại</h3>
+        <p>
+          Nhấn <kbd>Ctrl</kbd> + <kbd>C</kbd> trong Terminal đang chạy để dừng
+          cả hai server do script tạo. Để chạy lại, dùng lại lệnh khởi động ở
+          trên.
+        </p>
+      </section>
+      <details class="run-separate">
+        <summary>Chạy backend và frontend ở hai Terminal riêng</summary>
+        <p>
+          Dùng cách này thay cho lệnh chạy chung khi bạn muốn xem log từng phần
+          riêng biệt.
+        </p>
+        <section
+          v-for="terminal in guide.runGuide.terminals"
+          :key="terminal.title"
+          class="run-command"
+        >
+          <h3>{{ terminal.title }}</h3>
+          <CommandBlock :command="terminal.command" :label="terminal.title" />
+        </section>
+        <p>Nhấn Ctrl+C ở từng Terminal để dừng.</p>
+      </details>
+      <RouterLink class="run-setup-link" :to="readerPath(project.introPath)"
+        ><AppIcon name="BookOpen" :size="17" />Hướng dẫn cài đặt lần đầu<AppIcon
+          name="ArrowUpRight"
+          :size="15"
+      /></RouterLink>
     </section>
 
     <section

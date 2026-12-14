@@ -21,6 +21,24 @@ export interface ProjectGuide {
   purpose: string;
   audience: string;
   outcome: string;
+  purposeStory?: {
+    title: string;
+    introduction: string;
+    sections: { title: string; paragraphs: string[] }[];
+  };
+  flowStory?: {
+    title: string;
+    introduction: string;
+    background?: string;
+    chapters: { flowIndex: number; title: string; introduction: string }[];
+  };
+  runGuide?: {
+    introduction: string;
+    command: string;
+    portReset?: { stopCommand: string; checkCommand: string };
+    terminals: { title: string; command: string }[];
+    links: { label: string; url: string }[];
+  };
   intent: {
     problem: string;
     manual: string;

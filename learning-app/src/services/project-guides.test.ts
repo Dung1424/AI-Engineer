@@ -26,6 +26,20 @@ it("cả 10 repo đều có trang khám phá riêng, không trùng hoặc thiế
 it("mọi bước và lớp đều dẫn đến file thật, mở được trong app và thuộc đúng repo", () => {
   const documents = new Map(catalog.documents.map((item) => [item.path, item]));
   for (const guide of projectGuides) {
+    if (guide.flowStory) {
+      const indices = guide.flowStory.chapters.map(
+        (chapter) => chapter.flowIndex,
+      );
+      expect(new Set(indices).size).toBe(indices.length);
+      for (const index of indices) {
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(index).toBeLessThan(guide.flows.length);
+      }
+      for (const index of indices)
+        expect(
+          guide.flows[index]!.steps.every((step) => step.narrative?.length),
+        ).toBe(true);
+    }
     const files = [
       ...guide.flows.flatMap((flow) => flow.steps.map((step) => step.file)),
       ...guide.layers.flatMap((layer) => layer.files.map((file) => file.path)),

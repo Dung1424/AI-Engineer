@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { mount, flushPromises, type VueWrapper } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import type { Catalog } from "../types";
@@ -13,7 +13,10 @@ const catalog = JSON.parse(
   readFileSync("public/content/catalog.json", "utf8"),
 ) as Catalog;
 const wrappers: VueWrapper[] = [];
-afterEach(() => wrappers.splice(0).forEach((wrapper) => wrapper.unmount()));
+afterEach(() => {
+  wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+  vi.restoreAllMocks();
+});
 async function setup(path: string, list = false) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -73,25 +76,101 @@ it.each(catalog.projects)(
     const guide = guideFor(project.id)!;
     expect(wrapper.get("h1").text()).toBe(project.title);
     expect(wrapper.find(".prose").exists()).toBe(false);
-    expect(wrapper.get(".explorer-purpose").text()).toContain(
-      guide.intent.problem,
-    );
-    expect(wrapper.get(".purpose-change").text()).toContain(
-      guide.intent.assisted,
-    );
-    expect(wrapper.get(".purpose-learning").text()).toContain(
-      guide.intent.aiRole,
-    );
-    expect(wrapper.get(".purpose-learning").text()).toContain(
-      guide.intent.learningGoal,
-    );
-    expect(wrapper.get(".purpose-terms").attributes("open")).toBeUndefined();
-    expect(wrapper.get(".explorer-scenario").text()).toContain(
-      guide.scenario.verify,
-    );
+    if (guide.purposeStory) {
+      const story = wrapper.get(".purpose-story");
+      expect(story.text()).toContain(guide.purposeStory.introduction);
+      for (const part of guide.purposeStory.sections) {
+        expect(story.text()).toContain(part.title);
+        for (const paragraph of part.paragraphs)
+          expect(story.text()).toContain(paragraph);
+      }
+      expect(story.text()).not.toMatch(
+        /M[0-7]|local|ActorContext|backend|frontend/,
+      );
+      expect(wrapper.find(".purpose-change").exists()).toBe(false);
+      expect(wrapper.find(".purpose-terms").exists()).toBe(false);
+    } else {
+      expect(wrapper.get(".explorer-purpose").text()).toContain(
+        guide.intent.problem,
+      );
+      expect(wrapper.get(".purpose-change").text()).toContain(
+        guide.intent.assisted,
+      );
+      expect(wrapper.get(".purpose-learning").text()).toContain(
+        guide.intent.aiRole,
+      );
+      expect(wrapper.get(".purpose-learning").text()).toContain(
+        guide.intent.learningGoal,
+      );
+      expect(wrapper.get(".purpose-terms").attributes("open")).toBeUndefined();
+      expect(wrapper.get(".explorer-scenario").text()).toContain(
+        guide.scenario.verify,
+      );
+    }
     await section(wrapper, "Luồng hoạt động").trigger("click");
     await flushPromises();
     expect(router.currentRoute.value.query.section).toBe("flow");
+    if (guide.flowStory) {
+      const story = wrapper.get(".flow-story");
+      for (const chapter of guide.flowStory.chapters)
+        expect(story.text()).toContain(
+          guide.flows[chapter.flowIndex]!.steps[0]!.narrative![0],
+        );
+      const firstFlow = guide.flows[guide.flowStory.chapters[0]!.flowIndex]!;
+      expect(
+        story.get(".flow-story-code .explorer-source").attributes("href"),
+      ).toBe("/read/" + firstFlow.steps[0]!.file);
+      expect(wrapper.find(".explorer-flow-switch").exists()).toBe(false);
+      if (guide.runGuide) {
+        await section(wrapper, "Chạy dự án").trigger("click");
+        await flushPromises();
+        const run = wrapper.get('[aria-label="Chạy dự án"]');
+        expect(run.get(".run-command code").text()).toBe(
+          guide.runGuide.command,
+        );
+        expect(
+          run
+            .findAll(".run-separate .run-command code")
+            .map((item) => item.text()),
+        ).toEqual(guide.runGuide.terminals.map((item) => item.command));
+        expect(run.get(".run-separate").attributes("open")).toBeUndefined();
+        if (guide.runGuide.portReset) {
+          const commands = run
+            .findAll(".run-port-reset code")
+            .map((item) => item.text());
+          expect(commands).toEqual([
+            guide.runGuide.portReset.stopCommand,
+            guide.runGuide.portReset.checkCommand,
+            guide.runGuide.command,
+          ]);
+          const writeText = vi
+            .spyOn(navigator.clipboard, "writeText")
+            .mockResolvedValue(undefined);
+          const resetBlocks = run.findAll(".run-port-reset .command-block");
+          await resetBlocks[0]!.get("button").trigger("click");
+          await flushPromises();
+          expect(writeText).toHaveBeenLastCalledWith(
+            guide.runGuide.portReset.stopCommand,
+          );
+          expect(resetBlocks[0]!.get("button").text()).toContain("Đã sao chép");
+          writeText.mockRejectedValueOnce(new Error("clipboard denied"));
+          await resetBlocks[1]!.get("button").trigger("click");
+          await flushPromises();
+          expect(resetBlocks[1]!.get('[role="alert"]').text()).toContain(
+            "Chưa sao chép được",
+          );
+          expect(resetBlocks[1]!.get("button").text()).not.toContain(
+            "Đã sao chép",
+          );
+        }
+        expect(run.find(".explorer-exercises").exists()).toBe(false);
+        expect(run.find(".explorer-troubleshooting").exists()).toBe(false);
+        expect(run.get(".run-setup-link").attributes("href")).toBe(
+          "/read/" + project.introPath,
+        );
+      }
+      return;
+    }
     if (guide.flows[0]!.steps[0]!.narrative) {
       expect(wrapper.get(".flow-story").text()).toContain(
         guide.flows[0]!.steps[0]!.narrative[0],
@@ -169,8 +248,10 @@ it("kiến trúc, dữ liệu, tự kiểm và liên kết nguồn mở đúng n
   expect(answer.text()).toContain(guide.practice[0]!.explanation);
   await router.push("/projects/" + catalog.projects[0]!.id + "?section=flow");
   await flushPromises();
-  expect(wrapper.get(".flow-story-section h3").text()).toBe(
-    guideFor(catalog.projects[0]!.id)!.flows[0]!.steps[0]!.title,
+  const firstGuide = guideFor(catalog.projects[0]!.id)!;
+  expect(wrapper.get(".flow-story-section h4").text()).toBe(
+    firstGuide.flows[firstGuide.flowStory!.chapters[0]!.flowIndex]!.steps[0]!
+      .title,
   );
   expect(wrapper.get("h1").text()).toBe(catalog.projects[0]!.title);
 });
@@ -181,7 +262,7 @@ it("URL không tồn tại không mở nhầm repo đầu tiên; section lạ v�
     "/projects/" + catalog.projects[0]!.id + "?section=unexpected",
   );
   await flushPromises();
-  expect(wrapper.find(".explorer-scenario").exists()).toBe(true);
+  expect(wrapper.find(".explorer-purpose").exists()).toBe(true);
 });
 
 it("repo 01 thay tab dữ liệu bằng kế hoạch, giữ liên kết cũ và đọc đúng từng mốc", async () => {
@@ -200,12 +281,19 @@ it("repo 01 thay tab dữ liệu bằng kế hoạch, giữ liên kết cũ và 
     wrapper.get('[aria-label="Các phần khám phá dự án"]').text(),
   ).not.toContain("Dữ liệu & AI");
   expect(wrapper.findAll(".plan-phases button")).toHaveLength(8);
-  expect(wrapper.get(".plan-progress-note").text()).toContain(
-    blueprint.phases[0]!.statusNote,
+  expect(wrapper.get(".plan-phase-detail").attributes("aria-label")).toBe(
+    "Chi tiết mốc M6",
   );
-  expect(wrapper.get(".plan-progress-note a").attributes("href")).toBe(
-    "/read/" + blueprint.phases[0]!.reportPath,
+  expect(wrapper.get(".plan-phase-detail").text()).toContain(
+    "44 tình huống phát triển",
   );
+  await wrapper.findAll(".plan-phases button")[0]!.trigger("click");
+  expect(
+    wrapper.get(".plan-phase-detail .plan-progress-note").text(),
+  ).toContain(blueprint.phases[0]!.statusNote);
+  expect(
+    wrapper.get(".plan-phase-detail .plan-progress-note a").attributes("href"),
+  ).toBe("/read/" + blueprint.phases[0]!.reportPath);
   expect(wrapper.get(".plan-phase-detail").text()).toContain(
     blueprint.phases[0]!.acceptance,
   );
@@ -223,56 +311,53 @@ it("repo 01 thay tab dữ liệu bằng kế hoạch, giữ liên kết cũ và 
   );
 });
 
-it("kiến trúc repo 01 dùng lớp thật trong kế hoạch, chỉ file hiện có mới có liên kết", async () => {
+it("kiến trúc repo 01 đọc liền từ tổng thể, thư mục đến lớp và mở đúng file thật", async () => {
   const { wrapper, router } = await setup(
     "/projects/01-customer-support-chatbot?section=code",
   );
   const blueprint = blueprintFor("01-customer-support-chatbot")!;
-  expect(wrapper.find(".explorer-layer-map").exists()).toBe(false);
-  expect(wrapper.get(".blueprint-design-note").text()).toContain(
-    "kiến trúc đích",
-  );
-  expect(wrapper.findAll(".blueprint-class-list button")).toHaveLength(
-    blueprint.layers.length,
-  );
-  const index = blueprint.layers.findIndex(
-    (layer) => layer.id === "orchestrator",
-  );
-  await wrapper
-    .findAll(".blueprint-class-list button")
-    [index]!.trigger("click");
-  expect(wrapper.get(".blueprint-class-detail h3").text()).toBe(
-    "BoundedChatProvider",
-  );
-  expect(wrapper.get(".blueprint-boundary").text()).toContain(
-    blueprint.layers[index]!.boundary,
-  );
-  expect(wrapper.find(".blueprint-files-planned").exists()).toBe(false);
-  const replyIndex = blueprint.layers.findIndex(
-    (layer) => layer.id === "reply",
-  );
-  await wrapper
-    .findAll(".blueprint-class-list button")
-    [replyIndex]!.trigger("click");
-  expect(wrapper.find(".blueprint-files-planned").exists()).toBe(false);
-  expect(wrapper.find('a[href$="services/reply_validator.py"]').exists()).toBe(
-    true,
-  );
-  await wrapper
-    .findAll(".blueprint-class-list button")
-    [index]!.trigger("click");
+  const architecture = blueprint.architecture!;
+  expect(wrapper.find(".blueprint-class-list").exists()).toBe(false);
+  expect(
+    wrapper.findAll(".architecture-section > h3").map((item) => item.text()),
+  ).toEqual([
+    "1. Kiến trúc tổng thể",
+    "2. Cấu trúc code",
+    "3. Các lớp và quan hệ phụ thuộc",
+  ]);
+  expect(wrapper.findAll(".diagram-preview")).toHaveLength(2);
+  expect(
+    wrapper.get(".architecture-reference").attributes("open"),
+  ).toBeUndefined();
+  expect(
+    wrapper.get("#architecture-overview").element.parentElement!.textContent,
+  ).toContain(architecture.introduction);
+  for (const group of architecture.folders)
+    expect(
+      wrapper.get("#architecture-code").element.parentElement!.textContent,
+    ).toContain(group.title);
+  const rows = wrapper.findAll(".architecture-class-group tbody tr");
+  const units = architecture.groups.flatMap((group) => group.units);
+  expect(rows).toHaveLength(units.length);
+  for (const unit of units) {
+    const row = rows.find((item) => item.get("th code").text() === unit.name)!;
+    expect(row.text()).toContain(unit.responsibility);
+    expect(row.get("a").attributes("href")).toBe("/read/" + unit.file);
+  }
+  expect(
+    wrapper
+      .find('.architecture-class-group a[href$="services/reply_validator.py"]')
+      .exists(),
+  ).toBe(true);
   const source = wrapper.get(
-    '.blueprint-files a[href$="services/bounded_chat.py"]',
-  );
-  expect(source.attributes("href")).toBe(
-    "/read/projects/01-customer-support-chatbot/backend/src/support_chat/services/bounded_chat.py",
+    '.architecture-class-group a[href$="services/bounded_chat.py"]',
   );
   await source.trigger("click");
   await flushPromises();
   expect(router.currentRoute.value.name).toBe("reader");
 });
 
-it("repo 01 kể luồng liền mạch, giải nghĩa trong đoạn văn và đổi bài theo luồng", async () => {
+it("repo 01 hiển thị toàn bộ hành trình trong một bài, không phải đổi trang hoặc chọn luồng", async () => {
   const { wrapper } = await setup(
     "/projects/01-customer-support-chatbot?section=flow",
   );
@@ -283,16 +368,43 @@ it("repo 01 kể luồng liền mạch, giải nghĩa trong đoạn văn và đ�
   expect(wrapper.find(".flow-step-terms").exists()).toBe(false);
   expect(wrapper.find(".explorer-input-output").exists()).toBe(false);
   expect(wrapper.find(".explorer-step-controls").exists()).toBe(false);
-  expect(story().findAll(".flow-story-section")).toHaveLength(6);
-  expect(story().get(".flow-story-code").attributes("open")).toBeUndefined();
+  expect(wrapper.findAll(".flow-story")).toHaveLength(1);
+  expect(wrapper.find(".explorer-flow-switch").exists()).toBe(false);
+  expect(story().findAll(".flow-chapter")).toHaveLength(3);
+  expect(story().findAll(".flow-story-section")).toHaveLength(15);
+  expect(story().text()).toContain(
+    guideFor("01-customer-support-chatbot")!.flowStory!.background,
+  );
+  expect(story().text()).not.toContain("Backend tính tiền và lưu đơn");
   expect(
-    story().get(".flow-diagram-details").attributes("open"),
-  ).toBeUndefined();
-  await wrapper.findAll(".explorer-flow-switch button")[2]!.trigger("click");
+    story()
+      .findAll(".flow-chapter > h3")
+      .map((item) => item.text()),
+  ).toEqual(
+    guideFor("01-customer-support-chatbot")!.flowStory!.chapters.map(
+      (item) => item.title,
+    ),
+  );
+  expect(story().get(".flow-story-code").attributes("open")).toBeUndefined();
+  expect(story().find(".flow-diagram-details").exists()).toBe(false);
+  expect(story().findAll(".diagram-preview")).toHaveLength(6);
+  expect(
+    story()
+      .findAll(".flow-chapter")[0]!
+      .findAll(".flow-story-section")[1]!
+      .find(".diagram-preview")
+      .exists(),
+  ).toBe(true);
+  expect(story().text()).toContain("30 phút");
+  expect(story().text()).toContain("gọi AI 0 lần");
   expect(story().text()).toContain("ticket, một phiếu theo dõi");
   expect(story().text()).toContain("Lan");
-  expect(story().findAll(".flow-story-section")).toHaveLength(5);
-  expect(story().text()).not.toContain("Giả sử bạn đã đăng nhập và hỏi");
+  expect(
+    story()
+      .findAll(".flow-chapter")
+      .every((item) => item.isVisible()),
+  ).toBe(true);
+  expect(story().text()).toContain("xác nhận lại");
   await story().get(".flow-story-code .explorer-source").trigger("click");
   await flushPromises();
   expect(wrapper.find(".flow-story").exists()).toBe(false);

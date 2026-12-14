@@ -1,15 +1,49 @@
 {
   "01-customer-support-chatbot": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Mây Support M5",
-      "description": "Luồng sản phẩm hiện tại: câu hỏi bot đi một lần phân loại rồi đọc nguồn; tin nhân viên đi TicketRepository. Cả hai dùng phiên/quyền và database chung.",
-      "source": "flowchart TD\nUI[\"Vue: khách, nhân viên và Admin\"] --> API[\"FastAPI: phiên, CSRF và schema\"]\nAPI --> CHAT[\"ChatService: chọn nhánh\"]\nAPI --> SUPPORT[\"SupportService: ticket và nhân viên\"]\nAPI --> STORE[\"CommerceService và PolicyService\"]\nCHAT -->|\"waiting_staff hoặc staff_active\"| TICKETS[\"TicketRepository: tin trực tiếp\"]\nSUPPORT --> TICKETS\nCHAT -->|\"active\"| TURN[\"TurnRepository: reserve và finalize\"]\nCHAT -->|\"câu hỏi bot\"| BOT[\"BoundedChatProvider\"]\nBOT --> CLASSIFY[\"SupportClassifier: một lần gọi GLM\"]\nBOT --> READ[\"Chính sách công bố và đơn có quyền\"]\nBOT --> REPLY[\"ReplyValidator và AnswerRenderer\"]\nREAD --> DB[(\"SQLite: nguồn và lịch sử\")]\nSTORE --> DB\nTURN --> DB\nTICKETS --> DB\n"
+      "title": "Kiến trúc hiện tại · Mây Support",
+      "description": "Vue, FastAPI và SQLite chạy local; trách nhiệm từng lớp và đường gọi được đối chiếu từ create_app.",
+      "source": "flowchart TD\n UI[\"Vue: khách, nhân viên, Admin\"] --> API[\"FastAPI: schema, phiên và CSRF\"]\n API --> AUTH[\"AuthService và ActorContext\"]\n API --> APP[\"ConversationService, CommerceService, SupportService\"]\n API --> CHAT[\"ChatService: chọn chế độ và điều phối lượt\"]\n CHAT --> TURN[\"TurnRepository: reserve, complete, fail\"]\n CHAT --> SUPPORT[\"TicketRepository: tin nhân viên\"]\n CHAT --> BOT[\"BoundedChatProvider\"]\n BOT --> CONTEXT[\"DialogueState và dialogue_context\"]\n BOT --> CLASSIFY[\"SupportClassifier và InferenceLimiter\"]\n CLASSIFY --> HTTP[\"CloudflareClient hoặc OllamaClient\"]\n BOT --> SOURCES[\"PolicyService và OrderRepository\"]\n BOT --> REPLY[\"ReplyValidator và AnswerRenderer\"]\n APP --> REPO[\"Repositories và SQLAlchemy\"]\n TURN --> DB[(\"SQLite\")]\n SUPPORT --> DB\n SOURCES --> REPO\n REPO --> DB"
     },
     "flows": [
       {
         "title": "Một lượt hỏi và trả lời",
-        "description": "Bạn hỏi chatbot và nhận câu trả lời có nguồn. AI giúp hiểu câu hỏi; backend mới là phần kiểm quyền, đọc dữ liệu và dựng câu trả lời.",
-        "source": "flowchart TD\nA[\"Khách gửi câu hỏi\"] --> B[\"Xác minh người gửi\"]\nB --> C{\"Đang nói chuyện với ai?\"}\nC -->|\"Nhân viên hoặc chờ nhân viên\"| STAFF[\"Lưu tin trực tiếp, không gọi AI\"]\nC -->|\"Đã kết thúc\"| CLOSED[\"Khách chọn hướng tiếp\"]\nC -->|\"Bot\"| D{\"Yêu cầu đã xử lý rồi?\"}\nD -->|\"Rồi\"| OLD[\"Trả kết quả đã lưu\"]\nD -->|\"Chưa\"| E[\"Ghi nhận câu hỏi đang xử lý\"]\nE --> F[\"AI nhận diện ý định một lần\"]\nF --> G[\"Backend tra nguồn có quyền\"]\nG --> H[\"Kiểm nguồn và dựng câu\"]\nH --> I{\"Kết quả còn hợp lệ?\"}\nI -->|\"Có\"| J[\"Lưu và hiển thị kèm nguồn\"]\nI -->|\"Không\"| X[\"Chặn kết quả cũ, báo cho khách\"]\n"
+        "description": "Bốn chặng: nhận tin, chọn đường xử lý, lấy nguồn và chốt kết quả. Các sơ đồ chi tiết đặt ngay sau phần giải thích tương ứng.",
+        "source": "flowchart TD\n A[\"Kiểm phiên và chế độ\"] --> B{\"Bot hoạt động?\"}\n B -->|Không| C[\"Lưu cho nhân viên hoặc yêu cầu chọn chế độ\"]\n B -->|Có| D[\"Reserve và commit lượt\"]\n D --> E[\"Phân loại một lần hoặc tra trực tiếp\"]\n E --> F[\"Kiểm ngữ cảnh, quyền và lấy nguồn\"]\n F --> G[\"Kiểm ReplyPlan; dựng câu từ nguồn\"]\n G --> H[\"Kiểm lần cuối; lưu và hiện kết quả\"]\n",
+        "stages": [
+          {
+            "afterStep": 1,
+            "diagram": {
+              "title": "1. Nhận tin và chọn nơi xử lý",
+              "description": "Mọi tin đều kiểm phiên và quyền. Chỉ khi bot đang hoạt động mới ghi nhận một lượt bot để xử lý tiếp.",
+              "source": "flowchart TD\n A[\"Vue gửi nội dung và request_id\"] --> B{\"Phiên, CSRF và quyền hợp lệ?\"}\n B -->|Không| E[\"Trả lỗi; không chạy bot\"]\n B -->|Có| C{\"Chế độ hội thoại\"}\n C -->|Chờ hoặc có nhân viên| D[\"Lưu tin khách cho nhân viên; 0 AI\"]\n C -->|Đã kết thúc| F[\"Yêu cầu chọn bot hoặc hỗ trợ mới\"]\n C -->|Bot hoạt động| G[\"TurnRepository.reserve\"]\n G --> H{\"Mã lần gửi và lượt hiện tại\"}\n H -->|Đã hoàn tất| I[\"Trả lại kết quả cũ\"]\n H -->|Xung đột hoặc đang bận| J[\"Báo lỗi hoặc thử lại sau\"]\n H -->|Lượt mới| K[\"Lưu tin khách và lượt đang chạy\"]\n K --> L[\"Commit; thả khóa ghi SQLite\"]\n L --> M[\"Sang chọn đường xử lý\"]"
+            }
+          },
+          {
+            "afterStep": 2,
+            "diagram": {
+              "title": "2. Khi nào gọi AI, khi nào tra trực tiếp?",
+              "description": "Mã đứng riêng và action hợp lệ gọi 0 lần model; câu tự do gọi phân loại tối đa một lần. Mọi đường tra đều đi tiếp qua kiểm nguồn và quyền.",
+              "source": "flowchart TD\n A[\"Câu hỏi và ngữ cảnh có giới hạn\"] --> B{\"Dạng đầu vào\"}\n B -->|Chỉ mã MAY-1003| C[\"Tạo ý định tra đơn; 0 AI\"]\n B -->|Nút tra đơn| D[\"Kiểm action có cấu trúc; 0 AI\"]\n B -->|Câu tự do| E[\"Danh mục chính sách và InferenceLimiter\"]\n E --> F[\"SupportClassifier gọi model một lần\"]\n F --> G{\"Gọi model thành công?\"}\n G -->|Không| H[\"Lượt lỗi; cho thử lại\"]\n G -->|Có| I{\"Kiểm schema và căn cứ từng ý\"}\n I -->|Hợp lệ| J[\"Danh sách yêu cầu đã kiểm\"]\n I -->|Một phần sai| K[\"Giữ ý hợp lệ và báo phần chưa xử lý\"]\n I -->|Toàn bộ sai| L[\"Thông báo chưa thể xác minh\"]\n C --> M[\"Thực thi yêu cầu trong quyền khách\"]\n D --> M\n J --> M\n K --> M"
+            }
+          },
+          {
+            "afterStep": 3,
+            "diagram": {
+              "title": "3. Giữ ngữ cảnh và lấy nguồn đúng quyền",
+              "description": "Hỏi chính sách giữ tham chiếu đơn. Đơn cũ hoặc vừa trả về từ nhân viên cần xác nhận; mọi lần tra lại đều kiểm chủ đơn ở backend.",
+              "source": "flowchart TD\n A[\"Từng yêu cầu đã kiểm\"] --> B{\"Loại yêu cầu\"}\n B -->|Chính sách| C[\"Đọc phiên bản đang công bố\"]\n B -->|Đơn hàng| D{\"Đích đơn đã rõ?\"}\n B -->|Chào, ngoài phạm vi hoặc yêu cầu khác| E[\"Mẫu phản hồi và hướng dẫn phù hợp\"]\n D -->|Chưa có mã| F[\"Hỏi mã; lưu trạng thái đang chờ\"]\n D -->|Nhiều mã| G[\"Liệt kê lựa chọn; hỏi một mã\"]\n D -->|Một mã| H{\"Dùng lại mã cũ cần xác nhận?\"}\n H -->|Có| I[\"Hỏi xác nhận đúng mã đã giữ\"]\n H -->|Không hoặc đã xác nhận| J[\"OrderRepository: mã và customer_id thật\"]\n J --> K{\"Tìm được đơn trong quyền?\"}\n K -->|Có| L[\"Snapshot đơn và thời điểm tra\"]\n K -->|Không| M[\"Không cung cấp; bỏ tham chiếu cũ\"]\n C --> N[\"ReplyPlan từ nguồn và kết quả\"]\n E --> N\n F --> N\n G --> N\n I --> N\n L --> N\n M --> N"
+            }
+          },
+          {
+            "afterStep": 5,
+            "diagram": {
+              "title": "4. Kiểm nguồn, dựng câu và lưu kết quả",
+              "description": "AI không viết dữ kiện nghiệp vụ. Kết quả về muộn hoặc không còn đúng quyền/trạng thái sẽ không được lưu như câu trả lời hợp lệ.",
+              "source": "flowchart TD\n A[\"ReplyPlan và nguồn trong lượt\"] --> B{\"ReplyValidator kiểm ý và nguồn\"}\n B -->|Sai| C[\"Báo lỗi xác minh\"]\n B -->|Đúng| D[\"Tính DialogueState mới\"]\n D --> E[\"AnswerRenderer dựng câu từ nguồn\"]\n E --> F{\"TurnRepository.complete kiểm lần cuối\"}\n F -->|Quyền, nguồn hoặc lượt không còn hợp lệ| G[\"Từ chối kết quả cũ\"]\n F -->|Còn hợp lệ| H[\"Lưu câu trả lời, nguồn, ngữ cảnh và trace\"]\n H --> I[\"Commit rồi trả cho Vue\"]\n I --> J[\"Ghép theo ID; polling bù tin còn thiếu\"]"
+            }
+          }
+        ]
       },
       {
         "title": "Mua hàng và quản trị dữ liệu",
@@ -18,8 +52,8 @@
       },
       {
         "title": "Khách và nhân viên hỗ trợ",
-        "description": "Theo cách khách chuyển từ bot sang người thật, nhắn qua lại và hoàn tất hỗ trợ.",
-        "source": "flowchart TD\nA[\"Khách chọn gặp nhân viên\"] --> B[\"Tạo phiếu, dừng lượt bot cũ\"]\nB --> C[\"Chờ nhân viên, khách vẫn nhắn được\"]\nC -->|\"Khách hủy chờ\"| BOT[\"Quay lại chatbot\"]\nC --> D{\"Nhân viên tiếp nhận thành công?\"}\nD -->|\"Người khác đã nhận\"| X[\"Báo trạng thái mới\"]\nD -->|\"Có\"| E[\"Có người phụ trách\"]\nE --> F[\"Hai bên nhắn trực tiếp, không gọi AI\"]\nF --> G{\"Nhân viên chọn cách hoàn tất\"}\nG -->|\"Bàn giao bot\"| BOT\nG -->|\"Kết thúc\"| H[\"Đóng hỗ trợ, khách chọn hướng tiếp\"]\nH -->|\"Quay lại bot\"| BOT\nH -->|\"Cần hỗ trợ lần mới\"| A\n"
+        "description": "Chuyển nhân viên là thao tác thật trong ứng dụng. Khi chờ/đang hỗ trợ không gọi AI; khi quay về bot cần xác nhận lại đơn đã giữ.",
+        "source": "flowchart TD\n A[\"Bot hoạt động\"] -->|Khách bấm nhờ nhân viên| B[\"Đang chờ nhân viên\"]\n B -->|Nhân viên tiếp nhận| C[\"Nhân viên đang hỗ trợ\"]\n B -->|Khách hủy chờ| A\n C -->|Nhân viên trả về bot| A\n C -->|Nhân viên kết thúc| D[\"Hỗ trợ đã kết thúc\"]\n D -->|Khách chọn quay lại bot| A\n D -->|Khách tạo yêu cầu mới| B\n B --> E[\"Tăng bot_epoch; chặn kết quả bot cũ\"]\n C --> F[\"Tin hai bên lưu trực tiếp; 0 AI\"]\n A --> G[\"Mã được giữ sau bàn giao cần xác nhận\"]"
       },
       {
         "title": "Đồng bộ và đọc lịch sử",

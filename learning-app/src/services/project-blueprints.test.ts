@@ -18,6 +18,7 @@ it("kế hoạch trên app được dựng từ đúng bản tài liệu đang l
   expect(blueprint.revision).toBe(
     Number(source.match(/Bản chỉnh sau review:\s*(\d+)/)![1]),
   );
+  expect(source).toContain(blueprint.currentStatus);
   expect(blueprint.phases.map((phase) => phase.id)).toEqual([
     "M0",
     "M1",
@@ -110,9 +111,22 @@ it("đường dẫn code có thể mở chỉ trỏ tới file tồn tại trong
     ),
   ).toBe(true);
   expect(blueprintFor("02-document-rag")).toBeUndefined();
+  const architecture = blueprint.architecture!;
+  for (const folder of architecture.folders) {
+    for (const entry of folder.entries)
+      expect(documents.get(entry.examplePath)?.kind).toBe("code");
+  }
+  for (const unit of architecture.groups.flatMap((group) => group.units)) {
+    expect(documents.get(unit.file)?.kind).toBe("code");
+    expect(unit.responsibility.length).toBeGreaterThan(0);
+    expect(unit.dependsOn.length).toBeGreaterThan(0);
+    const code = readFileSync("../" + unit.file, "utf8");
+    if (unit.kind !== "Module hàm")
+      expect(code).toMatch(new RegExp(`(?:class|def) ${unit.name}\\b`));
+  }
 });
 
-it("sơ đồ kiến trúc đích trên app khớp tài liệu và render được Mermaid", async () => {
+it("sơ đồ kiến trúc hiện tại trên app khớp tài liệu và render được Mermaid", async () => {
   const source = readFileSync("../" + blueprint.sourcePath, "utf8");
   const diagram = source.match(/```mermaid\n([\s\S]*?)\n```/)![1]!.trim();
   expect(blueprint.diagram.source).toBe(diagram);
@@ -122,4 +136,7 @@ it("sơ đồ kiến trúc đích trên app khớp tài liệu và render đư�
     flowchart: { htmlLabels: false },
   });
   expect(await mermaid.parse(diagram)).toBeTruthy();
+  expect(
+    await mermaid.parse(blueprint.architecture!.diagram.source),
+  ).toBeTruthy();
 });

@@ -101,6 +101,10 @@
 .project-diagram-stage svg {
   display: block;
 }
+/* Nhãn nhánh nằm trên nền sáng, khác nền tối của các nút Mermaid. */
+.project-diagram-stage svg .edgeLabel text {
+  fill: #48617e !important;
+}
 .project-diagram-help {
   display: flex;
   align-items: flex-start;

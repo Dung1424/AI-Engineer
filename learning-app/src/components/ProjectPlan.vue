@@ -5,13 +5,18 @@ import { readerPath } from "../services/content";
 import AppIcon from "./AppIcon.vue";
 
 const props = defineProps<{ blueprint: ProjectBlueprint }>();
-const phaseIndex = ref(0);
+const initialPhaseIndex = () =>
+  Math.max(
+    0,
+    props.blueprint.phases.findIndex((item) => item.status === "planned"),
+  );
+const phaseIndex = ref(initialPhaseIndex());
 const phase = computed(() => props.blueprint.phases[phaseIndex.value]!);
 const statuses: Record<string, string> = {
-  planned: "CHƯA TRIỂN KHAI",
+  planned: "CHƯA HOÀN TẤT",
   in_progress: "ĐANG TRIỂN KHAI",
   blocked: "ĐANG VƯỚNG ĐIỀU KIỆN",
-  completed: "ĐÃ NGHIỆM THU",
+  completed: "HOÀN TẤT TRONG PHẠM VI LOCAL",
 };
 const completed = computed(
   () =>
@@ -24,7 +29,7 @@ const blocked = computed(
 watch(
   () => props.blueprint.projectId,
   () => {
-    phaseIndex.value = 0;
+    phaseIndex.value = initialPhaseIndex();
   },
 );
 </script>
@@ -54,7 +59,7 @@ watch(
     <div class="blueprint-status">
       <span>Bản chỉnh {{ blueprint.revision }}</span
       ><span
-        >{{ completed }}/{{ blueprint.phases.length }} mốc đã nghiệm thu<span
+        >{{ completed }}/{{ blueprint.phases.length }} mốc hoàn tất local<span
           v-if="blocked"
         >
           · {{ blocked }} mốc đang vướng</span
@@ -62,6 +67,9 @@ watch(
       >
     </div>
     <p class="blueprint-goal">{{ blueprint.goal }}</p>
+    <p v-if="blueprint.currentStatus" class="plan-progress-note">
+      {{ blueprint.currentStatus }}
+    </p>
     <div class="plan-deliveries">
       <article v-for="delivery in blueprint.deliveries" :key="delivery.name">
         <h3>{{ delivery.name }}</h3>
@@ -98,11 +106,19 @@ watch(
         <p class="plan-phase-hint">
           {{
             phaseIndex === 0
-              ? "Bắt đầu ở đây. Kiểm môi trường và khả năng chạy model trước khi chỉnh kiến trúc."
-              : "Chỉ bắt đầu khi điều kiện của mốc trước đã đạt."
+              ? "M0 còn việc chuẩn hóa môi trường và kiểm bàn giao; kết quả model đã đo được giữ làm bằng chứng lịch sử."
+              : phase.status === "completed"
+                ? "Các công việc và điều kiện dưới đây mô tả phạm vi đã chốt ở mốc này. Kết quả cũ được giữ kèm phiên bản đã kiểm."
+                : "Đây là công việc còn mở. Đọc trạng thái và điều kiện hoàn thành trước khi triển khai."
           }}
         </p>
-        <h4>Công việc cần làm</h4>
+        <h4>
+          {{
+            phase.status === "completed"
+              ? "Phạm vi đã triển khai"
+              : "Công việc còn phải hoàn tất"
+          }}
+        </h4>
         <ul class="plan-tasks">
           <li v-for="task in phase.tasks" :key="task">{{ task }}</li>
         </ul>
@@ -148,8 +164,8 @@ watch(
       Các mốc và điều kiện hoàn thành lấy từ
       <RouterLink :to="readerPath(blueprint.sourcePath)"
         >IMPLEMENTATION_PLAN.md</RouterLink
-      >. Đây là kế hoạch phát triển, không phải tiến độ học hoặc xác nhận các
-      chức năng đã có.
+      >. Mốc hoàn tất ghi phạm vi và bằng chứng local; mốc còn mở ghi công việc
+      cùng điều kiện cần đạt để bàn giao.
     </p>
   </section>
 </template>

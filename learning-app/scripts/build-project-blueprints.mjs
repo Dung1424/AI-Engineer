@@ -117,9 +117,10 @@ export function parseProjectPlan(source) {
     (token) => token.type === "fence" && token.info === "mermaid",
   );
   if (!architecture?.content.startsWith("flowchart TD"))
-    throw new Error("Thiếu sơ đồ kiến trúc đích.");
+    throw new Error("Thiếu sơ đồ kiến trúc dự án.");
   return {
     revision,
+    currentStatus: source.match(/Trạng thái:\s*\*\*(.+?)\*\*/)?.[1] ?? "",
     goal: plain(
       introduction.find((token) => token.type === "inline")?.content ?? "",
     ),
@@ -139,9 +140,9 @@ export function parseProjectPlan(source) {
       section(tokens, "Trách nhiệm và quy tắc phụ thuộc", 3),
     ),
     diagram: {
-      title: "Kiến trúc đích theo kế hoạch",
+      title: "Kiến trúc hiện tại của Mây Support",
       description:
-        "Các lớp và chiều phụ thuộc dự kiến. Đây là thiết kế cần triển khai, không phải xác nhận code đã có đủ các lớp.",
+        "Mũi tên từ A đến B nghĩa là A sử dụng B. Sơ đồ thể hiện quan hệ giữa các lớp chính trong backend; bảng bên dưới giải thích trách nhiệm và file của từng thành phần.",
       source: architecture.content.trim(),
     },
   };
@@ -219,6 +220,37 @@ export async function buildProjectBlueprints({
         throw new Error(`Báo cáo mốc chưa có trong mục lục: ${reportPath}`);
       return { ...phase, reportPath };
     });
+    const resolveCode = (relative) => {
+      const filePath = path.posix.normalize(
+        `projects/${projectId}/${relative}`,
+      );
+      if (
+        relative.includes("..") ||
+        !filePath.startsWith(`projects/${projectId}/`) ||
+        known.get(filePath)?.kind !== "code"
+      )
+        throw new Error(`Code kiến trúc chưa có trong mục lục: ${relative}`);
+      return filePath;
+    };
+    const architecture = mapping.architecture
+      ? {
+          ...mapping.architecture,
+          folders: mapping.architecture.folders.map((group) => ({
+            ...group,
+            entries: group.entries.map((entry) => ({
+              ...entry,
+              examplePath: resolveCode(entry.examplePath),
+            })),
+          })),
+          groups: mapping.architecture.groups.map((group) => ({
+            ...group,
+            units: group.units.map((unit) => ({
+              ...unit,
+              file: resolveCode(unit.file),
+            })),
+          })),
+        }
+      : undefined;
     blueprints[projectId] = {
       projectId,
       sourcePath: mapping.sourcePath,
@@ -227,6 +259,7 @@ export async function buildProjectBlueprints({
       phases,
       responsibilities: undefined,
       layers,
+      architecture,
     };
   }
   const directory = path.join(appRoot, "src/generated");

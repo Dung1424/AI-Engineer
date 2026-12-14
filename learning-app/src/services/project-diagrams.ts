@@ -7,7 +7,9 @@ export interface DiagramDefinition {
 }
 export interface ProjectDiagrams {
   architecture: DiagramDefinition;
-  flows: DiagramDefinition[];
+  flows: (DiagramDefinition & {
+    stages?: { afterStep: number; diagram: DiagramDefinition }[];
+  })[];
 }
 export const projectDiagrams: Record<string, ProjectDiagrams> = diagrams;
 export const diagramsFor = (id: string) => projectDiagrams[id];

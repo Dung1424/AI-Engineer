@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import review_payload, sample
+from conftest import authenticate, review_payload, sample
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -83,12 +83,17 @@ def test_revision_conflict_does_not_overwrite(client):
 def test_owner_isolation_across_all_document_routes(client, app):
     document = sample(client)
     stranger = TestClient(app, base_url="http://localhost")
+    authenticate(stranger, email="stranger@example.test", name="Người lạ")
     path = "/api/v1/documents/" + document["id"]
     assert stranger.get("/api/v1/workspace").json()["documents"] == []
     for suffix in ["", "/original", "/export"]:
         assert stranger.get(path + suffix).status_code == 404
     assert stranger.put(path + "/review", json=review_payload(document)).status_code == 404
     assert stranger.post(path + "/approve", json={"revision": 1}).status_code == 404
+    assert (
+        stranger.post(path + "/reject", json={"revision": 1, "reason": "Từ chối"}).status_code
+        == 404
+    )
     assert stranger.delete(path + "?revision=1").status_code == 404
     stranger.close()
 
@@ -130,7 +135,7 @@ def test_origin_and_body_limits(client):
         ).status_code
         == 403
     )
-    assert client.post("/api/v1/samples/invoice", content=b"x" * 65537).status_code == 413
+    assert client.post("/api/v1/samples/invoice", content=b"x" * 131073).status_code == 413
     assert (
         client.post(
             "/api/v1/documents/upload",
@@ -154,7 +159,7 @@ def test_simultaneous_revision_writers_only_one_commits(client, app):
                 document["id"],
                 1,
                 "review_saved",
-                lambda kind, fields: (fields, "needs_review"),
+                lambda kind, fields, items, dups: (fields, items, "needs_review"),
             )
             return "saved"
         except AppError as error:

@@ -104,6 +104,7 @@ const resources = computed(() => {
     "docs/EVALUATION.md": "Đánh giá & giới hạn",
     "docs/API.md": "Hợp đồng API",
     "docs/IMPLEMENTATION_PLAN.md": "Kế hoạch triển khai mới nhất",
+    "docs/IMPLEMENTATION_REPORT.md": "Báo cáo triển khai hiện tại",
     "docs/M0_REPORT.md": "Báo cáo môi trường & cổng khả thi M0",
     "docs/M1_REPORT.md": "Báo cáo tách điều phối & client M1",
     "docs/M2_REPORT.md": "Báo cáo tài khoản, phiên & quyền M2",

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { DocumentDetail, Evidence, FieldEdit } from "../types";
+import type { DocumentDetail, Evidence, FieldEdit, FieldSource } from "../types";
 import AppIcon from "./AppIcon.vue";
+
 defineProps<{
   document: DocumentDetail;
   draft: FieldEdit[];
@@ -10,12 +11,21 @@ const emit = defineEmits<{
   edit: [number, Partial<FieldEdit>];
   source: [Evidence];
 }>();
+
 function valueChanged(index: number, event: Event) {
   emit("edit", index, {
     value: (event.target as HTMLInputElement).value || null,
     reviewed: false,
   });
 }
+
+const sourceBadge: Record<FieldSource, string> = {
+  hybrid_agreed: "Hybrid khớp",
+  llm: "AI trích",
+  rules: "Quy tắc",
+  manual: "Đã chỉnh sửa",
+  none: "",
+};
 </script>
 <template>
   <div class="field-list">
@@ -37,16 +47,26 @@ function valueChanged(index: number, event: Event) {
           }}<span v-if="field.required" class="required-dot" title="Bắt buộc"
             >*</span
           ></label
-        ><span
-          v-if="draft[index]?.value !== field.suggested_value"
-          class="manual-label"
-          >Đã chỉnh sửa</span
-        ><AppIcon
-          v-else-if="draft[index]?.reviewed"
-          name="check"
-          :size="15"
-          class="review-check"
-        />
+        >
+        <div class="field-badges">
+          <span
+            v-if="field.source && field.source !== 'none' && draft[index]?.value === field.suggested_value"
+            class="source-tag"
+            :class="field.source"
+            >{{ sourceBadge[field.source] }}</span
+          >
+          <span
+            v-if="draft[index]?.value !== field.suggested_value"
+            class="manual-label"
+            >Đã chỉnh sửa</span
+          >
+          <AppIcon
+            v-else-if="draft[index]?.reviewed"
+            name="check"
+            :size="15"
+            class="review-check"
+          />
+        </div>
       </div>
       <textarea
         v-if="field.key === 'termination'"

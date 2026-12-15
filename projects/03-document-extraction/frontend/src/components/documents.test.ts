@@ -20,6 +20,7 @@ vi.mock("../services/api", async (original) => {
       upload: vi.fn(),
       review: vi.fn(),
       approve: vi.fn(),
+      reject: vi.fn(),
       remove: vi.fn(),
     },
   };
@@ -187,5 +188,92 @@ describe("Đối chiếu dữ liệu với nguồn", () => {
     });
     wrappers.push(wrapper);
     expect(wrapper.get('[role="alert"]').text()).toContain("cần OCR");
+  });
+  it("hiển thị khung bounding box OCR trên ảnh gốc khi bật chế độ Ảnh & khung", async () => {
+    const imageDoc = structuredClone(fixture);
+    imageDoc.name = "scan.png";
+    imageDoc.pages[0] = {
+      number: 1,
+      text: "Số hóa đơn: ABC",
+      method: "paddleocr",
+      width: 800,
+      height: 1000,
+      lines: [
+        { text: "Số hóa đơn: ABC", start: 0, end: 15, score: 0.95, box: [10, 20, 200, 60] },
+      ],
+    };
+    const wrapper = mount(SourcePanel, {
+      props: {
+        document: imageDoc,
+        evidence: { page: 1, start: 12, end: 15, quote: "ABC", ocr_score: 0.95, box: [10, 20, 200, 60] },
+      },
+    });
+    wrappers.push(wrapper);
+    const visualBtn = wrapper.findAll(".mode-chip")[1]!;
+    await visualBtn.trigger("click");
+    expect(wrapper.find(".bbox-svg").attributes("viewBox")).toBe("0 0 800 1000");
+    expect(wrapper.find(".bbox-active").exists()).toBe(true);
+  });
+  it("chặn quyền phê duyệt với vai trò clerk và cho phép từ chối với reviewer", async () => {
+    const store = setupStore();
+    const clerkWorkspace: Workspace = {
+      ...structuredClone(workspace),
+      user: {
+        id: "u1",
+        email: "clerk@may.vn",
+        name: "Clerk",
+        role: "clerk",
+        workspace_id: "w1",
+      },
+    };
+    const readyDoc = structuredClone(fixture);
+    readyDoc.fields[0]!.reviewed = true;
+    vi.mocked(api.workspace).mockResolvedValue(clerkWorkspace);
+    vi.mocked(api.document).mockResolvedValue(readyDoc);
+    await store.refresh();
+    expect(store.canReviewDecision.value).toBe(false);
+    expect(store.canApprove.value).toBe(false);
+
+    store.workspace.value!.user!.role = "reviewer";
+    expect(store.canReviewDecision.value).toBe(true);
+    expect(store.canApprove.value).toBe(true);
+    const rejected = { ...readyDoc, status: "rejected" as const, revision: 2, rejection_reason: "Mờ ảnh" };
+    vi.mocked(api.reject).mockResolvedValue(rejected);
+    await store.reject("Mờ ảnh");
+    expect(store.current.value!.status).toBe("rejected");
+  });
+  it("cửa sổ tải file hỗ trợ chọn tự nhận diện và định dạng DOCX", () => {
+    const wrapper = mount(UploadDialog, {
+      props: { open: false, busy: false, ocrEnabled: false },
+    });
+    wrappers.push(wrapper);
+    expect(wrapper.get('input[type="file"]').attributes("accept")).toContain(".docx");
+    expect(wrapper.get("#document-kind").text()).toContain("Tự nhận diện");
+  });
+  it("xóa tài liệu từ danh sách bên trái giữ nguyên tài liệu đang mở", async () => {
+    const store = setupStore();
+    const docA = structuredClone(fixture);
+    const docB = {
+      ...structuredClone(fixture),
+      id: "doc-b",
+      name: "other.png",
+      revision: 3,
+      status: "needs_review" as const,
+    };
+    vi.mocked(api.workspace).mockResolvedValue({
+      ...structuredClone(workspace),
+      documents: [docA, docB],
+    });
+    vi.mocked(api.document).mockResolvedValue(docA);
+    vi.mocked(api.remove).mockResolvedValue(undefined);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+
+    await store.refresh();
+    expect(store.current.value?.id).toBe(docA.id);
+
+    await store.remove(docB);
+    expect(api.remove).toHaveBeenCalledWith("doc-b", 3);
+    expect(store.workspace.value?.documents.map((d) => d.id)).toEqual([docA.id]);
+    expect(store.current.value?.id).toBe(docA.id);
   });
 });

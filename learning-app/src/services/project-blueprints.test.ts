@@ -179,3 +179,40 @@ it("repo 02 mô tả đúng kiến trúc dùng thật và giữ M6 chưa hoàn t
   expect(await mermaid.parse(rag.diagram.source)).toBeTruthy();
   expect(await mermaid.parse(rag.architecture!.diagram.source)).toBeTruthy();
 });
+
+it("repo 03 mô tả đúng kiến trúc IDP dùng thật và giữ M6 chưa hoàn tất", async () => {
+  const intake = blueprintFor("03-document-extraction")!;
+  const source = readFileSync("../" + intake.sourcePath, "utf8");
+  expect(intake.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(intake.revision).toBe(1);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = intake.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(intake.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = intake.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "AuthService",
+      "DocumentService",
+      "ParsingService",
+      "extract_document",
+      "CloudflareExtractor",
+      "validate_fields",
+      "DocumentRepository",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(intake.diagram.source)).toBeTruthy();
+  expect(await mermaid.parse(intake.architecture!.diagram.source)).toBeTruthy();
+});

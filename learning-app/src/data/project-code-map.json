@@ -1055,5 +1055,332 @@
         }
       ]
     }
+  },
+  "03-document-extraction": {
+    "sourcePath": "projects/03-document-extraction/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Quan hệ giữa các lớp backend của Mây Documents",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Cổng Auth, RBAC, quản lý nhóm, xóa tài liệu và xuất CSV/JSON."
+          },
+          {
+            "path": "frontend/src/components/DocumentLibrary.vue",
+            "note": "Danh sách kho, bộ lọc (gồm Từ chối) và nút xóa nhanh theo RBAC."
+          },
+          {
+            "path": "frontend/src/components/SourcePanel.vue",
+            "note": "Đối chiếu văn bản và ảnh gốc kèm khung SVG bounding box."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/api/routes.py",
+            "note": "Route chứng từ, duyệt/từ chối, preview ảnh và xuất JSON/CSV."
+          },
+          {
+            "path": "backend/src/document_intake/api/auth_routes.py",
+            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/services/auth.py",
+            "note": "Argon2id, CSRF constant-time, rate limit và phân quyền RBAC."
+          }
+        ]
+      },
+      {
+        "id": "documents",
+        "name": "DocumentService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/services/documents.py",
+            "note": "Điều phối upload, hybrid extraction, review, approve/reject và export CSV/JSON."
+          }
+        ]
+      },
+      {
+        "id": "parsing",
+        "name": "ParsingService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/services/parsing.py",
+            "note": "Kiểm chữ ký bytes và chạy subprocess parser_worker."
+          },
+          {
+            "path": "backend/src/document_intake/providers/parser_worker.py",
+            "note": "Đọc PDF, DOCX (chặn zip bomb), TXT/MD và gọi OCR kèm kích thước/bbox."
+          },
+          {
+            "path": "backend/src/document_intake/providers/paddle.py",
+            "note": "OCR 2 giai đoạn PP-OCRv5_mobile_det + VietOCR và gom hàng bảng 2D theo tọa độ (x, y)."
+          }
+        ]
+      },
+      {
+        "id": "extraction",
+        "name": "Extraction",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/services/extraction.py",
+            "note": "Tự phân loại, trích bảng dòng hàng và kết hợp Quy tắc + LLM theo line_id."
+          }
+        ]
+      },
+      {
+        "id": "validation",
+        "name": "Validation",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/domain/validation.py",
+            "note": "Chuẩn hóa Decimal (VND/USD/EUR), ngày tiếng Việt, MST VN, VAT và kiểm dòng hàng."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "Providers",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/providers/cloudflare_extractor.py",
+            "note": "Trích xuất JSON theo evidence_line_ids."
+          },
+          {
+            "path": "backend/src/document_intake/providers/cloudflare_client.py",
+            "note": "HTTP client Cloudflare, proxy/TLS CA bundle và nhận diện quota 4006."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/repositories/documents.py",
+            "note": "Lưu chứng từ, revision, phát hiện trùng hóa đơn nghiệp vụ và audit."
+          },
+          {
+            "path": "backend/src/document_intake/repositories/auth.py",
+            "note": "Lưu tài khoản, vai trò RBAC và phiên hash."
+          }
+        ]
+      },
+      {
+        "id": "composition",
+        "name": "create_app",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_intake/main.py",
+            "note": "Lắp ghép dependency, kiểm migration_head và đóng tài nguyên."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng gồm web Vue 3, API FastAPI, SQLite/Alembic, subprocess đọc PDF/DOCX/PaddleOCR và Cloudflare Workers AI cho trích xuất hybrid theo line_id.",
+      "diagram": {
+        "title": "Các thành phần đang chạy của Mây Documents",
+        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API cùng origin kèm cookie phiên và CSRF.",
+        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue 3 + BBox Overlay\"] -->|HTTP + CSRF| API[\"FastAPI: Auth/RBAC & IDP\"]\n  API --> DB[\"SQLite: tài khoản, chứng từ, dòng hàng, audit\"]\n  API -->|Subprocess cô lập| Worker[\"pypdf / DOCX XML / PP-OCRv5 + VietOCR 2D\"]\n  API -->|Dòng đánh số L1..Ln| CF[\"Cloudflare Workers AI (Hybrid)\"]\n"
+      },
+      "components": [
+        {
+          "name": "Giao diện IDP",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Đăng nhập, quản lý nhóm, đối chiếu văn bản/khung OCR SVG, dòng hàng hóa và xuất JSON/CSV.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "Backend",
+          "technology": "FastAPI + Pydantic + Argon2id",
+          "responsibility": "Xác thực RBAC, điều phối đọc/trích xuất, kiểm tra Decimal/luật VN và kiểm revision.",
+          "location": "backend/src/document_intake"
+        },
+        {
+          "name": "Đọc tài liệu & OCR",
+          "technology": "pypdf + zipfile/XML (DOCX) + PaddleOCR",
+          "responsibility": "Đọc PDF/DOCX/TXT/ảnh trong subprocess riêng có timeout và giữ tọa độ bbox.",
+          "location": "backend/src/document_intake/providers"
+        },
+        {
+          "name": "Trích xuất Hybrid AI",
+          "technology": "Rules + Cloudflare Workers AI",
+          "responsibility": "Phân loại và trích trường/dòng hàng theo mã dòng nguồn L1..Ln; tự fallback quy tắc khi lỗi tạm thời.",
+          "location": "Cloudflare, gọi từ providers"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Frontend",
+          "description": "Giao diện Auth, đối chiếu nguồn/khung OCR, chỉnh sửa trường/dòng hàng và kiểm duyệt.",
+          "entries": [
+            {
+              "path": "src/",
+              "responsibility": "Cổng Auth, RBAC, quản lý nhóm và xuất CSV/JSON.",
+              "examplePath": "frontend/src/App.vue"
+            },
+            {
+              "path": "src/components/",
+              "responsibility": "AuthPanel, SourcePanel (BBox), ReviewPanel (dòng hàng/từ chối), FieldEditor, UploadDialog.",
+              "examplePath": "frontend/src/components/SourcePanel.vue"
+            },
+            {
+              "path": "src/composables/",
+              "responsibility": "Trạng thái bản nháp trường + dòng hàng, xung đột revision và quyền duyệt.",
+              "examplePath": "frontend/src/composables/useDocuments.ts"
+            },
+            {
+              "path": "src/services/",
+              "responsibility": "HTTP client gắn X-CSRF-Token và cắt offset Unicode.",
+              "examplePath": "frontend/src/services/api.ts"
+            }
+          ]
+        },
+        {
+          "title": "Backend",
+          "description": "Đi theo API → services → domain / repositories / providers.",
+          "entries": [
+            {
+              "path": "api/",
+              "responsibility": "Auth routes, document routes, RBAC dependencies và middleware CSRF.",
+              "examplePath": "backend/src/document_intake/api/routes.py"
+            },
+            {
+              "path": "domain/",
+              "responsibility": "Schema chứng từ/dòng hàng, template VN và validation thuần Python.",
+              "examplePath": "backend/src/document_intake/domain/validation.py"
+            },
+            {
+              "path": "services/",
+              "responsibility": "AuthService, DocumentService, ParsingService và trích xuất hybrid.",
+              "examplePath": "backend/src/document_intake/services/extraction.py"
+            },
+            {
+              "path": "repositories/",
+              "responsibility": "SQLite transaction ngắn, revision, trùng hóa đơn nghiệp vụ và audit.",
+              "examplePath": "backend/src/document_intake/repositories/documents.py"
+            },
+            {
+              "path": "providers/",
+              "responsibility": "Subprocess PDF/DOCX/PaddleOCR và CloudflareExtractor.",
+              "examplePath": "backend/src/document_intake/providers/cloudflare_extractor.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Xác thực và phân quyền",
+          "description": "Tài khoản xác định kho và vai trò clerk/reviewer/admin.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
+              "dependsOn": ["Settings", "AuthService", "DocumentService"],
+              "file": "backend/src/document_intake/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Class",
+              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý nhóm.",
+              "dependsOn": ["AuthRepository", "RateLimiter"],
+              "file": "backend/src/document_intake/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Class",
+              "responsibility": "Lưu user/vai trò, xoay phiên cookie và lưu hash token.",
+              "dependsOn": ["User", "AuthSession"],
+              "file": "backend/src/document_intake/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Đọc tài liệu và trích xuất Hybrid",
+          "description": "Chạy ngoài transaction SQLite; không tự đoán giá trị thiếu nguồn.",
+          "units": [
+            {
+              "name": "ParsingService",
+              "kind": "Class",
+              "responsibility": "Kiểm chữ ký bytes PDF/DOCX/ảnh và chạy parser_worker trong subprocess có timeout.",
+              "dependsOn": ["parser_worker", "Page"],
+              "file": "backend/src/document_intake/services/parsing.py"
+            },
+            {
+              "name": "extract_document",
+              "kind": "Hàm",
+              "responsibility": "Đánh số L1..Ln, tự phân loại, đối chiếu chéo Quy tắc + LLM và ánh xạ bằng chứng thật.",
+              "dependsOn": ["extract_fields", "extract_line_items_rules", "CloudflareExtractor"],
+              "file": "backend/src/document_intake/services/extraction.py"
+            },
+            {
+              "name": "CloudflareExtractor",
+              "kind": "Class",
+              "responsibility": "Gửi các dòng nguồn đánh số để model phân loại và trích trường/dòng hàng theo evidence_line_ids.",
+              "dependsOn": ["CloudflareClient", "ExtractionDraft"],
+              "file": "backend/src/document_intake/providers/cloudflare_extractor.py"
+            },
+            {
+              "name": "CloudflareClient",
+              "kind": "Class",
+              "responsibility": "HTTP client Workers AI hỗ trợ proxy, CA bundle TLS và phân biệt lỗi hết quota 4006.",
+              "dependsOn": ["httpx", "Settings"],
+              "file": "backend/src/document_intake/providers/cloudflare_client.py"
+            }
+          ]
+        },
+        {
+          "title": "Kiểm tra nghiệp vụ và kiểm duyệt",
+          "description": "Quy tắc xác định bằng Decimal; phê duyệt/từ chối và xuất CSV/JSON có audit.",
+          "units": [
+            {
+              "name": "validate_fields",
+              "kind": "Hàm",
+              "responsibility": "Chuẩn hóa Decimal (VND/USD/EUR), ngày tiếng Việt, MST VN, kiểm dòng hàng, VAT và trùng hóa đơn.",
+              "dependsOn": ["normalize_money", "normalize_date", "normalize_tax_id"],
+              "file": "backend/src/document_intake/domain/validation.py"
+            },
+            {
+              "name": "DocumentService",
+              "kind": "Class",
+              "responsibility": "Điều phối upload, review, approve/reject theo vai trò và xuất JSON/CSV hàng loạt.",
+              "dependsOn": ["DocumentRepository", "ParsingService", "extract_document"],
+              "file": "backend/src/document_intake/services/documents.py"
+            },
+            {
+              "name": "DocumentRepository",
+              "kind": "Class",
+              "responsibility": "Lưu chứng từ, kiểm revision nguyên tử, tìm hóa đơn trùng nghiệp vụ, preview ảnh và ghi audit.",
+              "dependsOn": ["Document", "ReviewEvent", "validate_fields"],
+              "file": "backend/src/document_intake/repositories/documents.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

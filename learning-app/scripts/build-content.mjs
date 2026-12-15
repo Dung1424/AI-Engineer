@@ -332,7 +332,7 @@ export async function buildContent() {
         title: "Hỏi đáp tài liệu có nguồn",
         icon: "Files",
         color: "violet",
-        tags: ["RAG", "TF-IDF", "Vue 3"],
+        tags: ["RAG", "Hybrid + Rerank", "Vue 3"],
         introPath: "projects/02-document-rag/README.md",
         architecturePath: "projects/02-document-rag/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5175/",
@@ -342,7 +342,7 @@ export async function buildContent() {
         title: "Đọc hóa đơn và hợp đồng",
         icon: "Files",
         color: "teal",
-        tags: ["pypdf", "Đối chiếu", "Vue 3"],
+        tags: ["IDP", "Hybrid AI + OCR", "RBAC"],
         introPath: "projects/03-document-extraction/README.md",
         architecturePath:
           "projects/03-document-extraction/docs/ARCHITECTURE.md",

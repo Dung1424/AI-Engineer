@@ -116,3 +116,68 @@ def test_real_image_needs_ocr_not_mock_success(settings):
     with pytest.raises(AppError) as raised:
         ParsingService(settings).parse("scan.png", output.getvalue())
     assert raised.value.code == "ocr_required"
+
+
+def test_ocr_layout_reconstructs_table_rows_and_split_label_value():
+    from document_intake.services.extraction import extract_line_items_rules
+
+    lines = result_lines(
+        {
+            "rec_texts": [
+                "Ngày lập: 15/12/2026",
+                "Đơn vị tiền tệ: VND",
+                "STT",
+                "Tên hàng hóa",
+                "SL",
+                "Đơn giá",
+                "Thành tiền",
+                "VAT",
+                "1",
+                "In catalogue",
+                "500",
+                "3.000",
+                "1.500.000",
+                "8%",
+                "Tổng thanh toán:",
+                "1.620.000 VND",
+            ],
+            "rec_scores": [0.99] * 16,
+            "rec_boxes": [
+                [420, 150, 640, 180],
+                [900, 150, 1090, 178],
+                [80, 610, 130, 640],
+                [160, 610, 390, 640],
+                [630, 610, 670, 640],
+                [750, 610, 840, 640],
+                [930, 610, 1040, 640],
+                [1090, 610, 1145, 640],
+                [82, 670, 100, 696],
+                [160, 670, 400, 696],
+                [630, 670, 680, 696],
+                [750, 670, 815, 696],
+                [930, 670, 1030, 696],
+                [1090, 670, 1135, 696],
+                [90, 900, 260, 926],
+                [275, 900, 420, 926],
+            ],
+        }
+    )
+    texts = [line["text"] for line in lines]
+    # Header có 2 trường key:value độc lập vẫn giữ riêng 2 dòng.
+    assert "Ngày lập: 15/12/2026" in texts
+    assert "Đơn vị tiền tệ: VND" in texts
+    # 6 ô cùng hàng ngang được gom thành dòng bảng có dấu '|'.
+    assert "STT | Tên hàng hóa | SL | Đơn giá | Thành tiền | VAT" in texts
+    assert "1 | In catalogue | 500 | 3.000 | 1.500.000 | 8%" in texts
+    # Nhãn kết thúc bằng ':' và giá trị kế bên được gộp thành 1 dòng.
+    assert "Tổng thanh toán: 1.620.000 VND" in texts
+
+    page = Page(number=1, text="\n".join(texts), method="paddleocr", lines=lines)
+    items = extract_line_items_rules([page])
+    assert len(items) == 1
+    assert items[0].description == "In catalogue"
+    assert items[0].quantity == "500"
+    assert items[0].unit_price == "3.000"
+    assert items[0].amount == "1.500.000"
+    assert items[0].tax_rate == "8%"
+    assert items[0].evidence[0].box == [82.0, 670.0, 1135.0, 696.0]

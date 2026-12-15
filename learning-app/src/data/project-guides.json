@@ -1226,245 +1226,395 @@
   },
   {
     "id": "03-document-extraction",
-    "purpose": "Xây công cụ nhập liệu từ hóa đơn và hợp đồng: lấy các thông tin như số hóa đơn, ngày, bên bán, số tiền vào biểu mẫu để người dùng kiểm rồi xuất dữ liệu.",
-    "audience": "Người nhập liệu hoặc kế toán cần chuyển thông tin trong tài liệu thành các trường có thể đưa sang phần mềm khác.",
-    "outcome": "Một biểu mẫu điền sẵn phần đọc được, chỉ rõ nguồn từng trường; sau khi người dùng xác nhận, có thể xuất file JSON gồm các trường và giá trị.",
+    "purpose": "Xây hệ thống xử lý chứng từ IDP cho hóa đơn và hợp đồng: đọc PDF/DOCX/ảnh, tự phân loại và trích xuất kết hợp Quy tắc + LLM có căn cứ nguồn, kiểm tra nghiệp vụ Việt Nam và phê duyệt theo vai trò RBAC.",
+    "audience": "Nhân viên nhập liệu (clerk), kế toán duyệt (reviewer) và quản trị kho cần chuyển chứng từ thành dữ liệu JSON/CSV tin cậy để đưa vào phần mềm kế toán.",
+    "outcome": "Biểu mẫu gồm trường chính và bảng dòng hàng hóa gắn trích dẫn nguồn (văn bản + khung bounding box OCR), kiểm tra toán học/MST/trùng hóa đơn, hỗ trợ phê duyệt/từ chối và xuất JSON/CSV đơn lẻ hoặc hàng loạt.",
     "scenario": {
-      "title": "Nhập một hóa đơn mà không phải chép lại mọi ô",
-      "input": "Một PDF có chữ hoặc tài liệu mẫu chứa số hóa đơn, ngày, bên bán và các khoản tiền.",
-      "action": "Chọn mẫu invoice, tải tài liệu lên rồi kiểm các ô đã điền. Bấm nguồn để xem giá trị trong tài liệu, sửa chỗ sai, lưu và xác nhận.",
-      "output": "Các thông tin nằm trong từng ô riêng; ứng dụng kiểm quan hệ tiền trước thuế + thuế = tổng tiền. Bản đã xác nhận mới được xuất JSON.",
-      "verify": "So từng ô với tài liệu gốc. Thử sửa tổng tiền cho lệch để xem cảnh báo; sửa một bản đã xác nhận sẽ yêu cầu rà soát lại. Bản hiện tại không tự đọc mọi bố cục hay toàn bộ bảng hàng hóa."
+      "title": "Nhập, đối chiếu và phê duyệt hóa đơn/hợp đồng theo vai trò",
+      "input": "File PDF có chữ, DOCX, TXT/MD hoặc ảnh chụp hóa đơn/hợp đồng (chọn tự nhận diện auto hoặc chọn loại thủ công).",
+      "action": "Đăng nhập tài khoản, tải chứng từ hoặc chọn mẫu; bấm nguồn để tô sáng trên văn bản hoặc khung OCR trên ảnh; sửa trường và bảng dòng hàng hóa, lưu bản đối chiếu rồi phê duyệt hoặc từ chối kèm lý do.",
+      "output": "Dữ liệu chuẩn hóa (Decimal cho VND/USD/EUR, ngày ISO từ ngày tiếng Việt, MST VN), kiểm tra chéo dòng hàng và tổng tiền, cảnh báo trùng hóa đơn nghiệp vụ; bản đã duyệt xuất được JSON và CSV (UTF-8 BOM cho Excel).",
+      "verify": "Thử tạo thêm tài khoản nhập liệu (clerk) để thấy clerk bị chặn phê duyệt (403); thử hóa đơn lệch tổng tiền hoặc sai MST để thấy chặn duyệt; tải hóa đơn trùng số/MST khác bytes để thấy cảnh báo trùng nghiệp vụ."
     },
     "concepts": [
       {
-        "term": "Extraction",
-        "meaning": "Lấy giá trị từ nội dung nguồn theo schema.",
-        "example": "Baseline tìm nhãn đầu dòng, không hiểu tùy ý mọi hóa đơn."
+        "term": "Hybrid Extraction",
+        "meaning": "Kết hợp bộ quy tắc xác định với LLM trả JSON theo mã dòng nguồn (L1..Ln).",
+        "example": "Giá trị LLM thiếu evidence_line_ids bị loại; khi quy tắc và LLM mâu thuẫn, hệ thống giữ cả hai nguồn và để trống cho người duyệt chọn."
       },
       {
-        "term": "Evidence",
-        "meaning": "Đoạn nguồn giải thích vì sao trường được gợi ý.",
-        "example": "suggested_value và evidence giữ nguyên khi người dùng sửa value."
+        "term": "Evidence & BBox",
+        "meaning": "Đoạn nguồn bất biến kèm trang, offset Unicode và tọa độ khung OCR để đối chiếu trực quan.",
+        "example": "suggested_value và evidence giữ nguyên khi người dùng sửa value; ảnh OCR hiện khung SVG highlight."
       },
       {
-        "term": "Revision",
-        "meaning": "Phiên bản dữ liệu để chặn lưu từ cửa sổ cũ.",
-        "example": "Hai tab cùng mở revision 1; tab lưu sau nhận 409 nếu tab kia đã tạo revision 2."
+        "term": "RBAC & Revision",
+        "meaning": "Phân quyền clerk/reviewer/admin kết hợp kiểm phiên bản lạc quan chống ghi đè.",
+        "example": "clerk chỉ lưu bản nháp; reviewer/admin phê duyệt hoặc từ chối kèm lý do; lưu revision cũ nhận 409."
       }
     ],
     "flows": [
       {
         "title": "Từ tài liệu đến bản gợi ý",
-        "summary": "Chưa có bước tự phân loại hóa đơn/hợp đồng: người dùng chủ động chọn loại.",
+        "summary": "Hỗ trợ tự nhận diện hóa đơn/hợp đồng, đọc PDF/DOCX/OCR trong subprocess và trích xuất hybrid theo line_id.",
         "steps": [
           {
-            "title": "Chọn loại và upload",
-            "actor": "Vue → DocumentService",
-            "input": "File và kind invoice/contract.",
-            "action": "Gửi multipart; kiểm owner, hash trùng và giới hạn.",
-            "output": "Một nguồn cần parse hoặc tài liệu cũ nếu trùng.",
-            "why": "Không OCR/trích lại cùng bytes trong cùng loại và phiên.",
+            "title": "Đăng nhập, chọn loại và upload",
+            "actor": "Vue → AuthService → DocumentService",
+            "input": "Phiên đăng nhập + CSRF, file PDF/DOCX/TXT/MD/PNG/JPEG và kind auto/invoice/contract.",
+            "action": "Kiểm phiên, Origin/CSRF, chữ ký bytes, hash trùng theo kho và giới hạn 4 MiB.",
+            "output": "Tài liệu mới cần parse hoặc bản đã có nếu trùng bytes.",
+            "why": "Bảo vệ kho theo tài khoản và tránh OCR/trích lại cùng một file.",
             "file": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
-            "branch": ""
+            "branch": "Chưa đăng nhập: 401; sai CSRF/Origin: 403.",
+            "narrative": [
+              "Bạn đăng nhập bằng tài khoản Argon2id; backend gắn cookie HttpOnly và X-CSRF-Token để xác định kho và vai trò (admin, reviewer hoặc clerk).",
+              "Khi tải file PDF, DOCX, TXT/MD hoặc ảnh PNG/JPEG, bạn chọn Tự nhận diện (auto) hoặc chỉ định Hóa đơn/Hợp đồng. Backend kiểm chữ ký bytes, dung lượng tối đa 4 MiB và chống tải trùng theo SHA-256."
+            ]
           },
           {
-            "title": "Đọc trang",
-            "actor": "ParsingService → worker",
+            "title": "Đọc trang trong subprocess",
+            "actor": "ParsingService → parser_worker",
             "input": "Bytes của tài liệu.",
-            "action": "PDF có chữ dùng pypdf; ảnh/trang cần OCR đi qua adapter PaddleOCR trong subprocess.",
-            "output": "Text canonical, dòng và metadata nguồn.",
-            "why": "Parser có trách nhiệm đọc tài liệu; chưa quyết định trường nghiệp vụ.",
-            "file": "projects/03-document-extraction/backend/src/document_intake/providers/parser_worker.py",
-            "branch": "Trang cần OCR nhưng model chưa sẵn sàng: báo lỗi, không âm thầm bỏ trang."
+            "action": "PDF có chữ dùng pypdf; DOCX đọc XML đoạn văn và bảng (chặn zip bomb 10 MiB); ảnh/PDF scan tiếng Việt chạy PP-OCRv5_mobile_det + VietOCR rồi gom hàng bảng 2D theo tọa độ (x, y).",
+            "output": "Văn bản canonical NFC, dòng bảng đã ghép kèm score và tọa độ bounding box.",
+            "why": "Cô lập xử lý file có timeout và đảm bảo đọc đúng dấu tiếng Việt cùng cấu trúc bảng từ ảnh chụp.",
+            "file": "projects/03-document-extraction/backend/src/document_intake/providers/paddle.py",
+            "branch": "Trang cần OCR nhưng chưa bật/chuẩn bị model: báo lỗi rõ, không bỏ trang âm thầm.",
+            "narrative": [
+              "File được đưa vào tiến trình phụ (subprocess) riêng có timeout để tránh file lỗi làm sập server chính.",
+              "PDF có lớp chữ dùng pypdf; DOCX đọc cả đoạn văn lẫn bảng bằng thư viện chuẩn có giới hạn XML 10 MiB; ảnh hoặc trang scan tiếng Việt chạy hai giai đoạn PP-OCRv5_mobile_det (tìm khung chữ) + VietOCR vgg_seq2seq (đọc chuẩn dấu chồng tiếng Việt), sau đó gom các ô bảng cùng hàng ngang theo tọa độ (x, y) thành dòng bảng có union bounding box."
+            ]
           },
           {
-            "title": "Gợi ý trường",
-            "actor": "Extraction baseline",
-            "input": "Text và template loại tài liệu.",
-            "action": "Tìm nhãn, lấy phần sau dấu hai chấm, giữ mọi evidence; giá trị xung đột để trống.",
-            "output": "Các trường suggested_value và nguồn.",
-            "why": "Thiếu hay mâu thuẫn phải cho người nhập liệu thấy, không tự bịa một giá trị.",
+            "title": "Phân loại và trích xuất Hybrid",
+            "actor": "Extraction + CloudflareExtractor",
+            "input": "Các dòng nguồn đánh số L1..Ln và schema hóa đơn/hợp đồng.",
+            "action": "Chạy quy tắc xác định và bảng dòng hàng hóa; khi có Cloudflare LLM, trích thêm theo evidence_line_ids rồi đối chiếu chéo hai nguồn.",
+            "output": "Trường chính có nhãn nguồn (hybrid_agreed/llm/rules), bảng line_items và extraction_meta.",
+            "why": "Không nhận giá trị LLM thiếu căn cứ; lỗi mạng hoặc hết quota ngày 4006 tự fallback an toàn về quy tắc.",
             "file": "projects/03-document-extraction/backend/src/document_intake/services/extraction.py",
-            "branch": ""
+            "branch": "Quy tắc và LLM mâu thuẫn: giữ cả hai nguồn và để trống cho người duyệt quyết định.",
+            "narrative": [
+              "Backend đánh số từng dòng nguồn thành L1..Ln và chạy song song bộ quy tắc xác định với Cloudflare Workers AI (khi bật chế độ hybrid và có token).",
+              "Model buộc phải chọn mã dòng evidence_line_ids thật. Nếu khớp quy tắc → gắn nhãn Hybrid khớp; nếu thiếu mã dòng hợp lệ → loại bỏ để chặn AI bịa; nếu hai bên lệch nhau → giữ cả hai nguồn và để trống cho người duyệt quyết định."
+            ]
           },
           {
-            "title": "Kiểm và lưu",
-            "actor": "Domain → Repository",
-            "input": "Trường trích được và văn bản nguồn.",
-            "action": "Chuẩn hóa ngày/tiền, kiểm chéo, lưu tài liệu + trường + event đầu trong transaction.",
-            "output": "Bản needs_review có revision.",
-            "why": "Trích được chữ chưa có nghĩa đủ điều kiện xuất dữ liệu nghiệp vụ.",
+            "title": "Kiểm quy tắc VN và lưu",
+            "actor": "Validation → DocumentRepository",
+            "input": "Trường chính, dòng hàng hóa và các hóa đơn hiện có trong kho.",
+            "action": "Chuẩn hóa Decimal (VND/USD/EUR), ngày VN, MST 10/10-3 số, kiểm SL×đơn giá, tổng tiền, VAT và phát hiện trùng hóa đơn nghiệp vụ rồi lưu trong transaction ngắn.",
+            "output": "Bản needs_review revision 1 kèm danh sách lỗi/cảnh báo và audit event đầu tiên.",
+            "why": "Mọi phép cộng tiền và quy tắc nghiệp vụ chạy bằng Python xác định, không giao cho LLM.",
             "file": "projects/03-document-extraction/backend/src/document_intake/domain/validation.py",
-            "branch": ""
+            "branch": "",
+            "narrative": [
+              "Toàn bộ phép chuẩn hóa ngày tiếng Việt, mã số thuế 10/10-3 số, tiền tệ VND/USD/EUR bằng Decimal, kiểm bảng dòng hàng hóa (SL × đơn giá = thành tiền, tổng dòng hàng = tiền trước thuế) và kiểm VAT chạy bằng code Python thuần.",
+              "Hệ thống còn kiểm trùng hóa đơn theo nghiệp vụ (số hóa đơn + MST/bên bán) trong kho để phát hiện cùng một hóa đơn chụp nhiều lần, rồi lưu revision 1 ở trạng thái needs_review."
+            ]
           }
         ]
       },
       {
         "title": "Đối chiếu rồi xuất dữ liệu",
-        "summary": "Bản nháp frontend và bản đã lưu trên server là hai trạng thái khác nhau.",
+        "summary": "Đối chiếu trên văn bản hoặc ảnh có khung OCR, phân quyền phê duyệt/từ chối và xuất JSON/CSV.",
         "steps": [
           {
-            "title": "Rà soát từng trường",
+            "title": "Đối chiếu nguồn, khung OCR và dòng hàng",
             "actor": "Người dùng + Vue",
-            "input": "Gợi ý, evidence và lỗi kiểm tra.",
-            "action": "Mở nguồn, sửa value, đánh dấu đã đối chiếu.",
-            "output": "Bản nháp chưa tự ghi DB.",
-            "why": "Người học phải nhìn được ranh giới giữa sửa form và lưu thật.",
+            "input": "Gợi ý, evidence, tọa độ bbox và bảng dòng hàng hóa.",
+            "action": "Bấm nguồn để tô sáng chữ hoặc xem khung SVG trên ảnh gốc; sửa trường/dòng hàng và đánh dấu đã đối chiếu.",
+            "output": "Bản nháp trên trình duyệt, chưa tự ghi DB.",
+            "why": "Tách rõ bản nháp đang chỉnh với bản đã lưu trên server.",
             "file": "projects/03-document-extraction/frontend/src/composables/useDocuments.ts",
-            "branch": ""
+            "branch": "",
+            "narrative": [
+              "Màn hình chia hai cột: bên trái xem văn bản nguồn (tô sáng chuẩn Unicode) hoặc chuyển sang Ảnh & khung để thấy khung SVG bao quanh dòng OCR; bên phải chỉnh trường chính và tab Dòng hàng hóa.",
+              "Nguồn gốc và suggested_value luôn giữ nguyên để đối chiếu; mọi thay đổi nằm trong bản nháp trình duyệt cho tới khi bạn bấm Lưu đối chiếu."
+            ]
           },
           {
-            "title": "Lưu có kiểm phiên bản",
-            "actor": "DocumentService",
-            "input": "Các trường và revision đang mở.",
-            "action": "Backend kiểm toàn bộ schema, áp dụng thay đổi và tăng revision trong transaction.",
-            "output": "Bản server mới và review event.",
-            "why": "Cửa sổ cũ không được ghi đè sửa đổi mới hơn.",
+            "title": "Lưu bản đối chiếu có kiểm revision",
+            "actor": "DocumentService → DocumentRepository",
+            "input": "Các trường, dòng hàng hóa và revision hiện tại.",
+            "action": "Kiểm đủ schema và revision trong transaction BEGIN IMMEDIATE, tính lại toàn bộ kiểm tra, tăng revision và ghi audit kèm actor.",
+            "output": "Bản server mới ở trạng thái needs_review và review_event.",
+            "why": "Ngăn cửa sổ cũ ghi đè sửa đổi mới hơn và giữ dấu vết ai đã sửa gì.",
             "file": "projects/03-document-extraction/backend/src/document_intake/repositories/documents.py",
-            "branch": "Revision lệch: 409; UI giữ bản nháp cho người dùng quyết định."
+            "branch": "Revision lệch: 409; UI giữ nguyên bản nháp để người dùng quyết định.",
+            "narrative": [
+              "Khi bấm Lưu đối chiếu, backend kiểm revision trong transaction BEGIN IMMEDIATE. Nếu tab khác đã lưu bản mới hơn, server trả 409 revision_conflict và UI giữ nguyên bản nháp để bạn không mất công nhập.",
+              "Lưu thành công sẽ tính lại toàn bộ kiểm tra nghiệp vụ, tăng revision và ghi lại đầy đủ email, vai trò và thay đổi before/after trong lịch sử."
+            ]
           },
           {
-            "title": "Xác nhận và export",
-            "actor": "DocumentService",
-            "input": "Revision hiện tại, trạng thái các trường.",
-            "action": "Kiểm không còn lỗi bắt buộc, mọi trường đã được rà soát; xác nhận rồi cho xuất JSON.",
-            "output": "Bản approved có dữ liệu chuẩn hóa.",
-            "why": "Server kiểm điều kiện lại, không tin nút canApprove trên frontend.",
+            "title": "Phê duyệt, từ chối và xuất JSON/CSV",
+            "actor": "Reviewer / Admin → DocumentService",
+            "input": "Revision hiện tại và quyền RBAC từ phiên.",
+            "action": "Reviewer/Admin bấm Phê duyệt (khi không còn lỗi và đã rà đủ trường) hoặc Từ chối kèm lý do; bản approved cho xuất JSON, CSV đơn lẻ và CSV hàng loạt.",
+            "output": "Bản approved (ghi approved_by/approved_at) hoặc rejected (ghi rejection_reason).",
+            "why": "Tách trách nhiệm nhập liệu (clerk) với phê duyệt (reviewer/admin) theo quy trình kế toán.",
             "file": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
-            "branch": "Sửa tiếp bản approved đưa về needs_review; xác nhận không chứng minh tính pháp lý tài liệu."
+            "branch": "Clerk gọi duyệt/từ chối nhận 403; sửa bản đã duyệt luôn đưa về needs_review.",
+            "narrative": [
+              "Nhân viên nhập liệu (clerk) chỉ lưu bản nháp và xóa bản chưa duyệt; chỉ Người duyệt (reviewer) hoặc Quản trị (admin) mới được bấm Phê duyệt, Từ chối kèm lý do hoặc xóa bản đã phê duyệt.",
+              "Khi đã phê duyệt, bạn có thể xuất từng chứng từ ra JSON hoặc CSV (UTF-8 BOM mở chuẩn trên Excel), xuất hàng loạt toàn bộ chứng từ đã duyệt, hoặc xóa chứng từ trực tiếp ngay từ danh sách bên trái hay thanh tiêu đề."
+            ]
           }
         ]
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Hiển thị nguồn cạnh form; giữ draft và xử lý xung đột.",
+        "name": "Giao diện IDP & RBAC",
+        "role": "Đăng nhập, quản lý nhóm, đối chiếu văn bản/khung OCR SVG, dòng hàng hóa và xuất CSV/JSON.",
         "files": [
+          {
+            "path": "projects/03-document-extraction/frontend/src/App.vue",
+            "lookFor": "Cổng Auth, phân quyền vai trò và xuất CSV hàng loạt."
+          },
+          {
+            "path": "projects/03-document-extraction/frontend/src/components/SourcePanel.vue",
+            "lookFor": "Chuyển đổi Văn bản và Ảnh & khung SVG bounding box."
+          },
           {
             "path": "projects/03-document-extraction/frontend/src/composables/useDocuments.ts",
-            "lookFor": "Lưu bản nháp và review."
+            "lookFor": "Bản nháp trường + dòng hàng, lưu, phê duyệt và từ chối."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Nhận upload/review/approve/export.",
+        "name": "Biên HTTP & Xác thực",
+        "role": "Route chứng từ, auth/CSRF, kiểm vai trò RBAC và preview ảnh trang.",
         "files": [
           {
+            "path": "projects/03-document-extraction/backend/src/document_intake/api/auth_routes.py",
+            "lookFor": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên kho."
+          },
+          {
             "path": "projects/03-document-extraction/backend/src/document_intake/api/routes.py",
-            "lookFor": "review và approve."
+            "lookFor": "upload, review, approve, reject, preview và export JSON/CSV."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/services/auth.py",
+            "lookFor": "Argon2id, CSRF constant-time và giới hạn thử đăng nhập."
           }
         ]
       },
       {
-        "name": "Điều phối",
-        "role": "Kết nối parse, trích, validation và lưu.",
+        "name": "Điều phối & Đọc tài liệu",
+        "role": "Subprocess đọc PDF/DOCX/OCR, điều phối trích xuất hybrid và xuất dữ liệu.",
         "files": [
           {
             "path": "projects/03-document-extraction/backend/src/document_intake/services/documents.py",
-            "lookFor": "DocumentService.upload, review, approve."
+            "lookFor": "DocumentService.upload, review, approve, reject, export_csv."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/providers/parser_worker.py",
+            "lookFor": "parse_docx, pypdf và PaddleOCR kèm width/height/box."
           }
         ]
       },
       {
-        "name": "Đọc và trích",
-        "role": "Tách đọc chữ với hiểu schema có nhãn.",
+        "name": "Trích xuất Hybrid & AI",
+        "role": "Quy tắc xác định kết hợp Cloudflare LLM theo line_id và đối chiếu chéo.",
         "files": [
           {
-            "path": "projects/03-document-extraction/backend/src/document_intake/services/parsing.py",
-            "lookFor": "ParsingService."
-          },
-          {
             "path": "projects/03-document-extraction/backend/src/document_intake/services/extraction.py",
-            "lookFor": "extract_fields."
+            "lookFor": "extract_document, classify_document_rules, extract_line_items_rules."
           },
           {
-            "path": "projects/03-document-extraction/backend/src/document_intake/domain/templates.py",
-            "lookFor": "TEMPLATES."
+            "path": "projects/03-document-extraction/backend/src/document_intake/providers/cloudflare_extractor.py",
+            "lookFor": "CloudflareExtractor trích JSON theo evidence_line_ids."
+          },
+          {
+            "path": "projects/03-document-extraction/backend/src/document_intake/providers/cloudflare_client.py",
+            "lookFor": "HTTP, proxy, CA bundle TLS và nhận diện quota 4006."
           }
         ]
       },
       {
-        "name": "Quy tắc và lưu",
-        "role": "Tiền/ngày kiểm thuần; repository lưu có revision.",
+        "name": "Kiểm tra nghiệp vụ & Lưu trữ",
+        "role": "Chuẩn hóa Decimal/ngày VN/MST, kiểm dòng hàng, trùng hóa đơn và revision.",
         "files": [
           {
             "path": "projects/03-document-extraction/backend/src/document_intake/domain/validation.py",
-            "lookFor": "normalize_money, normalize_date, validate_fields."
+            "lookFor": "normalize_money, normalize_date, normalize_tax_id, validate_fields."
           },
           {
             "path": "projects/03-document-extraction/backend/src/document_intake/repositories/documents.py",
-            "lookFor": "DocumentRepository."
+            "lookFor": "DocumentRepository, find_business_duplicates, preview_image."
           }
         ]
       }
     ],
     "storage": [
       {
+        "name": "users / auth_sessions",
+        "content": "Tài khoản Argon2id, vai trò RBAC (clerk/reviewer/admin), workspace_id và hash phiên + CSRF.",
+        "lifecycle": "Xoay phiên khi đăng nhập/đăng xuất; cách ly tuyệt đối giữa các kho."
+      },
+      {
         "name": "documents",
-        "content": "Raw file, pages, fields, kind, status và revision.",
-        "lifecycle": "Text/evidence giữ nguồn ban đầu; value/reviewed/normalized thay đổi khi duyệt."
+        "content": "Raw file, pages (kèm kích thước ảnh), fields, line_items, phân loại, status (needs_review/approved/rejected), approved_by, rejection_reason và revision.",
+        "lifecycle": "Text/evidence bất biến; giá trị đối chiếu và dòng hàng hóa thay đổi theo revision."
       },
       {
         "name": "review_events",
-        "content": "Action, revision và dữ liệu trước/sau.",
-        "lifecycle": "Giữ các lần sửa trong DB local; chưa là audit chống can thiệp."
+        "content": "Action, revision, actor_email, actor_role, note và thay đổi trước/sau.",
+        "lifecycle": "Ghi đủ mọi lần trích xuất, lưu đối chiếu, phê duyệt và từ chối."
       }
     ],
     "ai": {
-      "role": "Hỗ trợ đọc tài liệu; giá trị cuối phải qua quy tắc và người đối chiếu.",
-      "training": "Không có huấn luyện hoặc LLM trong luồng mặc định.",
-      "inference": "OCR nếu chuẩn bị model; baseline trích trường theo nhãn và kiểm ngày/tiền là code xác định.",
-      "available": "TXT/MD/PDF có chữ và template baseline dùng được; adapter OCR có nhưng model cần chuẩn bị và chưa được kiểm inference trong lần triển khai trước.",
+      "role": "Trích xuất hybrid kết hợp quy tắc xác định với Cloudflare Workers AI theo evidence_line_ids; OCR ảnh qua PaddleOCR khi bật; kiểm tra tiền/ngày/MST hoàn toàn bằng code xác định.",
+      "training": "Không có huấn luyện hay fine-tune model trên chứng từ tải lên.",
+      "inference": "Gửi các dòng đánh số L1..Ln đến Cloudflare LLM khi bật hybrid và đã cấu hình token; tự fallback về quy tắc local khi chưa cấu hình hoặc lỗi tạm thời/hết quota 4006.",
+      "available": "Cập nhật 15/12/2026: 38 test backend, 10 test frontend và 12/12 ca đánh giá đa tầng (Phân loại 100%, Trường 100%, Kiểm tra 100%) đạt; hỗ trợ PDF, DOCX, TXT/MD và ảnh/OCR.",
       "limits": [
-        "Không tự hiểu mọi bố cục hóa đơn/bảng hàng hóa.",
-        "Nhiều giá trị nguồn khác nhau không tự chọn một giá trị.",
-        "Chỉ hỗ trợ tiền VND trong phạm vi schema; không xác minh con dấu, chữ ký hoặc hiệu lực hợp đồng."
+        "Không xác minh con dấu, chữ ký điện tử hay tra cứu hợp lệ trên cổng Tổng cục Thuế.",
+        "Đánh giá holdout trên tập ảnh chụp chứng từ thực tế (M6) chưa hoàn tất.",
+        "Chạy local SQLite 1 process; chưa có hàng đợi phân tán nhiều worker."
       ]
     },
     "practice": [
       {
-        "title": "Phân biệt gợi ý và dữ liệu đã sửa",
-        "action": "Mở nguồn một trường rồi sửa value.",
-        "observe": "Gợi ý ban đầu và quote nguồn vẫn còn để đối chiếu.",
-        "explanation": "Sửa trường nghiệp vụ không được làm thay lịch sử nguồn."
+        "title": "Thử phân quyền clerk và reviewer",
+        "action": "Đăng nhập Admin, mở Nhóm tạo tài khoản clerk rồi đăng nhập clerk để lưu và bấm duyệt.",
+        "observe": "Clerk lưu bản nháp bình thường nhưng không có nút/bị API chặn 403 khi duyệt hoặc từ chối.",
+        "explanation": "Phân tách người nhập liệu và người phê duyệt là chuẩn kiểm soát nội bộ kế toán."
       },
       {
-        "title": "Thử ngày sai",
-        "action": "Nhập 31/02/2026 rồi lưu.",
-        "observe": "Có lỗi ngày không tồn tại, không đủ điều kiện xác nhận.",
-        "explanation": "Validation là logic backend thuần, không cần model."
+        "title": "Thử hóa đơn lệch dòng hàng hoặc sai MST",
+        "action": "Tải hóa đơn có bảng hàng hóa sai phép nhân hoặc MST thiếu số rồi thử phê duyệt.",
+        "observe": "Backend báo line_item_mismatch / invalid_tax_id và chặn duyệt cho tới khi sửa đúng.",
+        "explanation": "Validation bằng Decimal và quy tắc xác định luôn chặn lỗi số học trước khi xuất ERP."
       },
       {
-        "title": "Thử xung đột hai tab",
-        "action": "Mở cùng tài liệu ở hai cửa sổ; lưu tab A rồi lưu tab B.",
-        "observe": "Tab B bị từ chối do revision cũ và vẫn giữ draft.",
-        "explanation": "Kiểm phiên bản và ghi phải cùng transaction."
+        "title": "Thử trùng hóa đơn khác file",
+        "action": "Tải hai file khác nhau nhưng cùng số hóa đơn và mã số thuế bên bán.",
+        "observe": "Hệ thống lưu bản thứ hai nhưng gắn cảnh báo duplicate_invoice trỏ tên file đã có.",
+        "explanation": "Chống trùng SHA-256 chỉ bắt file giống hệt bytes; trùng nghiệp vụ cần so theo số hóa đơn/MST."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Không xuất được JSON",
-        "cause": "Chưa approved hoặc còn trường chưa đối chiếu/lỗi bắt buộc.",
-        "check": "Đọc danh sách kiểm tra, lưu bản mới rồi xác nhận đúng revision."
+        "symptom": "Không phê duyệt hoặc xuất dữ liệu được",
+        "cause": "Tài khoản đang là clerk, chưa lưu bản nháp, còn trường chưa đánh dấu đối chiếu hoặc còn lỗi bắt buộc.",
+        "check": "Kiểm vai trò ở góc phải, xử lý hết lỗi ở tab Kiểm tra, bấm Lưu đối chiếu rồi mới Phê duyệt."
       },
       {
-        "symptom": "PDF/ảnh yêu cầu OCR bị lỗi",
-        "cause": "Không có chữ đọc được và model OCR chưa sẵn sàng.",
-        "check": "Thử PDF có text trước; xem hướng dẫn model của repo."
+        "symptom": "Trích xuất chạy bằng rules-v2 thay vì hybrid-llm-v1",
+        "cause": "Chưa cấu hình Cloudflare token trong backend/.env hoặc tài khoản Cloudflare hết quota 10.000 Neurons/ngày (4006).",
+        "check": "Xem extraction_meta trong chi tiết tài liệu hoặc kiểm tra cấu hình INTAKE_CLOUDFLARE_* trong backend/.env."
+      },
+      {
+        "symptom": "PDF scan/ảnh báo cần OCR",
+        "cause": "Trang không có lớp chữ và INTAKE_OCR_ENABLED đang tắt hoặc chưa chạy prepare-ocr.",
+        "check": "Xem docs/OCR_SETUP.md để chuẩn bị PaddleOCR hoặc dùng PDF có chữ, DOCX, TXT/MD."
       }
     ],
     "intent": {
-      "problem": "Thông tin nằm trong một file để đọc, trong khi phần mềm cần từng trường riêng: số hóa đơn, ngày lập, người bán, tiền trước thuế, thuế và tổng tiền.",
-      "manual": "Đọc tài liệu và gõ lại từng giá trị vào biểu mẫu. Sau đó kiểm ngày, cộng lại tiền và tìm trang gốc mỗi khi nghi ngờ một giá trị.",
-      "assisted": "Tải tài liệu lên, chọn mẫu hóa đơn hoặc hợp đồng. Ứng dụng lấy các trường nhận ra được, đánh dấu phần cần kiểm; bạn đối chiếu nguồn, sửa, xác nhận rồi xuất dữ liệu.",
-      "aiRole": "Luồng mặc định dùng bộ đọc PDF và quy tắc theo nhãn để lấy thông tin, chưa dùng LLM. Với ảnh hoặc PDF scan, nhận dạng chữ là một bước riêng; adapter OCR cần chuẩn bị model trước khi dùng.",
-      "learningGoal": "Tách rõ đọc chữ, lấy trường, chuẩn hóa, kiểm quy tắc và duyệt dữ liệu. Bạn sẽ hiểu vì sao “đọc ra chữ” chưa có nghĩa là “nhập đúng số tiền vào đúng trường”.",
+      "problem": "Hóa đơn và hợp đồng nằm trong file PDF, DOCX hoặc ảnh chụp, trong khi phần mềm kế toán/ERP cần từng trường chuẩn hóa và bảng dòng hàng đã qua kiểm duyệt.",
+      "manual": "Đọc từng dòng, gõ lại vào Excel, tự cộng tiền, tự kiểm tra MST/ngày tháng và dò thủ công xem hóa đơn đã nhập trước đó chưa.",
+      "assisted": "Đăng nhập theo vai trò, tải chứng từ (tự nhận diện loại), để Hybrid AI + quy tắc trích trường và dòng hàng kèm bằng chứng nguồn; đối chiếu trên văn bản hoặc khung OCR rồi phê duyệt và xuất JSON/CSV.",
+      "aiRole": "PaddleOCR đọc ảnh scan; Cloudflare LLM trích trường và dòng hàng theo mã dòng nguồn L1..Ln kết hợp đối chiếu quy tắc. Mọi phép tính tiền, kiểm MST, ngày tháng và quyền phê duyệt đều do backend xác định kiểm soát.",
+      "learningGoal": "Nắm trọn kiến trúc IDP thực tế: tách đọc file, trích xuất có căn cứ nguồn, chuẩn hóa Decimal/luật VN, Human-in-the-Loop có RBAC/revision và đánh giá đa tầng.",
       "comparison": {
         "projectId": "02-document-rag",
-        "difference": "Repo 02 dùng tài liệu để trả lời câu hỏi như “Điều kiện thanh toán là gì?”. Repo 03 dùng tài liệu để điền các trường cố định như ngày, bên bán và tổng tiền; đầu ra là dữ liệu cho phần mềm xử lý tiếp."
+        "difference": "Repo 02 dùng tài liệu để trả lời câu hỏi tự do có trích dẫn. Repo 03 bóc tách chứng từ thành schema cố định + bảng dòng hàng và đưa qua quy trình kiểm duyệt kế toán trước khi xuất JSON/CSV."
+      }
+    },
+    "purposeStory": {
+      "title": "Biến hóa đơn và hợp đồng thành dữ liệu kế toán tin cậy",
+      "introduction": "Doanh nghiệp nhận hàng trăm file hóa đơn PDF/ảnh và hợp đồng DOCX mỗi tháng. Mây Documents giúp đọc, trích xuất có bằng chứng nguồn, kiểm tra toán học bằng Decimal và đưa qua quy trình phê duyệt theo vai trò trước khi xuất sang Excel/ERP.",
+      "sections": [
+        {
+          "title": "Người dùng làm gì?",
+          "paragraphs": [
+            "Tài khoản Admin đăng ký mở kho chứng từ và có thể tạo thêm nhân viên nhập liệu (clerk) hoặc người duyệt (reviewer) trong cùng kho.",
+            "Tải lên PDF, DOCX, TXT/MD hoặc ảnh chụp hóa đơn/hợp đồng (hỗ trợ tự nhận diện loại), đối chiếu từng trường và bảng dòng hàng hóa trên văn bản hoặc ảnh có khung OCR, sau đó phê duyệt hoặc từ chối kèm lý do rồi xuất JSON/CSV."
+          ]
+        },
+        {
+          "title": "AI và Quy tắc phối hợp thế nào?",
+          "paragraphs": [
+            "Trích xuất Hybrid chạy song song bộ quy tắc xác định và Cloudflare LLM theo mã dòng nguồn L1..Ln. Giá trị LLM thiếu căn cứ bị loại bỏ; nếu hai bên xung đột thì hệ thống giữ cả hai nguồn để người duyệt chọn.",
+            "Mọi phép chuẩn hóa tiền VND/USD/EUR (Decimal), ngày tiếng Việt, mã số thuế VN, kiểm dòng hàng hóa, thuế suất VAT và phát hiện trùng hóa đơn nghiệp vụ đều do code Python xác định thực hiện — tuyệt đối không giao cho LLM cộng tiền."
+          ]
+        },
+        {
+          "title": "Bản này giải quyết đến đâu?",
+          "paragraphs": [
+            "Đã hoàn thiện quy trình IDP khép kín gồm xác thực theo vai trò, đọc PDF/DOCX, OCR tiếng Việt 2 giai đoạn (PP-OCRv5 phát hiện khung + VietOCR đọc dấu + gom dòng bảng 2D), trích xuất Hybrid, bảng dòng hàng hóa, kiểm tra chéo kế toán, khung SVG bounding box, xóa tài liệu có phân quyền và xuất JSON/CSV đơn lẻ hoặc hàng loạt.",
+            "Có sẵn bộ 5 tài liệu mẫu sát thực tế (PDF hóa đơn GTGT, PDF hóa đơn sai lệch, DOCX hợp đồng có bảng, PDF hợp đồng 2 trang USD và ảnh PNG hóa đơn VAT 8%) để thử trực tiếp; chưa xác minh chữ ký số hay tra cứu trực tiếp cổng Tổng cục Thuế."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Luồng xử lý chứng từ từ upload đến phê duyệt và xuất dữ liệu",
+      "introduction": "Theo dõi hai giai đoạn tách bạch: tiếp nhận + trích xuất hybrid có kiểm chứng, sau đó đối chiếu trực quan + phê duyệt theo vai trò RBAC.",
+      "background": "Nguồn đọc ban đầu (pages/evidence), gợi ý trích xuất (suggested_value) và giá trị đã đối chiếu (value/reviewed/line_items) luôn tách riêng. Sửa tay không bao giờ làm thay đổi bằng chứng gốc.",
+      "chapters": [
+        {
+          "flowIndex": 0,
+          "title": "Từ tài liệu đến bản gợi ý",
+          "introduction": "Đăng nhập, đọc PDF/DOCX/OCR trong subprocess cô lập, trích xuất hybrid theo line_id và kiểm tra nghiệp vụ Việt Nam."
+        },
+        {
+          "flowIndex": 1,
+          "title": "Đối chiếu rồi xuất dữ liệu",
+          "introduction": "Đối chiếu văn bản hoặc khung SVG trên ảnh, lưu có kiểm revision, phân quyền phê duyệt/từ chối và xuất JSON/CSV."
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi chạy đồng thời backend (8012) và frontend (5177) của Repo 03. Đăng nhập bằng 3 tài khoản theo vai trò đã tạo sẵn bên dưới hoặc tự đăng ký tài khoản Admin mới trên giao diện.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/03-document-extraction\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8012 5177; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8012 -iTCP:5177 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/03-document-extraction/backend\n.venv/bin/document-intake init-db\n.venv/bin/python -m uvicorn document_intake.main:app --host 127.0.0.1 --port 8012 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/03-document-extraction/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Documents (Repo 03)",
+          "url": "http://127.0.0.1:5177"
+        },
+        {
+          "label": "API và Swagger",
+          "url": "http://127.0.0.1:8012/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho chứng từ ở database local để bạn thử đủ 3 vai trò RBAC (nhập liệu, duyệt và quản trị). Cả ba dùng chung mật khẩu bên dưới; khi thử nhiều vai trò song song, hãy mở trình duyệt ẩn danh hoặc hồ sơ riêng để không ghi đè phiên đăng nhập.",
+        "entries": [
+          {
+            "role": "Quản trị viên (admin)",
+            "email": "admin@may.vn",
+            "password": "MayDocs1234!"
+          },
+          {
+            "role": "Kế toán duyệt (reviewer)",
+            "email": "reviewer@may.vn",
+            "password": "MayDocs1234!"
+          },
+          {
+            "role": "Nhân viên nhập liệu (clerk)",
+            "email": "clerk@may.vn",
+            "password": "MayDocs1234!"
+          }
+        ]
       }
     }
   },

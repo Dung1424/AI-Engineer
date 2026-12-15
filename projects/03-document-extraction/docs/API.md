@@ -1,49 +1,31 @@
-# API local
+# HTTP API — Mây Documents
 
-Base URL: `http://127.0.0.1:8012/api/v1`. Vue dùng proxy `/api` để cookie giữ cùng origin với giao diện. Schema tương tác nằm tại `/api/docs`.
+Base `/api/v1`; OpenAPI tại `/api/docs`.
 
-| Method | Endpoint | Input/kết quả |
-| --- | --- | --- |
-| GET | `/workspace` | Danh sách tài liệu của phiên, cấu hình OCR và giới hạn |
-| POST | `/documents/upload` | Multipart `file`, `kind=invoice\|contract`; trả detail, 201 mới hoặc 200 trùng |
-| POST | `/samples/{sample_id}` | `invoice`, `invoice-error`, `contract`; cùng pipeline upload |
-| GET | `/documents/{id}` | Văn bản, trường, kiểm tra và lịch sử |
-| PUT | `/documents/{id}/review` | `revision`, đủ `fields` gồm `key`, `value`, `reviewed` |
-| POST | `/documents/{id}/approve` | `revision`; server kiểm lại toàn bộ điều kiện |
-| GET | `/documents/{id}/export` | JSON attachment chỉ cho bản đã xác nhận |
-| GET | `/documents/{id}/original` | Bytes gốc dạng attachment, không nhúng HTML/PDF tùy ý |
-| DELETE | `/documents/{id}?revision=N` | Xóa tài liệu/raw/lịch sử theo revision; trả 204 |
+## Xác thực, CSRF & RBAC
+- `GET /auth/me`: trả `{user, csrf_token}`, tự cấp pre-session khi chưa đăng nhập.
+- `POST /auth/register`: tạo tài khoản mới (vai trò `admin` của kho mới), xoay cookie `intake_auth_session` và `csrf_token`.
+- `POST /auth/login`: đăng nhập email/mật khẩu (có rate limit `429` + `Retry-After: 60`), xoay cookie và CSRF.
+- `POST /auth/logout`: thu hồi phiên, cấp lại pre-session.
+- `GET /admin/users`, `POST /admin/users`: quản lý thành viên cùng kho (`clerk`, `reviewer`, `admin` — chỉ `admin`).
+- Mọi request ghi (`POST`, `PUT`, `DELETE`) bắt buộc có `Origin` hợp lệ và `X-CSRF-Token` khớp phiên.
 
-GET `/api/health/ready` kiểm database. `ocr_enabled` chỉ là cấu hình đã bật, không chứng minh model đã khởi tạo hoặc OCR đủ chính xác.
+## Hệ thống & Kho chứng từ
+- `GET /system`: cấu hình công khai (`extraction_mode`, `ai`, `ocr_enabled`, `supported_formats`, `limits`).
+- `GET /workspace`: thông tin user, danh sách tóm tắt chứng từ thuộc kho (`workspace_id`), cấu hình OCR/AI.
+- `POST /documents/upload`: multipart `file` (PDF/DOCX/TXT/MD/PNG/JPEG, tối đa 4 MiB) + `kind` (`auto` | `invoice` | `contract`). Chống trùng file theo `(workspace_id, sha256, kind)` và cảnh báo trùng hóa đơn nghiệp vụ `(invoice_number, tax_id/supplier)`.
+- `POST /samples/{sample_id}`: nạp nhanh 1 trong 3 tài liệu mẫu (`invoice`, `invoice-error`, `contract`).
+- `GET /documents/{id}`: chi tiết tài liệu gồm `pages` (kèm `width`/`height` khi OCR), `fields` (kèm `source`, `evidence` có `box`), `line_items`, `checks`, `events` và `extraction_meta`.
+- `GET /documents/{id}/original`: tải file gốc.
+- `GET /documents/{id}/preview/{page}`: ảnh PNG/JPEG của trang tài liệu để UI vẽ SVG bounding box overlay.
 
-Ví dụ một phần payload review — khi gọi thật cần đủ tất cả trường của document:
+## Đối chiếu, Phê duyệt / Từ chối & Xuất dữ liệu
+- `PUT /documents/{id}/review`: lưu `revision`, `fields` và tùy chọn `line_items`; tính lại toàn bộ kiểm tra và đưa về `needs_review`. Sai revision trả `409 revision_conflict`.
+- `POST /documents/{id}/approve`: chỉ `reviewer`/`admin`; yêu cầu đủ `reviewed` và không còn lỗi `severity=error`; ghi `approved_by`, `approved_at`.
+- `POST /documents/{id}/reject`: chỉ `reviewer`/`admin`; nhận `{revision, reason}` (tối thiểu 3 ký tự); chuyển sang `rejected` và ghi audit event kèm `note`.
+- `GET /documents/{id}/export?format=json|csv`: xuất JSON hoặc CSV (UTF-8 BOM cho Excel) — chỉ cho bản đã `approved`.
+- `GET /documents/export/batch?format=csv|json`: xuất hàng loạt toàn bộ chứng từ đã `approved` trong kho.
+- `DELETE /documents/{id}?revision=N`: xóa tài liệu kèm lịch sử; `clerk` không được xóa bản đã `approved`.
 
-```json
-{
-  "revision": 1,
-  "fields": [
-    { "key": "invoice_number", "value": "MAY-2026-003", "reviewed": true }
-  ]
-}
-```
-
-Không cho client sửa `suggested_value`, `evidence`, `status` hoặc truyền owner. Request gửi thiếu/trùng/trường lạ bị 422. Sửa một bản đã approved đưa nó về needs_review và tăng revision. Các lần xác nhận có revision cũ không tự retry hoặc tự nâng lên bản mới.
-
-Lỗi theo cấu trúc:
-
-```json
-{ "error": { "code": "revision_conflict", "message": "Tài liệu đã thay đổi...", "request_id": "..." } }
-```
-
-| Mã HTTP | Trường hợp tiêu biểu |
-| --- | --- |
-| 403 | Origin của request ghi không được cho phép |
-| 404 | Không có tài liệu trong đúng phiên |
-| 409 | Revision cũ, chưa duyệt, lỗi kiểm tra hoặc kho đầy |
-| 413 | Body/file/trang/text vượt giới hạn |
-| 415 | Extension chưa hỗ trợ |
-| 422 | File lỗi, cần OCR, định dạng input/schema không hợp lệ |
-| 429 | Hai parser đang bận trong process API |
-| 503 | OCR chưa cài/chuẩn bị |
-
-Mỗi response thông thường có `X-Request-ID`, `Cache-Control: no-store` và `X-Content-Type-Options: nosniff`. Cookie phiên không phải xác thực người dùng thật; không triển khai API này công khai với cấu hình local hiện tại.
+## Mã lỗi chuẩn
+Trả `{error: {code, message, request_id}}`: `401` chưa đăng nhập, `403` Origin/CSRF/không đủ vai trò RBAC, `404` ngoài kho, `409` xung đột revision/chưa duyệt, `413` vượt dung lượng, `415` sai định dạng, `422` dữ liệu/file không hợp lệ, `429` giới hạn tốc độ (`Retry-After: 60`), `503` provider/OCR lỗi (`Retry-After: 1`).

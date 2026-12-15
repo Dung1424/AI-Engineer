@@ -93,20 +93,20 @@
   },
   "03-document-extraction": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Đọc hóa đơn và hợp đồng",
-      "description": "Parser đọc chữ, extraction tìm trường, validation kiểm nghiệp vụ. Chỉnh sửa/xác nhận đi qua service và repository, không ghi từ OCR trực tiếp vào bản đã duyệt.",
-      "source": "flowchart TD\nUI[\"Vue: nguồn và form đối chiếu\"] --> API[\"FastAPI: upload, review, approve\"]\nAPI --> S[\"DocumentService: điều phối\"]\nS --> P[\"ParsingService: subprocess\"]\nP --> PDF[\"pypdf: PDF có chữ\"]\nP --> OCR[\"PaddleOCR: ảnh hoặc trang scan\"]\nS --> E[\"Extraction: template và evidence\"]\nS --> V[\"Validation: ngày, tiền, trường\"]\nS --> R[\"DocumentRepository: revision và events\"]\nR --> DB[(\"SQLite\")]\n"
+      "title": "Sơ đồ kiến trúc · Đọc hóa đơn và hợp đồng (IDP)",
+      "description": "Tách bạch Auth/RBAC, subprocess đọc PDF/DOCX/OCR, trích xuất hybrid theo line_id và kiểm tra nghiệp vụ xác định trước khi phê duyệt.",
+      "source": "flowchart TD\nUI[\"Vue: Auth, BBox Overlay, Review & RBAC\"] --> API[\"FastAPI: Auth/CSRF & Routes\"]\nAPI --> AUTH[\"AuthService: Argon2id & RBAC\"]\nAPI --> S[\"DocumentService: điều phối IDP\"]\nS --> P[\"ParsingService: subprocess PDF/DOCX/OCR\"]\nS --> E[\"Extraction: Rules + CloudflareExtractor\"]\nS --> V[\"Validation: Decimal, MST, ngày VN, line items\"]\nS --> R[\"DocumentRepository: revision & duplicate check\"]\nAUTH --> DB[(\"SQLite + Alembic\")]\nR --> DB\n"
     },
     "flows": [
       {
         "title": "Từ tài liệu đến bản gợi ý",
-        "description": "Chưa có bước tự phân loại hóa đơn/hợp đồng: người dùng chủ động chọn loại.",
-        "source": "flowchart TD\nA[\"File và loại invoice hoặc contract\"] --> B[\"Kiểm file, hash và trùng nguồn\"]\nB --> C{\"Trang có chữ đọc được?\"}\nC -->|Có| D[\"Đọc và chuẩn hóa text\"]\nC -->|Không| O[\"OCR nếu model sẵn sàng\"]\nO --> D\nD --> E[\"Tìm nhãn, giữ evidence\"]\nE --> F[\"Chuẩn hóa, kiểm ngày và tiền\"]\nF --> G[\"Lưu needs_review và revision\"]\nO -->|Thiếu model hoặc lỗi| X[\"Báo lỗi, không bỏ trang âm thầm\"]\n"
+        "description": "Hỗ trợ tự nhận diện hóa đơn/hợp đồng, đọc PDF/DOCX/OCR và trích xuất kết hợp Quy tắc + LLM theo line_id.",
+        "source": "flowchart TD\nA[\"Đăng nhập, chọn file và kind auto/invoice/contract\"] --> B[\"Kiểm CSRF, bytes, hash trùng và giới hạn\"]\nB --> C{\"PDF/DOCX/TXT có chữ?\"}\nC -->|Có| D[\"Đọc text/bảng và chuẩn hóa NFC\"]\nC -->|Không| O[\"PP-OCRv5 det + VietOCR + gom bảng 2D\"]\nO --> D\nD --> E[\"Đánh số L1..Ln, phân loại và trích xuất Hybrid\"]\nE --> F[\"Kiểm Decimal, ngày VN, MST, dòng hàng và trùng hóa đơn\"]\nF --> G[\"Lưu needs_review, revision 1 và audit\"]\nO -->|OCR chưa sẵn sàng| X[\"Báo lỗi rõ, không bỏ trang\"]\n"
       },
       {
         "title": "Đối chiếu rồi xuất dữ liệu",
-        "description": "Bản nháp frontend và bản đã lưu trên server là hai trạng thái khác nhau.",
-        "source": "flowchart TD\nA[\"Người dùng xem nguồn, sửa trường\"] --> B[\"Lưu draft cùng revision\"]\nB --> C{\"Revision còn khớp?\"}\nC -->|Không| X[\"409: giữ draft để đối chiếu\"]\nC -->|Có| D[\"Lưu review và tăng revision\"]\nD --> E{\"Đủ trường đã rà soát, không lỗi bắt buộc?\"}\nE -->|Không| A\nE -->|Có| F[\"Người dùng xác nhận approved\"]\nF --> G[\"Cho xuất JSON\"]\nF -->|Sửa tiếp| A\n"
+        "description": "Đối chiếu trên văn bản hoặc ảnh có khung SVG OCR, phê duyệt/từ chối theo vai trò và xuất JSON/CSV.",
+        "source": "flowchart TD\nA[\"Xem văn bản hoặc khung OCR, sửa trường và dòng hàng\"] --> B[\"Lưu bản nháp cùng revision\"]\nB --> C{\"Revision còn khớp?\"}\nC -->|Không| X[\"409: giữ draft để đối chiếu\"]\nC -->|Có| D[\"Tính lại kiểm tra, tăng revision và ghi audit\"]\nD --> E{\"Reviewer/Admin quyết định?\"}\nE -->|Từ chối| R[\"Lưu rejected kèm lý do\"]\nR --> A\nE -->|Phê duyệt đủ điều kiện| F[\"Chuyển approved, ghi người duyệt\"]\nF --> G[\"Xuất JSON, CSV hoặc hàng loạt\"]\nF -->|Sửa tiếp| A\n"
       }
     ]
   },

@@ -8,7 +8,7 @@ from document_intake.domain.errors import AppError
 from document_intake.domain.schemas import Page
 
 MAX_UPLOAD = 4 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".png", ".jpg", ".jpeg"}
+ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".docx", ".png", ".jpg", ".jpeg"}
 
 
 class ParsingService:
@@ -18,11 +18,13 @@ class ParsingService:
     def parse(self, filename, data):
         extension = Path(filename).suffix.lower()
         if extension not in ALLOWED_EXTENSIONS:
-            raise AppError("unsupported_file", "Nhận TXT, MD, PDF, PNG hoặc JPEG.", 415)
+            raise AppError("unsupported_file", "Nhận TXT, MD, PDF, DOCX, PNG hoặc JPEG.", 415)
         if not data or len(data) > MAX_UPLOAD:
             raise AppError("file_size", "Nhận file có nội dung, tối đa 4 MiB.", 413)
         if extension == ".pdf" and not data.startswith(b"%PDF-"):
             raise AppError("invalid_pdf", "Nội dung không phải PDF.", 422)
+        if extension == ".docx" and not data.startswith(b"PK\x03\x04"):
+            raise AppError("invalid_docx", "Nội dung không phải file DOCX hợp lệ.", 422)
         if extension in {".png", ".jpg", ".jpeg"} and not (
             data.startswith(b"\x89PNG\r\n\x1a\n") or data.startswith(b"\xff\xd8\xff")
         ):

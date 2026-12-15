@@ -2,33 +2,57 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { api, ApiError } from "../services/api";
 import type {
   DocumentDetail,
-  DocumentKind,
   FieldEdit,
+  LineItemEdit,
+  UploadKind,
   Workspace,
 } from "../types";
+
+function toLineItemEdits(document?: DocumentDetail): LineItemEdit[] {
+  return (document?.line_items ?? []).map(
+    ({ description, quantity, unit_price, amount, tax_rate }) => ({
+      description,
+      quantity: quantity ?? null,
+      unit_price: unit_price ?? null,
+      amount: amount ?? null,
+      tax_rate: tax_rate ?? null,
+    }),
+  );
+}
 
 export function useDocuments() {
   const workspace = ref<Workspace>(),
     current = ref<DocumentDetail>(),
-    draft = ref<FieldEdit[]>([]);
+    draft = ref<FieldEdit[]>([]),
+    draftLineItems = ref<LineItemEdit[]>([]);
   const busy = ref(false),
     loading = ref(false),
     error = ref(""),
     notice = ref(""),
     conflict = ref(false);
+
   const dirty = computed(
     () =>
       JSON.stringify(draft.value) !==
-      JSON.stringify(
-        current.value?.fields.map(({ key, value, reviewed }) => ({
-          key,
-          value,
-          reviewed,
-        })) ?? [],
-      ),
+        JSON.stringify(
+          current.value?.fields.map(({ key, value, reviewed }) => ({
+            key,
+            value,
+            reviewed,
+          })) ?? [],
+        ) ||
+      JSON.stringify(draftLineItems.value) !==
+        JSON.stringify(toLineItemEdits(current.value)),
   );
+
+  const canReviewDecision = computed(() => {
+    const role = workspace.value?.user?.role;
+    return !role || role === "reviewer" || role === "admin";
+  });
+
   const canApprove = computed(
     () =>
+      canReviewDecision.value &&
       !!current.value &&
       !dirty.value &&
       !busy.value &&
@@ -36,7 +60,20 @@ export function useDocuments() {
       current.value.fields.every((field) => field.reviewed) &&
       !current.value.checks.some((check) => check.severity === "error"),
   );
+
   let sequence = 0;
+
+  function reset() {
+    sequence++;
+    workspace.value = undefined;
+    current.value = undefined;
+    draft.value = [];
+    draftLineItems.value = [];
+    error.value = "";
+    notice.value = "";
+    conflict.value = false;
+  }
+
   function apply(document: DocumentDetail) {
     current.value = document;
     draft.value = document.fields.map(({ key, value, reviewed }) => ({
@@ -44,6 +81,7 @@ export function useDocuments() {
       value,
       reviewed,
     }));
+    draftLineItems.value = toLineItemEdits(document);
     conflict.value = false;
     if (workspace.value) {
       const others = workspace.value.documents.filter(
@@ -54,6 +92,7 @@ export function useDocuments() {
       );
     }
   }
+
   function report(cause: unknown) {
     error.value =
       cause instanceof Error
@@ -62,6 +101,7 @@ export function useDocuments() {
     conflict.value =
       cause instanceof ApiError && cause.code === "revision_conflict";
   }
+
   function mayLeave() {
     return (
       !dirty.value ||
@@ -70,6 +110,7 @@ export function useDocuments() {
       )
     );
   }
+
   async function refresh() {
     const attempt = ++sequence;
     loading.value = true;
@@ -88,6 +129,7 @@ export function useDocuments() {
       if (attempt === sequence) loading.value = false;
     }
   }
+
   async function select(id: string, force = false) {
     if (
       busy.value ||
@@ -109,6 +151,7 @@ export function useDocuments() {
       if (attempt === sequence) loading.value = false;
     }
   }
+
   async function run(
     operation: () => Promise<DocumentDetail>,
     message: string,
@@ -128,6 +171,7 @@ export function useDocuments() {
       busy.value = false;
     }
   }
+
   async function sample(id: string) {
     if (!mayLeave()) return false;
     return run(
@@ -135,58 +179,90 @@ export function useDocuments() {
       "Đã mở tài liệu mẫu. Hãy bấm vào từng nguồn để đối chiếu.",
     );
   }
-  async function upload(file: File, kind: DocumentKind) {
+
+  async function upload(file: File, kind: UploadKind) {
     if (!mayLeave()) return false;
     return run(
       () => api.upload(file, kind),
-      "Đã đọc tài liệu. Kết quả đang chờ bạn đối chiếu.",
+      "Đã đọc và trích xuất tài liệu. Kết quả đang chờ bạn đối chiếu.",
     );
   }
+
   async function save() {
     if (!current.value) return;
     const { id, revision } = current.value;
     const fields = draft.value.map((field) => ({ ...field }));
+    const includeItems =
+      current.value.kind === "invoice" &&
+      (draftLineItems.value.length > 0 ||
+        (current.value.line_items?.length ?? 0) > 0);
+    const items = includeItems
+      ? draftLineItems.value.map((item) => ({ ...item }))
+      : undefined;
     await run(
-      () => api.review(id, revision, fields),
+      () => api.review(id, revision, fields, items),
       "Đã lưu bản đối chiếu và tính lại các kiểm tra.",
     );
   }
+
   async function approve() {
     if (!current.value || !canApprove.value) return;
     const { id, revision } = current.value;
     await run(
       () => api.approve(id, revision),
-      "Đã xác nhận bản này. Bạn có thể tải dữ liệu JSON.",
+      "Đã xác nhận bản này. Bạn có thể xuất JSON hoặc CSV.",
     );
   }
-  async function remove() {
+
+  async function reject(reason: string) {
+    if (!current.value || !canReviewDecision.value) return false;
+    const { id, revision } = current.value;
+    return run(
+      () => api.reject(id, revision, reason),
+      "Đã đánh dấu từ chối và ghi lại lý do vào lịch sử.",
+    );
+  }
+
+  async function remove(target?: { id: string; revision: number; name?: string }) {
+    const item = target ?? current.value;
+    if (!item || busy.value || loading.value) return;
+    const label = item.name ? `"${item.name}"` : "tài liệu này";
     if (
-      !current.value ||
-      busy.value ||
-      loading.value ||
       !window.confirm(
-        "Xóa tài liệu cùng file gốc và lịch sử duyệt? Thao tác không khôi phục được.",
+        `Xóa ${label}, file gốc và toàn bộ lịch sử đối chiếu của nó?`,
       )
     )
       return;
-    const { id, revision } = current.value;
+    const { id, revision } = item;
+    const deletingCurrent = current.value?.id === id;
     busy.value = true;
     error.value = "";
+    notice.value = "";
     try {
       await api.remove(id, revision);
-      current.value = undefined;
-      draft.value = [];
-      notice.value = "Đã xóa tài liệu.";
-      if (workspace.value)
+      if (workspace.value) {
         workspace.value.documents = workspace.value.documents.filter(
-          (item) => item.id !== id,
+          (doc) => doc.id !== id,
         );
+      }
+      notice.value = "Đã xóa tài liệu khỏi kho.";
+      if (deletingCurrent) {
+        current.value = undefined;
+        draft.value = [];
+        draftLineItems.value = [];
+        const next = workspace.value?.documents[0];
+        if (next) {
+          busy.value = false;
+          await select(next.id, true);
+        }
+      }
     } catch (cause) {
       report(cause);
     } finally {
       busy.value = false;
     }
   }
+
   function beforeUnload(event: BeforeUnloadEvent) {
     if (dirty.value) {
       event.preventDefault();
@@ -194,27 +270,29 @@ export function useDocuments() {
     }
   }
   window.addEventListener("beforeunload", beforeUnload);
-  onBeforeUnmount(() => {
-    sequence++;
-    window.removeEventListener("beforeunload", beforeUnload);
-  });
+  onBeforeUnmount(() => window.removeEventListener("beforeunload", beforeUnload));
+
   return {
     workspace,
     current,
     draft,
+    draftLineItems,
     busy,
     loading,
     error,
     notice,
-    conflict,
     dirty,
     canApprove,
+    canReviewDecision,
+    conflict,
+    reset,
     refresh,
     select,
     sample,
     upload,
     save,
     approve,
+    reject,
     remove,
   };
 }

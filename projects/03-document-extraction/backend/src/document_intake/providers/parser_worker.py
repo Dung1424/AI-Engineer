@@ -1,4 +1,4 @@
-"""Process riêng đọc PDF/ảnh với timeout từ process cha, không nhận URL hoặc lệnh tùy ý."""
+"""Process riêng đọc PDF/DOCX/ảnh với timeout từ process cha, không nhận URL hoặc lệnh tùy ý."""
 
 import contextlib
 import io
@@ -6,6 +6,8 @@ import json
 import sys
 import unicodedata
 import warnings
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 from document_intake.config import BACKEND_ROOT
@@ -14,6 +16,8 @@ from document_intake.domain.errors import AppError
 MAX_PAGES = 10
 MAX_TEXT = 150000
 MAX_PIXELS = 12000000
+MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
+WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 def canonical(text):
@@ -22,11 +26,61 @@ def canonical(text):
     )
 
 
-def page(number, text, method, lines=None):
+def page(number, text, method, lines=None, width=None, height=None):
     text = canonical(text)
     if len(text) > 50000:
         raise AppError("text_too_large", "Một trang vượt giới hạn 50.000 ký tự.", 413)
-    return {"number": number, "text": text, "method": method, "lines": lines or []}
+    result = {"number": number, "text": text, "method": method, "lines": lines or []}
+    if width is not None and height is not None:
+        result["width"] = int(width)
+        result["height"] = int(height)
+    return result
+
+
+def parse_docx(data: bytes) -> str:
+    """Đọc văn bản và bảng từ DOCX bằng thư viện chuẩn, chặn zip bomb bằng giới hạn XML."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            if "word/document.xml" not in archive.namelist():
+                raise AppError("invalid_docx", "File DOCX thiếu nội dung tài liệu.", 422)
+            info = archive.getinfo("word/document.xml")
+            if info.file_size > MAX_DOCX_XML_BYTES:
+                raise AppError("docx_too_large", "Nội dung DOCX giải nén vượt giới hạn.", 413)
+            xml_bytes = archive.read("word/document.xml")
+            if len(xml_bytes) > MAX_DOCX_XML_BYTES:
+                raise AppError("docx_too_large", "Nội dung DOCX giải nén vượt giới hạn.", 413)
+    except zipfile.BadZipFile as exc:
+        raise AppError("invalid_docx", "File DOCX bị hỏng hoặc không đúng định dạng.", 422) from exc
+
+    try:
+        root = ET.fromstring(xml_bytes)
+    except ET.ParseError as exc:
+        raise AppError("invalid_docx", "XML trong file DOCX không hợp lệ.", 422) from exc
+
+    body = root.find(f"{WORD_NS}body")
+    if body is None:
+        return ""
+
+    def paragraph_text(element):
+        return "".join(node.text or "" for node in element.iter(f"{WORD_NS}t")).strip()
+
+    blocks = []
+    for child in body:
+        if child.tag == f"{WORD_NS}p":
+            line = paragraph_text(child)
+            if line:
+                blocks.append(line)
+        elif child.tag == f"{WORD_NS}tbl":
+            for row in child.findall(f"{WORD_NS}tr"):
+                cells = []
+                for cell in row.findall(f"{WORD_NS}tc"):
+                    cell_text = " ".join(
+                        paragraph_text(p) for p in cell.findall(f"{WORD_NS}p") if paragraph_text(p)
+                    )
+                    cells.append(cell_text)
+                if any(cells):
+                    blocks.append(" | ".join(cells))
+    return "\n".join(blocks)
 
 
 def parse_file(path, extension, ocr_enabled, language):
@@ -36,6 +90,8 @@ def parse_file(path, extension, ocr_enabled, language):
             pages = [page(1, data.decode("utf-8-sig"), "text")]
         except UnicodeDecodeError as error:
             raise AppError("invalid_encoding", "File văn bản cần mã hóa UTF-8.", 422) from error
+    elif extension == ".docx":
+        pages = [page(1, parse_docx(data), "docx")]
     else:
         ocr = None
 
@@ -44,7 +100,7 @@ def parse_file(path, extension, ocr_enabled, language):
             if not ocr_enabled:
                 raise AppError(
                     "ocr_required",
-                    "Tài liệu có trang ảnh cần OCR. Bật PaddleOCR theo hướng dẫn hoặc thử PDF có chữ/TXT.",
+                    "Tài liệu có trang ảnh cần OCR. Bật PaddleOCR theo hướng dẫn hoặc thử PDF có chữ/TXT/DOCX.",
                     422,
                 )
             if not (BACKEND_ROOT / "runtime" / "ocr-ready.json").is_file():
@@ -69,7 +125,14 @@ def parse_file(path, extension, ocr_enabled, language):
                 line["text"] = canonical(line["text"])
                 line["start"], line["end"] = position, position + len(line["text"])
                 position = line["end"] + 1
-            return page(number, "\n".join(line["text"] for line in lines), "paddleocr", lines)
+            return page(
+                number,
+                "\n".join(line["text"] for line in lines),
+                "paddleocr",
+                lines,
+                width=image.width,
+                height=image.height,
+            )
 
         if extension == ".pdf":
             from pypdf import PdfReader

@@ -1,0 +1,1152 @@
+{
+  "started_at": "2026-12-14T09:28:18.829118+00:00",
+  "completed_at": "2026-12-14T09:29:21.195974+00:00",
+  "prompt_version": "rag-grounded-v2",
+  "fixture_sha256": {
+    "borrowing.md": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+    "contact.md": "6718efc246cb0d7826c0321a85cd54389485a7ef68ed9899b16a0800a63aa81f",
+    "digital-access.md": "ff33f69a9c85b9c778b8d9b29899c3e4a35788275f132cad486d171b08bd7f0e",
+    "late-fees.md": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+    "membership.md": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+    "opening-hours.md": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+    "renewal.md": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+    "study-rooms.md": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d"
+  },
+  "code_sha256": {
+    "providers/cloudflare.py": "43916118ac84e42856f2e4ac552b47c07fbe5e55656263af6cf5699df89c0420",
+    "providers/cloudflare_client.py": "c2886c07c87e2886ac3a86a020a4227640454524646e1340e8da007c013ff34a",
+    "services/retrieval.py": "3e034d72dee8dbaf80b6b903ccdadb6df0fe23e3280f47987f85bd9be4ac3df1"
+  },
+  "configuration": {
+    "embedding_model": "@cf/baai/bge-m3",
+    "generation_model": "@cf/zai-org/glm-4.7-flash",
+    "top_k": 3,
+    "min_score": 0.18,
+    "context_chars": 5000,
+    "chunk_size": 800,
+    "chunk_overlap": 120,
+    "timeout_seconds": 45.0
+  },
+  "indexing_duration_ms": 6722.41,
+  "request_latency_median_ms": 3816.2200000000003,
+  "request_latency_p95_ms": 12427.43,
+  "answered_count": 6,
+  "abstained_count": 4,
+  "answerable_count": 6,
+  "successful_count": 10,
+  "split": "test",
+  "engine": "cloudflare",
+  "mode": "cloudflare",
+  "retrieval_backend": "cloudflare",
+  "failed_count": 0,
+  "question_count": 10,
+  "document_recall_at_3": 1.0,
+  "document_mrr_at_3": 1.0,
+  "mean_fact_term_coverage_proxy": 1.0,
+  "abstention_accuracy": 1.0,
+  "citation_membership_rate": 1.0,
+  "limitations": "Fixture tổng hợp nhỏ; coverage từ khóa và citation membership không chứng minh đúng ngữ nghĩa. Tập test cũ đã tồn tại trong repo, không phải holdout độc lập mới. Không dùng kết quả này để khẳng định production ready.",
+  "results": [
+    {
+      "question_id": "test-01",
+      "question": "Một thành viên mượn tối đa bao nhiêu cuốn sách và bao lâu?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 3086.03,
+      "response": {
+        "id": "cf70b5c1b0cc4e3cb06b6cea7a5a43a3",
+        "question": "Một thành viên mượn tối đa bao nhiêu cuốn sách và bao lâu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Một thành viên được mượn tối đa 3 cuốn sách trong 14 ngày.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Một thành viên được mượn tối đa 3 cuốn sách trong 14 ngày.",
+            "evidence": [
+              {
+                "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+                "quote": "Mỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.77626
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.77626
+          },
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.610431
+          },
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.601402
+          }
+        ],
+        "context_ids": [
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+          "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729"
+        ],
+        "parameters": {
+          "question": "Một thành viên mượn tối đa bao nhiêu cuốn sách và bao lâu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-01"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 188.78,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 2858.4,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 3069.61,
+        "created_at": "2026-12-14T09:28:25.770504+00:00",
+        "completed_at": "2026-12-14T09:28:28.831815+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-02",
+      "question": "Gia hạn sách được mấy lần và thêm bao nhiêu ngày?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 8778.78,
+      "response": {
+        "id": "53e49d5acd014155be48048df304d44d",
+        "question": "Gia hạn sách được mấy lần và thêm bao nhiêu ngày?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Gia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Gia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước.",
+            "evidence": [
+              {
+                "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+                "quote": "Gia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.773836
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.773836
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.63265
+          },
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.620899
+          }
+        ],
+        "context_ids": [
+          "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334"
+        ],
+        "parameters": {
+          "question": "Gia hạn sách được mấy lần và thêm bao nhiêu ngày?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-02"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 145.84,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 8597.84,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 8753.3,
+        "created_at": "2026-12-14T09:28:28.846376+00:00",
+        "completed_at": "2026-12-14T09:28:37.608727+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-03",
+      "question": "Phí trả sách trễ mỗi cuốn mỗi ngày là bao nhiêu?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 12007.1,
+      "response": {
+        "id": "cda3842a95e34fb5842d3f359c0c38c1",
+        "question": "Phí trả sách trễ mỗi cuốn mỗi ngày là bao nhiêu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Phí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày.\n\nTổng phí trễ tối đa 50.000 đồng cho một lượt mượn.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Phí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày.",
+            "evidence": [
+              {
+                "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+                "quote": "Phí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày."
+              }
+            ]
+          },
+          {
+            "text": "Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn.",
+            "evidence": [
+              {
+                "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+                "quote": "Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.826022
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.826022
+          },
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.625722
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.579768
+          }
+        ],
+        "context_ids": [
+          "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+          "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937"
+        ],
+        "parameters": {
+          "question": "Phí trả sách trễ mỗi cuốn mỗi ngày là bao nhiêu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-03"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 140.59,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 11833.4,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 11984.89,
+        "created_at": "2026-12-14T09:28:37.627040+00:00",
+        "completed_at": "2026-12-14T09:28:49.615644+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-04",
+      "question": "Thứ Bảy thư viện mở cửa từ khi nào đến khi nào?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 1378.05,
+      "response": {
+        "id": "6dba4237b3dc452184b6e971894b430b",
+        "question": "Thứ Bảy thư viện mở cửa từ khi nào đến khi nào?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Thứ Bảy thư viện mở cửa từ 09:00 đến 17:00.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Thứ Bảy thư viện mở cửa từ 09:00 đến 17:00.",
+            "evidence": [
+              {
+                "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+                "quote": "Thứ Bảy mở 09:00–17:00."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.679373
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.679373
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.514714
+          },
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.47215
+          }
+        ],
+        "context_ids": [
+          "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729"
+        ],
+        "parameters": {
+          "question": "Thứ Bảy thư viện mở cửa từ khi nào đến khi nào?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-04"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 182.39,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 1168.66,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 1363.3,
+        "created_at": "2026-12-14T09:28:49.640060+00:00",
+        "completed_at": "2026-12-14T09:28:50.998039+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-05",
+      "question": "Trẻ dưới 16 tuổi đăng ký thẻ cần ai đi cùng?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 1545.27,
+      "response": {
+        "id": "11abfbb918494ec79d8231c547f88ede",
+        "question": "Trẻ dưới 16 tuổi đăng ký thẻ cần ai đi cùng?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Người dưới 16 tuổi cần người giám hộ đăng ký cùng.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Người dưới 16 tuổi cần người giám hộ đăng ký cùng.",
+            "evidence": [
+              {
+                "chunk_id": "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef",
+                "quote": "Người dưới 16 tuổi cần người giám hộ đăng ký cùng."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef",
+            "document_id": "dede10faeaaa49db861793d2e1e1920e",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.737577
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef",
+            "document_id": "dede10faeaaa49db861793d2e1e1920e",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.737577
+          },
+          {
+            "chunk_id": "cdeb7a6ffb7040ac8f24557b96c6e5e8:0000:ff33f69a9c85",
+            "document_id": "cdeb7a6ffb7040ac8f24557b96c6e5e8",
+            "document_title": "Tài liệu điện tử",
+            "document_sha256": "ff33f69a9c85b9c778b8d9b29899c3e4a35788275f132cad486d171b08bd7f0e",
+            "page": 1,
+            "start": 0,
+            "end": 244,
+            "quote": "# Tài liệu điện tử\nThành viên có thẻ còn hiệu lực được đọc tài liệu điện tử trên máy tại thư viện. Không được chia sẻ tài khoản với người khác. Bộ tài liệu hiện không hướng dẫn truy cập tài liệu điện tử từ nhà và không cung cấp mật khẩu Wi-Fi.\n",
+            "score": 0.503113
+          },
+          {
+            "chunk_id": "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717",
+            "document_id": "c5926c4f92b948fda96c9eeacfbea24f",
+            "document_title": "Phòng học nhóm",
+            "document_sha256": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d",
+            "page": 1,
+            "start": 0,
+            "end": 223,
+            "quote": "# Phòng học nhóm\nPhòng học nhóm dành cho nhóm từ 2 tới 6 người. Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt. Cần hủy đặt phòng trước ít nhất 1 giờ nếu không đến. Không có chính sách đặt phòng qua ứng dụng trong tài liệu này.\n",
+            "score": 0.494553
+          }
+        ],
+        "context_ids": [
+          "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef",
+          "cdeb7a6ffb7040ac8f24557b96c6e5e8:0000:ff33f69a9c85",
+          "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717"
+        ],
+        "parameters": {
+          "question": "Trẻ dưới 16 tuổi đăng ký thẻ cần ai đi cùng?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-05"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 171.7,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 1350.93,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 1531.91,
+        "created_at": "2026-12-14T09:28:51.007558+00:00",
+        "completed_at": "2026-12-14T09:28:52.540000+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-06",
+      "question": "Phòng học nhóm nhận bao nhiêu người?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 9873.31,
+      "response": {
+        "id": "37798ff22a1f43839b480b1c4a921639",
+        "question": "Phòng học nhóm nhận bao nhiêu người?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Phòng học nhóm dành cho nhóm từ 2 tới 6 người.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Phòng học nhóm dành cho nhóm từ 2 tới 6 người.",
+            "evidence": [
+              {
+                "chunk_id": "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717",
+                "quote": "Phòng học nhóm dành cho nhóm từ 2 tới 6 người."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717",
+            "document_id": "c5926c4f92b948fda96c9eeacfbea24f",
+            "document_title": "Phòng học nhóm",
+            "document_sha256": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d",
+            "page": 1,
+            "start": 0,
+            "end": 223,
+            "quote": "# Phòng học nhóm\nPhòng học nhóm dành cho nhóm từ 2 tới 6 người. Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt. Cần hủy đặt phòng trước ít nhất 1 giờ nếu không đến. Không có chính sách đặt phòng qua ứng dụng trong tài liệu này.\n",
+            "score": 0.76902
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717",
+            "document_id": "c5926c4f92b948fda96c9eeacfbea24f",
+            "document_title": "Phòng học nhóm",
+            "document_sha256": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d",
+            "page": 1,
+            "start": 0,
+            "end": 223,
+            "quote": "# Phòng học nhóm\nPhòng học nhóm dành cho nhóm từ 2 tới 6 người. Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt. Cần hủy đặt phòng trước ít nhất 1 giờ nếu không đến. Không có chính sách đặt phòng qua ứng dụng trong tài liệu này.\n",
+            "score": 0.76902
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.517376
+          },
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.443681
+          }
+        ],
+        "context_ids": [
+          "c5926c4f92b948fda96c9eeacfbea24f:0000:696df6f71717",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a"
+        ],
+        "parameters": {
+          "question": "Phòng học nhóm nhận bao nhiêu người?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-06"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 199.45,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 9635.5,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 9845.61,
+        "created_at": "2026-12-14T09:28:52.557435+00:00",
+        "completed_at": "2026-12-14T09:29:02.411876+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-07",
+      "question": "Mật khẩu Wi-Fi thư viện là gì?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 4546.41,
+      "response": {
+        "id": "b9af86cefd2542738056e3de894d8166",
+        "question": "Mật khẩu Wi-Fi thư viện là gì?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "cdeb7a6ffb7040ac8f24557b96c6e5e8:0000:ff33f69a9c85",
+            "document_id": "cdeb7a6ffb7040ac8f24557b96c6e5e8",
+            "document_title": "Tài liệu điện tử",
+            "document_sha256": "ff33f69a9c85b9c778b8d9b29899c3e4a35788275f132cad486d171b08bd7f0e",
+            "page": 1,
+            "start": 0,
+            "end": 244,
+            "quote": "# Tài liệu điện tử\nThành viên có thẻ còn hiệu lực được đọc tài liệu điện tử trên máy tại thư viện. Không được chia sẻ tài khoản với người khác. Bộ tài liệu hiện không hướng dẫn truy cập tài liệu điện tử từ nhà và không cung cấp mật khẩu Wi-Fi.\n",
+            "score": 0.623901
+          },
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.517254
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.492953
+          }
+        ],
+        "context_ids": [
+          "cdeb7a6ffb7040ac8f24557b96c6e5e8:0000:ff33f69a9c85",
+          "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937"
+        ],
+        "parameters": {
+          "question": "Mật khẩu Wi-Fi thư viện là gì?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-07"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 159.14,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 4358.09,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 4529.17,
+        "created_at": "2026-12-14T09:29:02.433747+00:00",
+        "completed_at": "2026-12-14T09:29:06.960668+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-08",
+      "question": "Bồi thường mất sách chính xác bao nhiêu tiền?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 885.21,
+      "response": {
+        "id": "089c9ff2bc3644dab70ee10dab654dc6",
+        "question": "Bồi thường mất sách chính xác bao nhiêu tiền?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.666575
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.501088
+          },
+          {
+            "chunk_id": "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729",
+            "document_id": "e573dd0d003b44c981169aab9434c3bb",
+            "document_title": "Gia hạn sách",
+            "document_sha256": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+            "page": 1,
+            "start": 0,
+            "end": 202,
+            "quote": "# Gia hạn sách\nGia hạn tối đa 1 lần, thêm 7 ngày, nếu sách chưa có người đặt trước. Gửi yêu cầu gia hạn trước ngày phải trả qua quầy hoặc email trong hồ sơ. Tài liệu này không quy định gia hạn tự động.\n",
+            "score": 0.473442
+          }
+        ],
+        "context_ids": [
+          "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "e573dd0d003b44c981169aab9434c3bb:0000:ed96a5106729"
+        ],
+        "parameters": {
+          "question": "Bồi thường mất sách chính xác bao nhiêu tiền?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-08"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 203.5,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 653.55,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 868.8,
+        "created_at": "2026-12-14T09:29:06.980314+00:00",
+        "completed_at": "2026-12-14T09:29:07.847989+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-09",
+      "question": "Khối lượng sao Mộc bằng bao nhiêu?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 906.16,
+      "response": {
+        "id": "ded99e83b77043708b86766dd6a9045e",
+        "question": "Khối lượng sao Mộc bằng bao nhiêu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.296193
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.276194
+          },
+          {
+            "chunk_id": "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef",
+            "document_id": "dede10faeaaa49db861793d2e1e1920e",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.2609
+          }
+        ],
+        "context_ids": [
+          "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "dede10faeaaa49db861793d2e1e1920e:0000:5178288d07ef"
+        ],
+        "parameters": {
+          "question": "Khối lượng sao Mộc bằng bao nhiêu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-09"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 199.76,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 681.27,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 893.28,
+        "created_at": "2026-12-14T09:29:07.863258+00:00",
+        "completed_at": "2026-12-14T09:29:08.754358+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "test-10",
+      "question": "Ngày lễ Tết 2027 thư viện mở ngày nào?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 12427.43,
+      "response": {
+        "id": "fc493409da90472ba5da707c984d017f",
+        "question": "Ngày lễ Tết 2027 thư viện mở ngày nào?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2deeaa5d84c34902b95e8f51aa11ea91",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+            "document_id": "25c95c6d1b2b4486b2c77aaa3dfe339c",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.581038
+          },
+          {
+            "chunk_id": "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+            "document_id": "c1b8f607e0864b9895198a5e6b272005",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.471555
+          },
+          {
+            "chunk_id": "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334",
+            "document_id": "295da10e26d943bd91c6e2c3c5e81c51",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.448139
+          }
+        ],
+        "context_ids": [
+          "25c95c6d1b2b4486b2c77aaa3dfe339c:0000:db9cf4928a1a",
+          "c1b8f607e0864b9895198a5e6b272005:0000:386b56b96937",
+          "295da10e26d943bd91c6e2c3c5e81c51:0000:5ca4ec9c4334"
+        ],
+        "parameters": {
+          "question": "Ngày lễ Tết 2027 thư viện mở ngày nào?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-test-10"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 154.66,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 12236.58,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 12402.99,
+        "created_at": "2026-12-14T09:29:08.770313+00:00",
+        "completed_at": "2026-12-14T09:29:21.180455+00:00",
+        "replayed": false
+      }
+    }
+  ]
+}

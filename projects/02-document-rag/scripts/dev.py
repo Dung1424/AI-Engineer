@@ -21,9 +21,7 @@ def wait_for_api(process):
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise SystemExit(
-                "API đã dừng trước khi khởi động xong. Kiểm tra lỗi phía trên."
-            )
+            raise SystemExit("API đã dừng trước khi khởi động xong. Kiểm tra lỗi phía trên.")
         connection = http.client.HTTPConnection("127.0.0.1", 8011, timeout=1)
         try:
             connection.request("GET", "/api/health/ready")
@@ -40,14 +38,10 @@ def wait_for_api(process):
 def main():
     python = ROOT / "backend" / ".venv" / "bin" / "python"
     if not python.is_file() or not (ROOT / "frontend" / "node_modules").is_dir():
-        raise SystemExit(
-            "Cần cài backend/.venv và frontend/node_modules theo README trước."
-        )
+        raise SystemExit("Cần cài backend/.venv và frontend/node_modules theo README trước.")
     for port in [8011, 5175]:
         if not port_is_free(port):
-            raise SystemExit(
-                f"Cổng {port} đã được sử dụng. Script không tự tắt process khác."
-            )
+            raise SystemExit(f"Cổng {port} đã được sử dụng. Script không tự tắt process khác.")
     environment = dict(os.environ)
     environment["PYTHONPYCACHEPREFIX"] = str(ROOT / "backend" / "runtime" / "pycache")
     subprocess.run(
@@ -78,9 +72,7 @@ def main():
         )
         wait_for_api(processes[0])
         processes.append(
-            subprocess.Popen(
-                ["npm", "run", "dev"], cwd=ROOT / "frontend", start_new_session=True
-            )
+            subprocess.Popen(["npm", "run", "dev"], cwd=ROOT / "frontend", start_new_session=True)
         )
         print(
             "Giao diện: http://127.0.0.1:5175/\nAPI: http://127.0.0.1:8011/api/docs\nCtrl+C để dừng.",

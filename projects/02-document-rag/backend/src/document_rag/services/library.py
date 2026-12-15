@@ -12,10 +12,10 @@ class LibraryService:
     def __init__(self, repository, settings):
         self.repository, self.settings = repository, settings
 
-    def upload(self, owner_id, filename, content):
+    def upload(self, owner_id, filename, content, replace_id=None):
         parsed = parse_document(filename, content)
         existing_id = self.repository.find_duplicate(owner_id, parsed.sha256)
-        if existing_id:
+        if existing_id and not replace_id:
             return {"document": self.repository.detail(owner_id, existing_id), "duplicate": True}
         document_id = uuid.uuid4().hex
         title = PurePosixPath(parsed.filename).stem[:160] or "Tài liệu"
@@ -31,5 +31,7 @@ class LibraryService:
             self.settings.chunk_size,
             self.settings.chunk_overlap,
         )
-        document_id, duplicate = self.repository.add(owner_id, document_id, parsed, title, chunks)
+        document_id, duplicate = self.repository.add(
+            owner_id, document_id, parsed, title, chunks, replace_id
+        )
         return {"document": self.repository.detail(owner_id, document_id), "duplicate": duplicate}

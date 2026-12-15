@@ -1,0 +1,233 @@
+{
+  "started_at": "2026-12-14T10:36:24.130267+00:00",
+  "layout": "legacy",
+  "prompt_version": "rag-grounded-v4",
+  "fixture_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+  "code_sha256": {
+    "services/chunking.py": "e3cb114f00e6dc96e0a5d4097051df34065642a82e9d929cf308c7073f4105ee",
+    "services/ranking.py": "46a388e58e2bb586472c04a726600d9e18e61a37c85ff6be2fad52f58c312139",
+    "services/retrieval.py": "7f5196ab26297ff3c6a044d1280c06a09b184665bfdf0ba3b1b7c9c7153b1787",
+    "providers/cloudflare.py": "de3fc0dcfd08c452ac703e8523b473c535db46c4ad37e74e3330cd4fe2e51b38"
+  },
+  "results": [
+    {
+      "id": "long-02",
+      "question": "Thứ Bảy tôi đến lúc 16:30 để bắt đầu làm việc thì có được nhận không?",
+      "elapsed_ms": 5769.47,
+      "passed": false,
+      "error": {
+        "code": "invalid_grounding",
+        "message": "AI chưa trả được câu trả lời có bằng chứng hợp lệ. Bạn có thể hỏi cụ thể hơn hoặc thử lại.",
+        "request_id": "da8c014293f3431ca3375b05e5f93eb0"
+      }
+    },
+    {
+      "id": "long-11",
+      "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+      "elapsed_ms": 2438.34,
+      "passed": false,
+      "gold_evidence_present": true,
+      "expected_any": [
+        [
+          "không hoàn",
+          "không được hoàn",
+          "0%"
+        ]
+      ],
+      "response": {
+        "id": "f4718dcbac1248e5812f3bd481b28080",
+        "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "45a5dab6087f4a74bb6b351c6a30be5a",
+        "corpus_revision": 1,
+        "answer": "Hoàn 50% tiền phòng",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Hoàn 50% tiền phòng",
+            "evidence": [
+              {
+                "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0028:03e141da1635",
+                "quote": "giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |"
+              },
+              {
+                "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0027:485ae097f0f2",
+                "quote": "| Từ 6 giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |"
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0028:03e141da1635",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15944,
+            "end": 16723,
+            "quote": " giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n| Sau giờ bắt đầu hoặc không đến | Không hoàn tiền phòng |\n\nMốc hai mươi bốn giờ thuộc nhóm hoàn một trăm phần trăm. Mốc sáu giờ thuộc nhóm hoàn năm mươi phần trăm. Chính sách được tính theo thời điểm yêu cầu hủy được ghi nhận, không theo thời điểm một nhân viên tình cờ đọc tin. Nếu lỗi của hệ thống khiến yêu cầu không ghi nhận được, trưởng ca cần kiểm tra bằng chứng trước khi quyết định.\n\nPhần tiền của dịch vụ bổ sung được xử lý theo tình trạng thực hiện. Ví dụ, một đồ uống chưa được chuẩn bị không giống một đơn in đã hoàn tất. Bảng trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\n",
+            "score": 0.723938,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0027:485ae097f0f2",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15311,
+            "end": 16064,
+            "quote": "ột phòng, nhân viên kiểm tra ảnh hưởng lên cả hoạt động nhưng không tự hủy những phòng còn lại nếu khách chưa yêu cầu.\n\nLễ tân gửi thông tin kiểm tra gồm loại phòng, sức chứa, thời lượng, tổng tiền phòng, dịch vụ thêm và điều kiện hủy. Khách phát hiện sai giờ cần phản hồi trước khi sử dụng. Nhân viên không nên chỉ đọc tên phòng mà bỏ qua ngày tháng, đặc biệt với các yêu cầu được trao đổi qua nhiều tin nhắn.\n\n## 8. Đổi lịch, hủy lịch và không đến sử dụng\n\n### 8.1. Chính sách hủy phòng họp trả phí\n\n| Thời điểm nhận yêu cầu hủy | Quyền lợi áp dụng |\n| --- | --- |\n| Trước giờ bắt đầu ít nhất 24 giờ | Hoàn 100% tiền phòng |\n| Từ 6 giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n",
+            "score": 0.68629,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 7. Quy trình đặt lịch và xác nhận | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí",
+            "source_type": "ranked"
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0028:03e141da1635",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15944,
+            "end": 16723,
+            "quote": " giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n| Sau giờ bắt đầu hoặc không đến | Không hoàn tiền phòng |\n\nMốc hai mươi bốn giờ thuộc nhóm hoàn một trăm phần trăm. Mốc sáu giờ thuộc nhóm hoàn năm mươi phần trăm. Chính sách được tính theo thời điểm yêu cầu hủy được ghi nhận, không theo thời điểm một nhân viên tình cờ đọc tin. Nếu lỗi của hệ thống khiến yêu cầu không ghi nhận được, trưởng ca cần kiểm tra bằng chứng trước khi quyết định.\n\nPhần tiền của dịch vụ bổ sung được xử lý theo tình trạng thực hiện. Ví dụ, một đồ uống chưa được chuẩn bị không giống một đơn in đã hoàn tất. Bảng trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\n",
+            "score": 0.723938,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0027:485ae097f0f2",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15311,
+            "end": 16064,
+            "quote": "ột phòng, nhân viên kiểm tra ảnh hưởng lên cả hoạt động nhưng không tự hủy những phòng còn lại nếu khách chưa yêu cầu.\n\nLễ tân gửi thông tin kiểm tra gồm loại phòng, sức chứa, thời lượng, tổng tiền phòng, dịch vụ thêm và điều kiện hủy. Khách phát hiện sai giờ cần phản hồi trước khi sử dụng. Nhân viên không nên chỉ đọc tên phòng mà bỏ qua ngày tháng, đặc biệt với các yêu cầu được trao đổi qua nhiều tin nhắn.\n\n## 8. Đổi lịch, hủy lịch và không đến sử dụng\n\n### 8.1. Chính sách hủy phòng họp trả phí\n\n| Thời điểm nhận yêu cầu hủy | Quyền lợi áp dụng |\n| --- | --- |\n| Trước giờ bắt đầu ít nhất 24 giờ | Hoàn 100% tiền phòng |\n| Từ 6 giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n",
+            "score": 0.68629,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 7. Quy trình đặt lịch và xác nhận | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0040:9fe97b85c273",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 22671,
+            "end": 23462,
+            "quote": "đăng ký khách, thu tiền vé hoặc phát hành chứng nhận tham dự cho đơn vị tổ chức nếu chưa có dịch vụ đó trong xác nhận.\n\nChính sách hủy sự kiện khác chính sách hủy phòng họp. Hủy trước ít nhất bảy mươi hai giờ được hoàn tám mươi phần trăm tiền thuê khu sự kiện; từ hai mươi bốn giờ đến dưới bảy mươi hai giờ được hoàn năm mươi phần trăm; dưới hai mươi bốn giờ không hoàn tiền thuê khu sự kiện. Phí vệ sinh chưa phát sinh được hoàn toàn bộ nếu sự kiện không diễn ra.\n\nSử dụng ngoài giờ của bất kỳ loại không gian nào phải có xác nhận trước ít nhất hai ngày làm việc. Tài liệu không nêu một mức phụ phí ngoài giờ cố định, vì chi phí tùy nhân sự và yêu cầu của tòa nhà. Không được lấy giá phòng họp trong giờ để cam kết một tổng giá ngoài giờ.\n\n## 12. Khách đi cùng, thực phẩm và khu vực chung\n\n",
+            "score": 0.674196,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 11. Tổ chức sự kiện và sử dụng ngoài giờ | Cẩm nang vận hành Không gian làm việc Mây / 12. Khách đi cùng, thực phẩm và khu vực chung",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "f0c764aaa3564c2eb59b19916975d352:0029:349cefaf2649",
+            "document_id": "f0c764aaa3564c2eb59b19916975d352",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 16603,
+            "end": 17362,
+            "quote": " trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\nMỗi lượt phòng họp được đổi lịch một lần nếu gửi yêu cầu trước ít nhất mười hai giờ và còn phòng phù hợp. Lịch mới phải nằm trong vòng mười bốn ngày kể từ ngày sử dụng ban đầu. Nếu chuyển sang phòng có giá cao hơn hoặc thời lượng dài hơn, khách trả phần chênh lệch.\n\nSau khi đã đổi lịch một lần, yêu cầu thay đổi tiếp được xử lý như hủy lượt hiện tại và tạo lượt mới. Thời điểm tính điều kiện hủy được xét theo lượt hiện tại nhưng phải lưu dấu lượt ban đầu để tránh dùng việc đổi lịch nhằm né chính sách hủy. Trường hợp không rõ cần trưởng ca duyệt, nhân viên không tự hứa hoàn toàn bộ.\n\n### 8.3. Lượt dùng giờ tặng kèm và khách đến muộn\n\n",
+            "score": 0.685435,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.3. Lượt dùng giờ tặng kèm và khách đến muộn",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "f0c764aaa3564c2eb59b19916975d352:0028:03e141da1635",
+          "f0c764aaa3564c2eb59b19916975d352:0027:485ae097f0f2",
+          "f0c764aaa3564c2eb59b19916975d352:0040:9fe97b85c273",
+          "f0c764aaa3564c2eb59b19916975d352:0029:349cefaf2649"
+        ],
+        "parameters": {
+          "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-11"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 394.02,
+            "detail": "31 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 1958.8,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.04,
+            "detail": "2 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 367.72,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 31,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4845,
+            "ranking_ms": 26.13
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v4",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1872,
+              "completion_tokens": 32,
+              "total_tokens": 1904,
+              "cached_tokens": 0
+            },
+            "headers_ms": 1956.37,
+            "body_read_ms": 0.4,
+            "http_status": 200,
+            "response_model": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+            "finish_reason": "stop",
+            "http_total_ms": 1956.91,
+            "claim_count": 1,
+            "output_chars": 89,
+            "validation_ms": 0.17
+          }
+        },
+        "duration_ms": 2424.16,
+        "created_at": "2026-12-14T10:36:39.891351+00:00",
+        "completed_at": "2026-12-14T10:36:42.251311+00:00",
+        "replayed": false
+      }
+    }
+  ],
+  "limitations": "Bộ hồi quy tổng hợp đã biết, kiểm từ khóa chỉ là proxy; cần đọc câu trả lời và nguồn để đánh giá ngữ nghĩa. Không phải holdout độc lập.",
+  "chunk_count": 79,
+  "index_ms": 9657.73,
+  "configuration": {
+    "embedding": "@cf/baai/bge-m3",
+    "generation": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "top_k": 3,
+    "min_score": 0.18,
+    "context_chars": 5000
+  },
+  "completed_at": "2026-12-14T10:36:42.262053+00:00",
+  "question_count": 2,
+  "passed_count": 0,
+  "error_count": 1,
+  "latency_median_ms": 4103.905000000001,
+  "latency_p95_ms": 5769.47
+}

@@ -41,7 +41,11 @@ async function copy() {
           result.retrieved.length
         }}</span></button
       ><span class="result-mode">{{
-        result.mode === "ollama" ? "LLM local" : "Trích đoạn · không LLM"
+        result.mode === "cloudflare"
+          ? "AI · Có bằng chứng"
+          : result.mode === "ollama"
+            ? "LLM local"
+            : "Trích đoạn · không LLM"
       }}</span>
     </div>
     <section v-if="tab === 'answer'" class="answer-content">
@@ -61,7 +65,33 @@ async function copy() {
           <AppIcon :name="copied ? 'check' : 'book'" :size="16" />
         </button>
       </div>
-      <p class="answer-text">{{ result.answer }}</p>
+      <div v-if="result.claims?.length" class="answer-claims">
+        <div
+          v-for="(claim, index) in result.claims"
+          :key="index"
+          class="answer-claim"
+        >
+          <p>{{ claim.text }}</p>
+          <button
+            v-for="item in claim.evidence"
+            :key="item.chunk_id + item.quote"
+            class="claim-source"
+            @click="
+              result.citations.find((c) => c.chunk_id === item.chunk_id) &&
+              $emit(
+                'source',
+                result.citations.find((c) => c.chunk_id === item.chunk_id)!,
+              )
+            "
+          >
+            <AppIcon name="file" :size="12" />{{
+              result.citations.findIndex((c) => c.chunk_id === item.chunk_id) +
+              1
+            }}<span>{{ item.quote }}</span>
+          </button>
+        </div>
+      </div>
+      <p v-else class="answer-text">{{ result.answer }}</p>
       <div v-if="result.citations.length" class="citations">
         <div class="section-heading">
           <h3>Nguồn đối chiếu</h3>
@@ -79,6 +109,9 @@ async function copy() {
               >{{ source.document_title
               }}<small>Trang {{ source.page }}</small></strong
             >
+            <p v-if="source.section_path" class="source-section">
+              {{ source.section_path }}
+            </p>
             <p>{{ source.quote }}</p>
             <span
               >Xem đoạn trong tài liệu<AppIcon name="right" :size="12"
@@ -93,8 +126,8 @@ async function copy() {
     </section>
     <section v-else class="retrieval-content">
       <p class="retrieval-note">
-        Cosine similarity dùng để xếp hạng, không phải xác suất câu trả lời
-        đúng. Chỉ các đoạn vượt ngưỡng và còn đủ budget mới vào context.
+        Hệ thống kết hợp điểm gần nghĩa với từ khóa và có thể bổ sung đoạn liền
+        kề. Điểm cosine hiển thị không phải xác suất câu trả lời đúng.
       </p>
       <div v-if="!result.retrieved.length" class="no-hits">
         Không có đoạn tương đồng để hiển thị.
@@ -128,7 +161,11 @@ async function copy() {
       <span
         >Revision {{ result.corpus_revision }} ·
         {{
-          result.retrieval_backend === "tfidf" ? "TF-IDF" : "E5 embedding"
+          result.retrieval_backend === "cloudflare"
+            ? "BGE-M3"
+            : result.retrieval_backend === "tfidf"
+              ? "TF-IDF"
+              : "E5 embedding"
         }}</span
       ><button @click="$emit('remove')">
         <AppIcon name="trash" :size="13" />Xóa lượt hỏi

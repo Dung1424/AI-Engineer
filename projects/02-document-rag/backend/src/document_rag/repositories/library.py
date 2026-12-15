@@ -3,11 +3,12 @@
 import json
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from document_rag.database import write_transaction
-from document_rag.domain.errors import InputError, NotFoundError
+from document_rag.domain.errors import ConflictError, InputError, NotFoundError
 from document_rag.repositories.models import Chunk, Document, IndexSnapshot, Question, Workspace
+from document_rag.services.chunking import section_path
 
 
 def timestamp():
@@ -26,6 +27,9 @@ def document_data(document, chunk_count):
                 "sha256",
                 "character_count",
                 "created_at",
+                "family_id",
+                "version",
+                "is_active",
             ]
         },
         "page_count": len(json.loads(document.pages_json)),
@@ -37,7 +41,13 @@ def chunk_data(chunk, document):
     return {
         field: getattr(chunk, field)
         for field in ["id", "document_id", "ordinal", "page", "start", "end", "text"]
-    } | {"title": document.title, "document_sha256": document.sha256}
+    } | {
+        "title": document.title,
+        "document_sha256": document.sha256,
+        "section_path": section_path(
+            json.loads(document.pages_json)[chunk.page - 1], chunk.start, chunk.end
+        ),
+    }
 
 
 class LibraryRepository:
@@ -58,13 +68,15 @@ class LibraryRepository:
                 else None
             )
             documents = session.scalar(
-                select(func.count()).select_from(Document).where(Document.owner_id == owner_id)
+                select(func.count())
+                .select_from(Document)
+                .where(Document.owner_id == owner_id, Document.is_active == 1)
             )
             chunks = session.scalar(
                 select(func.count())
                 .select_from(Chunk)
                 .join(Document)
-                .where(Document.owner_id == owner_id)
+                .where(Document.owner_id == owner_id, Document.is_active == 1)
             )
             return {
                 "corpus_revision": workspace.corpus_revision,
@@ -90,7 +102,7 @@ class LibraryRepository:
             rows = session.execute(
                 select(Document, func.count(Chunk.id))
                 .outerjoin(Chunk)
-                .where(Document.owner_id == owner_id)
+                .where(Document.owner_id == owner_id, Document.is_active == 1)
                 .group_by(Document.id)
                 .order_by(Document.created_at.desc(), Document.id)
             )
@@ -115,18 +127,43 @@ class LibraryRepository:
     def find_duplicate(self, owner_id, sha256):
         with self.session_factory() as session:
             document = session.scalar(
-                select(Document).where(Document.owner_id == owner_id, Document.sha256 == sha256)
+                select(Document).where(
+                    Document.owner_id == owner_id,
+                    Document.sha256 == sha256,
+                    Document.is_active == 1,
+                )
             )
             return document.id if document else None
 
-    def add(self, owner_id, document_id, parsed, title, chunks):
+    def add(self, owner_id, document_id, parsed, title, chunks, replace_id=None):
         with write_transaction(self.session_factory) as session:
             duplicate = session.scalar(
                 select(Document).where(
                     Document.owner_id == owner_id, Document.sha256 == parsed.sha256
                 )
             )
+            previous = None
+            if replace_id:
+                previous = session.scalar(
+                    select(Document).where(Document.id == replace_id, Document.owner_id == owner_id)
+                )
+                if previous is None:
+                    raise NotFoundError()
+                if not previous.is_active:
+                    raise ConflictError(
+                        "version_changed",
+                        "Tài liệu đã có phiên bản mới. Tải lại danh sách trước khi cập nhật.",
+                    )
             if duplicate:
+                if not duplicate.is_active:
+                    raise ConflictError(
+                        "archived_duplicate",
+                        "Nội dung này thuộc phiên bản đã lưu. Hãy tải nội dung mới hoặc mở phiên bản cũ từ lịch sử.",
+                    )
+                if previous and duplicate.id != previous.id:
+                    raise ConflictError(
+                        "document_duplicate", "Nội dung đã thuộc một tài liệu khác trong kho."
+                    )
                 return duplicate.id, True
             total, characters = session.execute(
                 select(func.count(), func.coalesce(func.sum(Document.character_count), 0)).where(
@@ -149,8 +186,14 @@ class LibraryRepository:
                     "workspace_limit",
                     "Kho vượt giới hạn số chunk hoặc ký tự. Xóa bớt tài liệu trước khi thêm.",
                 )
+            if previous:
+                previous.is_active = 0
+                session.flush()
             document = Document(
                 id=document_id,
+                family_id=previous.family_id if previous else document_id,
+                version=previous.version + 1 if previous else 1,
+                is_active=1,
                 owner_id=owner_id,
                 title=title,
                 filename=parsed.filename,
@@ -189,12 +232,19 @@ class LibraryRepository:
             )
             if document is None:
                 raise NotFoundError()
-            # Xóa cả các lượt hỏi đã truy xuất file này để không giữ quote cũ trong lịch sử.
+            family_ids = set(
+                session.scalars(
+                    select(Document.id).where(
+                        Document.owner_id == owner_id, Document.family_id == document.family_id
+                    )
+                )
+            )
+            # Xóa cả các lượt hỏi đã truy xuất bất kỳ phiên bản nào của file.
             questions = session.scalars(select(Question).where(Question.owner_id == owner_id))
             for question in questions:
-                if document_id in json.loads(question.used_documents_json):
+                if family_ids.intersection(json.loads(question.used_documents_json)):
                     session.delete(question)
-            session.delete(document)
+            session.execute(delete(Document).where(Document.id.in_(family_ids)))
             session.get(Workspace, owner_id).corpus_revision += 1
 
     def corpus(self, owner_id):
@@ -203,7 +253,7 @@ class LibraryRepository:
             rows = session.execute(
                 select(Chunk, Document)
                 .join(Document)
-                .where(Document.owner_id == owner_id)
+                .where(Document.owner_id == owner_id, Document.is_active == 1)
                 .order_by(Document.id, Chunk.ordinal)
             )
             return (

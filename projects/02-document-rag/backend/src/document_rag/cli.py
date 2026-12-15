@@ -2,15 +2,40 @@
 
 import argparse
 import json
+import sqlite3
+from datetime import datetime, timezone
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from document_rag.config import BACKEND_ROOT, Settings
 from document_rag.database import create_database
 
 
+def migration_head():
+    """Đọc revision mới nhất từ thư mục migrations thay vì cố định chuỗi phiên bản."""
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    return ScriptDirectory.from_config(config).get_current_head()
+
+
 def initialize_database(settings):
+    path = settings.database_path
+    head = migration_head()
+    if path.exists():
+        with sqlite3.connect(path) as connection:
+            version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+            if version and version[0] != head:
+                backup = path.with_name(
+                    path.name
+                    + "."
+                    + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                    + ".bak"
+                )
+                with sqlite3.connect(backup) as destination:
+                    connection.backup(destination)
+                    if destination.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                        raise RuntimeError("Bản sao lưu chưa hợp lệ; chưa nâng database.")
     engine, _ = create_database(settings.database_path)
     config = Config(str(BACKEND_ROOT / "alembic.ini"))
     config.attributes["engine"] = engine

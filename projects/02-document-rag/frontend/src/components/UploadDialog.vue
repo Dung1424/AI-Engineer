@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 import AppIcon from "./AppIcon.vue";
-const props = defineProps<{ open: boolean; busy: boolean; error: string }>();
+const props = defineProps<{
+  open: boolean;
+  busy: boolean;
+  error: string;
+  replacing?: boolean;
+}>();
 defineEmits<{ close: []; upload: [files: File[]] }>();
 const dialog = ref<HTMLDialogElement>(),
   input = ref<HTMLInputElement>(),
@@ -22,6 +27,10 @@ watch(
 function choose(values: FileList | null) {
   if (!values) return;
   const selected = Array.from(values);
+  if (props.replacing && selected.length !== 1) {
+    localError.value = "Chọn một file để cập nhật phiên bản.";
+    return;
+  }
   if (selected.length > 5) {
     localError.value = "Mỗi lần chọn tối đa 5 file.";
     return;
@@ -62,14 +71,22 @@ function dropped(event: DragEvent) {
       @click="$emit('close')"
     >
       <AppIcon name="close" /></button
-    ><span class="eyebrow">THÊM VÀO KHO TRI THỨC</span>
+    ><span class="eyebrow">{{
+      replacing ? "CẬP NHẬT PHIÊN BẢN" : "THÊM VÀO KHO TRI THỨC"
+    }}</span>
     <h2>Tài liệu của bạn,<br />nguồn cho mọi câu trả lời.</h2>
-    <p>Văn bản được trích xuất và chia đoạn trong workspace local.</p>
+    <p>
+      {{
+        replacing
+          ? "Phiên bản cũ được giữ để đối chiếu trong lịch sử. Chọn một file có nội dung mới."
+          : "Mây đọc nội dung và chia đoạn trong kho riêng của bạn."
+      }}
+    </p>
     <input
       ref="input"
       type="file"
       accept=".txt,.md,.pdf"
-      multiple
+      :multiple="!replacing"
       hidden
       aria-label="Chọn file tài liệu"
       @change="choose(($event.target as HTMLInputElement).files)"

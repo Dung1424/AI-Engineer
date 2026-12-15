@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile
 
 from document_rag.api.dependencies import current_owner
-from document_rag.config import BACKEND_ROOT
+from document_rag.domain.errors import AppError
 from document_rag.domain.schemas import (
     AnswerResponse,
     AskRequest,
@@ -12,6 +12,7 @@ from document_rag.domain.schemas import (
     RetrievalRequest,
     UploadResponse,
 )
+from document_rag.providers.cloudflare import PROMPT_VERSION
 from document_rag.services.answering import evidence
 from document_rag.services.parsing import MAX_FILE_BYTES
 
@@ -20,20 +21,30 @@ router = APIRouter(prefix="/api/v1")
 
 @router.get("/system")
 def system(request: Request):
+    settings = request.app.state.settings
     return {
         "app_name": "Mây Knowledge",
-        "version": "0.1.0",
-        "ollama": request.app.state.ollama.status(),
-        "model": request.app.state.settings.ollama_model or None,
-        "semantic": request.app.state.semantic.status(),
-        "default_retrieval": "tfidf",
-        "default_generation": "extractive",
-        "session_scope": "anonymous_browser",
+        "version": "0.2.0",
+        "generation": request.app.state.cloudflare.status(),
+        "model": settings.cloudflare_model,
+        "prompt_version": PROMPT_VERSION,
+        "retrieval_recipe": (
+            "hybrid_rrf_rerank_neighbors_v2"
+            if settings.reranker_enabled
+            else "hybrid_rrf_neighbors_v2"
+        ),
+        "chunking_recipe": "structure_v3_md_txt_pdf",
+        "embedding_model": settings.cloudflare_embedding_model,
+        "reranker_enabled": settings.reranker_enabled,
+        "reranker_model": settings.cloudflare_reranker_model if settings.reranker_enabled else None,
+        "default_retrieval": settings.default_retrieval,
+        "default_generation": settings.default_generation,
+        "session_scope": "private_account",
         "limits": {
             "file_bytes": MAX_FILE_BYTES,
-            "documents": request.app.state.settings.max_documents,
-            "chunk_size": request.app.state.settings.chunk_size,
-            "overlap": request.app.state.settings.chunk_overlap,
+            "documents": settings.max_documents,
+            "chunk_size": settings.chunk_size,
+            "overlap": settings.chunk_overlap,
         },
     }
 
@@ -68,21 +79,32 @@ def delete_document(document_id: str, request: Request, owner=Depends(current_ow
     return Response(status_code=204)
 
 
-@router.post("/samples")
-def samples(request: Request, owner=Depends(current_owner)):
-    imported = []
-    for file in sorted((BACKEND_ROOT / "data" / "documents").glob("*.md")):
-        result = request.app.state.library.upload(owner, file.name, file.read_bytes())
-        imported.append({"id": result["document"]["id"], "duplicate": result["duplicate"]})
-    return {
-        "documents": imported,
-        "message": "Đã nạp tài liệu Thư viện Mây giả lập; cần lập chỉ mục trước khi hỏi.",
-    }
+@router.post("/documents/{document_id}/versions", status_code=201, response_model=UploadResponse)
+def replace_document(
+    document_id: str, request: Request, file: UploadFile = File(...), owner=Depends(current_owner)
+):
+    try:
+        return request.app.state.library.upload(
+            owner, file.filename or "", file.file.read(MAX_FILE_BYTES + 1), replace_id=document_id
+        )
+    finally:
+        file.file.close()
+
+
+def resolve_mode(settings, requested, default):
+    selected = requested or default
+    if selected != "cloudflare" and not settings.allow_offline_modes:
+        raise AppError(
+            "mode_disabled", "Các chế độ thử nghiệm không được bật trên ứng dụng này.", 422
+        )
+    return selected
 
 
 @router.post("/indexes")
 def build_index(payload: IndexRequest, request: Request, owner=Depends(current_owner)):
-    return request.app.state.indexing.build(owner, payload.backend)
+    settings = request.app.state.settings
+    backend = resolve_mode(settings, payload.backend, settings.default_retrieval)
+    return request.app.state.indexing.build(owner, backend)
 
 
 @router.post("/search")
@@ -101,7 +123,13 @@ def search(payload: RetrievalRequest, request: Request, owner=Depends(current_ow
 
 @router.post("/questions", response_model=AnswerResponse)
 def ask(payload: AskRequest, request: Request, owner=Depends(current_owner)):
-    return request.app.state.answering.ask(owner, payload)
+    settings = request.app.state.settings
+    mode = resolve_mode(settings, payload.mode, settings.default_generation)
+    return request.app.state.answering.ask(
+        owner,
+        payload.model_copy(update={"mode": mode}),
+        session_guard=request.app.state.auth.guard(request),
+    )
 
 
 @router.get("/questions")

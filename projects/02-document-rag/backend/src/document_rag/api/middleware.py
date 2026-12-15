@@ -1,18 +1,16 @@
-"""Phiên ẩn danh, giới hạn body và log metadata; không log nội dung chat/cookie."""
+"""Origin/CSRF, giới hạn body và log metadata; không log nội dung chat/cookie."""
 
-import hashlib
 import json
 import logging
-import re
-import secrets
 import time
 import uuid
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
+from document_rag.domain.errors import AppError
+
 logger = logging.getLogger("document_rag.http")
-COOKIE_NAME = "rag_session"
 
 
 class RequestMiddleware(BaseHTTPMiddleware):
@@ -24,26 +22,21 @@ class RequestMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
         request_id = uuid.uuid4().hex
         request.state.request_id = request_id
-        token = request.cookies.get(COOKIE_NAME, "")
-        new_session = re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None
-        if new_session:
-            token = secrets.token_urlsafe(32)
-        request.state.owner_id = hashlib.sha256(token.encode()).hexdigest()
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
-            if origin and origin not in self.allowed_origins:
+            if origin not in self.allowed_origins:
                 return self.error(
                     request_id, "origin_not_allowed", "Nguồn gửi yêu cầu không được cho phép.", 403
                 )
+            try:
+                request.app.state.auth.validate_write(request)
+            except AppError as error:
+                return self.error(request_id, error.code, error.message, error.status)
             chunks = []
             size = 0
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > (
-                    3 * 1024 * 1024 + 65536
-                    if request.url.path.endswith("/documents/upload")
-                    else 16384
-                ):
+                if size > (3 * 1024 * 1024 + 65536 if "/documents" in request.url.path else 16384):
                     return self.error(
                         request_id, "body_too_large", "Nội dung yêu cầu vượt giới hạn.", 413
                     )
@@ -55,16 +48,6 @@ class RequestMiddleware(BaseHTTPMiddleware):
             logger.error(json.dumps({"request_id": request_id, "error_type": type(error).__name__}))
             response = self.error(
                 request_id, "internal_error", "Ứng dụng gặp lỗi. Vui lòng thử lại.", 500
-            )
-        if new_session:
-            response.set_cookie(
-                COOKIE_NAME,
-                token,
-                max_age=60 * 60 * 24 * 30,
-                httponly=True,
-                samesite="strict",
-                secure=False,
-                path="/api",
             )
         response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"
@@ -86,7 +69,13 @@ class RequestMiddleware(BaseHTTPMiddleware):
 
     @staticmethod
     def error(request_id, code, message, status):
+        headers = {"Cache-Control": "no-store"}
+        if status == 429:
+            headers["Retry-After"] = "60"
+        elif status == 503:
+            headers["Retry-After"] = "1"
         return JSONResponse(
             {"error": {"code": code, "message": message, "request_id": request_id}},
             status_code=status,
+            headers=headers,
         )

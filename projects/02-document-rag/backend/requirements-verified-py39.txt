@@ -1,4 +1,4 @@
-# Snapshot Python 3.9.6 / macOS arm64, 08/12/2026. Cài từ thư mục backend.
+# Snapshot Python 3.9.6 / macOS arm64, 14/12/2026. Cài từ thư mục backend.
 -e .[dev]
 alembic==1.16.5
 annotated-doc==0.0.5
@@ -37,3 +37,7 @@ tomli==2.5.0
 typing-inspection==0.4.2
 typing_extensions==4.16.0
 uvicorn==0.39.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==25.1.0
+cffi==2.0.0
+pycparser==2.23

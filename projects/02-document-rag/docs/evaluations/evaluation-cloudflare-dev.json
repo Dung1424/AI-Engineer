@@ -1,0 +1,597 @@
+{
+  "started_at": "2026-12-14T09:27:45.636958+00:00",
+  "completed_at": "2026-12-14T09:28:06.780575+00:00",
+  "prompt_version": "rag-grounded-v2",
+  "fixture_sha256": {
+    "borrowing.md": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+    "contact.md": "6718efc246cb0d7826c0321a85cd54389485a7ef68ed9899b16a0800a63aa81f",
+    "digital-access.md": "ff33f69a9c85b9c778b8d9b29899c3e4a35788275f132cad486d171b08bd7f0e",
+    "late-fees.md": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+    "membership.md": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+    "opening-hours.md": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+    "renewal.md": "ed96a51067299e66dd4904df76c183c91b0b1b906b7f17d8f50eef08d9efc63c",
+    "study-rooms.md": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d"
+  },
+  "code_sha256": {
+    "providers/cloudflare.py": "43916118ac84e42856f2e4ac552b47c07fbe5e55656263af6cf5699df89c0420",
+    "providers/cloudflare_client.py": "c2886c07c87e2886ac3a86a020a4227640454524646e1340e8da007c013ff34a",
+    "services/retrieval.py": "3e034d72dee8dbaf80b6b903ccdadb6df0fe23e3280f47987f85bd9be4ac3df1"
+  },
+  "configuration": {
+    "embedding_model": "@cf/baai/bge-m3",
+    "generation_model": "@cf/zai-org/glm-4.7-flash",
+    "top_k": 3,
+    "min_score": 0.18,
+    "context_chars": 5000,
+    "chunk_size": 800,
+    "chunk_overlap": 120,
+    "timeout_seconds": 45.0
+  },
+  "indexing_duration_ms": 6558.5,
+  "request_latency_median_ms": 2680.27,
+  "request_latency_p95_ms": 7066.29,
+  "answered_count": 3,
+  "abstained_count": 2,
+  "answerable_count": 3,
+  "successful_count": 5,
+  "split": "dev",
+  "engine": "cloudflare",
+  "mode": "cloudflare",
+  "retrieval_backend": "cloudflare",
+  "failed_count": 0,
+  "question_count": 5,
+  "document_recall_at_3": 1.0,
+  "document_mrr_at_3": 1.0,
+  "mean_fact_term_coverage_proxy": 1.0,
+  "abstention_accuracy": 1.0,
+  "citation_membership_rate": 1.0,
+  "limitations": "Fixture tổng hợp nhỏ; coverage từ khóa và citation membership không chứng minh đúng ngữ nghĩa. Tập test cũ đã tồn tại trong repo, không phải holdout độc lập mới. Không dùng kết quả này để khẳng định production ready.",
+  "results": [
+    {
+      "question_id": "dev-01",
+      "question": "Thư viện mở cửa thứ Bảy lúc mấy giờ?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 2680.27,
+      "response": {
+        "id": "091434d6f7d240ca8276806d65fb3f1f",
+        "question": "Thư viện mở cửa thứ Bảy lúc mấy giờ?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2a06b8a151df453389d26c7e94e50e0d",
+        "corpus_revision": 8,
+        "answer": "Thư viện mở cửa thứ Bảy từ 09:00 đến 17:00.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Thư viện mở cửa thứ Bảy từ 09:00 đến 17:00.",
+            "evidence": [
+              {
+                "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+                "quote": "Thứ Bảy mở 09:00–17:00."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+            "document_id": "0beb002829e04415824d41388ac62130",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.716823
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+            "document_id": "0beb002829e04415824d41388ac62130",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.716823
+          },
+          {
+            "chunk_id": "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+            "document_id": "5c47d3fe6a31456bb29c5f41da17038c",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.532471
+          },
+          {
+            "chunk_id": "cd1fa686c38541038d4e9a9f3ab43363:0000:5ca4ec9c4334",
+            "document_id": "cd1fa686c38541038d4e9a9f3ab43363",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.500999
+          }
+        ],
+        "context_ids": [
+          "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+          "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+          "cd1fa686c38541038d4e9a9f3ab43363:0000:5ca4ec9c4334"
+        ],
+        "parameters": {
+          "question": "Thư viện mở cửa thứ Bảy lúc mấy giờ?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-dev-01"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 498.28,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 2149.05,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 2664.14,
+        "created_at": "2026-12-14T09:27:52.387337+00:00",
+        "completed_at": "2026-12-14T09:27:55.047387+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "dev-02",
+      "question": "Phí thẻ thành viên mỗi năm bao nhiêu?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 7066.29,
+      "response": {
+        "id": "f9ccee083eb24316bc93646742d373ae",
+        "question": "Phí thẻ thành viên mỗi năm bao nhiêu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2a06b8a151df453389d26c7e94e50e0d",
+        "corpus_revision": 8,
+        "answer": "Phí thẻ thành viên là 120.000 đồng mỗi năm.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Phí thẻ thành viên là 120.000 đồng mỗi năm.",
+            "evidence": [
+              {
+                "chunk_id": "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+                "quote": "Phí thẻ là 120.000 đồng mỗi năm."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+            "document_id": "ad09bc1348804da98f0c728522276be0",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.774835
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+            "document_id": "ad09bc1348804da98f0c728522276be0",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.774835
+          },
+          {
+            "chunk_id": "cd1fa686c38541038d4e9a9f3ab43363:0000:5ca4ec9c4334",
+            "document_id": "cd1fa686c38541038d4e9a9f3ab43363",
+            "document_title": "Trả sách trễ",
+            "document_sha256": "5ca4ec9c43346f5014edbe9fe1153591f3b348a179e8c1b532f3ad8033e3c226",
+            "page": 1,
+            "start": 0,
+            "end": 219,
+            "quote": "# Trả sách trễ\nPhí trả sách trễ là 2.000 đồng mỗi cuốn mỗi ngày. Tổng phí trễ tối đa 50.000 đồng cho một lượt mượn. Khi làm mất sách, liên hệ quầy để được hướng dẫn; bộ tài liệu không có mức bồi thường mất sách cụ thể.\n",
+            "score": 0.530827
+          },
+          {
+            "chunk_id": "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+            "document_id": "5c47d3fe6a31456bb29c5f41da17038c",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.504032
+          }
+        ],
+        "context_ids": [
+          "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+          "cd1fa686c38541038d4e9a9f3ab43363:0000:5ca4ec9c4334",
+          "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937"
+        ],
+        "parameters": {
+          "question": "Phí thẻ thành viên mỗi năm bao nhiêu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-dev-02"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 248.13,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 6779.89,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 7039.48,
+        "created_at": "2026-12-14T09:27:55.063102+00:00",
+        "completed_at": "2026-12-14T09:28:02.110010+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "dev-03",
+      "question": "Phòng học nhóm được đặt tối đa mấy giờ?",
+      "answerable": true,
+      "document_recall_at_3": 1.0,
+      "mrr_at_3": 1.0,
+      "fact_term_coverage_proxy": 1.0,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 2879.8,
+      "response": {
+        "id": "46b789f0a8a14103aee53c4f1dc9a497",
+        "question": "Phòng học nhóm được đặt tối đa mấy giờ?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2a06b8a151df453389d26c7e94e50e0d",
+        "corpus_revision": 8,
+        "answer": "Phòng học nhóm được đặt tối đa 2 giờ mỗi lượt.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Phòng học nhóm được đặt tối đa 2 giờ mỗi lượt.",
+            "evidence": [
+              {
+                "chunk_id": "a3398eca29054edda8a1ce412cc5f0a3:0000:696df6f71717",
+                "quote": "Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "a3398eca29054edda8a1ce412cc5f0a3:0000:696df6f71717",
+            "document_id": "a3398eca29054edda8a1ce412cc5f0a3",
+            "document_title": "Phòng học nhóm",
+            "document_sha256": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d",
+            "page": 1,
+            "start": 0,
+            "end": 223,
+            "quote": "# Phòng học nhóm\nPhòng học nhóm dành cho nhóm từ 2 tới 6 người. Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt. Cần hủy đặt phòng trước ít nhất 1 giờ nếu không đến. Không có chính sách đặt phòng qua ứng dụng trong tài liệu này.\n",
+            "score": 0.790419
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "a3398eca29054edda8a1ce412cc5f0a3:0000:696df6f71717",
+            "document_id": "a3398eca29054edda8a1ce412cc5f0a3",
+            "document_title": "Phòng học nhóm",
+            "document_sha256": "696df6f717172f5ecf91e8099f72d0c5525c02b158dbf74eeb4caa52d909066d",
+            "page": 1,
+            "start": 0,
+            "end": 223,
+            "quote": "# Phòng học nhóm\nPhòng học nhóm dành cho nhóm từ 2 tới 6 người. Đặt phòng qua quầy, tối đa 2 giờ mỗi lượt. Cần hủy đặt phòng trước ít nhất 1 giờ nếu không đến. Không có chính sách đặt phòng qua ứng dụng trong tài liệu này.\n",
+            "score": 0.790419
+          },
+          {
+            "chunk_id": "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+            "document_id": "5c47d3fe6a31456bb29c5f41da17038c",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.568663
+          },
+          {
+            "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+            "document_id": "0beb002829e04415824d41388ac62130",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.543459
+          }
+        ],
+        "context_ids": [
+          "a3398eca29054edda8a1ce412cc5f0a3:0000:696df6f71717",
+          "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+          "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a"
+        ],
+        "parameters": {
+          "question": "Phòng học nhóm được đặt tối đa mấy giờ?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-dev-03"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 237.44,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 2610.37,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 2862.91,
+        "created_at": "2026-12-14T09:28:02.136795+00:00",
+        "completed_at": "2026-12-14T09:28:04.993356+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "dev-04",
+      "question": "Sao Hỏa cách Mặt Trăng bao xa?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 855.68,
+      "response": {
+        "id": "06ed543b5d61429aa9af4e985aedb429",
+        "question": "Sao Hỏa cách Mặt Trăng bao xa?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2a06b8a151df453389d26c7e94e50e0d",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+            "document_id": "ad09bc1348804da98f0c728522276be0",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.291056
+          },
+          {
+            "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+            "document_id": "0beb002829e04415824d41388ac62130",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.280986
+          },
+          {
+            "chunk_id": "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937",
+            "document_id": "5c47d3fe6a31456bb29c5f41da17038c",
+            "document_title": "Mượn sách",
+            "document_sha256": "386b56b969372dfac23aa96d414d6ab520fb44178007080ad42518bdd459a031",
+            "page": 1,
+            "start": 0,
+            "end": 248,
+            "quote": "# Mượn sách\nMỗi thành viên được mượn tối đa 3 cuốn sách trong 14 ngày. Sách tham khảo có nhãn “đọc tại chỗ” không được mượn về nhà. Việc mượn cần thẻ còn hiệu lực. Đây là chính sách giả lập để thực hành tìm kiếm, không phải quy định thư viện thật.\n",
+            "score": 0.270931
+          }
+        ],
+        "context_ids": [
+          "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+          "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+          "5c47d3fe6a31456bb29c5f41da17038c:0000:386b56b96937"
+        ],
+        "parameters": {
+          "question": "Sao Hỏa cách Mặt Trăng bao xa?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-dev-04"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 228.08,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 601.3,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 841.5,
+        "created_at": "2026-12-14T09:28:05.012936+00:00",
+        "completed_at": "2026-12-14T09:28:05.852256+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "question_id": "dev-05",
+      "question": "Máy ảnh nào chụp phong cảnh tốt?",
+      "answerable": false,
+      "document_recall_at_3": null,
+      "mrr_at_3": null,
+      "fact_term_coverage_proxy": null,
+      "abstention_correct": true,
+      "citation_membership_valid": true,
+      "claim_quotes_exact": true,
+      "request_duration_ms": 917.78,
+      "response": {
+        "id": "7ce07e7e7aad452aabd8284ff9c951df",
+        "question": "Máy ảnh nào chụp phong cảnh tốt?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "2a06b8a151df453389d26c7e94e50e0d",
+        "corpus_revision": 8,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+            "document_id": "0beb002829e04415824d41388ac62130",
+            "document_title": "Giờ mở cửa",
+            "document_sha256": "db9cf4928a1af827bbd524fad48c4275bef03af312c25acee6117c55ae80d0ee",
+            "page": 1,
+            "start": 0,
+            "end": 241,
+            "quote": "# Giờ mở cửa\nThư viện Mây là tổ chức giả lập dùng trong bài học. Giờ mở cửa từ thứ Hai tới thứ Sáu là 08:00–20:00. Thứ Bảy mở 09:00–17:00. Chủ nhật đóng cửa. Lịch nghỉ lễ được thông báo riêng; bộ tài liệu này không có lịch nghỉ lễ từng năm.\n",
+            "score": 0.269317
+          },
+          {
+            "chunk_id": "4036c38e36724613bce109a4c052fae6:0000:6718efc246cb",
+            "document_id": "4036c38e36724613bce109a4c052fae6",
+            "document_title": "Liên hệ",
+            "document_sha256": "6718efc246cb0d7826c0321a85cd54389485a7ef68ed9899b16a0800a63aa81f",
+            "page": 1,
+            "start": 0,
+            "end": 224,
+            "quote": "# Liên hệ\nĐịa chỉ liên hệ minh họa là support@example.invalid. Email này chỉ dùng trong dữ liệu học tập và không nhận thư thật. Quầy hỗ trợ tiếp nhận yêu cầu vào giờ mở cửa. Không có số điện thoại hotline trong bộ tài liệu.\n",
+            "score": 0.249407
+          },
+          {
+            "chunk_id": "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef",
+            "document_id": "ad09bc1348804da98f0c728522276be0",
+            "document_title": "Đăng ký thẻ",
+            "document_sha256": "5178288d07ef5e2030f491483edd6baea992648bbd7a75c50545582b10b1a153",
+            "page": 1,
+            "start": 0,
+            "end": 236,
+            "quote": "# Đăng ký thẻ\nĐăng ký thẻ thành viên trực tiếp tại quầy với giấy tờ nhận diện và địa chỉ email. Phí thẻ là 120.000 đồng mỗi năm. Người dưới 16 tuổi cần người giám hộ đăng ký cùng. Không có quy trình cấp thẻ qua mạng trong tài liệu này.\n",
+            "score": 0.248162
+          }
+        ],
+        "context_ids": [
+          "0beb002829e04415824d41388ac62130:0000:db9cf4928a1a",
+          "4036c38e36724613bce109a4c052fae6:0000:6718efc246cb",
+          "ad09bc1348804da98f0c728522276be0:0000:5178288d07ef"
+        ],
+        "parameters": {
+          "question": "Máy ảnh nào chụp phong cảnh tốt?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "evaluation-dev-05"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 291.7,
+            "detail": "3 đoạn tìm thấy; chọn 3 đoạn vào context."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 605.77,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.0,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "duration_ms": 908.81,
+        "created_at": "2026-12-14T09:28:05.865300+00:00",
+        "completed_at": "2026-12-14T09:28:06.770920+00:00",
+        "replayed": false
+      }
+    }
+  ]
+}

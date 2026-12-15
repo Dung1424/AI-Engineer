@@ -1,5 +1,5 @@
-export type RetrievalBackend = "tfidf" | "sentence_transformers";
-export type GenerationMode = "extractive" | "ollama";
+export type RetrievalBackend = "cloudflare" | "tfidf" | "sentence_transformers";
+export type GenerationMode = "cloudflare" | "extractive" | "ollama";
 export interface IndexInfo {
   id: string;
   backend: RetrievalBackend;
@@ -23,6 +23,9 @@ export interface LibraryDocument {
   sha256: string;
   character_count: number;
   created_at: string;
+  version?: number;
+  family_id?: string;
+  is_active?: boolean;
   page_count: number;
   chunk_count: number;
 }
@@ -51,10 +54,12 @@ export interface Evidence {
   end: number;
   quote: string;
   score: number;
+  section_path?: string;
+  source_type?: "ranked" | "adjacent";
 }
 export interface AskParameters {
   question: string;
-  mode: GenerationMode;
+  mode?: GenerationMode;
   top_k: number;
   min_score: number;
   document_ids: string[];
@@ -75,11 +80,36 @@ export interface AnswerResult {
   corpus_revision: number;
   answer: string;
   abstained: boolean;
+  claims?: { text: string; evidence: { chunk_id: string; quote: string }[] }[];
   citations: Evidence[];
   retrieved: Evidence[];
   context_ids: string[];
   parameters: AskParameters;
   trace: TraceEntry[];
+  diagnostics?: {
+    retrieval?: {
+      method?: string;
+      query_embedding_ms?: number;
+      query_cache_hit?: boolean;
+      ranking_ms?: number;
+      adjacent_count?: number;
+      candidate_count?: number;
+      context_chars?: number;
+    };
+    generation?: {
+      prompt_version?: string;
+      headers_ms?: number;
+      body_read_ms?: number;
+      http_total_ms?: number;
+      claim_count?: number;
+      output_chars?: number;
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        total_tokens?: number;
+      } | null;
+    };
+  };
   duration_ms: number;
   created_at: string;
   completed_at: string;
@@ -110,17 +140,24 @@ export interface SystemInfo {
   app_name: string;
   version: string;
   model: string | null;
-  ollama: { state: string; message: string };
-  semantic: {
-    state: string;
-    model: string;
-    dependency_installed: boolean;
-    model_prepared: boolean;
-  };
+  generation: { state: string; message: string };
+  embedding_model: string;
+  default_retrieval: RetrievalBackend;
+  default_generation: GenerationMode;
   limits: {
     file_bytes: number;
     documents: number;
     chunk_size: number;
     overlap: number;
   };
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+}
+export interface AuthState {
+  user: User | null;
+  csrf_token: string;
 }

@@ -171,6 +171,7 @@ export async function buildProjectBlueprints({
       "utf8",
     );
     const plan = parseProjectPlan(source);
+    if (mapping.diagramTitle) plan.diagram.title = mapping.diagramTitle;
     const layers = mapping.layers.map((layer) => {
       const row = plan.responsibilities.find(([name]) => name === layer.name);
       if (!row) throw new Error(`Lớp không khớp tài liệu: ${layer.name}`);

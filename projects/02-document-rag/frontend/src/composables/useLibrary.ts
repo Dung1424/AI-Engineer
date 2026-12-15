@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, ref, onUnmounted } from "vue";
 import { api } from "../services/api";
 import type {
   LibraryDocument,
@@ -21,6 +21,11 @@ export function useLibrary() {
       workspace.value?.index?.state === "ready" && documents.value.length > 0,
   );
   let refreshVersion = 0;
+  let disposed = false;
+  onUnmounted(() => {
+    disposed = true;
+    ++refreshVersion;
+  });
   function report(cause: unknown) {
     error.value =
       cause instanceof Error
@@ -28,12 +33,13 @@ export function useLibrary() {
         : "Có lỗi xảy ra. Vui lòng thử lại.";
   }
   async function refresh() {
+    if (disposed) return;
     const version = ++refreshVersion;
     const [files, status] = await Promise.all([
       api.documents(),
       api.workspace(),
     ]);
-    if (version !== refreshVersion) return;
+    if (disposed || version !== refreshVersion) return;
     const allSelected =
       documents.value.length === 0 ||
       selectedIds.value.length === documents.value.length;
@@ -54,22 +60,6 @@ export function useLibrary() {
       report(cause);
     } finally {
       loading.value = false;
-    }
-  }
-  async function samples() {
-    mutating.value = true;
-    error.value = "";
-    notice.value = "";
-    try {
-      await api.samples();
-      await refresh();
-      notice.value =
-        "Đã nạp tài liệu Thư viện Mây. Bước tiếp theo: lập chỉ mục.";
-    } catch (cause) {
-      report(cause);
-      await refresh().catch(() => {});
-    } finally {
-      mutating.value = false;
     }
   }
   async function upload(files: File[]) {
@@ -93,7 +83,7 @@ export function useLibrary() {
       mutating.value = false;
     }
   }
-  async function build(backend: RetrievalBackend) {
+  async function build(backend?: RetrievalBackend) {
     indexing.value = true;
     error.value = "";
     notice.value = "";
@@ -145,7 +135,6 @@ export function useLibrary() {
     ready,
     initialize,
     refresh,
-    samples,
     upload,
     build,
     remove,

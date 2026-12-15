@@ -664,5 +664,396 @@
         }
       ]
     }
+  },
+  "02-document-rag": {
+    "sourcePath": "projects/02-document-rag/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Quan hệ giữa các lớp backend của Mây Knowledge",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "frontend/src/KnowledgeWorkspace.vue",
+            "note": "Giao diện kho và hỏi đáp."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/api/routes.py",
+            "note": "HTTP và kiểm danh tính."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/services/auth.py",
+            "note": "Phiên, mật khẩu và giới hạn thử."
+          }
+        ]
+      },
+      {
+        "id": "library",
+        "name": "LibraryService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/services/library.py",
+            "note": "Đọc file và chia đoạn."
+          }
+        ]
+      },
+      {
+        "id": "indexing",
+        "name": "IndexingService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/services/indexing.py",
+            "note": "Tạo chỉ mục từ snapshot."
+          }
+        ]
+      },
+      {
+        "id": "answer",
+        "name": "AnswerService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/services/answering.py",
+            "note": "Điều phối hỏi đáp và kiểm nguồn."
+          }
+        ]
+      },
+      {
+        "id": "retrieval",
+        "name": "RetrievalService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/services/retrieval.py",
+            "note": "Hybrid cosine + BM25/RRF, cứu khớp mã, reranker tùy chọn và context."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "Providers",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/providers/cloudflare.py",
+            "note": "Embedding, reranker tùy chọn và generation thật."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/repositories/models.py",
+            "note": "Lưu dữ liệu theo quyền và revision."
+          }
+        ]
+      },
+      {
+        "id": "composition",
+        "name": "create_app",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/document_rag/main.py",
+            "note": "Lắp ghép dependency."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Dự án có một web Vue, một API FastAPI và SQLite local. Cloudflare chạy BGE-M3 embedding, Qwen 3.8 27B generation và tùy chọn bge-reranker-base; khóa chỉ ở backend. Đọc từ kiến trúc tổng thể đến thư mục rồi trách nhiệm từng lớp dưới đây.",
+      "diagram": {
+        "title": "Các thành phần đang chạy",
+        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API, không gọi trực tiếp Cloudflare hay database.",
+        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue và TypeScript\"] -->|HTTP cùng origin| API[\"FastAPI: xác thực và RAG\"]\n  API --> DB[\"SQLite: tài khoản, text, vector, câu hỏi\"]\n  API -->|Văn bản và câu hỏi| CF[\"Cloudflare Workers AI\"]\n  CF --> E[\"BGE-M3: embedding\"]\n  CF --> R[\"bge-reranker-base: rerank tùy chọn\"]\n  CF --> G[\"Qwen 3.8 27B: trả lời có nguồn\"]\n"
+      },
+      "components": [
+        {
+          "name": "Giao diện",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Tài khoản, kho, upload, hỏi, đọc nguồn và lịch sử.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "Backend",
+          "technology": "FastAPI + Pydantic",
+          "responsibility": "Quyền, đọc file, điều phối RAG, kiểm nguồn và hợp đồng HTTP.",
+          "location": "backend/src/document_rag"
+        },
+        {
+          "name": "Lưu trữ",
+          "technology": "SQLAlchemy 2 + SQLite + Alembic",
+          "responsibility": "Tài khoản, phiên, phiên bản tài liệu, vector snapshot và lượt hỏi.",
+          "location": "backend/runtime/rag.sqlite3"
+        },
+        {
+          "name": "AI",
+          "technology": "Workers AI: BGE-M3 / bge-reranker-base (tùy chọn) / Qwen 3.8 27B",
+          "responsibility": "Biến văn bản thành vector, xếp hạng lại ứng viên khi bật và trả lời từ context được cấp.",
+          "location": "Cloudflare, gọi từ providers"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Frontend",
+          "description": "Component hiển thị; composable giữ trạng thái; API module thực hiện HTTP.",
+          "entries": [
+            {
+              "path": "src/",
+              "responsibility": "Gốc xác thực và màn làm việc theo tài khoản.",
+              "examplePath": "frontend/src/App.vue"
+            },
+            {
+              "path": "src/components/",
+              "responsibility": "Kho, upload, index, câu trả lời và đọc nguồn.",
+              "examplePath": "frontend/src/components/AnswerPanel.vue"
+            },
+            {
+              "path": "src/composables/",
+              "responsibility": "Upload/build, hỏi/retry, cập nhật bất đồng bộ.",
+              "examplePath": "frontend/src/composables/useQuestions.ts"
+            },
+            {
+              "path": "src/services/",
+              "responsibility": "HTTP, CSRF và báo hết phiên.",
+              "examplePath": "frontend/src/services/api.ts"
+            }
+          ]
+        },
+        {
+          "title": "Backend",
+          "description": "Đi theo API → services → repositories/providers; domain giữ schema và lỗi.",
+          "entries": [
+            {
+              "path": "api/",
+              "responsibility": "Route, dependency danh tính, Origin/CSRF.",
+              "examplePath": "backend/src/document_rag/api/routes.py"
+            },
+            {
+              "path": "domain/",
+              "responsibility": "Schema request/response, hợp đồng và lỗi.",
+              "examplePath": "backend/src/document_rag/domain/schemas.py"
+            },
+            {
+              "path": "services/",
+              "responsibility": "Nghiệp vụ xác thực, nhập nguồn, index, retrieval và trả lời.",
+              "examplePath": "backend/src/document_rag/services/answering.py"
+            },
+            {
+              "path": "repositories/",
+              "responsibility": "Ghi/đọc có điều kiện trong transaction ngắn.",
+              "examplePath": "backend/src/document_rag/repositories/questions.py"
+            },
+            {
+              "path": "providers/",
+              "responsibility": "HTTP model và hợp đồng vector/claims, không ghi DB.",
+              "examplePath": "backend/src/document_rag/providers/cloudflare.py"
+            }
+          ]
+        },
+        {
+          "title": "Khởi động và kiểm tra",
+          "description": "Schema và cách chạy được quản lý riêng khỏi nghiệp vụ.",
+          "entries": [
+            {
+              "path": "backend/migrations/",
+              "responsibility": "Nâng schema, giữ dữ liệu cũ.",
+              "examplePath": "backend/migrations/versions/0002_accounts_versions.py"
+            },
+            {
+              "path": "backend/tests/",
+              "responsibility": "Quyền, CSRF, nguồn, snapshot và hợp đồng provider.",
+              "examplePath": "backend/tests/test_accounts_and_versions.py"
+            },
+            {
+              "path": "scripts/",
+              "responsibility": "Chạy cả hai server và benchmark trong DB tạm.",
+              "examplePath": "scripts/dev.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Biên hệ thống và danh tính",
+          "description": "Tài khoản xác định kho; không tin owner do client gửi.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Tạo và nối service, repository, provider; đóng tài nguyên khi dừng.",
+              "dependsOn": ["Settings", "Repositories", "Providers"],
+              "file": "backend/src/document_rag/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Class",
+              "responsibility": "Xác minh mật khẩu, giới hạn thử, kiểm CSRF và phiên khi finalize.",
+              "dependsOn": ["AuthRepository", "Argon2id"],
+              "file": "backend/src/document_rag/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Class",
+              "responsibility": "Tạo tài khoản/kho, lưu hash token, xoay và thu hồi phiên.",
+              "dependsOn": ["User", "AuthSession", "Workspace"],
+              "file": "backend/src/document_rag/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Đưa tài liệu vào và tạo chỉ mục",
+          "description": "Công việc mạng và parse tách khỏi khóa ghi DB.",
+          "units": [
+            {
+              "name": "LibraryService",
+              "kind": "Class",
+              "responsibility": "Parse và chia đoạn; nhập hoặc tạo phiên bản mới.",
+              "dependsOn": [
+                "parse_document",
+                "split_pages",
+                "LibraryRepository"
+              ],
+              "file": "backend/src/document_rag/services/library.py"
+            },
+            {
+              "name": "LibraryRepository",
+              "kind": "Class",
+              "responsibility": "Lưu text/chunks, giữ phiên bản, quota, quyền và revision.",
+              "dependsOn": ["Document", "Chunk", "Workspace"],
+              "file": "backend/src/document_rag/repositories/library.py"
+            },
+            {
+              "name": "IndexingService",
+              "kind": "Class",
+              "responsibility": "Lập chỉ mục tăng dần: đọc snapshot cũ, tái dùng vector chưa đổi theo recipe v2, chỉ embed phần mới rồi publish.",
+              "dependsOn": [
+                "LibraryRepository",
+                "CloudflareEmbedder",
+                "IndexRepository"
+              ],
+              "file": "backend/src/document_rag/services/indexing.py"
+            },
+            {
+              "name": "IndexRepository",
+              "kind": "Class",
+              "responsibility": "Đọc vector snapshot cũ để tái dùng, công bố matrix/recipe nguyên tử và đọc nguồn đã lọc quyền.",
+              "dependsOn": ["IndexSnapshot", "Workspace", "Chunk"],
+              "file": "backend/src/document_rag/repositories/indexes.py"
+            }
+          ]
+        },
+        {
+          "title": "Từ câu hỏi đến kết quả đã lưu",
+          "description": "Model đề xuất nội dung; backend kiểm và quyết định ghi.",
+          "units": [
+            {
+              "name": "AnswerService",
+              "kind": "Class",
+              "responsibility": "Reserve, retrieval, generation, kiểm citation rồi finalize.",
+              "dependsOn": [
+                "RetrievalService",
+                "QuestionRepository",
+                "CloudflareGenerator"
+              ],
+              "file": "backend/src/document_rag/services/answering.py"
+            },
+            {
+              "name": "RetrievalService",
+              "kind": "Class",
+              "responsibility": "Cosine + BM25, gộp hạng RRF, reranker tùy chọn (tự fallback về RRF), cứu khớp mã mạnh và thêm đoạn liền kề trong budget.",
+              "dependsOn": [
+                "CloudflareEmbedder",
+                "CloudflareReranker",
+                "QuerySnapshot",
+                "lexical_scores",
+                "lexical_match_flags",
+                "fused_ranking"
+              ],
+              "file": "backend/src/document_rag/services/retrieval.py"
+            },
+            {
+              "name": "QuestionRepository",
+              "kind": "Class",
+              "responsibility": "request_id, lease, attempt, replay và kiểm revision trước commit.",
+              "dependsOn": ["Question", "Workspace"],
+              "file": "backend/src/document_rag/repositories/questions.py"
+            },
+            {
+              "name": "lexical_scores",
+              "kind": "Hàm",
+              "responsibility": "Tính BM25 tổng quát (unigram + bigram trong cùng mệnh đề), giữ mã định danh và mốc giờ từ văn bản cùng tên mục.",
+              "dependsOn": ["canonical chunks", "query"],
+              "file": "backend/src/document_rag/services/ranking.py"
+            },
+            {
+              "name": "fused_ranking",
+              "kind": "Hàm",
+              "responsibility": "Gộp hạng cosine và BM25 bằng RRF tại backend.",
+              "dependsOn": ["cosine scores", "BM25 scores"],
+              "file": "backend/src/document_rag/services/ranking.py"
+            }
+          ]
+        },
+        {
+          "title": "Kết nối AI",
+          "description": "Không có quyền tự truy cập kho hoặc thay đổi dữ liệu.",
+          "units": [
+            {
+              "name": "CloudflareEmbedder",
+              "kind": "Class",
+              "responsibility": "Tạo vector, kiểm điều kiện tái dùng recipe và cache query embedding tối đa 5 phút.",
+              "dependsOn": ["CloudflareClient", "EncodedCorpus"],
+              "file": "backend/src/document_rag/providers/cloudflare.py"
+            },
+            {
+              "name": "CloudflareReranker",
+              "kind": "Class",
+              "responsibility": "Xếp hạng lại nhóm ứng viên hybrid qua @cf/baai/bge-reranker-base khi bật RAG_RERANKER_ENABLED.",
+              "dependsOn": ["CloudflareClient"],
+              "file": "backend/src/document_rag/providers/cloudflare.py"
+            },
+            {
+              "name": "CloudflareGenerator",
+              "kind": "Class",
+              "responsibility": "Tách evidence span giữ dòng bảng/viết tắt, yêu cầu model chọn ID, ánh xạ quote nguyên văn và kiểm hợp đồng.",
+              "dependsOn": [
+                "CloudflareClient",
+                "GroundedDraft",
+                "GenerationDraft"
+              ],
+              "file": "backend/src/document_rag/providers/cloudflare.py"
+            },
+            {
+              "name": "CloudflareClient",
+              "kind": "Class",
+              "responsibility": "HTTP, proxy/TLS CA bundle, timeout, rerank, envelope, giới hạn đồng thời và thời gian headers/body/token usage.",
+              "dependsOn": ["httpx", "Settings"],
+              "file": "backend/src/document_rag/providers/cloudflare_client.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

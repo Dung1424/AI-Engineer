@@ -1,107 +1,120 @@
-# Repo 02 · Mây Knowledge — Hỏi đáp tài liệu có nguồn
+# Mây Knowledge — hỏi đáp tài liệu có nguồn
 
-Bạn đưa tài liệu vào kho, lập chỉ mục rồi đặt câu hỏi. Giao diện cho biết đoạn nào được tìm thấy, đoạn nào được đưa vào context và nguồn nào được dùng trong câu trả lời. Bấm nguồn để xem đúng trang và phần văn bản được tô sáng.
+Mây Knowledge giúp người dùng tải tài liệu của mình, hỏi bằng tiếng Việt và mở đúng đoạn nguồn để kiểm tra câu trả lời. Mỗi tài khoản có kho riêng, tồn tại qua các lần đăng nhập.
 
-**Chạy thử:** [Giao diện local](http://127.0.0.1:5175/) · [API và schema](http://127.0.0.1:8011/api/docs). Hai địa chỉ chỉ hoạt động khi server đang chạy trên máy.
+Đây là **ứng dụng RAG dùng model thật**, không phải huấn luyện LLM. Backend gửi văn bản đến Cloudflare Workers AI để tạo vector bằng BGE-M3; khi hỏi, backend chọn đoạn liên quan rồi gửi riêng các đoạn đó đến Qwen 3.8 27B để trả lời. Không tự chuyển sang câu trả lời mẫu khi model lỗi.
 
-## Chạy ứng dụng
+## Chạy dự án
 
-Cần Python 3.9–3.13 và Node từ 22.12. Mỗi repo có venv riêng; không dùng venv của repo 01. Môi trường thực tế đã kiểm được ghi trong [ENVIRONMENT.md](docs/ENVIRONMENT.md).
-
-Cài backend một lần:
-
-```bash
-cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag/backend
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-cp -n .env.example .env
-rag-workspace init-db
-```
-
-`cp -n` giữ file cấu hình nếu đã có. Trong `.env`, tên model Ollama đang để trống; chế độ mặc định vẫn chạy được.
-
-Cài frontend một lần:
-
-```bash
-cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag/frontend
-npm ci
-```
-
-Sau đó, mỗi lần dùng chỉ cần mở một Terminal và chạy:
+Đã cài môi trường thì chạy từ gốc repo:
 
 ```bash
 cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag
 python3 scripts/dev.py
 ```
 
-Script dùng Python trong `backend/.venv`, áp dụng migration rồi mở backend **8011** và frontend **5175**. Nhấn **Ctrl+C** để dừng các process của phiên này. Nếu cổng đang bận, script báo lỗi để bạn xử lý; repo 01 tiếp tục dùng cổng riêng.
+Lệnh này nâng migration rồi chạy cả backend **8011** và frontend **5175**. Mở http://127.0.0.1:5175. Dùng Ctrl+C để dừng cả hai server do script tạo.
 
-## Thử trong 5 phút
-
-1. Chọn **Dùng 8 tài liệu mẫu**. Đây là chính sách của một thư viện giả lập, không phải quy định thực tế.
-2. Chọn **TF-IDF** và **Lập chỉ mục**. Đợi kho báo sẵn sàng.
-3. Hỏi: **“Thư viện mở cửa thứ Bảy lúc mấy giờ?”** ở chế độ **Trích đoạn · không LLM**.
-4. Mở **Đoạn tìm thấy** để so sánh kết quả tìm kiếm với context; bấm nguồn để xem phần được tô sáng.
-5. Thêm TXT/MD/PDF có chữ của bạn, cập nhật chỉ mục rồi hỏi tiếp. Checkbox bên trái giới hạn các tài liệu được tìm kiếm.
-
-Tải lại trang rồi vào **Lịch sử** để mở lượt hỏi đã lưu. Thêm hoặc xóa tài liệu làm chỉ mục cũ hết hạn; hệ thống yêu cầu lập lại trước khi nhận câu hỏi mới. Tải lại cùng nội dung file không tạo bản sao và không làm chỉ mục hết hạn.
-
-## Hai lựa chọn độc lập
-
-| Công đoạn | Chế độ chạy ngay | Chế độ dùng model |
-| --- | --- | --- |
-| Tìm đoạn liên quan | TF-IDF và cosine: so khớp từ/cụm từ | Sentence Transformers với multilingual E5: vector từ mạng neural |
-| Tạo câu trả lời | Trích nguyên đoạn tìm được, có nguồn; không gọi LLM | Ollama local: tổng hợp từ context và trả citation ID |
-
-Mặc định **TF-IDF + trích đoạn** giúp quan sát toàn bộ đường đi mà chưa tải model. Đây là baseline truy xuất và trích đoạn; muốn thử RAG có câu trả lời do LLM sinh, cấu hình Ollama theo [MODEL_SETUP.md](docs/MODEL_SETUP.md). Có thể dùng TF-IDF cùng Ollama hoặc E5 cùng chế độ trích đoạn để kiểm từng phần riêng.
-
-**Điểm cần hiểu:** tìm thấy đoạn cùng chủ đề chưa đủ để biết câu hỏi có đáp án. Ví dụ kho có giờ mở cửa nhưng thiếu lịch Tết từng năm. Baseline vẫn có thể đưa đoạn giờ mở cửa cho câu hỏi về Tết. Kết quả đánh giá đã giữ nguyên lỗi này trong [EVALUATION.md](docs/EVALUATION.md).
-
-## Code được chia ở đâu?
-
-| Phần | Trách nhiệm |
-| --- | --- |
-| `backend/src/document_rag/api` | Nhận HTTP, kiểm schema, xác định phiên |
-| `backend/src/document_rag/services` | Parse, chia đoạn, lập chỉ mục, retrieval và điều phối trả lời |
-| `backend/src/document_rag/repositories` | Truy vấn và giao dịch SQLAlchemy, kiểm revision |
-| `backend/src/document_rag/providers` | TF-IDF, adapter E5 và adapter Ollama |
-| `backend/src/document_rag/domain` | Giao ước dữ liệu và lỗi nghiệp vụ |
-| `backend/migrations` | Thay đổi schema bằng Alembic |
-| `frontend/src` | Vue 3/TypeScript, API client, composable và component |
-| `backend/data` | Tám tài liệu giả lập và bộ câu hỏi đánh giá |
-
-Đọc [READING_GUIDE.md](docs/READING_GUIDE.md) trước, rồi xem [kiến trúc và hai luồng xử lý](docs/ARCHITECTURE.md). API được mô tả tại [API.md](docs/API.md); tài liệu gốc tại [SOURCES.md](docs/SOURCES.md).
-
-## Kiểm tra và đánh giá
-
-Trong thư mục `backend`, với venv đã kích hoạt:
+Nếu cổng đang được dùng, xem process trước khi dừng:
 
 ```bash
-python -m pytest
-python -m ruff check src tests
-python -m ruff format --check src tests
-python -m pip check
+lsof -nP -iTCP:8011 -iTCP:5175 -sTCP:LISTEN
 ```
 
-Trong `frontend`:
+Để dừng các process đang nghe hai cổng của repo 2 rồi chạy lại:
 
 ```bash
+for port in 8011 5175; do
+  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)
+  if [ -n "$pids" ]; then echo "$pids" | xargs kill; fi
+done
+python3 scripts/dev.py
+```
+
+## Cài lần đầu
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+cp .env.example .env
+# Điền RAG_CLOUDFLARE_ACCOUNT_ID và RAG_CLOUDFLARE_API_TOKEN trong .env
+cd ../frontend
+npm ci
+cd ..
+python3 scripts/dev.py
+```
+
+Máy Python 3.9 có thể dùng bộ phiên bản đã ghi nhận trong backend/requirements-verified-py39.txt. Token chỉ nằm ở backend, không đưa vào Git hoặc biến VITE_. Xem [MODEL_SETUP.md](docs/MODEL_SETUP.md).
+
+## Sử dụng
+
+1. Tạo tài khoản bằng email và mật khẩu ít nhất 8 ký tự. Không có tài khoản mẫu.
+2. Tải TXT, Markdown hoặc PDF có lớp chữ. Mở tài liệu để xem văn bản trích xuất.
+3. Chọn **Lập chỉ mục**. Chỉ mục là bản vector của một phiên bản kho; chưa có chỉ mục hoặc chỉ mục cũ thì chưa hỏi được.
+4. Chọn tài liệu cần dùng và nhập câu hỏi cụ thể. Mỗi câu hỏi độc lập; lịch sử chưa được gửi lại thành hội thoại nhiều lượt.
+5. Đọc câu trả lời và bấm nguồn cạnh từng ý để mở đoạn văn trên đúng trang.
+6. Dùng nút cập nhật của tài liệu để tạo phiên bản mới. Phiên bản cũ vẫn mở được từ lịch sử; lập lại chỉ mục trước khi hỏi tiếp.
+7. Xóa tài liệu sẽ xóa toàn bộ phiên bản và các lượt hỏi đã truy xuất chúng.
+
+Màn chính không có nút nạp tài liệu mẫu, chọn provider hay chọn chế độ trích đoạn. TF-IDF, E5 local và Ollama được giữ làm adapter đối chứng/kiểm thử; mặc định API chặn các chế độ offline.
+
+## Những gì backend kiểm soát
+
+- Quyền kho lấy từ phiên đăng nhập; không nhận user/workspace từ client hoặc model.
+- Argon2id; cookie HttpOnly/SameSite=Strict; lưu hash token, xoay session và CSRF khi đăng nhập/đăng xuất.
+- Embedding và LLM chạy ngoài transaction. Chỉ công bố chỉ mục khi revision và active index còn khớp.
+- Idempotency theo request_id, lease và attempt token để retry mà không ghi trùng.
+- Model trả các ý có mã bằng chứng do backend cấp. Backend lấy quote nguyên văn từ nguồn và kiểm ID/vị trí trước khi lưu.
+- Từ chối khi thiếu context; model lỗi trả lỗi rõ ràng, không âm thầm dùng nội dung dựng sẵn.
+- Trước khi commit câu trả lời, kiểm lại phiên, revision và attempt.
+
+Quote có thật **không chứng minh mọi diễn giải đều đúng**. Người đọc vẫn cần đối chiếu; đánh giá ngữ nghĩa độc lập chưa hoàn tất.
+
+## Dữ liệu và giới hạn
+
+SQLite, một API process; chưa triển khai phục vụ production diện rộng. Rate limit và giới hạn 2 lời gọi AI đồng thời nằm trong process. TXT/MD/PDF tối đa 3 MiB/file, PDF 20 trang, quota tối đa 40 phiên bản tài liệu, 1.000 chunk và 400.000 ký tự/kho. Các phiên bản được giữ cũng tính quota; số trên giao diện là tài liệu/đoạn **đang dùng**.
+
+Chưa có OCR, chia sẻ kho, xác minh email/quên mật khẩu, streaming câu trả lời hoặc vector database ANN. Đã có hybrid retrieval (BM25 unigram/bigram + cosine/RRF + cứu ngữ cảnh khớp mã/từ khóa mạnh), reranker tùy chọn qua Cloudflare (`RAG_RERANKER_ENABLED=true`, mặc định tắt), lập chỉ mục tăng dần (tái dùng vector các đoạn không đổi) và bổ sung đoạn liền kề. Readiness chỉ xác nhận DB/cấu hình, không thực hiện inference để kiểm model.
+
+Migration 0002 giữ dữ liệu ẩn danh cũ, tự sao lưu SQLite trước nâng schema. Không tự gán các kho cũ cho tài khoản mới. Bản sao lưu và runtime chứa nội dung riêng: không đưa vào Git.
+
+## Kiểm tra
+
+```bash
+backend/.venv/bin/python -m pytest -q
+backend/.venv/bin/python -m ruff check backend/src backend/tests
+cd frontend
 npm test
 npm run build
 ```
 
-Tại thư mục repo 02:
+Benchmark offline dùng tài liệu tổng hợp trong DB tạm:
 
 ```bash
-backend/.venv/bin/python scripts/evaluate.py --split dev
-backend/.venv/bin/python scripts/evaluate.py --split test
+backend/.venv/bin/python scripts/evaluate.py --engine baseline --split dev
 ```
 
-Đánh giá dùng database tạm, không sửa kho trong trình duyệt, không gọi model. Báo cáo được tạo ở `backend/runtime/evaluation-*.json`. Snapshot dependency Python đã kiểm nằm ở [requirements-verified-py39.txt](backend/requirements-verified-py39.txt); frontend dùng `package-lock.json`.
+Benchmark model thật cũng dùng DB tạm và fixture tổng hợp, có tiêu thụ quota Cloudflare:
 
-## Phạm vi bản local
+```bash
+backend/.venv/bin/python scripts/evaluate.py --engine cloudflare --split dev
+```
 
-Nhận TXT/Markdown UTF-8 và PDF có lớp chữ, tối đa **3 MiB/file**, **20 trang/PDF**. Mặc định mỗi phiên có tối đa **40 tài liệu**, **1.000 đoạn**, **400.000 ký tự**. PDF scan cần OCR; repo này chưa làm OCR. Cửa sổ xem nguồn hiển thị văn bản đã trích xuất, không giữ bố cục PDF gốc.
+Bộ test cũ không phải holdout độc lập. Xem [EVALUATION.md](docs/EVALUATION.md), [IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md), [ARCHITECTURE.md](docs/ARCHITECTURE.md), [API.md](docs/API.md).
 
-Dữ liệu nằm trong `backend/runtime/rag.sqlite3`. Cookie xác định một không gian làm việc ẩn danh; xóa cookie hoặc đổi giữa `localhost` và `127.0.0.1` có thể mở phiên khác. Đây chưa phải đăng nhập và phân quyền người dùng thật. Code có migration, transaction ngắn, chống request trùng, kiểm nguồn và revision; trước khi phục vụ người dùng thực tế vẫn cần bổ sung các phần được ghi trong [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+## Cải tiến cho tài liệu dài
+
+File nhập mới được chia theo cấu trúc mục, đoạn và câu — hỗ trợ cả tiêu đề Markdown (`#`) lẫn tiêu đề cấu trúc phổ biến trong TXT/PDF (`Chương`, `Mục`, `Điều`, đánh số `1.1`, dòng tiêu đề in hoa). Bộ tìm nguồn gộp hạng gần nghĩa với từ khóa tổng quát (unigram + bigram trong cùng mệnh đề, giữ mã định danh và mốc giờ), cứu đoạn khớp mã/từ khóa mạnh dưới ngưỡng cosine, có thể bật thêm Cloudflare reranker (`@cf/baai/bge-reranker-base`) rồi bổ sung đoạn liền kề trong giới hạn ngữ cảnh. Khi thêm/sửa/xóa tài liệu và lập chỉ mục lại, backend tự tái sử dụng vector của các chunk không đổi khi cùng recipe và model embedding.
+
+Câu trả lời mặc định ngắn, model chỉ chọn ID bằng chứng; backend tách span giữ nguyên dòng bảng, tránh cắt nhầm chữ viết tắt và chỉ khử trùng trong cùng phạm vi tài liệu/trang/mục. Bảng bên phải có thời gian embedding, xếp hạng, HTTP AI và token usage khi provider trả. Query embedding có cache 5 phút; cache không bỏ qua quyền hoặc snapshot.
+
+Kiểm tra trên cẩm nang tổng hợp dài trong database tạm:
+
+```bash
+backend/.venv/bin/python scripts/evaluate_long.py --layout structured
+backend/.venv/bin/python scripts/evaluate_long.py --layout legacy --only long-08
+```
+
+Các lệnh này gửi tài liệu tổng hợp tới Cloudflare và dùng quota. Kết quả, các lần lỗi và giới hạn được ghi trong docs/LONG_DOCUMENT_REPORT.md.

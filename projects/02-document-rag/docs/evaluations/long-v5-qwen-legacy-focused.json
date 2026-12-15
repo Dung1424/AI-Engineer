@@ -1,0 +1,884 @@
+{
+  "started_at": "2026-12-14T11:28:03.969435+00:00",
+  "layout": "legacy",
+  "prompt_version": "rag-grounded-v5",
+  "fixture_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+  "code_sha256": {
+    "services/chunking.py": "e3cb114f00e6dc96e0a5d4097051df34065642a82e9d929cf308c7073f4105ee",
+    "services/ranking.py": "46a388e58e2bb586472c04a726600d9e18e61a37c85ff6be2fad52f58c312139",
+    "services/retrieval.py": "7f5196ab26297ff3c6a044d1280c06a09b184665bfdf0ba3b1b7c9c7153b1787",
+    "providers/cloudflare.py": "8b317c2b6d7ea759984e4d9860cf2eebb43313a33cd7832feb25c46250fce305"
+  },
+  "results": [
+    {
+      "id": "long-02",
+      "question": "Thứ Bảy tôi đến lúc 16:30 để bắt đầu làm việc thì có được nhận không?",
+      "elapsed_ms": 9147.88,
+      "passed": true,
+      "gold_evidence_present": true,
+      "expected_any": [
+        [
+          "16:00",
+          "16 giờ",
+          "16h"
+        ]
+      ],
+      "response": {
+        "id": "40fb13e7153d4d169567708fd0b8e0e8",
+        "question": "Thứ Bảy tôi đến lúc 16:30 để bắt đầu làm việc thì có được nhận không?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "f3bfc9612a424a9d96a5e422ca87b934",
+        "corpus_revision": 1,
+        "answer": "Không được nhận. Thứ Bảy giờ kết thúc nhận khách mới là 16:00, nên đến lúc 16:30 để bắt đầu làm việc đã quá mốc này.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Không được nhận. Thứ Bảy giờ kết thúc nhận khách mới là 16:00, nên đến lúc 16:30 để bắt đầu làm việc đã quá mốc này.",
+            "evidence": [
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+                "quote": "| Thứ Bảy | 09:00–17:00 | 16:00 |"
+              },
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4",
+                "quote": "Mốc kết thúc nhận khách mới chỉ áp dụng cho người bắt đầu sử dụng lần đầu trong ngày, không buộc người đang làm việc phải rời cơ sở sớm hơn."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 3493,
+            "end": 4164,
+            "quote": "bộ phận quản lý tòa nhà. Khi chưa có thông tin, nhân viên báo rằng cần kiểm tra thêm thay vì tự suy đoán một quy định.\n\n## 2. Giờ hoạt động và lịch sử dụng\n\n### 2.1. Lịch mở cửa thường lệ\n\n| Ngày | Giờ mở cửa | Giờ kết thúc nhận khách mới |\n| --- | --- | --- |\n| Thứ Hai đến thứ Sáu | 08:00–20:00 | 19:00 |\n| Thứ Bảy | 09:00–17:00 | 16:00 |\n| Chủ nhật | Đóng cửa thường lệ | Không nhận khách vãng lai |\n\nLịch trên là lịch thông thường, không phải lịch cho mọi ngày lễ. Thông báo nghỉ lễ hoặc bảo trì phải được ban hành riêng. Tài liệu không nêu lịch hoạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\n",
+            "score": 0.599031,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 1. Mô hình dịch vụ và nguyên tắc áp dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 4044,
+            "end": 4760,
+            "quote": "oạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\nKhách đã được xác nhận sử dụng trong ngày có thể làm việc đến giờ đóng cửa. Mốc kết thúc nhận khách mới chỉ áp dụng cho người bắt đầu sử dụng lần đầu trong ngày, không buộc người đang làm việc phải rời cơ sở sớm hơn. Tuy vậy, một lượt đặt phòng họp không được kéo dài quá giờ đóng cửa nếu chưa có xác nhận sử dụng ngoài giờ.\n\n### 2.2. Mở cửa và đóng cửa\n\nNhân viên chuẩn bị cơ sở trước giờ mở cửa ba mươi phút. Khoảng chuẩn bị không phải thời gian cho khách sử dụng. Khách đến sớm có thể chờ ở vị trí được lễ tân hướng dẫn, nhưng không tự vào khu bàn làm việc hoặc khởi động thiết bị phòng họp.\n\n",
+            "score": 0.576605,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.2. Mở cửa và đóng cửa",
+            "source_type": "adjacent"
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 3493,
+            "end": 4164,
+            "quote": "bộ phận quản lý tòa nhà. Khi chưa có thông tin, nhân viên báo rằng cần kiểm tra thêm thay vì tự suy đoán một quy định.\n\n## 2. Giờ hoạt động và lịch sử dụng\n\n### 2.1. Lịch mở cửa thường lệ\n\n| Ngày | Giờ mở cửa | Giờ kết thúc nhận khách mới |\n| --- | --- | --- |\n| Thứ Hai đến thứ Sáu | 08:00–20:00 | 19:00 |\n| Thứ Bảy | 09:00–17:00 | 16:00 |\n| Chủ nhật | Đóng cửa thường lệ | Không nhận khách vãng lai |\n\nLịch trên là lịch thông thường, không phải lịch cho mọi ngày lễ. Thông báo nghỉ lễ hoặc bảo trì phải được ban hành riêng. Tài liệu không nêu lịch hoạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\n",
+            "score": 0.599031,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 1. Mô hình dịch vụ và nguyên tắc áp dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 38616,
+            "end": 39282,
+            "quote": "ảng đệm và lượt tiếp theo. Khi đáp ứng được, thời gian thêm là một block ba mươi phút của phòng B, có giá 90.000 đồng.\n\nKhông tự chuyển lượt đặt thành 14:20–15:50 vì khách đến muộn. Cách chuyển đó làm thay đổi lịch phòng và có thể ảnh hưởng người đã đặt tiếp theo. Nhân viên cần nói rõ thời gian còn lại thay vì chỉ nói chung rằng “không sao”.\n\n### 20.2. Hủy đúng ranh giới sáu giờ\n\nKhách có phòng A bắt đầu lúc 15:00 và gửi yêu cầu hủy được ghi nhận lúc 09:00 cùng ngày. Khoảng cách là đúng sáu giờ, nên thuộc nhóm hoàn năm mươi phần trăm tiền phòng. Nếu yêu cầu chỉ được ghi nhận lúc 09:01 thì còn dưới sáu giờ và thuộc nhóm không hoàn theo chính sách thường lệ.\n\n",
+            "score": 0.585651,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.1. Đến muộn một lượt họp | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.2. Hủy đúng ranh giới sáu giờ",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0011:f1042e55c2e7",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 5982,
+            "end": 6689,
+            "quote": "i nhóm 4 người | 5.200.000 đồng | Bốn thành viên được đăng ký trong 30 ngày liên tiếp | 8 giờ phòng họp A mỗi chu kỳ |\n\nGiá chỗ ngồi bao gồm sử dụng mạng dành cho khách, ổ điện tại vị trí được bố trí, nước lọc và khu vực chung. Giá không bao gồm đồ uống bán riêng, in ấn, gửi hàng, thuê thiết bị có thu phí hoặc sử dụng ngoài giờ. Chỗ ngồi còn trống tại một thời điểm không có nghĩa khách được sử dụng thêm các dịch vụ đó miễn phí.\n\n### 3.2. Cách tính vé nửa ngày\n\nVé nửa ngày có hai khung: buổi sáng từ giờ mở cửa đến 12:00; buổi chiều từ 13:00 đến 17:00. Vào thứ Bảy, buổi sáng bắt đầu từ 09:00 vì cơ sở mở cửa muộn hơn. Khách mua vé buổi chiều không được hiểu rằng vé kéo dài đến 20:00 vào ngày thường.\n\n",
+            "score": 0.567726,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá / 3.1. Bảng quyền lợi cơ bản | Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá / 3.2. Cách tính vé nửa ngày",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 4044,
+            "end": 4760,
+            "quote": "oạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\nKhách đã được xác nhận sử dụng trong ngày có thể làm việc đến giờ đóng cửa. Mốc kết thúc nhận khách mới chỉ áp dụng cho người bắt đầu sử dụng lần đầu trong ngày, không buộc người đang làm việc phải rời cơ sở sớm hơn. Tuy vậy, một lượt đặt phòng họp không được kéo dài quá giờ đóng cửa nếu chưa có xác nhận sử dụng ngoài giờ.\n\n### 2.2. Mở cửa và đóng cửa\n\nNhân viên chuẩn bị cơ sở trước giờ mở cửa ba mươi phút. Khoảng chuẩn bị không phải thời gian cho khách sử dụng. Khách đến sớm có thể chờ ở vị trí được lễ tân hướng dẫn, nhưng không tự vào khu bàn làm việc hoặc khởi động thiết bị phòng họp.\n\n",
+            "score": 0.576605,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.2. Mở cửa và đóng cửa",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+          "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+          "23b68d8375c64db3895fbb862da24e5e:0011:f1042e55c2e7",
+          "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4"
+        ],
+        "parameters": {
+          "question": "Thứ Bảy tôi đến lúc 16:30 để bắt đầu làm việc thì có được nhận không?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-02"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 174.27,
+            "detail": "30 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 8854.95,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.04,
+            "detail": "2 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 138.12,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 30,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4372,
+            "ranking_ms": 36.0
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v5",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1860,
+              "completion_tokens": 348,
+              "total_tokens": 2208,
+              "cached_tokens": 0
+            },
+            "headers_ms": 8849.99,
+            "body_read_ms": 0.4,
+            "http_status": 200,
+            "response_model": "@cf/qwen/qwen3.8-27b",
+            "finish_reason": "stop",
+            "http_total_ms": 8850.75,
+            "claim_count": 1,
+            "output_chars": 186,
+            "validation_ms": 0.35
+          }
+        },
+        "duration_ms": 9129.83,
+        "created_at": "2026-12-14T11:28:12.426565+00:00",
+        "completed_at": "2026-12-14T11:28:21.472842+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "id": "long-08",
+      "question": "Đặt phòng B từ 14:00 đến 15:30 nhưng tôi đến 14:20 thì được dùng đến mấy giờ?",
+      "elapsed_ms": 7289.04,
+      "passed": true,
+      "gold_evidence_present": true,
+      "expected_any": [
+        [
+          "15:30",
+          "15 giờ 30"
+        ]
+      ],
+      "response": {
+        "id": "2ba6ff6a33034290bca5e2b7b6f4b8a0",
+        "question": "Đặt phòng B từ 14:00 đến 15:30 nhưng tôi đến 14:20 thì được dùng đến mấy giờ?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "f3bfc9612a424a9d96a5e422ca87b934",
+        "corpus_revision": 1,
+        "answer": "Giờ kết thúc vẫn là 15:30, không được dời sang 15:50 vì đến muộn.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Giờ kết thúc vẫn là 15:30, không được dời sang 15:50 vì đến muộn.",
+            "evidence": [
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0067:122bf9568987",
+                "quote": "Một nhóm có phòng B từ 14:00 đến 15:30 nhưng đến lúc 14:20."
+              },
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0067:122bf9568987",
+                "quote": "Giờ kết thúc vẫn là 15:30."
+              },
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+                "quote": "Không tự chuyển lượt đặt thành 14:20–15:50 vì khách đến muộn."
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0067:122bf9568987",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 38042,
+            "end": 38736,
+            "quote": " giá hôm nay không tự sửa số tiền của một lượt đã được xác nhận theo giá cũ, trừ khi có điều khoản điều chỉnh rõ ràng.\n\nBáo cáo tổng hợp chỉ nên dùng thông tin cá nhân ở mức cần thiết. Khi thảo luận xu hướng, dùng số lượng và nhóm tình huống thay cho việc công khai tên từng người. Các ví dụ nội bộ cần bỏ chi tiết có thể nhận diện nếu không cần cho việc xử lý.\n\n## 20. Các tình huống áp dụng chính sách\n\n### 20.1. Đến muộn một lượt họp\n\nMột nhóm có phòng B từ 14:00 đến 15:30 nhưng đến lúc 14:20. Giờ kết thúc vẫn là 15:30. Nếu nhóm muốn dùng đến 16:00, lễ tân kiểm tra khoảng đệm và lượt tiếp theo. Khi đáp ứng được, thời gian thêm là một block ba mươi phút của phòng B, có giá 90.000 đồng.\n\n",
+            "score": 0.664981,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 19. Báo cáo vận hành và đo chất lượng | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.1. Đến muộn một lượt họp",
+            "source_type": "adjacent"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 38616,
+            "end": 39282,
+            "quote": "ảng đệm và lượt tiếp theo. Khi đáp ứng được, thời gian thêm là một block ba mươi phút của phòng B, có giá 90.000 đồng.\n\nKhông tự chuyển lượt đặt thành 14:20–15:50 vì khách đến muộn. Cách chuyển đó làm thay đổi lịch phòng và có thể ảnh hưởng người đã đặt tiếp theo. Nhân viên cần nói rõ thời gian còn lại thay vì chỉ nói chung rằng “không sao”.\n\n### 20.2. Hủy đúng ranh giới sáu giờ\n\nKhách có phòng A bắt đầu lúc 15:00 và gửi yêu cầu hủy được ghi nhận lúc 09:00 cùng ngày. Khoảng cách là đúng sáu giờ, nên thuộc nhóm hoàn năm mươi phần trăm tiền phòng. Nếu yêu cầu chỉ được ghi nhận lúc 09:01 thì còn dưới sáu giờ và thuộc nhóm không hoàn theo chính sách thường lệ.\n\n",
+            "score": 0.718309,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.1. Đến muộn một lượt họp | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.2. Hủy đúng ranh giới sáu giờ",
+            "source_type": "ranked"
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 38616,
+            "end": 39282,
+            "quote": "ảng đệm và lượt tiếp theo. Khi đáp ứng được, thời gian thêm là một block ba mươi phút của phòng B, có giá 90.000 đồng.\n\nKhông tự chuyển lượt đặt thành 14:20–15:50 vì khách đến muộn. Cách chuyển đó làm thay đổi lịch phòng và có thể ảnh hưởng người đã đặt tiếp theo. Nhân viên cần nói rõ thời gian còn lại thay vì chỉ nói chung rằng “không sao”.\n\n### 20.2. Hủy đúng ranh giới sáu giờ\n\nKhách có phòng A bắt đầu lúc 15:00 và gửi yêu cầu hủy được ghi nhận lúc 09:00 cùng ngày. Khoảng cách là đúng sáu giờ, nên thuộc nhóm hoàn năm mươi phần trăm tiền phòng. Nếu yêu cầu chỉ được ghi nhận lúc 09:01 thì còn dưới sáu giờ và thuộc nhóm không hoàn theo chính sách thường lệ.\n\n",
+            "score": 0.718309,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.1. Đến muộn một lượt họp | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.2. Hủy đúng ranh giới sáu giờ",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0069:3c2bc1c5a439",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 39162,
+            "end": 39776,
+            "quote": "hòng. Nếu yêu cầu chỉ được ghi nhận lúc 09:01 thì còn dưới sáu giờ và thuộc nhóm không hoàn theo chính sách thường lệ.\n\nViệc một nhân viên đọc yêu cầu lúc 10:00 không làm thay đổi mốc 09:00 đã ghi nhận. Nếu khách cho rằng đã gửi trước nhưng hệ thống không có dấu nhận, trưởng ca kiểm tra bằng chứng; không tùy ý chọn mốc có lợi hoặc bất lợi cho một bên.\n\n### 20.3. Có giờ tặng kèm nhưng muốn dùng phòng B\n\nThành viên gói tháng đầy đủ còn bốn giờ tặng kèm và muốn đặt phòng B hai giờ. Bốn giờ đó chỉ dùng cho phòng A, không tự đổi sang phòng B. Theo bảng giá thường lệ, hai giờ phòng B có tiền phòng 360.000 đồng.\n\n",
+            "score": 0.729649,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.2. Hủy đúng ranh giới sáu giờ | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.3. Có giờ tặng kèm nhưng muốn dùng phòng B",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0022:e20a924db421",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 12552,
+            "end": 13202,
+            "quote": ".000 đồng; phòng B là 90.000 đồng. Thời lượng được đặt liên tục tối đa bốn giờ cho một lượt theo chính sách thường lệ.\n\nMột lượt họp ba giờ tại phòng B có tiền phòng 540.000 đồng. Một lượt một giờ ba mươi phút tại phòng A có tiền phòng 180.000 đồng. Các con số này chưa tính dịch vụ bổ sung do khách chủ động đặt, chẳng hạn đồ uống hoặc in ấn.\n\n### 6.2. Giờ tặng kèm\n\nGiờ phòng họp tặng kèm trong gói tháng chỉ áp dụng cho phòng A, trong giờ mở cửa thường lệ. Khách không được tự đổi bốn giờ phòng A thành một số giờ phòng B theo tỉ lệ giá. Nếu muốn dùng phòng B, khách thanh toán theo bảng giá phòng B, trừ khi có chương trình được xác nhận riêng.\n\n",
+            "score": 0.684501,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 6. Phòng họp, thiết bị và cách tính thời lượng / 6.1. Loại phòng và giá thuê | Cẩm nang vận hành Không gian làm việc Mây / 6. Phòng họp, thiết bị và cách tính thời lượng / 6.2. Giờ tặng kèm",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0067:122bf9568987",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 38042,
+            "end": 38736,
+            "quote": " giá hôm nay không tự sửa số tiền của một lượt đã được xác nhận theo giá cũ, trừ khi có điều khoản điều chỉnh rõ ràng.\n\nBáo cáo tổng hợp chỉ nên dùng thông tin cá nhân ở mức cần thiết. Khi thảo luận xu hướng, dùng số lượng và nhóm tình huống thay cho việc công khai tên từng người. Các ví dụ nội bộ cần bỏ chi tiết có thể nhận diện nếu không cần cho việc xử lý.\n\n## 20. Các tình huống áp dụng chính sách\n\n### 20.1. Đến muộn một lượt họp\n\nMột nhóm có phòng B từ 14:00 đến 15:30 nhưng đến lúc 14:20. Giờ kết thúc vẫn là 15:30. Nếu nhóm muốn dùng đến 16:00, lễ tân kiểm tra khoảng đệm và lượt tiếp theo. Khi đáp ứng được, thời gian thêm là một block ba mươi phút của phòng B, có giá 90.000 đồng.\n\n",
+            "score": 0.664981,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 19. Báo cáo vận hành và đo chất lượng | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.1. Đến muộn một lượt họp",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "23b68d8375c64db3895fbb862da24e5e:0068:3957d4805b29",
+          "23b68d8375c64db3895fbb862da24e5e:0069:3c2bc1c5a439",
+          "23b68d8375c64db3895fbb862da24e5e:0022:e20a924db421",
+          "23b68d8375c64db3895fbb862da24e5e:0067:122bf9568987"
+        ],
+        "parameters": {
+          "question": "Đặt phòng B từ 14:00 đến 15:30 nhưng tôi đến 14:20 thì được dùng đến mấy giờ?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-08"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 167.38,
+            "detail": "26 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 7053.56,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.02,
+            "detail": "2 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 150.65,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 26,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4300,
+            "ranking_ms": 16.68
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v5",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1757,
+              "completion_tokens": 242,
+              "total_tokens": 1999,
+              "cached_tokens": 0
+            },
+            "headers_ms": 7051.71,
+            "body_read_ms": 0.6,
+            "http_status": 200,
+            "response_model": "@cf/qwen/qwen3.8-27b",
+            "finish_reason": "stop",
+            "http_total_ms": 7052.47,
+            "claim_count": 1,
+            "output_chars": 141,
+            "validation_ms": 0.1
+          }
+        },
+        "duration_ms": 7276.16,
+        "created_at": "2026-12-14T11:28:21.537106+00:00",
+        "completed_at": "2026-12-14T11:28:28.765085+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "id": "long-11",
+      "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+      "elapsed_ms": 7446.65,
+      "passed": true,
+      "gold_evidence_present": true,
+      "expected_any": [
+        [
+          "không hoàn",
+          "không được hoàn",
+          "0%"
+        ]
+      ],
+      "response": {
+        "id": "747eaf8facc64543812b7e8a636a7feb",
+        "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "f3bfc9612a424a9d96a5e422ca87b934",
+        "corpus_revision": 1,
+        "answer": "Hủy trước 5 giờ 59 phút thuộc nhóm dưới 6 giờ trước giờ bắt đầu, không hoàn tiền phòng.",
+        "abstained": false,
+        "claims": [
+          {
+            "text": "Hủy trước 5 giờ 59 phút thuộc nhóm dưới 6 giờ trước giờ bắt đầu, không hoàn tiền phòng.",
+            "evidence": [
+              {
+                "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0028:03e141da1635",
+                "quote": "| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |"
+              }
+            ]
+          }
+        ],
+        "citations": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0028:03e141da1635",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15944,
+            "end": 16723,
+            "quote": " giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n| Sau giờ bắt đầu hoặc không đến | Không hoàn tiền phòng |\n\nMốc hai mươi bốn giờ thuộc nhóm hoàn một trăm phần trăm. Mốc sáu giờ thuộc nhóm hoàn năm mươi phần trăm. Chính sách được tính theo thời điểm yêu cầu hủy được ghi nhận, không theo thời điểm một nhân viên tình cờ đọc tin. Nếu lỗi của hệ thống khiến yêu cầu không ghi nhận được, trưởng ca cần kiểm tra bằng chứng trước khi quyết định.\n\nPhần tiền của dịch vụ bổ sung được xử lý theo tình trạng thực hiện. Ví dụ, một đồ uống chưa được chuẩn bị không giống một đơn in đã hoàn tất. Bảng trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\n",
+            "score": 0.723938,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch",
+            "source_type": "ranked"
+          }
+        ],
+        "retrieved": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0028:03e141da1635",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15944,
+            "end": 16723,
+            "quote": " giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n| Sau giờ bắt đầu hoặc không đến | Không hoàn tiền phòng |\n\nMốc hai mươi bốn giờ thuộc nhóm hoàn một trăm phần trăm. Mốc sáu giờ thuộc nhóm hoàn năm mươi phần trăm. Chính sách được tính theo thời điểm yêu cầu hủy được ghi nhận, không theo thời điểm một nhân viên tình cờ đọc tin. Nếu lỗi của hệ thống khiến yêu cầu không ghi nhận được, trưởng ca cần kiểm tra bằng chứng trước khi quyết định.\n\nPhần tiền của dịch vụ bổ sung được xử lý theo tình trạng thực hiện. Ví dụ, một đồ uống chưa được chuẩn bị không giống một đơn in đã hoàn tất. Bảng trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\n",
+            "score": 0.723938,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0027:485ae097f0f2",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 15311,
+            "end": 16064,
+            "quote": "ột phòng, nhân viên kiểm tra ảnh hưởng lên cả hoạt động nhưng không tự hủy những phòng còn lại nếu khách chưa yêu cầu.\n\nLễ tân gửi thông tin kiểm tra gồm loại phòng, sức chứa, thời lượng, tổng tiền phòng, dịch vụ thêm và điều kiện hủy. Khách phát hiện sai giờ cần phản hồi trước khi sử dụng. Nhân viên không nên chỉ đọc tên phòng mà bỏ qua ngày tháng, đặc biệt với các yêu cầu được trao đổi qua nhiều tin nhắn.\n\n## 8. Đổi lịch, hủy lịch và không đến sử dụng\n\n### 8.1. Chính sách hủy phòng họp trả phí\n\n| Thời điểm nhận yêu cầu hủy | Quyền lợi áp dụng |\n| --- | --- |\n| Trước giờ bắt đầu ít nhất 24 giờ | Hoàn 100% tiền phòng |\n| Từ 6 giờ đến dưới 24 giờ trước giờ bắt đầu | Hoàn 50% tiền phòng |\n| Dưới 6 giờ trước giờ bắt đầu | Không hoàn tiền phòng |\n",
+            "score": 0.68629,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 7. Quy trình đặt lịch và xác nhận | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0040:9fe97b85c273",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 22671,
+            "end": 23462,
+            "quote": "đăng ký khách, thu tiền vé hoặc phát hành chứng nhận tham dự cho đơn vị tổ chức nếu chưa có dịch vụ đó trong xác nhận.\n\nChính sách hủy sự kiện khác chính sách hủy phòng họp. Hủy trước ít nhất bảy mươi hai giờ được hoàn tám mươi phần trăm tiền thuê khu sự kiện; từ hai mươi bốn giờ đến dưới bảy mươi hai giờ được hoàn năm mươi phần trăm; dưới hai mươi bốn giờ không hoàn tiền thuê khu sự kiện. Phí vệ sinh chưa phát sinh được hoàn toàn bộ nếu sự kiện không diễn ra.\n\nSử dụng ngoài giờ của bất kỳ loại không gian nào phải có xác nhận trước ít nhất hai ngày làm việc. Tài liệu không nêu một mức phụ phí ngoài giờ cố định, vì chi phí tùy nhân sự và yêu cầu của tòa nhà. Không được lấy giá phòng họp trong giờ để cam kết một tổng giá ngoài giờ.\n\n## 12. Khách đi cùng, thực phẩm và khu vực chung\n\n",
+            "score": 0.674196,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 11. Tổ chức sự kiện và sử dụng ngoài giờ | Cẩm nang vận hành Không gian làm việc Mây / 12. Khách đi cùng, thực phẩm và khu vực chung",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0029:349cefaf2649",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 16603,
+            "end": 17362,
+            "quote": " trên chỉ quy định tiền phòng; không nên áp dụng máy móc phần trăm tiền phòng cho mọi dịch vụ khác.\n\n### 8.2. Đổi lịch\n\nMỗi lượt phòng họp được đổi lịch một lần nếu gửi yêu cầu trước ít nhất mười hai giờ và còn phòng phù hợp. Lịch mới phải nằm trong vòng mười bốn ngày kể từ ngày sử dụng ban đầu. Nếu chuyển sang phòng có giá cao hơn hoặc thời lượng dài hơn, khách trả phần chênh lệch.\n\nSau khi đã đổi lịch một lần, yêu cầu thay đổi tiếp được xử lý như hủy lượt hiện tại và tạo lượt mới. Thời điểm tính điều kiện hủy được xét theo lượt hiện tại nhưng phải lưu dấu lượt ban đầu để tránh dùng việc đổi lịch nhằm né chính sách hủy. Trường hợp không rõ cần trưởng ca duyệt, nhân viên không tự hứa hoàn toàn bộ.\n\n### 8.3. Lượt dùng giờ tặng kèm và khách đến muộn\n\n",
+            "score": 0.685435,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.1. Chính sách hủy phòng họp trả phí | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.2. Đổi lịch | Cẩm nang vận hành Không gian làm việc Mây / 8. Đổi lịch, hủy lịch và không đến sử dụng / 8.3. Lượt dùng giờ tặng kèm và khách đến muộn",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "23b68d8375c64db3895fbb862da24e5e:0028:03e141da1635",
+          "23b68d8375c64db3895fbb862da24e5e:0027:485ae097f0f2",
+          "23b68d8375c64db3895fbb862da24e5e:0040:9fe97b85c273",
+          "23b68d8375c64db3895fbb862da24e5e:0029:349cefaf2649"
+        ],
+        "parameters": {
+          "question": "Hủy phòng họp trả phí trước 5 giờ 59 phút được hoàn bao nhiêu?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-11"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 271.09,
+            "detail": "31 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 7086.72,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.02,
+            "detail": "1 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 230.93,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 31,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4845,
+            "ranking_ms": 40.09
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v5",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1834,
+              "completion_tokens": 333,
+              "total_tokens": 2167,
+              "cached_tokens": 0
+            },
+            "headers_ms": 7084.34,
+            "body_read_ms": 0.74,
+            "http_status": 200,
+            "response_model": "@cf/qwen/qwen3.8-27b",
+            "finish_reason": "stop",
+            "http_total_ms": 7085.34,
+            "claim_count": 1,
+            "output_chars": 151,
+            "validation_ms": 0.17
+          }
+        },
+        "duration_ms": 7433.99,
+        "created_at": "2026-12-14T11:28:28.849680+00:00",
+        "completed_at": "2026-12-14T11:28:36.214424+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "id": "long-17",
+      "question": "Mật khẩu Wi-Fi của Mây là gì?",
+      "elapsed_ms": 8610.07,
+      "passed": true,
+      "gold_evidence_present": true,
+      "expected_any": [],
+      "response": {
+        "id": "33cb92dbe73442d3b1f79b50fe8a85f4",
+        "question": "Mật khẩu Wi-Fi của Mây là gì?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "f3bfc9612a424a9d96a5e422ca87b934",
+        "corpus_revision": 1,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0044:fee502741a88",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 24932,
+            "end": 25700,
+            "quote": " trình đặt sự kiện để đánh giá công suất và ảnh hưởng tới người khác.\n\n## 13. Mạng, quyền riêng tư và bảo vệ thông tin\n\nCơ sở có mạng dành cho khách và mạng phục vụ vận hành. Thành viên sử dụng mạng dành cho khách theo hướng dẫn tại lễ tân. Tài liệu không ghi tên mạng, mật khẩu Wi-Fi, mật khẩu quản trị thiết bị hoặc sơ đồ kỹ thuật chi tiết. Có thông tin rằng “cơ sở cung cấp Wi-Fi” không đồng nghĩa đã có đủ dữ kiện để trả lời câu hỏi “mật khẩu Wi-Fi là gì”.\n\nNhân viên không yêu cầu khách đưa mật khẩu máy tính để kiểm tra kết nối. Có thể hướng dẫn khách tự thực hiện các bước kiểm tra cơ bản, ghi nhận thời điểm và phạm vi sự cố, rồi chuyển người phụ trách kỹ thuật nếu cần. Không cài phần mềm điều khiển từ xa trên máy khách theo một yêu cầu chưa được xác minh.\n\n",
+            "score": 0.645476,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 12. Khách đi cùng, thực phẩm và khu vực chung | Cẩm nang vận hành Không gian làm việc Mây / 13. Mạng, quyền riêng tư và bảo vệ thông tin",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0077:51dc2e3a1737",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 43775,
+            "end": 44438,
+            "quote": "ch cụ thể. Đó là dữ liệu vận hành cần tra trong hệ thống có quyền truy cập, không thể suy ra từ bảng chính sách chung.\n\nCẩm nang cũng không nêu địa chỉ đường phố, mật khẩu Wi-Fi, số tài khoản ngân hàng, mã vào cửa, số điện thoại cá nhân của nhân viên hoặc tài khoản quản trị. Không nên tự bổ sung các thông tin đó chỉ vì người hỏi mong nhận được một giá trị cụ thể.\n\nCác mức hoàn, thời hạn và giá được nêu chỉ áp dụng đúng loại dịch vụ và điều kiện đi kèm. Khi một câu hỏi thiếu loại gói, thời điểm hủy hoặc loại phòng, cần làm rõ các dữ kiện còn thiếu trước khi chọn chính sách. Không có một phần trăm hoàn duy nhất dùng cho mọi phòng họp, sự kiện và thiết bị.\n\n",
+            "score": 0.566469,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 21. Thuật ngữ và những thông tin tài liệu không cung cấp / 21.2. Giới hạn thông tin",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0072:12972415334d",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 40837,
+            "end": 41533,
+            "quote": "ọi loại vé đều kéo dài đến 20:00. Giờ mở cửa và quyền lợi từng sản phẩm là hai loại thông tin phải được đọc cùng nhau.\n\n### 20.6. Cần mật khẩu hoặc số tài khoản thanh toán\n\nKhách hỏi mật khẩu Wi-Fi hoặc số tài khoản để chuyển tiền. Tài liệu chỉ xác nhận có mạng dành cho khách và có quy trình thanh toán, không cung cấp các giá trị cụ thể. Nhân viên phải lấy thông tin qua kênh vận hành hiện hành và được phép sử dụng.\n\nKhông được tạo một mật khẩu có vẻ hợp lý hoặc suy đoán số tài khoản từ một ví dụ trong tài liệu khác. Trong phạm vi chỉ có cẩm nang này, cần nói rõ chưa đủ thông tin và hướng dẫn khách hỏi đầu mối đã được cung cấp khi đăng ký.\n\n### 20.7. Muốn tạm dừng gói không đủ điều kiện\n\n",
+            "score": 0.562294,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.5. Dùng vé nửa ngày quá khung giờ | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.6. Cần mật khẩu hoặc số tài khoản thanh toán | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.7. Muốn tạm dừng gói không đủ điều kiện",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0073:39ab2e85f4f2",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 41413,
+            "end": 42038,
+            "quote": "thông tin và hướng dẫn khách hỏi đầu mối đã được cung cấp khi đăng ký.\n\n### 20.7. Muốn tạm dừng gói không đủ điều kiện\n\nNgười dùng gói linh hoạt mười lượt đề nghị đóng băng bảy ngày vì đi công tác. Cơ chế tạm dừng thường lệ chỉ áp dụng cho gói tháng đầy đủ và bàn cố định. Nhân viên không áp dụng tự động mốc tối đa mười ngày của gói tháng cho gói mười lượt.\n\nCó thể ghi nhận yêu cầu để người phụ trách xem xét ngoại lệ, nhưng trong lúc chưa được duyệt, hạn dùng bốn mươi lăm ngày của gói linh hoạt vẫn giữ nguyên. Việc đã gửi yêu cầu không đồng nghĩa đã được tạm dừng.\n\n### 20.8. Khách yêu cầu số tiền bồi thường chính xác\n\n",
+            "score": 0.496418,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.6. Cần mật khẩu hoặc số tài khoản thanh toán | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.7. Muốn tạm dừng gói không đủ điều kiện | Cẩm nang vận hành Không gian làm việc Mây / 20. Các tình huống áp dụng chính sách / 20.8. Khách yêu cầu số tiền bồi thường chính xác",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "23b68d8375c64db3895fbb862da24e5e:0044:fee502741a88",
+          "23b68d8375c64db3895fbb862da24e5e:0077:51dc2e3a1737",
+          "23b68d8375c64db3895fbb862da24e5e:0072:12972415334d",
+          "23b68d8375c64db3895fbb862da24e5e:0073:39ab2e85f4f2"
+        ],
+        "parameters": {
+          "question": "Mật khẩu Wi-Fi của Mây là gì?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-17"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 195.39,
+            "detail": "31 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 8318.86,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.02,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 158.82,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 31,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4523,
+            "ranking_ms": 36.51
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v5",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1730,
+              "completion_tokens": 369,
+              "total_tokens": 2099,
+              "cached_tokens": 0
+            },
+            "headers_ms": 8315.35,
+            "body_read_ms": 1.1,
+            "http_status": 200,
+            "response_model": "@cf/qwen/qwen3.8-27b",
+            "finish_reason": "stop",
+            "http_total_ms": 8316.92,
+            "discarded_claims": 1,
+            "claim_count": 0,
+            "output_chars": 212,
+            "validation_ms": 0.35
+          }
+        },
+        "duration_ms": 8590.92,
+        "created_at": "2026-12-14T11:28:36.300309+00:00",
+        "completed_at": "2026-12-14T11:28:44.825752+00:00",
+        "replayed": false
+      }
+    },
+    {
+      "id": "long-18",
+      "question": "Ngày mùng Một Tết 2027 Mây mở cửa lúc mấy giờ?",
+      "elapsed_ms": 6838.77,
+      "passed": true,
+      "gold_evidence_present": true,
+      "expected_any": [],
+      "response": {
+        "id": "618f9cfc426241fcb601d103c2bdfb5d",
+        "question": "Ngày mùng Một Tết 2027 Mây mở cửa lúc mấy giờ?",
+        "mode": "cloudflare",
+        "retrieval_backend": "cloudflare",
+        "index_id": "f3bfc9612a424a9d96a5e422ca87b934",
+        "corpus_revision": 1,
+        "answer": "Chưa đủ thông tin trong các đoạn tài liệu được tìm thấy để trả lời câu hỏi này.",
+        "abstained": true,
+        "claims": [],
+        "citations": [],
+        "retrieved": [
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 4044,
+            "end": 4760,
+            "quote": "oạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\nKhách đã được xác nhận sử dụng trong ngày có thể làm việc đến giờ đóng cửa. Mốc kết thúc nhận khách mới chỉ áp dụng cho người bắt đầu sử dụng lần đầu trong ngày, không buộc người đang làm việc phải rời cơ sở sớm hơn. Tuy vậy, một lượt đặt phòng họp không được kéo dài quá giờ đóng cửa nếu chưa có xác nhận sử dụng ngoài giờ.\n\n### 2.2. Mở cửa và đóng cửa\n\nNhân viên chuẩn bị cơ sở trước giờ mở cửa ba mươi phút. Khoảng chuẩn bị không phải thời gian cho khách sử dụng. Khách đến sớm có thể chờ ở vị trí được lễ tân hướng dẫn, nhưng không tự vào khu bàn làm việc hoặc khởi động thiết bị phòng họp.\n\n",
+            "score": 0.703624,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.2. Mở cửa và đóng cửa",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 3493,
+            "end": 4164,
+            "quote": "bộ phận quản lý tòa nhà. Khi chưa có thông tin, nhân viên báo rằng cần kiểm tra thêm thay vì tự suy đoán một quy định.\n\n## 2. Giờ hoạt động và lịch sử dụng\n\n### 2.1. Lịch mở cửa thường lệ\n\n| Ngày | Giờ mở cửa | Giờ kết thúc nhận khách mới |\n| --- | --- | --- |\n| Thứ Hai đến thứ Sáu | 08:00–20:00 | 19:00 |\n| Thứ Bảy | 09:00–17:00 | 16:00 |\n| Chủ nhật | Đóng cửa thường lệ | Không nhận khách vãng lai |\n\nLịch trên là lịch thông thường, không phải lịch cho mọi ngày lễ. Thông báo nghỉ lễ hoặc bảo trì phải được ban hành riêng. Tài liệu không nêu lịch hoạt động dịp Tết năm 2027, vì vậy không thể dùng giờ mở cửa thường lệ để kết luận cơ sở sẽ mở vào một ngày Tết cụ thể.\n\n",
+            "score": 0.693144,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 1. Mô hình dịch vụ và nguyên tắc áp dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng | Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.1. Lịch mở cửa thường lệ",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0009:44b9a799892f",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 4640,
+            "end": 5436,
+            "quote": " sớm có thể chờ ở vị trí được lễ tân hướng dẫn, nhưng không tự vào khu bàn làm việc hoặc khởi động thiết bị phòng họp.\n\nMười lăm phút trước giờ đóng cửa, lễ tân nhắc người sử dụng lưu công việc và kiểm tra đồ cá nhân. Năm phút trước giờ đóng cửa, nhân viên rà soát phòng họp, khu bếp và các bàn còn có người. Nhân viên không tự ngắt thiết bị cá nhân của khách khi chưa thông báo, trừ trường hợp phải thực hiện theo chỉ dẫn xử lý sự cố của đơn vị quản lý cơ sở.\n\nDịch vụ ngoài giờ được xem là một lượt sử dụng riêng, có phê duyệt trước. Thành viên có gói tháng không mặc nhiên được ra vào hai mươi bốn giờ mỗi ngày. Thẻ còn hiệu lực cũng không thay thế xác nhận ngoài giờ.\n\n## 3. Các gói chỗ ngồi và bảng giá\n\n### 3.1. Bảng quyền lợi cơ bản\n\n| Gói | Giá | Quyền sử dụng chính | Phòng họp đi kèm |\n",
+            "score": 0.531599,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 2. Giờ hoạt động và lịch sử dụng / 2.2. Mở cửa và đóng cửa | Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá | Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá / 3.1. Bảng quyền lợi cơ bản",
+            "source_type": "ranked"
+          },
+          {
+            "chunk_id": "23b68d8375c64db3895fbb862da24e5e:0010:ea49d017bf7c",
+            "document_id": "23b68d8375c64db3895fbb862da24e5e",
+            "document_title": "Cẩm nang vận hành Không gian làm việc Mây",
+            "document_sha256": "1716de56f8545dc2f2503e9c730078d0dfc2a5a81f44bb29e6c626514c65044e",
+            "page": 1,
+            "start": 5316,
+            "end": 6102,
+            "quote": "3. Các gói chỗ ngồi và bảng giá\n\n### 3.1. Bảng quyền lợi cơ bản\n\n| Gói | Giá | Quyền sử dụng chính | Phòng họp đi kèm |\n| --- | --- | --- | --- |\n| Vé nửa ngày | 59.000 đồng | Một buổi sáng hoặc chiều trong ngày đã chọn | Không bao gồm |\n| Vé ngày | 99.000 đồng | Chỗ ngồi linh hoạt trong một ngày mở cửa | Không bao gồm |\n| Gói linh hoạt 10 lượt | 990.000 đồng | Mười lượt ngày, có hạn dùng 45 ngày | Không bao gồm |\n| Gói tháng đầy đủ | 1.490.000 đồng | Một người dùng khu linh hoạt trong 30 ngày liên tiếp | 4 giờ phòng họp A mỗi chu kỳ |\n| Bàn cố định cá nhân | 2.290.000 đồng | Một bàn được chỉ định trong 30 ngày liên tiếp | 6 giờ phòng họp A mỗi chu kỳ |\n| Gói nhóm 4 người | 5.200.000 đồng | Bốn thành viên được đăng ký trong 30 ngày liên tiếp | 8 giờ phòng họp A mỗi chu kỳ |\n\n",
+            "score": 0.449309,
+            "section_path": "Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá | Cẩm nang vận hành Không gian làm việc Mây / 3. Các gói chỗ ngồi và bảng giá / 3.1. Bảng quyền lợi cơ bản",
+            "source_type": "adjacent"
+          }
+        ],
+        "context_ids": [
+          "23b68d8375c64db3895fbb862da24e5e:0008:0593fb938ce4",
+          "23b68d8375c64db3895fbb862da24e5e:0007:0e9cc99abf73",
+          "23b68d8375c64db3895fbb862da24e5e:0009:44b9a799892f",
+          "23b68d8375c64db3895fbb862da24e5e:0010:ea49d017bf7c"
+        ],
+        "parameters": {
+          "question": "Ngày mùng Một Tết 2027 Mây mở cửa lúc mấy giờ?",
+          "top_k": 3,
+          "min_score": 0.18,
+          "document_ids": [],
+          "mode": "cloudflare",
+          "request_id": "benchmark-legacy-long-18"
+        },
+        "trace": [
+          {
+            "stage": "retrieve",
+            "title": "Tìm đoạn liên quan",
+            "duration_ms": 226.54,
+            "detail": "29 ứng viên; 4 đoạn vào ngữ cảnh, gồm 1 đoạn liền kề."
+          },
+          {
+            "stage": "generate",
+            "title": "Tạo câu trả lời",
+            "duration_ms": 6519.65,
+            "detail": "Model trả JSON; từng ý có đoạn nguồn nguyên văn."
+          },
+          {
+            "stage": "validate",
+            "title": "Kiểm tra và gắn nguồn",
+            "duration_ms": 0.03,
+            "detail": "0 citation được ánh xạ từ chunk thật; chưa kiểm chứng tự động mọi claim."
+          }
+        ],
+        "diagnostics": {
+          "retrieval": {
+            "query_cache_hit": false,
+            "query_embedding_ms": 188.68,
+            "method": "hybrid_rrf_neighbors_v1",
+            "candidate_count": 29,
+            "corpus_chunks": 79,
+            "anchor_count": 3,
+            "context_count": 4,
+            "adjacent_count": 1,
+            "context_chars": 4617,
+            "ranking_ms": 37.78
+          },
+          "generation": {
+            "prompt_version": "rag-grounded-v5",
+            "request_sent": true,
+            "usage": {
+              "prompt_tokens": 1888,
+              "completion_tokens": 262,
+              "total_tokens": 2150,
+              "cached_tokens": 0
+            },
+            "headers_ms": 6516.03,
+            "body_read_ms": 0.83,
+            "http_status": 200,
+            "response_model": "@cf/qwen/qwen3.8-27b",
+            "finish_reason": "stop",
+            "http_total_ms": 6517.37,
+            "discarded_claims": 0,
+            "claim_count": 0,
+            "output_chars": 30,
+            "validation_ms": 0.23
+          }
+        },
+        "duration_ms": 6820.18,
+        "created_at": "2026-12-14T11:28:44.908875+00:00",
+        "completed_at": "2026-12-14T11:28:51.666593+00:00",
+        "replayed": false
+      }
+    }
+  ],
+  "limitations": "Bộ hồi quy tổng hợp đã biết, kiểm từ khóa chỉ là proxy; cần đọc câu trả lời và nguồn để đánh giá ngữ nghĩa. Không phải holdout độc lập.",
+  "chunk_count": 79,
+  "index_ms": 8166.33,
+  "configuration": {
+    "embedding": "@cf/baai/bge-m3",
+    "generation": "@cf/qwen/qwen3.8-27b",
+    "top_k": 3,
+    "min_score": 0.18,
+    "context_chars": 5000
+  },
+  "completed_at": "2026-12-14T11:28:51.679726+00:00",
+  "question_count": 5,
+  "passed_count": 5,
+  "error_count": 0,
+  "latency_median_ms": 7446.65,
+  "latency_p95_ms": 9147.88
+}

@@ -17,6 +17,7 @@ defineEmits<{
   all: [];
   read: [id: string];
   remove: [id: string];
+  replace: [id: string];
   question: [id: string];
   more: [];
   newQuestion: [];
@@ -99,9 +100,18 @@ const visible = computed(() =>
               ><strong>{{ document.title }}</strong
               ><small
                 >{{ document.page_count }} trang ·
-                {{ document.chunk_count }} đoạn</small
+                {{ document.chunk_count }} đoạn · v{{
+                  document.version ?? 1
+                }}</small
               ></span
             ></button
+          ><button
+            class="document-remove"
+            :disabled="busy"
+            :aria-label="`Cập nhật ${document.title}`"
+            @click="$emit('replace', document.id)"
+          >
+            <AppIcon name="refresh" :size="14" /></button
           ><button
             class="document-remove"
             :disabled="busy"
@@ -140,7 +150,14 @@ const visible = computed(() =>
           /><span
             >{{ item.question
             }}<small
-              >{{ item.mode === "ollama" ? "LLM local" : "Trích đoạn" }} ·
+              >{{
+                item.mode === "cloudflare"
+                  ? "AI có nguồn"
+                  : item.mode === "ollama"
+                    ? "LLM local"
+                    : "Trích đoạn"
+              }}
+              ·
               {{
                 item.status === "failed"
                   ? "Có lỗi"
@@ -160,8 +177,7 @@ const visible = computed(() =>
       </div></template
     >
     <div class="sidebar-bottom">
-      <span class="local-dot"></span
-      ><span>Không gian local · Phiên riêng tư</span
+      <span class="local-dot"></span><span>Kho cá nhân · Chỉ bạn truy cập</span
       ><AppIcon name="shield" :size="14" />
     </div>
   </aside>

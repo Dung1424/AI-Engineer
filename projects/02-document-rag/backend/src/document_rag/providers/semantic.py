@@ -107,6 +107,17 @@ class SemanticEmbedder:
                 "embedding_failed", "Model embedding không trả vector hợp lệ."
             ) from exc
 
+    def can_reuse(self, recipe):
+        self._load()
+        return (
+            recipe.get("backend") == "sentence_transformers"
+            and recipe.get("recipe_version") == 1
+            and recipe.get("model") == self.settings.embedding_model
+            and recipe.get("model_fingerprint") == self._fingerprint
+            and recipe.get("query_prefix") == "query: "
+            and recipe.get("document_prefix") == "passage: "
+        )
+
     def build(self, texts):
         matrix = self._encode(["passage: " + text for text in texts])
         return EncodedCorpus(

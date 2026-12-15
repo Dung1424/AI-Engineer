@@ -1,6 +1,6 @@
 """Request, model draft và dữ liệu chỉ mục trao đổi giữa các lớp."""
 
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -10,7 +10,7 @@ class StrictSchema(BaseModel):
 
 
 class IndexRequest(StrictSchema):
-    backend: Literal["tfidf", "sentence_transformers"] = "tfidf"
+    backend: Optional[Literal["cloudflare", "tfidf", "sentence_transformers"]] = None
 
 
 class RetrievalRequest(StrictSchema):
@@ -36,7 +36,7 @@ class RetrievalRequest(StrictSchema):
 
 
 class AskRequest(RetrievalRequest):
-    mode: Literal["extractive", "ollama"] = "extractive"
+    mode: Optional[Literal["cloudflare", "extractive", "ollama"]] = None
     request_id: str = Field(pattern=r"^[A-Za-z0-9_-]{8,80}$")
 
 
@@ -44,6 +44,8 @@ class GenerationDraft(StrictSchema):
     answer: str = Field(max_length=6000)
     citation_ids: list[str] = Field(max_length=8)
     abstained: bool
+    claims: list[dict] = Field(default_factory=list)
+    observation: dict = Field(default_factory=dict)
 
 
 class ChunkData(StrictSchema):
@@ -56,6 +58,7 @@ class ChunkData(StrictSchema):
     end: int = Field(gt=0)
     text: str = Field(min_length=1, max_length=1500)
     document_sha256: str
+    section_path: str = ""
 
 
 class EvidenceResponse(BaseModel):
@@ -68,6 +71,8 @@ class EvidenceResponse(BaseModel):
     end: int
     quote: str
     score: float
+    section_path: str = ""
+    source_type: str = "ranked"
 
 
 class TraceResponse(BaseModel):
@@ -80,17 +85,19 @@ class TraceResponse(BaseModel):
 class AnswerResponse(BaseModel):
     id: str
     question: str
-    mode: Literal["extractive", "ollama"]
-    retrieval_backend: Literal["tfidf", "sentence_transformers"]
+    mode: Literal["cloudflare", "extractive", "ollama"]
+    retrieval_backend: Literal["cloudflare", "tfidf", "sentence_transformers"]
     index_id: str
     corpus_revision: int
     answer: str
     abstained: bool
+    claims: list[dict] = Field(default_factory=list)
     citations: list[EvidenceResponse]
     retrieved: list[EvidenceResponse]
     context_ids: list[str]
     parameters: AskRequest
     trace: list[TraceResponse]
+    diagnostics: dict = Field(default_factory=dict)
     duration_ms: float
     created_at: str
     completed_at: str
@@ -106,6 +113,9 @@ class DocumentResponse(BaseModel):
     character_count: int
     created_at: str
     page_count: int
+    family_id: str
+    version: int
+    is_active: bool
     chunk_count: int
 
 

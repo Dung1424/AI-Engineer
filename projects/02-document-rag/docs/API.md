@@ -1,100 +1,41 @@
-# API của repo 02
+# HTTP API
 
-Gốc API là `http://127.0.0.1:8011`. Mở [OpenAPI](http://127.0.0.1:8011/api/docs) để xem schema thực tế khi app đang chạy. Frontend gọi đường dẫn `/api` cùng origin; Vite proxy sang backend trong bản local.
+Base /api/v1; OpenAPI tại /api/docs. Không có endpoint nạp mẫu.
 
-## Endpoint
+## Phiên và CSRF
+GET /auth/me trả user (hoặc null) và csrf_token, tạo pre-session khi cần.
+POST /auth/register nhận email/name/password; POST /auth/login nhận email/password.
+POST /auth/logout thu hồi phiên và tạo pre-session mới.
+Mọi write cần Origin hợp lệ và X-CSRF-Token khớp phiên. Sau đăng ký/đăng nhập/đăng xuất phải dùng token mới từ response. Cookie rag_auth_session có HttpOnly, SameSite=Strict, path=/api; chỉ bật Secure khi triển khai HTTPS bằng RAG_COOKIE_SECURE=true.
 
-| Method | Đường dẫn | Công việc |
-| --- | --- | --- |
-| GET | `/api/health/live` | Process đang nhận request |
-| GET | `/api/health/ready` | Kiểm tra DB của app |
-| GET | `/api/v1/system` | Cấu hình, giới hạn, trạng thái provider |
-| GET | `/api/v1/workspace` | Số tài liệu/chunk, revision và trạng thái index |
-| GET | `/api/v1/documents` | Danh sách tài liệu trong phiên |
-| POST | `/api/v1/documents/upload` | Multipart với trường `file`, trả 201 và `duplicate` |
-| GET | `/api/v1/documents/{document_id}` | Metadata, pages và chunk canonical |
-| DELETE | `/api/v1/documents/{document_id}` | Xóa nguồn và lịch sử liên quan, tăng revision; 204 |
-| POST | `/api/v1/samples` | Nạp tám tài liệu mẫu, nội dung trùng được giữ nguyên |
-| POST | `/api/v1/indexes` | Lập snapshot chỉ mục cho kho của phiên |
-| POST | `/api/v1/search` | Chỉ retrieval/context; không gọi bộ sinh, không lưu lượt hỏi |
-| POST | `/api/v1/questions` | Retrieval, sinh/trích đoạn, kiểm citation và lưu kết quả |
-| GET | `/api/v1/questions?limit=20&offset=0` | Lịch sử phân trang, limit tối đa 50 |
-| GET | `/api/v1/questions/{question_id}` | Tham số, trạng thái và kết quả; có cờ `outdated` |
-| DELETE | `/api/v1/questions/{question_id}` | Xóa một lượt hỏi; 204 |
+## Kho tài liệu
+- GET /system: cấu hình công khai (gồm `retrieval_recipe`, `chunking_recipe`, `reranker_enabled`, `reranker_model`), không inference.
+- GET /workspace: revision, số tài liệu/đoạn đang dùng và index.
+- GET /documents: các phiên bản hiện hành.
+- POST /documents/upload: multipart file; trùng nội dung hiện hành thì trả duplicate=true, không tăng revision.
+- POST /documents/{id}/versions: multipart file, tạo bản mới từ phiên bản hiện hành. Bản cũ giữ nguyên để mở nguồn lịch sử.
+- GET /documents/{id}: text theo trang và chunks. Chủ kho đọc được bản cũ.
+- DELETE /documents/{id}: xóa cả họ phiên bản và câu hỏi có nguồn liên quan.
+- POST /indexes với {}: lập chỉ mục tăng dần (tái dùng vector cũ khớp recipe/model, chỉ embed phần mới), publish khi revision khớp và trả thêm `reused_chunks`, `embedded_chunks`.
 
-Cookie `rag_session` được cấp tự động; client ngoài trình duyệt phải giữ cookie giữa các request. API không nhận `owner_id` từ payload. Hai client không dùng cùng cookie sẽ có hai kho khác nhau; file DB có dữ liệu không có nghĩa mọi client nhìn thấy cùng kho.
+Tất cả tài liệu/câu hỏi đều cần đăng nhập và lọc owner ở backend. ID ngoài quyền trả cùng 404 như ID không tồn tại. Dữ liệu cũ thuộc cookie ẩn danh được giữ nhưng không tự chuyển quyền.
 
-## Lập chỉ mục và hỏi
+## Hỏi và lịch sử
+POST /questions: question, request_id, document_ids (mặc định toàn kho), top_k mặc định 3, min_score mặc định 0.18.
+Không cần gửi mode; backend chọn Cloudflare. API chặn tfidf/extractive/ollama/sentence_transformers nếu chưa bật offline modes.
+POST /search: cùng câu hỏi và bộ lọc, trả retrieved/context_ids, không gọi bộ sinh.
+GET /questions?offset=0&limit=20, GET /questions/{id}, DELETE /questions/{id}.
 
-Payload lập chỉ mục:
+Response câu trả lời có answer, abstained, claims (text + bằng chứng nguyên văn do backend ánh xạ từ evidence_ids), citations (nguồn thật), retrieved, context_ids, index_id, corpus_revision, parameters, trace và diagnostics. Evidence có thêm section_path và source_type (ranked/adjacent). Lịch sử không tự trở thành trí nhớ hội thoại.
 
-```json
-{"backend": "tfidf"}
-```
+request_id dùng lại với đúng payload/index cho phép replay hoặc retry lượt lỗi. Đổi payload/index với cùng key trả 409; gửi lại sau thay kho cần tạo key mới. Mỗi kho tối đa một câu hỏi đang có lease.
 
-Giá trị còn lại là `sentence_transformers`, yêu cầu chuẩn bị model theo [MODEL_SETUP.md](MODEL_SETUP.md).
+Lỗi trả error.code/message/request_id, không trả nội dung upstream. 401 cần đăng nhập, 403 Origin/CSRF, 404 ngoài quyền, 409 xung đột snapshot/key, 413 file quá lớn, 422 input/quota/mode, 429 auth rate limit (kèm `Retry-After: 60`), 503 provider/grounding/busy (kèm `Retry-After: 1`).
 
-Payload hỏi sau khi đã lập chỉ mục:
+## Truy xuất dài và chẩn đoán
 
-```json
-{
-  "question": "Thư viện mở cửa thứ Bảy lúc mấy giờ?",
-  "document_ids": [],
-  "top_k": 3,
-  "min_score": 0.18,
-  "mode": "extractive",
-  "request_id": "example-question-001"
-}
-```
+top_k là số đoạn chính, không phải tổng số đoạn model nhận. Với embedding neural, có thể thêm tối đa hai đoạn liền kề; mọi đoạn phải cùng phạm vi đã lọc quyền, tổng context không quá 8 nguồn và không vượt budget. source_type phân biệt nguồn được xếp hạng với nguồn liền kề.
 
-`question` có 3–2.000 ký tự sau khi bỏ khoảng trắng hai đầu. `top_k` từ 1–8; `min_score` hữu hạn từ 0–1. `document_ids` có tối đa 40 ID duy nhất. **Trong API, mảng rỗng nghĩa là tìm trên toàn bộ kho của phiên.** UI chặn gửi nếu không chọn tài liệu nào, để tránh hiểu nhầm là không dùng nguồn. ID không thuộc phiên trả 404.
+diagnostics.retrieval có method, candidate_count, context_count, adjacent_count, lexical_rescued_count, query_cache_hit, query_embedding_ms, ranking_ms, và (khi bật reranker) reranker_status, reranker_model, reranker_ms, reranked_count. diagnostics.generation có prompt_version, headers_ms, body_read_ms, http_total_ms, claim_count, output_chars và usage nếu provider cung cấp. Không điền token giả khi provider thiếu số đo. Lịch sử cũ có thể không có diagnostics.
 
-`mode` là `extractive` hoặc `ollama`. `request_id` dài 8–80 ký tự, dùng chữ/số/`_`/`-`; frontend sinh ID cho mỗi lượt mới và giữ ID khi retry. Key của lượt hoàn tất chỉ replay nếu nội dung, tham số và index còn khớp; đổi chúng cần key mới. Lượt lỗi có thể retry cùng key khi index không đổi.
-
-`POST /search` dùng cùng các tham số retrieval, bỏ `mode` và `request_id`.
-
-## Đọc response hỏi đáp
-
-| Trường | Cách hiểu |
-| --- | --- |
-| `id`, `created_at`, `completed_at` | ID và thời gian UTC của lượt hỏi |
-| `answer`, `abstained` | Nội dung hoặc thông báo chưa đủ thông tin |
-| `retrieval_backend`, `mode` | Bộ tạo vector và bộ sinh được dùng thực tế |
-| `index_id`, `corpus_revision` | Snapshot làm cơ sở trả lời |
-| `retrieved` | Các hit đã xếp hạng, gồm score và quote nguồn |
-| `context_ids` | ID các chunk thực sự được đưa vào context |
-| `citations` | Nguồn đã dùng, bắt buộc thuộc context |
-| `parameters` | Tham số gốc để xem lại/thử lại |
-| `trace`, `duration_ms` | Các công đoạn và thời gian quan sát của lượt này |
-| `replayed` | `true` khi server trả kết quả hoàn tất đã lưu cho cùng key |
-
-Mỗi evidence chứa `chunk_id`, `document_id`, `document_title`, `document_sha256`, `page`, `start`, `end`, `quote`, `score`. `start:end` là khoảng nửa mở trên text canonical của trang: lấy text từ start, dừng trước end. `document_sha256` là hash bytes file gốc, không phải hash riêng quote. UI không render HTML từ tài liệu hay câu trả lời.
-
-## Lỗi
-
-Lỗi nghiệp vụ có dạng:
-
-```json
-{
-  "error": {
-    "code": "index_stale",
-    "message": "Tài liệu đã thay đổi. Cập nhật chỉ mục trước khi hỏi.",
-    "request_id": "http-request-id"
-  }
-}
-```
-
-`request_id` trong lỗi/header phục vụ truy vết HTTP, khác key chống trùng của lượt hỏi trong payload. Log ghi metadata và loại lỗi, không ghi nguyên body câu hỏi/tài liệu.
-
-| HTTP | Nhóm tình huống |
-| --- | --- |
-| 403 | Origin của request ghi không được phép |
-| 404 | Tài nguyên không có hoặc không thuộc phiên |
-| 409 | Index thiếu/cũ, kho thay đổi, lượt đang chạy, key khác payload/index, attempt hết hiệu lực |
-| 413 | Body HTTP vượt giới hạn |
-| 422 | Schema, file/encoding/PDF/văn bản hoặc giới hạn kho không hợp lệ |
-| 502 | Model trả output/schema/citation không hợp lệ |
-| 503 | Model/provider chưa được cấu hình, chuẩn bị hoặc không phản hồi |
-| 500 | Lỗi xử lý khác; trả thông báo an toàn |
-
-Xóa tài liệu/lượt hỏi là xóa cứng trong bản local, chưa có thùng rác. Nút UI có bước xác nhận; việc giữ bản sao DB/khôi phục ngoài ứng dụng do người vận hành quyết định.
+Payload model là chi tiết nội bộ: source spans có ID ngắn; response model dùng evidence_ids. Public response vẫn có claims.evidence gồm chunk_id/quote để frontend mở nguồn như trước. Thay đổi này không yêu cầu frontend hoặc người dùng tự tạo evidence IDs.

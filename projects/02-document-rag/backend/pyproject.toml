@@ -10,7 +10,7 @@ dependencies = [
  "fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx>=0.27,<1",
  "pydantic>=2.7,<3", "pydantic-settings>=2.5,<3", "SQLAlchemy>=2.0,<2.1",
  "alembic>=1.13,<2", "numpy>=1.24,<3", "scikit-learn==1.6.1",
- "pypdf>=5,<7", "python-multipart>=0.0.18,<0.1",
+ "argon2-cffi>=23.1,<26", "pypdf>=5,<7", "python-multipart>=0.0.18,<0.1",
 ]
 [project.optional-dependencies]
 dev = ["pytest>=8,<9", "ruff>=0.9,<1"]
@@ -26,3 +26,6 @@ line-length = 100
 target-version = "py39"
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["document_rag"]

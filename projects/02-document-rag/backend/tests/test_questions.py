@@ -69,7 +69,9 @@ def test_expired_question_replaces_attempt_token(client, app, indexed):
     with app.state.session_factory() as session:
         owner = session.scalar(select(Workspace.id))
     snapshot = app.state.indexes.query_snapshot(owner, [])
-    request = AskRequest(question="Đổi trả thế nào?", request_id="expired-request-001")
+    request = AskRequest(
+        question="Đổi trả thế nào?", request_id="expired-request-001", mode="extractive"
+    )
     first = app.state.questions.reserve(owner, request, snapshot)
     with write_transaction(app.state.session_factory) as session:
         session.get(Question, first.question_id).lease_expires_at = "2000-01-01T00:00:00+00:00"

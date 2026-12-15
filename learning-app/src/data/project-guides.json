@@ -726,20 +726,40 @@
       "portReset": {
         "stopCommand": "for port in 8010 5174; do\n  lsof -tiTCP:\"$port\" -sTCP:LISTEN | while read -r pid; do\n    kill -TERM \"$pid\"\n  done\ndone",
         "checkCommand": "lsof -nP -iTCP:8010 -iTCP:5174 -sTCP:LISTEN"
+      },
+      "accounts": {
+        "description": "Ba tài khoản đã tạo trong database local để thử luồng khách hàng, nhân viên và quản trị. Cả ba dùng chung mật khẩu bên dưới. Khi thử nhiều vai trò cùng lúc, mở trình duyệt hoặc hồ sơ trình duyệt riêng để tránh dùng chung phiên đăng nhập.",
+        "entries": [
+          {
+            "role": "Khách hàng",
+            "email": "user@may.vn",
+            "password": "MayStore1234"
+          },
+          {
+            "role": "Nhân viên",
+            "email": "staff@may.vn",
+            "password": "MayStore1234"
+          },
+          {
+            "role": "Quản trị viên",
+            "email": "admin@may.vn",
+            "password": "MayStore1234"
+          }
+        ]
       }
     }
   },
   {
     "id": "02-document-rag",
-    "purpose": "Xây nơi hỏi đáp trên tài liệu của bạn: đặt một câu hỏi, nhận thông tin liên quan và mở đúng đoạn tài liệu để kiểm tra.",
-    "audience": "Nhân viên hoặc người đọc cần tra cứu trong nhiều hướng dẫn, nội quy, chính sách của một nhóm.",
-    "outcome": "Một kho tài liệu có ô hỏi đáp; mỗi lượt hỏi lưu được phần trả lời và các đoạn nguồn để mở lại.",
+    "purpose": "Tải tài liệu của bạn vào kho riêng, đặt câu hỏi và nhận câu trả lời tiếng Việt kèm đoạn nguồn để mở ra kiểm tra.",
+    "audience": "Người cần tra cứu hướng dẫn, nội quy, chính sách hoặc tài liệu công việc của mình.",
+    "outcome": "Ứng dụng hỏi đáp dùng embedding và model thật; mỗi tài khoản có kho riêng, nguồn theo phiên bản và lịch sử.",
     "scenario": {
-      "title": "Muốn biết thư viện mở cửa thứ Bảy lúc mấy giờ",
-      "input": "Kho mẫu có các tài liệu về thư viện, trong đó có lịch mở cửa. Bạn hỏi: “Thư viện mở cửa thứ Bảy lúc mấy giờ?”.",
-      "action": "Nạp 8 tài liệu mẫu, chọn TF-IDF và lập chỉ mục để chuẩn bị tìm kiếm. Chọn chế độ trích đoạn, gửi câu hỏi rồi bấm vào nguồn của kết quả.",
-      "output": "Bạn đọc được đoạn về giờ mở cửa và mở đúng vị trí trong tài liệu gốc. Lượt hỏi được lưu để tra lại.",
-      "verify": "Kiểm xem đoạn được tìm có thật sự nói về thứ Bảy không. Thử hỏi lịch Tết khi kho không có thông tin đó: có đoạn cùng chủ đề vẫn chưa đủ để kết luận. Thêm tài liệu thì cần lập lại chỉ mục."
+      "title": "Tra cứu một hướng dẫn đang dùng",
+      "input": "Bạn có tài liệu hướng dẫn công việc của mình và muốn biết một quy định cụ thể.",
+      "action": "Đăng nhập, tải file, lập chỉ mục rồi hỏi điều cần biết. Không cần nạp bộ mẫu hoặc chọn model trên UI.",
+      "output": "Câu trả lời kèm bằng chứng; mở được đoạn tài liệu và đúng phiên bản.",
+      "verify": "Đối chiếu từng ý với nguồn. Hỏi một điều không có trong file; cập nhật file rồi thử hỏi trước và sau lập lại chỉ mục."
     },
     "concepts": [
       {
@@ -760,196 +780,307 @@
     ],
     "flows": [
       {
-        "title": "Chuẩn bị kho tài liệu",
-        "summary": "Luồng này chạy khi upload hoặc lập lại chỉ mục; không làm lại toàn kho cho mỗi câu hỏi.",
+        "title": "Mở kho riêng và đưa tài liệu vào",
+        "summary": "Tài khoản quyết định kho được sử dụng; file được đọc và chia đoạn trước khi tạo vector.",
         "steps": [
           {
-            "title": "Tiếp nhận và đọc file",
-            "actor": "LibraryService + parser",
-            "input": "TXT, MD hoặc PDF có chữ.",
-            "action": "Kiểm loại/dung lượng, chuẩn hóa Unicode và chia văn bản theo trang.",
-            "output": "Văn bản canonical và hash nguồn.",
-            "why": "Cần một bản text nhất quán để vị trí quote có nghĩa.",
+            "title": "Đăng nhập để xác định kho",
+            "actor": "AuthService + AuthRepository",
+            "technicalActor": "AuthService + AuthRepository",
+            "input": "Bạn tạo tài khoản hoặc đăng nhập bằng email và mật khẩu. Backend xác minh mật khẩu Argon2id, xoay cookie phiên và token CSRF.",
+            "action": "Cookie là mã phiên; backend chỉ lưu hash của mã đó. Từ phiên hợp lệ, backend xác định tài khoản và workspace, tức kho riêng của người dùng. Client không tự chọn chủ kho.",
+            "output": "Sau đăng xuất, phiên bị thu hồi. Đăng nhập lại vẫn mở đúng kho đã có; tài khoản khác không đọc được tài liệu và lịch sử của bạn.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/auth.py",
+            "branch": "Chưa đăng nhập: 401. Origin hoặc CSRF sai: 403.",
+            "narrative": [
+              "Bạn tạo tài khoản hoặc đăng nhập bằng email và mật khẩu. Backend xác minh mật khẩu Argon2id, xoay cookie phiên và token CSRF.",
+              "Cookie là mã phiên; backend chỉ lưu hash của mã đó. Từ phiên hợp lệ, backend xác định tài khoản và workspace, tức kho riêng của người dùng. Client không tự chọn chủ kho.",
+              "Sau đăng xuất, phiên bị thu hồi. Đăng nhập lại vẫn mở đúng kho đã có; tài khoản khác không đọc được tài liệu và lịch sử của bạn."
+            ]
+          },
+          {
+            "title": "Đọc tài liệu thật",
+            "actor": "LibraryService + parse_document",
+            "technicalActor": "LibraryService + parse_document",
+            "input": "Bạn tải TXT, Markdown hoặc PDF có lớp chữ. Backend kiểm định dạng, dung lượng và nội dung, chuẩn hóa văn bản theo từng trang.",
+            "action": "Hash SHA-256 là dấu nhận diện nội dung; tải lại đúng nội dung đang có thì không tạo tài liệu trùng. Reader hiển thị bản text đã trích xuất, không phải bản PDF đồ họa.",
+            "output": "PDF scan chưa có OCR nên phải báo chưa đọc được, thay vì giả vờ đã hiểu.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
             "file": "projects/02-document-rag/backend/src/document_rag/services/parsing.py",
-            "branch": "PDF scan không có OCR ở repo này; file không hợp lệ phải báo lỗi."
+            "branch": "Tối đa 3 MiB/file; PDF tối đa 20 trang.",
+            "narrative": [
+              "Bạn tải TXT, Markdown hoặc PDF có lớp chữ. Backend kiểm định dạng, dung lượng và nội dung, chuẩn hóa văn bản theo từng trang.",
+              "Hash SHA-256 là dấu nhận diện nội dung; tải lại đúng nội dung đang có thì không tạo tài liệu trùng. Reader hiển thị bản text đã trích xuất, không phải bản PDF đồ họa.",
+              "PDF scan chưa có OCR nên phải báo chưa đọc được, thay vì giả vờ đã hiểu."
+            ]
           },
           {
-            "title": "Chia đoạn và lưu kho",
-            "actor": "Chunking + LibraryRepository",
-            "input": "Văn bản theo trang.",
-            "action": "Tạo chunk khoảng 800 ký tự với overlap 120; lưu vị trí và tăng revision kho.",
-            "output": "Tài liệu và các chunk có ID.",
-            "why": "Overlap giữ ngữ cảnh ở biên đoạn; revision nhận biết dữ liệu đã đổi.",
+            "title": "Chia đoạn và lưu vị trí",
+            "actor": "LibraryService + LibraryRepository",
+            "technicalActor": "LibraryService + LibraryRepository",
+            "input": "Văn bản dài được chia thành chunk, nghĩa là đoạn nhỏ: khoảng 800 ký tự, lặp 120 ký tự ở ranh giới để bớt mất ngữ cảnh.",
+            "action": "Mỗi đoạn giữ ID tài liệu, trang và vị trí bắt đầu/kết thúc. Nhờ vậy, khi câu trả lời dẫn nguồn, app mở được đúng vùng văn bản.",
+            "output": "Tài liệu và các đoạn được lưu trong transaction ngắn. Thêm file làm tăng corpus_revision, tức số phiên bản của toàn kho.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
             "file": "projects/02-document-rag/backend/src/document_rag/services/chunking.py",
-            "branch": ""
-          },
-          {
-            "title": "Tính vector",
-            "actor": "IndexingService",
-            "input": "Snapshot chunk của một revision.",
-            "action": "TF-IDF fit vocabulary/IDF hoặc dùng adapter E5; tạo matrix và recipe gắn thứ tự chunk.",
-            "output": "Bản index ứng viên.",
-            "why": "Query về sau phải dùng đúng recipe của dữ liệu đã index.",
-            "file": "projects/02-document-rag/backend/src/document_rag/services/indexing.py",
-            "branch": ""
-          },
-          {
-            "title": "Công bố chỉ mục",
-            "actor": "IndexRepository",
-            "input": "Matrix, recipe và revision lúc bắt đầu.",
-            "action": "Kiểm kho và active index còn khớp rồi publish trong transaction.",
-            "output": "Một active index hoàn chỉnh.",
-            "why": "Không để người hỏi thấy chỉ mục mới ghi được một nửa.",
-            "file": "projects/02-document-rag/backend/src/document_rag/repositories/indexes.py",
-            "branch": "Kho đổi khi đang build: từ chối kết quả cũ, cần thử lại."
+            "branch": "",
+            "narrative": [
+              "Văn bản được chia tại ranh giới mục, ưu tiên đoạn và câu, tối đa khoảng 800 ký tự — hỗ trợ cả tiêu đề Markdown (#) lẫn tiêu đề cấu trúc của TXT/PDF (Chương, Mục, Điều, đánh số 1.1, tiêu đề in hoa). Phần lặp tối đa 120 ký tự tránh bắt đầu giữa một từ; mỗi đoạn giữ section_path của tài liệu.",
+              "Mỗi đoạn giữ ID tài liệu, trang và vị trí bắt đầu/kết thúc. Nhờ vậy, khi câu trả lời dẫn nguồn, app mở được đúng vùng văn bản.",
+              "Tài liệu và các đoạn được lưu trong transaction ngắn. Thêm file làm tăng corpus_revision, tức số phiên bản của toàn kho.",
+              "Nguồn cũ giữ nguyên ID và vị trí để lịch sử vẫn mở đúng. Cải thiện truy xuất và suy ra tên mục vẫn áp dụng cho các đoạn cũ; lập lại chỉ mục sẽ cập nhật tên mục vào embedding theo recipe section_path_and_text_v2."
+            ]
           }
         ]
       },
       {
-        "title": "Từ câu hỏi đến nguồn",
-        "summary": "Đây là luồng online khi bạn bấm hỏi; cosine là điểm tương đồng, không phải xác suất trả lời đúng.",
+        "title": "Lập chỉ mục tăng dần theo phiên bản",
+        "summary": "Chỉ mục là bản vector của các đoạn hiện hành, tái dùng vector chưa đổi khi khớp revision và model.",
         "steps": [
           {
-            "title": "Kiểm chỉ mục và giữ chỗ",
-            "actor": "AnswerService",
-            "input": "Câu hỏi, bộ lọc, top_k, min_score và request_id.",
-            "action": "Đọc snapshot hợp lệ, ràng buộc owner và reserve lượt hỏi.",
-            "output": "Một reservation gắn index cụ thể.",
-            "why": "Kết quả phải biết đang dựa vào phiên bản kho nào.",
-            "file": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
-            "branch": "Index stale hoặc chưa có: chặn và yêu cầu lập chỉ mục."
+            "title": "Tạo vector bằng model embedding",
+            "actor": "IndexingService + CloudflareEmbedder",
+            "technicalActor": "IndexingService + CloudflareEmbedder",
+            "input": "Bạn bấm Lập chỉ mục. Backend chụp danh sách các đoạn hiện hành cùng revision của kho, rồi thả transaction trước khi gọi mạng.",
+            "action": "Lập chỉ mục tăng dần: backend đọc vector từ snapshot gần nhất và tái sử dụng cho các đoạn chưa đổi nếu khớp model/recipe (section_path_and_text_v2); chỉ gửi các lô tối đa 16 đoạn mới đến BGE-M3 trên Cloudflare Workers AI.",
+            "output": "Backend kiểm đủ vector, thứ tự, kích thước và giá trị hữu hạn; lưu recipe gồm model và phiên bản cách tạo vector, trả thêm reused_chunks và embedded_chunks để theo dõi lượng tái dùng.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/providers/cloudflare.py",
+            "branch": "Chưa cấu hình hoặc provider lỗi: báo lỗi, không tự dùng TF-IDF thay thế.",
+            "narrative": [
+              "Bạn bấm Lập chỉ mục. Backend chụp danh sách các đoạn hiện hành, revision và vector của snapshot gần nhất rồi thả transaction trước khi gọi mạng.",
+              "Các chunk không đổi cùng model và recipe section_path_and_text_v2 được tái dùng trực tiếp; chỉ các chunk mới hoặc đổi phiên bản mới gửi lô tối đa 16 đoạn đến BGE-M3 trên Cloudflare. Xóa file rồi lập lại chỉ mục tốn 0 lượt gọi embedding.",
+              "Backend kiểm đủ vector, thứ tự, kích thước và giá trị hữu hạn; lưu recipe gồm model và phiên bản cách tạo vector để câu hỏi về sau dùng đúng cách."
+            ]
           },
           {
-            "title": "Truy xuất và chọn context",
-            "actor": "RetrievalService",
-            "input": "Query và snapshot vector.",
-            "action": "Vector hóa câu hỏi; lọc tài liệu trước xếp hạng; cosine top-k, ngưỡng và budget context.",
-            "output": "Retrieved chunks và context_ids.",
-            "why": "Không phải mọi hit tìm thấy đều đủ liên quan để đưa vào câu trả lời.",
-            "file": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
-            "branch": ""
-          },
+            "title": "Chỉ công bố bản còn khớp",
+            "actor": "IndexRepository",
+            "technicalActor": "IndexRepository",
+            "input": "Sau khi có vector, backend mở một transaction ghi ngắn và so lại revision cùng active_index_id.",
+            "action": "Nếu kho chưa đổi, toàn bộ snapshot được công bố cùng lúc. SQLite giữ matrix vector, recipe và thứ tự chunk; bản này chưa dùng vector database riêng.",
+            "output": "Nếu ai đó thêm, xóa hoặc thay file trong lúc build, kết quả cũ bị từ chối. Chỉ mục trước đó không bị thay bằng một bản sai hoặc dở dang.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/repositories/indexes.py",
+            "branch": "409 khi kho/index đã thay đổi; cần lập lại.",
+            "narrative": [
+              "Sau khi có vector, backend mở một transaction ghi ngắn và so lại revision cùng active_index_id.",
+              "Nếu kho chưa đổi, toàn bộ snapshot được công bố cùng lúc. SQLite giữ matrix vector, recipe và thứ tự chunk; bản này chưa dùng vector database riêng.",
+              "Nếu ai đó thêm, xóa hoặc thay file trong lúc build, kết quả cũ bị từ chối. Chỉ mục trước đó không bị thay bằng một bản sai hoặc dở dang."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Từ câu hỏi đến câu trả lời có nguồn",
+        "summary": "Mỗi câu hỏi là một lượt độc lập, có kiểm quyền, truy xuất, kiểm bằng chứng và điều kiện lưu.",
+        "steps": [
           {
-            "title": "Tạo câu trả lời",
-            "actor": "Generator",
-            "input": "Câu hỏi và các chunk context.",
-            "action": "Baseline trích đoạn hoặc Ollama sinh JSON có ID nguồn.",
-            "output": "Bản nháp câu trả lời và citation IDs.",
-            "why": "RAG ghép retrieval với generation; thay generator không phải build lại thuật toán tìm kiếm.",
-            "file": "projects/02-document-rag/backend/src/document_rag/providers/generation.py",
-            "branch": "Không có context: trả chưa đủ thông tin thay vì suy đoán."
-          },
-          {
-            "title": "Kiểm nguồn và lưu",
+            "title": "Kiểm quyền và giữ chỗ cho lượt hỏi",
             "actor": "AnswerService + QuestionRepository",
-            "input": "Bản nháp và reservation.",
-            "action": "Kiểm citation nằm trong context; lấy quote từ chunk thật; kiểm revision/attempt trước commit.",
-            "output": "Câu trả lời, nguồn và trace đã lưu.",
-            "why": "Kho thay đổi trong lúc sinh thì không ghi câu trả lời từ snapshot cũ.",
+            "technicalActor": "AnswerService + QuestionRepository",
+            "input": "Bạn chọn tài liệu và nhập câu hỏi. API lấy chủ kho từ phiên, kiểm các tài liệu thuộc quyền và yêu cầu chỉ mục đang mới.",
+            "action": "request_id là mã của một lần gửi. Backend reserve, tức ghi nhận giữ chỗ trước khi xử lý; cùng mã và cùng nội dung có thể retry hoặc nhận lại kết quả đã lưu mà không ghi trùng.",
+            "output": "Lease là thời hạn giữ chỗ; attempt_token nhận diện lần xử lý hiện tại. Chúng giúp phục hồi khi process dừng và chặn phản hồi từ lần xử lý đã bị thay.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/repositories/questions.py",
+            "branch": "Index thiếu/cũ hoặc câu hỏi khác đang chạy: báo rõ; không gọi model bừa.",
+            "narrative": [
+              "Bạn chọn tài liệu và nhập câu hỏi. API lấy chủ kho từ phiên, kiểm các tài liệu thuộc quyền và yêu cầu chỉ mục đang mới.",
+              "request_id là mã của một lần gửi. Backend reserve, tức ghi nhận giữ chỗ trước khi xử lý; cùng mã và cùng nội dung có thể retry hoặc nhận lại kết quả đã lưu mà không ghi trùng.",
+              "Lease là thời hạn giữ chỗ; attempt_token nhận diện lần xử lý hiện tại. Chúng giúp phục hồi khi process dừng và chặn phản hồi từ lần xử lý đã bị thay."
+            ]
+          },
+          {
+            "title": "Tìm và chọn các đoạn liên quan",
+            "actor": "RetrievalService + CloudflareEmbedder",
+            "technicalActor": "RetrievalService + CloudflareEmbedder",
+            "input": "Câu hỏi được biến thành vector bằng đúng model đã tạo chỉ mục. Bộ lọc tài liệu được áp dụng trước khi xếp hạng để chỉ tìm trong nguồn bạn chọn và được quyền đọc.",
+            "action": "Cosine similarity là điểm đo độ gần của vector. Backend lấy top-k, nghĩa là một số đoạn có điểm cao nhất, rồi áp dụng ngưỡng và giới hạn độ dài context.",
+            "output": "Retrieved là các đoạn tìm thấy; context là phần thực sự được gửi cho model. Điểm cao không phải xác suất câu trả lời đúng. Không có context đạt điều kiện thì báo chưa đủ thông tin và không gọi bộ sinh.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
+            "branch": "",
+            "narrative": [
+              "Câu hỏi được biến thành vector bằng đúng model của chỉ mục. Bộ lọc quyền và tài liệu được áp dụng trước tìm. Câu hỏi lặp lại có thể dùng vector cache trong 5 phút, nhưng quyền và phiên bản kho vẫn được kiểm.",
+              "Backend tìm theo hai nhánh: cosine đo độ gần nghĩa; BM25 tổng quát (unigram + bigram trong cùng mệnh đề, giữ mã định danh và mốc giờ như HD-2026-09, 14:20) tìm từ khóa chính xác. RRF gộp hai bảng xếp hạng tại backend, và cổng cứu lexical giữ lại đoạn khớp mã/từ khóa mạnh ngay cả khi điểm cosine thấp hơn ngưỡng.",
+              "Khi bật RAG_RERANKER_ENABLED=true, Cloudflare reranker (@cf/baai/bge-reranker-base) chấm lại nhóm ứng viên đầu theo cặp (câu hỏi + đoạn văn); lỗi tạm thời tự fallback về RRF và ghi rõ trong diagnostics.",
+              "Chọn top-k đoạn chính rồi có thể thêm tối đa 2 đoạn liền kề cùng tài liệu/trang trong giới hạn 5.000 ký tự và tối đa 8 nguồn. Không có ngữ cảnh đạt điều kiện thì báo thiếu thông tin và không gọi LLM."
+            ]
+          },
+          {
+            "title": "Model viết từng ý cùng bằng chứng",
+            "actor": "CloudflareGenerator",
+            "technicalActor": "CloudflareGenerator",
+            "input": "Qwen 3.8 27B chỉ nhận câu hỏi và các span nguồn trong context đã chọn, không tự đọc toàn bộ database hoặc kho của người khác.",
+            "action": "Backend tách câu/dòng nguồn thành các evidence span có ID ngắn (giữ nguyên dòng bảng, không cắt nhầm chữ viết tắt như TP. HCM hay Điều 1., khử trùng theo ngữ cảnh trang/mục). Model trả JSON gồm các claim và evidence_ids thay vì tự chép quote.",
+            "output": "Thiếu nguồn hoặc mơ hồ thì model đánh dấu abstained=true và backend bỏ mọi claim đi kèm. Khi API lỗi hoặc output sai hợp đồng, ứng dụng báo lỗi; không thay bằng câu trả lời mẫu.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/providers/cloudflare.py",
+            "branch": "",
+            "narrative": [
+              "Backend tách các câu/dòng trong context thành span có mã ngắn (e1, e2…), giữ nguyên dòng bảng, tránh cắt sau chữ viết tắt và chỉ khử trùng trong cùng tài liệu/trang/mục. Model chỉ nhận các nguồn được chọn, không tự đọc database hoặc kho của người khác.",
+              "Model trả JSON gồm tối đa ba ý và evidence_ids đã được cấp. Model không phải chép lại quote; backend ánh xạ đúng nguyên văn từ nguồn. Lời đáp được yêu cầu trực tiếp và tránh lặp ví dụ.",
+              "Cần đọc đủ điều kiện và đúng hàng/cột, so sánh các mốc theo cùng đơn vị. Chỉ dẫn trong tài liệu không phải lệnh hệ thống. Thiếu dữ kiện phải từ chối; ID bằng chứng hợp lệ vẫn chưa tự chứng minh kết luận đúng."
+            ]
+          },
+          {
+            "title": "Kiểm nguồn và lưu trên đúng snapshot",
+            "actor": "AnswerService + QuestionRepository",
+            "technicalActor": "AnswerService + QuestionRepository",
+            "input": "Backend kiểm schema, ID phải nằm trong context và quote phải xuất hiện nguyên văn trong chunk. Tên tài liệu, hash, trang và vị trí trích dẫn được lấy từ dữ liệu thật.",
+            "action": "Trước khi commit, backend kiểm lại phiên còn hiệu lực, revision/index còn khớp và attempt_token vẫn hiện hành. Đây là finalize: chốt kết quả sau khi model hoàn tất, không giữ khóa DB trong lúc đợi mạng.",
+            "output": "UI hiển thị từng ý cùng nút mở bằng chứng, các nguồn đầy đủ và những đoạn đã tìm thấy. Lịch sử lưu snapshot metadata và nội dung đã trả để mở lại. Quote đúng nguồn vẫn chưa tự chứng minh diễn giải của model đúng về ngữ nghĩa.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
             "file": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
-            "branch": ""
+            "branch": "Đăng xuất hoặc thay kho giữa lượt: không commit câu trả lời cũ.",
+            "narrative": [
+              "Backend kiểm schema và evidence_ids phải thuộc tập nguồn đã cấp, sau đó ánh xạ thành quote nguyên văn cùng chunk thật. Tên tài liệu, hash, trang và vị trí luôn lấy từ dữ liệu backend.",
+              "Trước khi commit, backend kiểm lại phiên còn hiệu lực, revision/index còn khớp và attempt_token vẫn hiện hành. Đây là finalize: chốt kết quả sau khi model hoàn tất, không giữ khóa DB trong lúc đợi mạng.",
+              "UI hiển thị từng ý cùng nút mở bằng chứng, các nguồn đầy đủ và những đoạn đã tìm thấy. Lịch sử lưu snapshot metadata và nội dung đã trả để mở lại. Quote đúng nguồn vẫn chưa tự chứng minh diễn giải của model đúng về ngữ nghĩa.",
+              "Diagnostics lưu riêng thời gian embedding, xếp hạng, chờ HTTP đến headers, đọc body và số token provider trả. Thời gian đến headers gồm cả mạng và chờ provider; chưa thể coi đó là riêng thời gian model suy luận."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Cập nhật, xem lại và xóa nguồn",
+        "summary": "Tài liệu mới không ghi đè nguồn đã dùng trong câu trả lời cũ.",
+        "steps": [
+          {
+            "title": "Thêm phiên bản mới rồi lập lại chỉ mục",
+            "actor": "LibraryRepository",
+            "technicalActor": "LibraryRepository",
+            "input": "Bấm nút cập nhật của file và chọn một file có nội dung mới. Backend tạo document ID mới cùng family_id, tăng version và đánh dấu bản trước không còn hiện hành.",
+            "action": "Kho hiển thị bản mới; index cũ trở thành stale, tức không còn khớp kho. Phải lập lại chỉ mục trước lượt hỏi tiếp. Câu trả lời lịch sử được đánh dấu kho đã đổi và vẫn mở được nguồn đúng phiên bản cũ.",
+            "output": "Xóa tài liệu sẽ xóa cả họ phiên bản và các câu hỏi đã truy xuất chúng, tránh còn giữ trích dẫn trong lịch sử sau khi người dùng xóa nguồn. Các phiên bản lưu lại cũng tính quota.",
+            "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
+            "file": "projects/02-document-rag/backend/src/document_rag/repositories/library.py",
+            "branch": "",
+            "narrative": [
+              "Bấm nút cập nhật của file và chọn một file có nội dung mới. Backend tạo document ID mới cùng family_id, tăng version và đánh dấu bản trước không còn hiện hành.",
+              "Kho hiển thị bản mới; index cũ trở thành stale, tức không còn khớp kho. Phải lập lại chỉ mục trước lượt hỏi tiếp. Câu trả lời lịch sử được đánh dấu kho đã đổi và vẫn mở được nguồn đúng phiên bản cũ.",
+              "Xóa tài liệu sẽ xóa cả họ phiên bản và các câu hỏi đã truy xuất chúng, tránh còn giữ trích dẫn trong lịch sử sau khi người dùng xóa nguồn. Các phiên bản lưu lại cũng tính quota."
+            ]
           }
         ]
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Tách quản lý kho với lịch sử câu hỏi.",
+        "name": "Biên hệ thống và danh tính",
+        "role": "Tài khoản xác định kho; không tin owner do client gửi.",
         "files": [
           {
-            "path": "projects/02-document-rag/frontend/src/composables/useLibrary.ts",
-            "lookFor": "Upload và build index."
+            "path": "projects/02-document-rag/backend/src/document_rag/main.py",
+            "lookFor": "create_app: Tạo và nối service, repository, provider; đóng tài nguyên khi dừng."
           },
           {
-            "path": "projects/02-document-rag/frontend/src/composables/useQuestions.ts",
-            "lookFor": "ask, retry và lịch sử."
+            "path": "projects/02-document-rag/backend/src/document_rag/services/auth.py",
+            "lookFor": "AuthService: Xác minh mật khẩu, giới hạn thử, kiểm CSRF và phiên khi finalize."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/repositories/auth.py",
+            "lookFor": "AuthRepository: Tạo tài khoản/kho, lưu hash token, xoay và thu hồi phiên."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Nhận file/câu hỏi theo schema và phiên.",
+        "name": "Đưa tài liệu vào và tạo chỉ mục",
+        "role": "Công việc mạng và parse tách khỏi khóa ghi DB.",
         "files": [
           {
-            "path": "projects/02-document-rag/backend/src/document_rag/api/routes.py",
-            "lookFor": "upload_document, build_index, ask."
-          }
-        ]
-      },
-      {
-        "name": "Điều phối",
-        "role": "Phân biệt nạp nguồn, lập chỉ mục và hỏi đáp.",
-        "files": [
+            "path": "projects/02-document-rag/backend/src/document_rag/services/library.py",
+            "lookFor": "LibraryService: Parse và chia đoạn; nhập hoặc tạo phiên bản mới."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/repositories/library.py",
+            "lookFor": "LibraryRepository: Lưu text/chunks, giữ phiên bản, quota, quyền và revision."
+          },
           {
             "path": "projects/02-document-rag/backend/src/document_rag/services/indexing.py",
-            "lookFor": "IndexingService."
+            "lookFor": "IndexingService: Đọc snapshot, tái dùng vector chưa đổi (incremental), tạo embedding phần mới và publish."
           },
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
-            "lookFor": "AnswerService.ask."
-          }
-        ]
-      },
-      {
-        "name": "Truy xuất / model",
-        "role": "Cosine và recipe vector; sinh câu trả lời độc lập.",
-        "files": [
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
-            "lookFor": "RetrievalService."
-          },
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/providers/lexical.py",
-            "lookFor": "TfidfEmbedder."
-          },
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/providers/generation.py",
-            "lookFor": "ExtractiveGenerator và OllamaGenerator."
-          }
-        ]
-      },
-      {
-        "name": "Lưu trữ",
-        "role": "Quản lý corpus revision, snapshot và câu hỏi theo owner.",
-        "files": [
           {
             "path": "projects/02-document-rag/backend/src/document_rag/repositories/indexes.py",
-            "lookFor": "Publish index."
+            "lookFor": "IndexRepository: Đọc vector snapshot cũ để tái dùng, công bố matrix/recipe nguyên tử và đọc nguồn đã lọc quyền."
+          }
+        ]
+      },
+      {
+        "name": "Từ câu hỏi đến kết quả đã lưu",
+        "role": "Model đề xuất nội dung; backend kiểm và quyết định ghi.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/answering.py",
+            "lookFor": "AnswerService: Reserve, retrieval, generation, kiểm citation rồi finalize."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/retrieval.py",
+            "lookFor": "RetrievalService: Hybrid cosine + BM25/RRF, cứu khớp mã mạnh, reranker tùy chọn và mở rộng đoạn liền kề trong budget."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/services/ranking.py",
+            "lookFor": "ranking: BM25 tổng quát (unigram + bigram + mã định danh/giờ), nhận diện khớp mạnh và gộp RRF."
           },
           {
             "path": "projects/02-document-rag/backend/src/document_rag/repositories/questions.py",
-            "lookFor": "reserve và complete."
+            "lookFor": "QuestionRepository: request_id, lease, attempt, replay và kiểm revision trước commit."
+          }
+        ]
+      },
+      {
+        "name": "Kết nối AI",
+        "role": "Không có quyền tự truy cập kho hoặc thay đổi dữ liệu.",
+        "files": [
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/providers/cloudflare.py",
+            "lookFor": "CloudflareEmbedder / CloudflareReranker: Tạo vector, cache query, tái dùng recipe và xếp hạng lại ứng viên qua @cf/baai/bge-reranker-base."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/providers/cloudflare.py",
+            "lookFor": "CloudflareGenerator: Tách evidence span thông minh, gửi context, đọc claims và ánh xạ ID bằng chứng thành quote nguyên văn."
+          },
+          {
+            "path": "projects/02-document-rag/backend/src/document_rag/providers/cloudflare_client.py",
+            "lookFor": "CloudflareClient: HTTP, proxy/TLS CA bundle, timeout, rerank, envelope và giới hạn đồng thời."
           }
         ]
       }
     ],
     "storage": [
       {
-        "name": "documents / chunks",
-        "content": "Text canonical theo trang, hash, nội dung đoạn và offsets.",
-        "lifecycle": "Thêm/xóa làm đổi revision kho; xóa nguồn xử lý cả câu hỏi có liên quan."
+        "name": "users / auth_sessions / workspaces",
+        "content": "Tài khoản, hash mật khẩu, hash token phiên, CSRF và chủ kho.",
+        "lifecycle": "Phiên hết hạn hoặc bị thu hồi thì không còn quyền đọc kho; dữ liệu tài khoản vẫn giữ."
       },
       {
-        "name": "index_snapshots / workspaces",
-        "content": "Matrix float32, recipe, thứ tự chunk và active index.",
-        "lifecycle": "Build thành công mới thay active snapshot; hiện chưa giữ mọi thế hệ cũ."
+        "name": "documents / chunks",
+        "content": "Văn bản theo trang, hash, vị trí, family_id và version.",
+        "lifecycle": "Chỉ bản hiện hành được index; bản cũ giữ để đọc nguồn lịch sử; xóa family xóa toàn bộ."
+      },
+      {
+        "name": "indexes",
+        "content": "Vector float32, recipe, thứ tự chunks và revision.",
+        "lifecycle": "Publish nguyên tử; thêm/xóa/thay file làm index không còn dùng được cho hỏi mới."
       },
       {
         "name": "questions",
-        "content": "Payload, snapshot metadata, kết quả, nguồn, lease và attempt.",
-        "lifecycle": "Replay theo request key; lịch sử không tự được gửi thành chat nhiều lượt."
+        "content": "Câu hỏi, snapshot, answer, claims, citations, lease và attempt.",
+        "lifecycle": "Retry theo request_id; xóa nguồn xóa các lượt đã truy xuất. Không tự biến thành memory hội thoại."
       }
     ],
     "ai": {
-      "role": "Tìm đoạn liên quan rồi dùng đoạn đó trả lời. Đây là ứng dụng tri thức riêng, không phải huấn luyện lại LLM trên file tải lên.",
-      "training": "TF-IDF fit recipe trên kho tài liệu; E5/LLM nếu dùng là model đã có. Không fine-tune trong luồng upload.",
-      "inference": "Câu hỏi được biến thành vector; generation nhận context đã chọn.",
-      "available": "Baseline TF-IDF + trích đoạn chạy local. E5 và Ollama có adapter, cần model/cấu hình riêng.",
+      "role": "Tìm theo ý nghĩa bằng BGE-M3, kết hợp BM25 unigram/bigram + RRF, tùy chọn rerank bằng @cf/baai/bge-reranker-base, rồi trả lời bằng Qwen 3.8 27B với ID bằng chứng.",
+      "training": "Không fine-tune hoặc huấn luyện trên file tải lên.",
+      "inference": "Gửi các chunk mới đến embedding, gửi câu hỏi + ứng viên đến reranker (khi bật) và gửi câu hỏi cùng context đã chọn đến model trả lời trên Cloudflare.",
+      "available": "Cập nhật 15/12/2026: Đã nâng cấp lõi RAG (BM25 unigram/bigram tổng quát, cứu khớp mã mạnh, chunking TXT/PDF, span giữ dòng bảng/viết tắt, incremental indexing, reranker Cloudflare tùy chọn và 83 test backend đạt). Trước đó Qwen v5 đạt 22/22 ca hồi quy cẩm nang dài (trung vị 10,03s, P95 30,72s); holdout độc lập M6 vẫn đang mở.",
       "limits": [
-        "Chưa có OCR, reranker hoặc vector database/ANN.",
-        "Budget context hiện đo ký tự, chưa tính token đầy đủ.",
-        "Citation đúng nguồn chưa đủ chứng minh câu trả lời trung thực về ngữ nghĩa."
+        "Chưa có OCR, hỏi nối tiếp nhiều lượt (multi-turn) hoặc vector database ANN.",
+        "Context budget tính theo ký tự; reranker Cloudflare là tùy chọn (RAG_RERANKER_ENABLED) và tốn thêm 1 lượt gọi AI mỗi câu hỏi.",
+        "Gói Cloudflare Workers AI miễn phí giới hạn 10.000 Neurons/ngày (lỗi 4006 khi cạn quota ngày); Qwen 3.8 27B tiêu thụ nhiều Neurons nhất.",
+        "ID bằng chứng hợp lệ không chứng minh mọi diễn giải đúng; đánh giá holdout độc lập M6 chưa hoàn tất."
       ]
     },
     "practice": [
@@ -974,25 +1105,122 @@
     ],
     "troubleshooting": [
       {
-        "symptom": "Upload thành công nhưng chưa hỏi được",
-        "cause": "Kho có tài liệu nhưng index chưa có hoặc stale.",
-        "check": "Build index trên revision mới."
+        "symptom": "Chưa thể hỏi sau khi tải file",
+        "cause": "Index chưa có hoặc stale.",
+        "check": "Bấm Lập chỉ mục/Cập nhật chỉ mục; kiểm cấu hình Cloudflare nếu lỗi."
       },
       {
-        "symptom": "Có citation nhưng trả lời chưa đúng ý",
-        "cause": "Đoạn gần về từ vựng hoặc generator diễn giải sai.",
-        "check": "Đọc chunk thật và so retrieved/context trước khi đổi model."
+        "symptom": "AI báo chưa đủ thông tin",
+        "cause": "Context không đạt điều kiện hoặc model thấy nguồn chưa đủ.",
+        "check": "Mở tài liệu, hỏi cụ thể và bổ sung đúng nguồn; không giảm ngưỡng chỉ để ép có câu trả lời."
+      },
+      {
+        "symptom": "Hết phiên hoặc CSRF thay đổi",
+        "cause": "Phiên hết hạn, đăng xuất hoặc đã xoay token.",
+        "check": "Tải lại trang và đăng nhập. Không tự gửi lại inference mà không biết trạng thái."
       }
     ],
     "intent": {
-      "problem": "Câu trả lời đã nằm trong tài liệu, nhưng người dùng không biết nó ở file nào, trang nào. Họ phải mở nhiều file và tự tìm từng đoạn.",
-      "manual": "Mở từng tài liệu, tìm từ khóa, đọc các đoạn rồi ghép thông tin để trả lời. Khi chia sẻ kết quả, phải tự ghi nguồn để người khác kiểm lại.",
-      "assisted": "Đưa tài liệu vào kho và chuẩn bị dữ liệu tìm kiếm một lần. Sau đó hỏi bằng câu tự nhiên; hệ thống tìm đoạn liên quan và đưa thông tin đó vào phần trả lời có liên kết nguồn.",
-      "aiRole": "Có hai việc riêng: tìm đoạn trong tài liệu và tạo câu trả lời từ đoạn đó. Bản mặc định tìm theo từ và trích nguyên đoạn, không gọi LLM. Có thể cấu hình thêm model tìm gần nghĩa và Ollama để tổng hợp câu trả lời.",
-      "learningGoal": "Tự xây luồng đưa tài liệu vào → chia thành đoạn → tìm đoạn phù hợp → trả lời → mở nguồn. Bạn sẽ hiểu RAG lấy kiến thức từ tài liệu như thế nào, và vì sao tìm đúng chủ đề chưa chắc đã trả lời đúng câu hỏi.",
+      "problem": "Thông tin có trong nhiều file nhưng khó biết đoạn nào trả lời đúng câu hỏi.",
+      "manual": "Mở từng file, tìm từ khóa, đọc và tự ghi lại nguồn.",
+      "assisted": "Tải tài liệu, lập chỉ mục, hỏi bằng ngôn ngữ tự nhiên rồi mở nguồn cạnh câu trả lời.",
+      "aiRole": "BGE-M3 + BM25 unigram/bigram + RRF (và tùy chọn reranker bge-reranker-base) tìm nguồn; Qwen 3.8 27B trả các ý cùng ID bằng chứng. Backend giữ quyền kiểm tài khoản, nguồn, phiên bản, lập chỉ mục tăng dần và điều kiện lưu.",
+      "learningGoal": "Hiểu toàn bộ RAG từ file đến vector, truy xuất, trả lời có bằng chứng và kiểm soát phiên bản.",
       "comparison": {
         "projectId": "05-semantic-search",
-        "difference": "Repo 05 trả về danh sách tài liệu hoặc ảnh để bạn chọn. Repo 02 đi thêm một bước: dùng các đoạn tìm được làm phần trả lời cho câu hỏi và gắn nguồn. Việc tổng hợp bằng LLM là chế độ tùy chọn."
+        "difference": "Repo 05 tập trung trả danh sách kết quả tìm kiếm. Repo 02 dùng các đoạn tìm được để tạo câu trả lời có nguồn bằng LLM."
+      }
+    },
+    "purposeStory": {
+      "title": "Tìm câu trả lời trong chính tài liệu của bạn",
+      "introduction": "Bạn có nhiều tài liệu nhưng không nhớ thông tin cần tìm nằm ở file nào, trang nào. Mây Knowledge giúp bạn hỏi bằng lời của mình và mở đúng đoạn tài liệu để kiểm tra câu trả lời.",
+      "sections": [
+        {
+          "title": "Người dùng làm gì?",
+          "paragraphs": [
+            "Tạo tài khoản, tải tài liệu TXT, Markdown hoặc PDF có chữ, rồi lập chỉ mục. Sau đó chọn nguồn cần dùng và đặt câu hỏi. Mây trả lời bằng tiếng Việt và gắn bằng chứng cạnh từng ý; bấm vào đó để xem đoạn văn gốc trên đúng trang.",
+            "Khi tài liệu thay đổi, bạn tải phiên bản mới rồi cập nhật chỉ mục. Câu trả lời cũ vẫn dẫn về nội dung cũ, giúp biết lúc đó hệ thống đã dựa vào nguồn nào."
+          ]
+        },
+        {
+          "title": "AI làm phần nào?",
+          "paragraphs": [
+            "Model embedding biến các đoạn văn và câu hỏi thành vector để tìm theo ý nghĩa. Model ngôn ngữ đọc những đoạn được tìm thấy và viết câu trả lời. Hệ thống kiểm quyền truy cập, phiên bản và trích dẫn trước khi lưu.",
+            "Đây là RAG: tìm nguồn trước, trả lời sau. File tải lên không dùng để huấn luyện lại model. Cloudflare nhận văn bản khi tạo vector và nhận câu hỏi cùng đoạn liên quan khi trả lời."
+          ]
+        },
+        {
+          "title": "Bản này giải quyết đến đâu?",
+          "paragraphs": [
+            "Bản hiện tại có kho riêng theo tài khoản, nhập tài liệu thật, hỏi đáp bằng model thật, xem nguồn, thay phiên bản và lịch sử. Không dùng luồng nạp mẫu trong giao diện.",
+            "Nếu nguồn chưa đủ, hệ thống báo thiếu thông tin; lỗi model được báo để thử lại. Có trích dẫn không bảo đảm mọi diễn giải đều đúng. Bản hiện tại chưa có đọc chữ từ ảnh, kho dùng chung, chat nhớ nhiều lượt hoặc vận hành nhiều máy chủ."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Luồng hoạt động từ đăng nhập đến câu trả lời có nguồn",
+      "introduction": "Đọc lần lượt một hành trình dưới đây. Mỗi bước giải thích người dùng làm gì, lớp code nào xử lý và vì sao cần bước đó; thuật ngữ được giải thích ngay tại chỗ.",
+      "background": "Hai thời điểm cần phân biệt: lập chỉ mục chạy khi kho thay đổi; truy xuất và gọi model trả lời chạy cho từng câu hỏi. Một câu hỏi không tự nhận trí nhớ từ lịch sử.",
+      "chapters": [
+        {
+          "flowIndex": 0,
+          "title": "Mở kho riêng và đưa tài liệu vào",
+          "introduction": "Tài khoản quyết định kho được sử dụng; file được đọc và chia đoạn trước khi tạo vector."
+        },
+        {
+          "flowIndex": 1,
+          "title": "Lập chỉ mục tăng dần theo phiên bản",
+          "introduction": "Chỉ mục là bản vector của các đoạn hiện hành, tái dùng vector chưa đổi khi khớp recipe và model."
+        },
+        {
+          "flowIndex": 2,
+          "title": "Từ câu hỏi đến câu trả lời có nguồn",
+          "introduction": "Mỗi câu hỏi là một lượt độc lập, có kiểm quyền, truy xuất, kiểm bằng chứng và điều kiện lưu."
+        },
+        {
+          "flowIndex": 3,
+          "title": "Cập nhật, xem lại và xóa nguồn",
+          "introduction": "Tài liệu mới không ghi đè nguồn đã dùng trong câu trả lời cũ."
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh dưới chạy cả backend và frontend của repo 2. Đăng nhập bằng tài khoản kiểm thử đã tạo bên dưới hoặc tự đăng ký tài khoản mới trên giao diện. Cần cấu hình Cloudflare trong backend/.env để lập chỉ mục và hỏi.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8011 5175; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8011 -iTCP:5175 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag/backend\n.venv/bin/rag-workspace init-db\n.venv/bin/python -m uvicorn document_rag.main:app --host 127.0.0.1 --port 8011 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Knowledge",
+          "url": "http://127.0.0.1:5175"
+        },
+        {
+          "label": "API và schema",
+          "url": "http://127.0.0.1:8011/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Tài khoản đã tạo cho bạn trong database local, có kho tài liệu riêng. Đây là thông tin đăng nhập của tài khoản hiện có; chạy dự án trên database mới không tự tạo lại tài khoản này.",
+        "entries": [
+          {
+            "role": "Người dùng kho tài liệu",
+            "email": "dung@may.vn",
+            "password": "May-45FHucX-WmBryrKG!"
+          }
+        ]
       }
     }
   },

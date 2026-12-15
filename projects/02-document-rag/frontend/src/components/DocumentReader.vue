@@ -75,7 +75,8 @@ const segments = computed(() => {
         <h2>{{ document?.title ?? "Đang mở tài liệu…" }}</h2>
         <p v-if="document">
           {{ document.filename }} · {{ document.chunk_count }} đoạn ·
-          {{ document.page_count }} trang
+          {{ document.page_count }} trang · Phiên bản {{ document.version ?? 1
+          }}{{ document.is_active === false ? " · Nguồn lịch sử" : "" }}
         </p>
       </div>
       <button

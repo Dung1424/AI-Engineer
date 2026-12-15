@@ -64,20 +64,30 @@
   },
   "02-document-rag": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Hỏi đáp tài liệu có nguồn",
-      "description": "Có hai tuyến: chuẩn bị kho/index và trả lời. Cùng một recipe vector được dùng cho nguồn và query; generator không được tự đọc toàn bộ database.",
-      "source": "flowchart TD\nUI[\"Vue: kho, câu hỏi và citation\"] --> API[\"FastAPI: file và câu hỏi\"]\nAPI --> L[\"LibraryService: nhập nguồn\"]\nAPI --> I[\"IndexingService: tạo index\"]\nAPI --> A[\"AnswerService: điều phối hỏi đáp\"]\nL --> PC[\"Parser và chunking\"]\nL --> LR[\"LibraryRepository\"]\nI --> V[\"Vector provider: TF-IDF hoặc E5\"]\nI --> IR[\"IndexRepository\"]\nA --> R[\"RetrievalService: cosine và context\"]\nR --> V\nA --> G[\"Generator: trích đoạn hoặc Ollama\"]\nA --> IR\nA --> QR[\"QuestionRepository\"]\nLR --> DB[(\"SQLite: kho, vector, câu hỏi\")]\nIR --> DB\nQR --> DB\n"
+      "title": "Các thành phần đang chạy",
+      "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API, không gọi trực tiếp Cloudflare hay database.",
+      "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue và TypeScript\"] -->|HTTP cùng origin| API[\"FastAPI: xác thực và RAG\"]\n  API --> DB[\"SQLite: tài khoản, text, vector, câu hỏi\"]\n  API -->|Văn bản và câu hỏi| CF[\"Cloudflare Workers AI\"]\n  CF --> E[\"BGE-M3: embedding\"]\n  CF --> R[\"bge-reranker-base: rerank tùy chọn\"]\n  CF --> G[\"Qwen 3.8 27B: trả lời có nguồn\"]\n"
     },
     "flows": [
       {
-        "title": "Chuẩn bị kho tài liệu",
-        "description": "Luồng này chạy khi upload hoặc lập lại chỉ mục; không làm lại toàn kho cho mỗi câu hỏi.",
-        "source": "flowchart TD\nA[\"Upload TXT, MD, PDF có chữ\"] --> B[\"Parse theo trang, chuẩn hóa\"]\nB --> C[\"Chia chunk kèm vị trí\"]\nC --> D[\"Lưu kho và tăng revision\"]\nD --> E[\"Đọc snapshot để build index\"]\nE --> F[\"TF-IDF hoặc E5 tạo vector\"]\nF --> G{\"Revision và active index còn khớp?\"}\nG -->|Có| H[\"Publish index nguyên tử\"]\nG -->|Không| X[\"409: build lại từ kho mới\"]\n"
+        "title": "Mở kho riêng và đưa tài liệu vào",
+        "description": "Tài khoản quyết định kho được sử dụng; file được đọc và chia đoạn theo cấu trúc trước khi tạo vector.",
+        "source": "flowchart TD\n A[\"Đăng ký hoặc đăng nhập\"] --> B[\"Phiên xác định kho riêng\"]\n B --> C[\"Tải tài liệu\"]\n C --> D{\"File đọc được và đúng giới hạn?\"}\n D -->|Không| X[\"Báo lỗi file\"]\n D -->|Có| E[\"Chuẩn hóa theo trang và chia chunk MD/TXT/PDF\"]\n E --> F[\"Lưu text, vị trí, hash và tăng revision\"]\n"
       },
       {
-        "title": "Từ câu hỏi đến nguồn",
-        "description": "Đây là luồng online khi bạn bấm hỏi; cosine là điểm tương đồng, không phải xác suất trả lời đúng.",
-        "source": "flowchart TD\nA[\"Câu hỏi, filter và request_id\"] --> B{\"Index còn hợp lệ?\"}\nB -->|Không| X[\"Yêu cầu lập chỉ mục lại\"]\nB -->|Có| C[\"Reserve và vector hóa query\"]\nC --> D[\"Lọc nguồn, cosine, top-k và budget\"]\nD --> E{\"Có context đạt điều kiện?\"}\nE -->|Không| N[\"Chưa đủ thông tin\"]\nE -->|Có| F[\"Trích đoạn hoặc Ollama sinh JSON\"]\nF --> G[\"Kiểm citation thuộc context\"]\nG --> H[\"Kiểm revision và attempt trước lưu\"]\nN --> H\nH --> I[\"Trả answer, nguồn và trace\"]\n"
+        "title": "Lập chỉ mục tăng dần theo phiên bản",
+        "description": "Tái dùng vector của các đoạn chưa đổi khi khớp recipe/model; chỉ embed phần mới ngoài transaction.",
+        "source": "flowchart TD\n A[\"Chụp chunks, revision và vector cũ\"] --> B[\"Tái dùng vector chưa đổi nếu khớp recipe\"]\n B --> C[\"BGE-M3 tạo vector cho phần mới ngoài transaction\"]\n C --> D{\"Vector hợp lệ?\"}\n D -->|Không| X[\"Báo lỗi, giữ index cũ\"]\n D -->|Có| E{\"Revision và active index còn khớp?\"}\n E -->|Không| Y[\"409: lập lại chỉ mục\"]\n E -->|Có| F[\"Công bố snapshot nguyên tử\"]\n"
+      },
+      {
+        "title": "Từ câu hỏi đến câu trả lời có nguồn",
+        "description": "Mỗi câu hỏi là một lượt độc lập, có kiểm quyền, hybrid retrieval, rerank tùy chọn, kiểm bằng chứng và điều kiện lưu.",
+        "source": "flowchart TD\n A[\"Câu hỏi và bộ lọc\"] --> B{\"Phiên, quyền và index hợp lệ?\"}\n B -->|Không| X[\"Báo lỗi rõ nguyên nhân\"]\n B -->|Có| C[\"Reserve theo request_id và attempt\"]\n C --> D[\"Embedding query, BM25 bigram, RRF và rerank tùy chọn\"]\n D --> E{\"Context đủ điều kiện hoặc khớp mã mạnh?\"}\n E -->|Không| N[\"Chưa đủ thông tin, không gọi LLM\"]\n E -->|Có| F[\"Model trả ý và ID bằng chứng\"]\n F --> G{\"ID bằng chứng thuộc nguồn đã cấp?\"}\n G -->|Không| X\n G -->|Có| H{\"Phiên, revision, index, attempt còn khớp?\"}\n N --> H\n H -->|Không| X\n H -->|Có| I[\"Lưu và trả câu trả lời có nguồn\"]\n"
+      },
+      {
+        "title": "Cập nhật, xem lại và xóa nguồn",
+        "description": "Tài liệu mới không ghi đè nguồn đã dùng trong câu trả lời cũ.",
+        "source": "flowchart TD\n A[\"Tải phiên bản tài liệu mới\"] --> B[\"Giữ bản cũ và tạo bản hiện hành mới\"]\n B --> C[\"Tăng revision, index trở thành cũ\"]\n C --> D[\"Lập lại index để hỏi tiếp\"]\n B --> E[\"Lịch sử vẫn mở đúng nguồn cũ\"]\n F[\"Xóa tài liệu\"] --> G[\"Xóa cả family và lượt hỏi liên quan\"]\n"
       }
     ]
   },

@@ -1,60 +1,33 @@
-# Chuẩn bị model khi cần
+# Cấu hình model thật
 
-Trước tiên chạy **TF-IDF + Trích đoạn** theo [README](../README.md). Khi đã thấy được retrieved/context/citation, đổi từng công đoạn một để biết model mới cải thiện điều gì. Các lệnh tải model dưới đây là bước tùy chọn, chưa được chạy trong môi trường đã kiểm.
+Ứng dụng mặc định dùng Cloudflare Workers AI:
+- Embedding: `@cf/baai/bge-m3` cho văn bản và câu hỏi.
+- Trả lời: `@cf/qwen/qwen3.8-27b`, reasoning_effort=low, JSON schema, temperature=0, không tool và không streaming.
+- Không tự đổi model/provider hay chuyển sang trích đoạn nếu lỗi.
 
-## 1. Dùng embedding neural E5
+Trong backend/.env, điền `RAG_CLOUDFLARE_ACCOUNT_ID` và `RAG_CLOUDFLARE_API_TOKEN` có quyền Workers AI. Khóa không đi vào frontend, trace hoặc log. Cấu hình model dùng RAG_CLOUDFLARE_MODEL và RAG_CLOUDFLARE_EMBEDDING_MODEL; thay model embedding phải lập lại chỉ mục.
 
-Trong backend và venv của repo 02:
+Chỉ báo “đã cấu hình” không chứng minh token hoặc model đang dùng được. Đọc lỗi từ lần lập chỉ mục/hỏi thật: auth_error là sai quyền/token; rate_limited là giới hạn/quota; timeout là chậm hoặc lỗi mạng; invalid_grounding là output không qua kiểm nguồn. Không ghi body nhà cung cấp vào lỗi công khai.
 
-```bash
-cd /Users/dangtiendung/Downloads/AI-Engineer/projects/02-document-rag/backend
-source .venv/bin/activate
-python -m pip install -e '.[semantic]'
-rag-workspace prepare-model
-```
+Cloudflare nhận văn bản của các chunk khi lập chỉ mục, và câu hỏi cùng các đoạn context khi trả lời. SQLite, text trích xuất và vector lưu local. Không nên hiểu “kho riêng” là “mọi xử lý đều offline”.
 
-Bước cài thêm Sentence Transformers/PyTorch và có thể tải nhiều dependency. `prepare-model` chủ động tải **intfloat/multilingual-e5-small** từ Hugging Face, lưu vào `runtime/embedding-model` và ghi manifest SHA-256. API chỉ đọc bundle đã có, không tự tải trong request. CLI từ chối ghi đè thư mục model đã có dữ liệu; nếu lần chuẩn bị bị gián đoạn, đổi tên thư mục chưa hoàn chỉnh trước khi thử lại.
+Mỗi lô embedding tối đa 16 đoạn; toàn build có budget 120 giây, mỗi HTTP có timeout cấu hình. Có tối đa hai lời gọi AI đồng thời trong process, quá giới hạn trả lỗi có thể retry. Không có queue hoặc circuit breaker phân tán.
 
-Sau đó khởi động lại app, chọn **Sentence Transformers / E5** ở bảng chỉ mục và lập chỉ mục mới. Có thể giữ chế độ trả lời **Trích đoạn** để chỉ thử chất lượng retrieval.
+Proxy: RAG_CLOUDFLARE_PROXY_URL ưu tiên; nếu trống, đọc HTTPS_PROXY/HTTP_PROXY khi RAG_CLOUDFLARE_USE_ENVIRONMENT_PROXY=true. Chỉ nhận proxy HTTP/HTTPS, không tự nạp ALL_PROXY/SOCKS; không in URL có credential.
 
-Recipe hiện hỗ trợ riêng E5 small: thêm `passage: ` trước đoạn tài liệu, `query: ` trước câu hỏi và chuẩn hóa vector. Model card yêu cầu các prefix này kể cả khi dùng ngôn ngữ khác tiếng Anh. Bundle chạy CPU, `local_files_only=True`, `trust_remote_code=False`. Fingerprint giúp phát hiện model bundle đã đổi so với index; nó không phải chứng thư xác nhận nguồn tải.
+Adapter TF-IDF/E5/Ollama chỉ dành cho đối chứng hoặc kiểm thử. Muốn chủ động dùng API offline phải bật RAG_ALLOW_OFFLINE_MODES=true và cấu hình default tương ứng; UI chính giữ một luồng dùng thật.
 
-E5 small trả vector 384 chiều và có giới hạn đầu vào 512 token. Chunking hiện đếm ký tự, chưa đếm token; văn bản dài có thể bị tokenizer cắt. Cần đo lại bằng tokenizer khi dùng dữ liệu thực tế. Đổi kích thước chunk hoặc parser cần xây lại dữ liệu/chỉ mục phù hợp, không chỉ thay một con số rồi coi chunk cũ đã đổi.
+Tài liệu chính thức:
+- https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/
+- https://developers.cloudflare.com/workers-ai/models/bge-m3/
+- https://developers.cloudflare.com/workers-ai/features/json-mode/
 
-**Đừng chuyển nguyên ngưỡng TF-IDF sang E5 và coi như đã hiệu chỉnh.** Phân phối cosine khác nhau; E5 thường có điểm cao kể cả với nhiều cặp không đủ hỗ trợ câu trả lời. Chọn `min_score`, `top_k` trên tập dev, kiểm lại cả câu ngoài miền và câu cùng miền nhưng thiếu đáp án. Sau khi chốt mới đánh giá test riêng. Model card và API tham khảo tại [SOURCES.md](SOURCES.md).
+## Profile đang dùng sau kiểm tài liệu dài
 
-## 2. Dùng Ollama để tổng hợp câu trả lời
+Mặc định hiện tại là Qwen 3.8 27B với reasoning_effort=low, max_completion_tokens và schema OpenAI. Profile GLM-4.7-Flash được giữ để đối chứng; Llama và Qwen là các profile tường minh, không tự đổi khi một lượt lỗi.
 
-Repo dùng Ollama local qua HTTP; không cần cài Python SDK Ollama. Cài/chạy Ollama từ [trang chính thức](https://ollama.com/), rồi xem model đã có trên máy:
+Lựa chọn mới ưu tiên độ đúng trong các ca điều kiện. Giá niêm yết Qwen cao hơn GLM-4.7-Flash; không coi đây là tối ưu chi phí hoặc cam kết tốc độ. Xem trang model chính thức và quota thực tế trước dùng nhiều:
+- https://developers.cloudflare.com/workers-ai/models/qwen3.8-27b/
+- https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/
 
-```bash
-ollama list
-```
-
-Trong `backend/.env`, đặt `RAG_OLLAMA_MODEL` bằng **đúng tên/tag một model local** ở danh sách đó. Repo 01 đã cấu hình model thì có thể dùng lại cùng dịch vụ Ollama; hai repo vẫn có `.env` và database riêng.
-
-```dotenv
-RAG_OLLAMA_BASE_URL=http://127.0.0.1:11434
-RAG_OLLAMA_MODEL=
-RAG_REPLY_TIMEOUT_SECONDS=45
-```
-
-Dòng model trống ở trên là cấu hình ban đầu, cần điền trước khi chọn LLM. Nếu máy chưa có model, chọn model phù hợp RAM và hỗ trợ structured output từ danh mục chính thức; tải model là bước riêng, ứng dụng không tự kéo model. Hướng dẫn này không cố định một model chưa được thử trên máy của bạn.
-
-Khởi động lại app, giữ index TF-IDF đang sẵn sàng hoặc build E5, rồi chọn **LLM local · Ollama**. Adapter gửi `/api/chat` với `stream=false` và JSON schema gồm `answer`, `citation_ids`, `abstained`. Server kiểm lại schema và ID thuộc context, sau đó tự gắn quote từ DB. Một model có tên trong `ollama list` chưa đồng nghĩa đã đạt chất lượng hỏi đáp tiếng Việt hoặc tuân thủ citation.
-
-Nếu model trả sai schema/citation, hệ thống báo lỗi; không âm thầm chuyển sang trích đoạn. Khi model xử lý chậm, cân nhắc model nhỏ hơn hoặc tăng timeout trong giới hạn cấu hình; tăng timeout không sửa được chất lượng câu trả lời.
-
-## 3. Đọc lỗi theo đúng công đoạn
-
-| Hiện tượng | Cần kiểm tra |
-| --- | --- |
-| `embedding_not_prepared` | Đã cài extra semantic và hoàn thành `prepare-model` chưa? |
-| `embedding_load_failed` | Dependency có tương thích không, bundle/manifest có đầy đủ và khớp nhau không? |
-| `embedding_recipe_changed` | Model/recipe khác index; chuẩn bị bundle đúng rồi build lại |
-| `index_missing` / `index_stale` | Chưa build hoặc tài liệu đã thay đổi; lập chỉ mục |
-| `model_not_configured` | Điền tên/tag model Ollama trong `.env`, khởi động lại |
-| `provider_unavailable` / `provider_timeout` | Dịch vụ/model local đã sẵn sàng, đủ RAM và phản hồi trong timeout chưa? |
-| `invalid_model_output` / `invalid_citations` | Model không theo giao ước; kiểm model/prompt/output, không bỏ qua validator |
-
-`GET /api/v1/system` cung cấp trạng thái cấu hình/provider. Trạng thái semantic `prepared` chỉ kiểm dependency và sự hiện diện manifest; lần sử dụng thực tế mới kiểm hash và nạp bundle. Readiness DB cũng không chứng minh model đã hoạt động.
+Không tăng timeout để làm đẹp tỉ lệ thành công và không giấu lượt timeout. Báo cáo LONG_DOCUMENT_REPORT.md giữ cả các lần thử không đạt.

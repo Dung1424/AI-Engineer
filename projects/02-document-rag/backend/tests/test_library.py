@@ -109,6 +109,9 @@ def test_upload_delete_require_reindex_and_erase_used_history(client, indexed):
 def test_workspace_isolation(settings, client, indexed):
     question = ask(client).json()["id"]
     with TestClient(create_app(settings), base_url="http://localhost") as other:
+        from conftest import authenticate
+
+        authenticate(other, "other@example.test")
         assert other.get("/api/v1/documents").json()["items"] == []
         for method, path in [
             ("GET", "documents/" + indexed["id"]),
@@ -125,11 +128,5 @@ def test_workspace_isolation(settings, client, indexed):
         assert own["id"] != indexed["id"]
 
 
-def test_sample_import_is_idempotent_and_scoped(client):
-    assert client.post("/api/v1/samples", json={}).status_code == 200
-    revision = client.get("/api/v1/workspace").json()["corpus_revision"]
-    repeated = client.post("/api/v1/samples", json={}).json()
-    assert len(repeated["documents"]) == 8 and all(
-        row["duplicate"] for row in repeated["documents"]
-    )
-    assert client.get("/api/v1/workspace").json()["corpus_revision"] == revision
+def test_sample_endpoint_is_not_part_of_application(client):
+    assert client.post("/api/v1/samples", json={}).status_code == 404

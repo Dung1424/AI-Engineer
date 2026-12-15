@@ -1,13 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import type {
-  AnswerResult,
-  RetrievalBackend,
-  SystemInfo,
-  Workspace,
-} from "../types";
+import type { AnswerResult, SystemInfo, Workspace } from "../types";
 import AppIcon from "./AppIcon.vue";
-const props = defineProps<{
+defineProps<{
   workspace: Workspace | null;
   system: SystemInfo | null;
   busy: boolean;
@@ -15,14 +9,7 @@ const props = defineProps<{
   result: AnswerResult | null;
   open: boolean;
 }>();
-defineEmits<{ build: [backend: RetrievalBackend]; close: [] }>();
-const backend = ref<RetrievalBackend>("tfidf");
-watch(
-  () => props.workspace?.index?.backend,
-  (value) => {
-    if (value) backend.value = value;
-  },
-);
+defineEmits<{ build: []; close: [] }>();
 function duration(value: number) {
   return value < 1 ? "<1 ms" : `${value.toFixed(0)} ms`;
 }
@@ -74,28 +61,14 @@ function duration(value: number) {
             >
           </div>
         </div>
-        <label class="field-label"
-          >Cách biểu diễn văn bản<select
-            v-model="backend"
-            :disabled="busy || indexing"
-          >
-            <option value="tfidf">TF-IDF · Baseline từ khóa</option>
-            <option value="sentence_transformers">
-              E5 · Embedding đa ngôn ngữ
-            </option>
-          </select></label
-        >
         <p class="index-description">
-          {{
-            backend === "tfidf"
-              ? "Chạy ngay, không cần tải model. Tìm theo mức trùng từ và cụm từ."
-              : "Cần chuẩn bị Sentence Transformers và model E5 local trước khi lập chỉ mục."
-          }}
+          Mây dùng embedding đa ngôn ngữ để tìm theo ý nghĩa. Thêm, xóa hoặc cập
+          nhật tài liệu sẽ cần lập lại chỉ mục.
         </p>
         <button
           class="primary-button full"
           :disabled="busy || indexing || !workspace?.document_count"
-          @click="$emit('build', backend)"
+          @click="$emit('build')"
         >
           <span v-if="indexing" class="spinner"></span
           ><AppIcon v-else name="refresh" :size="16" />{{
@@ -155,7 +128,8 @@ function duration(value: number) {
             <div>
               <strong>Tìm đúng ngữ cảnh</strong>
               <p>
-                Biểu diễn câu hỏi và tìm các đoạn tương đồng trong cùng chỉ mục.
+                Kết hợp gần nghĩa với từ khóa, rồi bổ sung đoạn liền kề trong
+                giới hạn ngữ cảnh.
               </p>
             </div>
           </div>
@@ -164,42 +138,101 @@ function duration(value: number) {
             <div>
               <strong>Trả lời kèm nguồn</strong>
               <p>
-                Trích đoạn hoặc gọi LLM, rồi kiểm citation trước khi lưu kết
-                quả.
+                Model viết câu trả lời từ các đoạn được chọn; backend kiểm nguồn
+                trước khi lưu.
               </p>
             </div>
           </div></template
         >
       </section>
+      <details v-if="result?.diagnostics" class="request-diagnostics">
+        <summary>Thời gian và lượng xử lý</summary>
+        <dl>
+          <template
+            v-if="
+              result.diagnostics.retrieval?.query_embedding_ms !== undefined
+            "
+          >
+            <dt>Embedding câu hỏi</dt>
+            <dd>
+              {{ duration(result.diagnostics.retrieval.query_embedding_ms)
+              }}<small v-if="result.diagnostics.retrieval.query_cache_hit">
+                · dùng cache</small
+              >
+            </dd>
+          </template>
+          <template
+            v-if="result.diagnostics.retrieval?.ranking_ms !== undefined"
+          >
+            <dt>Xếp hạng nguồn</dt>
+            <dd>{{ duration(result.diagnostics.retrieval.ranking_ms) }}</dd>
+          </template>
+          <template
+            v-if="result.diagnostics.generation?.http_total_ms !== undefined"
+          >
+            <dt>Gọi AI qua HTTP</dt>
+            <dd>{{ duration(result.diagnostics.generation.http_total_ms) }}</dd>
+          </template>
+          <template
+            v-if="result.diagnostics.generation?.headers_ms !== undefined"
+          >
+            <dt>Đến khi có headers</dt>
+            <dd>{{ duration(result.diagnostics.generation.headers_ms) }}</dd>
+            <dt>Đọc response body</dt>
+            <dd>
+              {{ duration(result.diagnostics.generation.body_read_ms ?? 0) }}
+            </dd>
+          </template>
+          <template
+            v-if="
+              result.diagnostics.generation?.usage?.prompt_tokens !== undefined
+            "
+          >
+            <dt>Token đầu vào</dt>
+            <dd>{{ result.diagnostics.generation.usage.prompt_tokens }}</dd>
+          </template>
+          <template
+            v-if="
+              result.diagnostics.generation?.usage?.completion_tokens !==
+              undefined
+            "
+          >
+            <dt>Token đầu ra</dt>
+            <dd>{{ result.diagnostics.generation.usage.completion_tokens }}</dd>
+          </template>
+        </dl>
+        <p>
+          Thời gian đến headers gồm mạng và chờ phía AI. Chưa tách được thời
+          gian xếp hàng với thời gian model suy luận.
+        </p>
+      </details>
       <section class="provider-note">
         <div>
           <span
-            :class="{ available: system?.ollama.state === 'available' }"
             class="provider-dot"
+            :class="{ available: system?.generation.state === 'configured' }"
           ></span
           ><strong>{{
-            system?.ollama.state === "available"
-              ? "Ollama đã kết nối"
-              : "LLM local chưa sẵn sàng"
+            system?.generation.state === "configured"
+              ? "AI đã được cấu hình"
+              : "AI chưa được cấu hình"
           }}</strong>
         </div>
-        <p>{{ system?.ollama.message ?? "Đang kiểm tra backend…" }}</p>
-        <p class="semantic-state">
-          Embedding E5:
-          {{
-            system?.semantic.state === "prepared"
-              ? "đã có bundle local"
-              : "chưa chuẩn bị"
-          }}.
-        </p>
-        <a href="http://127.0.0.1:8011/api/docs" target="_blank" rel="noopener"
-          >Tài liệu API<AppIcon name="external" :size="12"
-        /></a>
+        <p>{{ system?.generation.message ?? "Đang đọc cấu hình backend…" }}</p>
+        <details class="model-details">
+          <summary>Thông tin model</summary>
+          <p>Embedding: {{ system?.embedding_model }}</p>
+          <p>Trả lời: {{ system?.model }}</p>
+          <p>
+            Trạng thái cấu hình không đồng nghĩa model đang trực tuyến. Kết nối
+            được kiểm tra khi sử dụng.
+          </p>
+        </details>
       </section>
     </div>
     <footer>
       <AppIcon name="shield" :size="14" /><span
-        >Tài liệu nằm trong workspace của phiên trình duyệt này.</span
+        >Kho riêng theo tài khoản. Đoạn liên quan được gửi đến Workers AI.</span
       >
     </footer>
   </aside>

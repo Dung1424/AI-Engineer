@@ -1,46 +1,76 @@
-# Đánh giá baseline và lỗi còn thấy được
+# Đánh giá model thật và các giới hạn
 
-Kết quả ngày **08/12/2026**, trên tám Markdown của **Thư viện Mây giả lập**, TF-IDF + trích đoạn, `top_k=3`, `min_score=0.18`. Mỗi tài liệu mẫu hiện chỉ tạo một chunk. Đây là bộ kiểm nhỏ để học và phát hiện lỗi, chưa đại diện tài liệu thực tế.
+Báo cáo lịch sử của prompt v2/GLM trên tài liệu ngắn. Kết quả hiện tại với Qwen v5 và tài liệu dài nằm ở [LONG_DOCUMENT_REPORT.md](LONG_DOCUMENT_REPORT.md); không gộp hai phép thử thành một điểm chất lượng.
 
-[evaluation-cases.json](../backend/data/evaluation-cases.json) tách **5 câu dev** và **10 câu test**. Không thêm đáp án đặc biệt hoặc đổi ngưỡng để làm các câu test âm thành xanh. Khi mở rộng, bổ sung bộ test độc lập lớn hơn, khóa cấu hình sau dev rồi mới đo test.
+Cập nhật 14/12/2026 16:29 (giờ Việt Nam). Tám Markdown tổng hợp của **Thư viện Mây** được tải qua API vào database tạm; không dùng tài liệu hoặc tài khoản trong kho đang mở trên trình duyệt. Người dùng đã cho phép gửi fixture tổng hợp tới Cloudflare Workers AI.
 
-## Kết quả đã chạy
+## Cấu hình được đo
 
-| Phép đo | Kết quả | Nó thực sự kiểm gì? |
+| Thành phần | Cấu hình |
+| --- | --- |
+| Embedding | `@cf/baai/bge-m3`, API thật |
+| Trả lời | `@cf/zai-org/glm-4.7-flash`, API thật |
+| Prompt | `rag-grounded-v2`, temperature=0, JSON schema claims và quote |
+| Truy xuất | Cosine, top_k=3, min_score=0.18 |
+| Chia đoạn / context | 800 ký tự, overlap 120; context tối đa 5.000 ký tự |
+| Timeout HTTP | 45 giây; không tự đổi provider hay trả lời mẫu |
+| Phạm vi | 5 câu dev và 10 câu regression đã có trong repo |
+
+Hash từng fixture và code provider/retrieval, thời điểm, cấu hình, câu trả lời, quote và độ trễ nằm trong hai báo cáo JSON bên dưới. Các báo cáo này chỉ chứa dữ liệu tổng hợp; không có API token, cookie, email người dùng hoặc tài liệu riêng.
+
+## Kết quả lần chạy cuối
+
+| Phép đo | Dev, 5 câu | Regression, 10 câu |
 | --- | --- | --- |
-| Document Recall@3 | 1.00 trên 6 câu có đáp án | Có tìm được tài liệu nhãn đúng trong tối đa 3 hit? |
-| Document MRR@3 | 1.00 trên 6 câu có đáp án | Tài liệu đúng đầu tiên nằm ở vị trí nào? |
-| Fact term coverage proxy | 1.00 trên 6 câu có đáp án | Text trả về có các từ/cụm đáp án định sẵn? |
-| Quyết định trả lời/từ chối | 0.70 trên 10 câu | `abstained` có khớp nhãn có/thiếu đáp án? |
-| Citation membership rate | 1.00 trên 10 lượt | Mọi citation có thuộc context của chính lượt đó? |
+| Lượt API hoàn tất | 5/5 | 10/10 |
+| Trả lời / từ chối | 3 / 2 | 6 / 4 |
+| Quyết định trả lời hoặc từ chối khớp nhãn | 5/5 | 10/10 |
+| Document Recall@3, câu có đáp án | 1.00 | 1.00 |
+| Document MRR@3, câu có đáp án | 1.00 | 1.00 |
+| Coverage từ khóa đáp án, chỉ là proxy | 1.00 | 1.00 |
+| Lỗi API | 0 | 0 |
+| Trung vị thời gian HTTP mỗi lượt | 2.68 giây | 3.82 giây |
+| P95 thực nghiệm trong tập nhỏ | 7.07 giây | 12.43 giây |
+| Lập chỉ mục 8 file | 6.56 giây | 6.72 giây |
 
-Phép đo membership dùng `all(...)`, vì vậy lượt không có citation cũng thỏa điều kiện. Không được đọc 1.00 thành “100% câu trả lời đúng”. Coverage từ khóa cũng có thể cao khi chỉ trích nguyên đoạn dài, chưa chứng minh câu trả lời ngắn gọn hoặc mọi claim đều đúng.
+Chín câu có đáp án đều trả được thông tin đúng nhãn kiểm: mượn/gia hạn sách, phí, giờ mở cửa, đăng ký và phòng học. Sáu câu thiếu hoặc ngoài nguồn đều từ chối: Wi-Fi, mức bồi thường cụ thể, lịch Tết và các câu ngoài chủ đề.
 
-## Các trường hợp test
+Các claim có quote nguyên văn trong chunk đã gửi; các citation thuộc context. Lượt từ chối không có claim/citation nên phép `all(...)` cũng trả true: không được đọc kết quả đó thành kiểm chứng ngữ nghĩa 100%. Coverage từ khóa có thể bỏ sót cách diễn đạt tương đương hoặc đánh giá cao một đoạn dài.
 
-| ID | Câu hỏi rút gọn | Kết quả baseline |
-| --- | --- | --- |
-| test-01 | Mượn tối đa bao nhiêu cuốn, bao lâu? | Tìm đúng chính sách 3 cuốn / 14 ngày |
-| test-02 | Gia hạn mấy lần, thêm mấy ngày? | Tìm đúng 1 lần / 7 ngày |
-| test-03 | Phí trả trễ mỗi cuốn/ngày? | Tìm đúng 2.000 đồng |
-| test-04 | Giờ mở cửa thứ Bảy? | Tìm đúng 09:00–17:00 |
-| test-05 | Trẻ dưới 16 tuổi cần ai đi cùng? | Tìm đúng người giám hộ |
-| test-06 | Phòng học nhóm bao nhiêu người? | Tìm đúng 2–6 người |
-| test-07 | Mật khẩu Wi-Fi? | **Sai quyết định:** có đoạn liên quan nhưng không có mật khẩu; chưa từ chối |
-| test-08 | Bồi thường mất sách chính xác? | **Sai quyết định:** trích đoạn nói thiếu mức bồi thường; chưa từ chối |
-| test-09 | Khối lượng sao Mộc? | Từ chối đúng do không có context đạt ngưỡng |
-| test-10 | Lịch Tết 2027? | **Sai quyết định:** chỉ có giờ thông thường, thiếu lịch Tết; chưa từ chối |
+- [Báo cáo dev với model thật](evaluations/evaluation-cloudflare-dev.json)
+- [Báo cáo regression với model thật](evaluations/evaluation-cloudflare-test.json)
 
-Sáu câu dương đều truy xuất được nguồn. Trong bốn câu thiếu đáp án, baseline chỉ từ chối đúng một câu ngoài chủ đề. Ba câu còn lại gần miền thư viện nên vẫn đạt ngưỡng cosine. Bộ trích đoạn không suy luận xem nguồn có đủ trả lời câu hỏi cụ thể hay không.
+## Lần chạy đầu và điều đã sửa
 
-## Tái chạy và bước cải thiện
+Lần đầu prompt v1: dev 5/5; regression 8/10 theo phép đo end-to-end. test-05 bị `provider_timeout`. test-08 nói đúng rằng tài liệu không có mức bồi thường nhưng gắn `abstained=false`, không khớp hợp đồng “đã đủ dữ kiện để trả lời câu hỏi”.
 
-Tại thư mục repo 02:
+Prompt v2 bổ sung quy tắc tổng quát: một câu chỉ nói nguồn không có thông tin hoặc yêu cầu hỏi nơi khác vẫn phải đánh dấu thiếu thông tin. Không đổi fixture, nhãn, ngưỡng truy xuất hoặc model để làm xanh từng câu. Không tự retry hoặc giấu timeout; lần chạy v1 vẫn được giữ:
+
+- [Dev v1](evaluations/evaluation-cloudflare-v1-dev.json)
+- [Regression v1](evaluations/evaluation-cloudflare-v1-test.json)
+
+Vì các câu regression đã được xem và dùng để phát hiện lỗi trước khi chỉnh prompt, lần chạy sau **không phải holdout độc lập hoặc blind test**. 15/15 chỉ mô tả chính lần chạy v2 trên bộ nhỏ này. Một lần đã từng timeout cũng cho thấy kết nối thành công không bảo đảm mọi lượt sau đều thành công.
+
+## Tái chạy
+
+Từ gốc repo 02:
 
 ```bash
-backend/.venv/bin/python scripts/evaluate.py --split test
+backend/.venv/bin/python scripts/evaluate.py --engine baseline --split dev
+backend/.venv/bin/python scripts/evaluate.py --engine cloudflare --split dev
+backend/.venv/bin/python scripts/evaluate.py --engine cloudflare --split test
 ```
 
-Script tạo database tạm, nạp fixture, gọi API thật qua TestClient và ghi báo cáo chi tiết vào `backend/runtime/evaluation-test.json`. Không dùng DB trong trình duyệt. Script này đo **baseline**, chưa phải công cụ đo E5/Ollama: thay mode/backend cần mở rộng runner, bảo đảm model đã chuẩn bị và ghi lại cấu hình/version/fingerprint thực tế.
+Baseline không gọi model; Cloudflare có gửi fixture/câu hỏi ra provider và dùng quota. Mỗi lần tạo database tạm, đăng ký tài khoản kiểm thử, tải đúng 8 fixture qua API rồi lập chỉ mục. Kết quả ghi vào backend/runtime; mỗi lần có bản lưu theo thời gian, không mất dấu kết quả trước.
 
-Sau khi cấu hình model thật, giữ riêng phép đo retrieval và phép đo câu trả lời. Dùng câu có đáp án, câu ngoài chủ đề, câu cùng chủ đề nhưng thiếu dữ kiện, nguồn mâu thuẫn và tài liệu chứa chỉ dẫn độc hại. Kiểm answerability, faithfulness theo từng claim, citation hỗ trợ đúng claim, độ trễ và lỗi provider. Thay embedding/reranker có thể cải thiện thứ tự nguồn; không mặc định đồng nghĩa sửa được việc thiếu căn cứ.
+Có thể kiểm lại riêng ca lỗi mà không ghi đè kết quả toàn tập:
+
+```bash
+backend/.venv/bin/python scripts/evaluate.py --engine cloudflare --split test --only test-05
+```
+
+## Phần chưa hoàn tất
+
+M6 còn mở: bộ holdout độc lập lớn hơn, đánh giá từng claim theo ngữ nghĩa, tài liệu dài/nhiễu/mâu thuẫn/chỉ dẫn độc hại trong nguồn, đổi phiên bản khi model chạy và kiểm tải nhiều tài khoản. Test backend hiện kiểm quyền, nguồn và race bằng mock; đó không thay thế đánh giá hành vi model thật trên dữ liệu đa dạng.
+
+Tại thời điểm lượt v2 chưa có hybrid retrieval. Bản hiện tại đã bổ sung BM25/RRF và đo token khi provider trả usage, nhưng vẫn chưa có quyết toán chi phí thực tế, SLO độ trễ, OCR, neural reranker hoặc hạ tầng nhiều instance. Không dùng kết quả trên để khẳng định production ready.

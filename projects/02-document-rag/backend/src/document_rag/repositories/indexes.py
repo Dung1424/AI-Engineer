@@ -17,6 +17,42 @@ class IndexRepository:
     def __init__(self, session_factory):
         self.session_factory = session_factory
 
+    def previous_vectors(self, owner_id, previous_id):
+        """Đọc các vector của snapshot gần nhất để tái dùng khi lập chỉ mục tăng dần."""
+        if not previous_id:
+            return None
+        with self.session_factory() as session:
+            index = session.scalar(
+                select(IndexSnapshot).where(
+                    IndexSnapshot.id == previous_id,
+                    IndexSnapshot.owner_id == owner_id,
+                )
+            )
+            if index is None:
+                return None
+            try:
+                chunk_ids = json.loads(index.chunk_ids_json)
+                recipe = json.loads(index.recipe_json)
+            except (TypeError, ValueError):
+                return None
+            if (
+                not isinstance(chunk_ids, list)
+                or not isinstance(recipe, dict)
+                or len(chunk_ids) != index.row_count
+                or len(set(chunk_ids)) != len(chunk_ids)
+                or index.dimension < 1
+                or len(index.vector_bytes) != index.row_count * index.dimension * 4
+            ):
+                return None
+            matrix = (
+                np.frombuffer(index.vector_bytes, dtype="<f4")
+                .reshape(index.row_count, index.dimension)
+                .copy()
+            )
+            if not np.isfinite(matrix).all():
+                return None
+            return recipe, {chunk_id: matrix[pos] for pos, chunk_id in enumerate(chunk_ids)}
+
     def publish(self, owner_id, revision, previous_id, chunks, encoded):
         matrix = np.asarray(encoded.matrix, dtype="<f4")
         if (
@@ -81,7 +117,9 @@ class IndexRepository:
                     "index_stale", "Tài liệu đã thay đổi. Cập nhật chỉ mục trước khi hỏi."
                 )
             rows = session.execute(
-                select(Chunk, Document).join(Document).where(Document.owner_id == owner_id)
+                select(Chunk, Document)
+                .join(Document)
+                .where(Document.owner_id == owner_id, Document.is_active == 1)
             )
             known = {chunk.id: chunk_data(chunk, document) for chunk, document in rows}
             requested = set(document_ids)

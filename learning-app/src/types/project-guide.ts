@@ -38,6 +38,10 @@ export interface ProjectGuide {
     portReset?: { stopCommand: string; checkCommand: string };
     terminals: { title: string; command: string }[];
     links: { label: string; url: string }[];
+    accounts?: {
+      description: string;
+      entries: { role: string; email: string; password: string }[];
+    };
   };
   intent: {
     problem: string;

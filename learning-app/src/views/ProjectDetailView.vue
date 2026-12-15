@@ -11,6 +11,7 @@ import { blueprintFor } from "../services/project-blueprints";
 import ProjectPlan from "../components/ProjectPlan.vue";
 import ProjectBlueprint from "../components/ProjectBlueprint.vue";
 import CommandBlock from "../components/CommandBlock.vue";
+import CopyValue from "../components/CopyValue.vue";
 
 const catalog = useCatalog(),
   route = useRoute(),
@@ -211,6 +212,16 @@ watch(
             {{ paragraph }}
           </p>
         </section>
+        <aside
+          v-if="project.id === '02-document-rag' && relatedProject"
+          class="purpose-comparison"
+        >
+          <p>{{ guide.intent.comparison.difference }}</p>
+          <RouterLink :to="projectPath(relatedProject.id)"
+            >Xem {{ relatedProject.title
+            }}<AppIcon name="ArrowUpRight" :size="15"
+          /></RouterLink>
+        </aside>
       </article>
       <template v-else>
         <section class="explorer-purpose" aria-labelledby="purpose-heading">
@@ -733,14 +744,14 @@ watch(
         v-if="guide.runGuide.portReset"
         class="run-command run-port-reset"
       >
-        <h3>Khi báo cổng 8010 hoặc 5174 đã được sử dụng</h3>
+        <h3>Khi báo cổng đã được sử dụng</h3>
         <p>
           Chạy lệnh sau để dừng các tiến trình đang giữ hai cổng này. Ứng dụng
           đang dùng các cổng đó sẽ mất kết nối cho tới khi được khởi động lại.
         </p>
         <CommandBlock
           :command="guide.runGuide.portReset.stopCommand"
-          label="Dừng tiến trình ở cổng 8010 và 5174"
+          label="Dừng tiến trình ở các cổng của dự án"
         />
         <p>Kiểm tra lại hai cổng:</p>
         <CommandBlock
@@ -766,6 +777,41 @@ watch(
             >
           </li>
         </ul>
+      </section>
+      <section v-if="guide.runGuide.accounts" class="run-accounts">
+        <h3>Tài khoản kiểm thử đã tạo</h3>
+        <p>{{ guide.runGuide.accounts.description }}</p>
+        <div class="run-account-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Vai trò</th>
+                <th scope="col">Email</th>
+                <th scope="col">Mật khẩu</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="account in guide.runGuide.accounts.entries"
+                :key="account.email"
+              >
+                <th scope="row">{{ account.role }}</th>
+                <td>
+                  <CopyValue
+                    :value="account.email"
+                    :label="`email ${account.role}`"
+                  />
+                </td>
+                <td>
+                  <CopyValue
+                    :value="account.password"
+                    :label="`mật khẩu ${account.role}`"
+                  />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <section class="run-stop">
         <h3>Dừng hoặc chạy lại</h3>

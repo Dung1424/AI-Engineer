@@ -56,7 +56,8 @@ it("mọi bước và lớp đều dẫn đến file thật, mở được trong
 it("các dự án có luồng chuẩn bị và luồng sử dụng riêng, giữ đúng ranh giới model", () => {
   const byId = (prefix: string) =>
     projectGuides.find((item) => item.id.startsWith(prefix))!;
-  expect(byId("02-").flows).toHaveLength(2);
+  expect(byId("02-").flows).toHaveLength(4);
+  expect(byId("02-").flowStory?.chapters).toHaveLength(4);
   expect(byId("09-").flows).toHaveLength(2);
   expect(
     byId("10-").flows[1]!.steps.some((step) => step.branch.includes("Receipt")),

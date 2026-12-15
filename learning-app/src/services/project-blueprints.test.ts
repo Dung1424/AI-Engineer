@@ -110,7 +110,9 @@ it("đường dẫn code có thể mở chỉ trỏ tới file tồn tại trong
       (file) => file.available && file.path.endsWith("reply_validator.py"),
     ),
   ).toBe(true);
-  expect(blueprintFor("02-document-rag")).toBeUndefined();
+  expect(
+    blueprintFor("02-document-rag")?.architecture?.groups.length,
+  ).toBeGreaterThan(0);
   const architecture = blueprint.architecture!;
   for (const folder of architecture.folders) {
     for (const entry of folder.entries)
@@ -139,4 +141,41 @@ it("sơ đồ kiến trúc hiện tại trên app khớp tài liệu và render 
   expect(
     await mermaid.parse(blueprint.architecture!.diagram.source),
   ).toBeTruthy();
+});
+
+it("repo 02 mô tả đúng kiến trúc dùng thật và giữ M6 chưa hoàn tất", async () => {
+  const rag = blueprintFor("02-document-rag")!;
+  const source = readFileSync("../" + rag.sourcePath, "utf8");
+  expect(rag.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(rag.revision).toBe(4);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = rag.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(rag.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = rag.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "AuthService",
+      "LibraryService",
+      "IndexingService",
+      "AnswerService",
+      "CloudflareEmbedder",
+      "CloudflareGenerator",
+      "CloudflareClient",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(rag.diagram.source)).toBeTruthy();
+  expect(await mermaid.parse(rag.architecture!.diagram.source)).toBeTruthy();
 });

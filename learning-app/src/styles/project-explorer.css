@@ -562,6 +562,34 @@
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
+.run-account-table {
+  overflow-x: auto;
+  border: 1px solid #e0e7f1;
+  border-radius: 12px;
+}
+.run-account-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.run-account-table th,
+.run-account-table td {
+  padding: 14px 16px;
+  vertical-align: top;
+  border-bottom: 1px solid #e0e7f1;
+}
+.run-account-table thead {
+  background: #f4f8fb;
+  color: #304560;
+}
+.run-account-table tbody th {
+  white-space: nowrap;
+  font-weight: 500;
+}
+.run-account-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
 .run-links a,
 .run-setup-link {
   color: #4267ae;

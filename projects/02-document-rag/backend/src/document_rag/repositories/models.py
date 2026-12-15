@@ -34,7 +34,19 @@ class Document(Base):
     pages_json = Column(Text, nullable=False)
     character_count = Column(Integer, nullable=False)
     created_at = Column(String(40), nullable=False)
-    __table_args__ = (UniqueConstraint("owner_id", "sha256", name="uq_document_content"),)
+    family_id = Column(String(32), nullable=True)
+    version = Column(Integer, nullable=False, default=1)
+    is_active = Column(Integer, nullable=False, default=1)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "sha256", name="uq_document_content"),
+        Index(
+            "uq_active_family",
+            "owner_id",
+            "family_id",
+            unique=True,
+            sqlite_where=text("is_active = 1"),
+        ),
+    )
 
 
 class Chunk(Base):
@@ -89,3 +101,20 @@ class Question(Base):
             "uq_running_question", "owner_id", unique=True, sqlite_where=text("status = 'running'")
         ),
     )
+
+
+class User(Base):
+    __tablename__ = "users"
+    id = Column(String(32), primary_key=True)
+    email = Column(String(254), nullable=False, unique=True)
+    name = Column(String(80), nullable=False)
+    password_hash = Column(Text, nullable=False)
+    workspace_id = Column(ForeignKey("workspaces.id"), nullable=False, unique=True)
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    csrf_token = Column(String(64), nullable=False)
+    expires_at = Column(String(40), nullable=False)

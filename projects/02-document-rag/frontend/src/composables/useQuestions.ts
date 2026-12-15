@@ -17,6 +17,7 @@ export function useQuestions() {
     error = ref(""),
     pendingQuestion = ref("");
   const lastRequest = ref<AskParameters | null>(null);
+  let disposed = false;
   let viewVersion = 0,
     listVersion = 0;
   function report(cause: unknown) {
@@ -24,9 +25,10 @@ export function useQuestions() {
       cause instanceof Error ? cause.message : "Chưa xử lý được câu hỏi.";
   }
   async function refresh(append = false) {
+    if (disposed) return;
     const version = ++listVersion;
     const page = await api.questions(append ? history.value.length : 0);
-    if (version !== listVersion) return;
+    if (disposed || version !== listVersion) return;
     history.value = append ? [...history.value, ...page.items] : page.items;
     total.value = page.total;
   }
@@ -105,7 +107,12 @@ export function useQuestions() {
     if (active.value?.status === "running" && !asking.value && activeId.value)
       void select(activeId.value);
   }, 3000);
-  onUnmounted(() => window.clearInterval(polling));
+  onUnmounted(() => {
+    disposed = true;
+    ++viewVersion;
+    ++listVersion;
+    window.clearInterval(polling);
+  });
   return {
     history,
     total,

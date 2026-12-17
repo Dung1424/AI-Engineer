@@ -23,7 +23,9 @@ def test_model_missing_and_worker_busy(tmp_path):
 
 
 def test_worker_timeout_and_release_slot(tmp_path, monkeypatch):
-    encoder = LocalEncoder(Settings(model_directory=tmp_path))
+    encoder = LocalEncoder(
+        Settings(_env_file=None, model_directory=tmp_path, persistent_worker_enabled=False)
+    )
 
     def timeout(*args, **kwargs):
         raise subprocess.TimeoutExpired("worker", 120)

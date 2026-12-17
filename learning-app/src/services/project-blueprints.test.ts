@@ -254,3 +254,41 @@ it("repo 04 mô tả đúng kiến trúc Moderation dùng thật và giữ M6 ch
   expect(await mermaid.parse(lens.diagram.source)).toBeTruthy();
   expect(await mermaid.parse(lens.architecture!.diagram.source)).toBeTruthy();
 });
+
+it("repo 05 mô tả đúng kiến trúc Search Workstation dùng thật và giữ M6 chưa hoàn tất", async () => {
+  const search = blueprintFor("05-semantic-search")!;
+  const source = readFileSync("../" + search.sourcePath, "utf8");
+  expect(search.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(search.revision).toBe(1);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = search.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(search.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = search.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "AuthService",
+      "AuthRepository",
+      "LocalEncoder",
+      "QueryTranslator",
+      "rank_hybrid",
+      "SearchService",
+      "CatalogRepository",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(search.diagram.source)).toBeTruthy();
+  expect(await mermaid.parse(search.architecture!.diagram.source)).toBeTruthy();
+});

@@ -1,25 +1,29 @@
-# Repo 05 — Tìm kiếm văn bản và ảnh
+# Repo 05 — Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)
 
-**Mục tiêu:** nhập một câu để tìm ghi chú có ý nghĩa gần nhất; mô tả bằng tiếng Anh để tìm ảnh; hoặc chọn một ảnh để tìm ảnh tương tự. Có giao diện Vue, API FastAPI, SQLite, model chạy thật trên máy và hướng dẫn đọc từng lớp.
+**Mục tiêu:** xây dựng công cụ **Tìm kiếm ngữ nghĩa & Đa phương thức (Hybrid Semantic & Visual Search Workstation)** gần chuẩn thực tế: tìm hợp nhất văn bản và ảnh trong một ô tìm kiếm (`Tất cả`), kết hợp **Hybrid BM25 + Vector RRF**, **dịch truy vấn tiếng Việt → tiếng Anh cho CLIP** qua Cloudflare AI (có fallback ngoại tuyến), **tìm bằng kéo-thả ảnh trực tiếp** không làm rác thư viện, **Warm Persistent Model Worker** phản hồi ~16–45 ms, **Tự động lập chỉ mục tăng dần (Incremental Auto-Indexing)** và **Phân quyền tài khoản RBAC 3 vai trò** (`admin`, `editor`, `viewer`).
 
-Ví dụ: câu **“Mua rồi có trả lại được không?”** tìm chính sách đổi trả dù không lặp đúng câu chữ trong ghi chú. Kết quả mở được nội dung gốc và đoạn khớp nhất để đối chiếu.
+Ví dụ:
+- Gõ **“Mua rồi có trả lại được không?”** hoặc **`python3 -m venv .venv`** → Hybrid BM25 + MiniLM xếp hạng top-1 trong **~16 ms**, có đánh dấu từ khóa an toàn và mở được đoạn nguồn gốc.
+- Chọn **Tìm ảnh** và gõ tiếng Việt **“bông hoa màu hồng trong vườn”** → hệ thống tự dịch sang mô tả tiếng Anh chuẩn CLIP rồi đối chiếu không gian OpenCLIP 512 chiều.
+- Chọn **Tìm bằng ảnh** và kéo thả một ảnh từ máy tính → đối chiếu tức thì bằng OpenCLIP mà **không lưu rác vào thư viện**.
 
 ## 1. Học được gì từ repo này?
 
 | Bạn thực hiện | Điều cần hiểu |
 | --- | --- |
-| Thêm một ghi chú | Dữ liệu gốc khác với vector dùng để tìm |
-| Tạo chỉ mục | Chia đoạn, mã hóa, chuẩn hóa và lưu embedding |
-| Gõ câu tìm | Query phải dùng đúng không gian vector của dữ liệu |
-| Xem thứ hạng | Cosine, top-k, ngưỡng và gộp nhiều đoạn về một tài liệu |
-| Thêm/xóa dữ liệu | Revision giúp phát hiện chỉ mục cũ |
-| Mở kết quả | Truy xuất có thể nhầm; cần kiểm chứng nguồn và đánh giá bằng dữ liệu thật |
+| Đăng nhập theo vai trò | Tài khoản Argon2id, cookie `HttpOnly`/`SameSite=Strict`, CSRF constant-time và phân quyền `admin` / `editor` / `viewer` |
+| Thêm ghi chú hoặc ảnh có thẻ (Tags) | **Incremental Auto-Indexing**: thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không khóa tìm kiếm của người khác |
+| Gõ câu tìm tiếng Việt hoặc mã kỹ thuật | **Hybrid Search (BM25 + Dense RRF)**: kết hợp hiểu ngữ nghĩa (MiniLM 384d) và khớp từ khóa/mã chính xác |
+| Tìm ảnh bằng tiếng Việt | **Query Translation**: cầu nối tiếng Việt → tiếng Anh (Cloudflare LLM + LRU cache + từ điển dự phòng) cho không gian OpenCLIP 512d |
+| Kéo thả ảnh để tìm (Visual Search) | Encode ảnh truy vấn tức thì trong bộ nhớ (`POST /api/search/by-image`), không làm rác thư viện |
+| Kiểm tra độ trễ trong Chi tiết kỹ thuật | **Warm Persistent Worker**: giữ model nóng trong tiến trình riêng giúp độ trễ giảm từ ~8–12 giây xuống **~16 ms (văn bản)** và **~30–45 ms (ảnh)** |
+| Chạy đánh giá IR (`evaluate.py`) | Đo chuẩn Retrieval với **Recall@1, Recall@3, MRR@5, nDCG@5** và so sánh trực tiếp Dense-only vs Hybrid RRF |
 
-Đọc [Bản chất embedding và tìm kiếm](docs/LEARNING_GUIDE.md) trước khi đi sâu vào code. Nếu đã hiểu ý tưởng, đọc [Kiến trúc](docs/ARCHITECTURE.md), rồi theo [Thứ tự đọc code](docs/CODE_WALKTHROUGH.md).
+Đọc [Bản chất embedding và tìm kiếm](docs/LEARNING_GUIDE.md) trước khi đi sâu vào code. Nếu đã hiểu ý tưởng, đọc [Kiến trúc](docs/ARCHITECTURE.md), [Kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md) và [Báo cáo hiện tại](docs/IMPLEMENTATION_REPORT.md).
 
 ## 2. Chạy trên máy
 
-Đã kiểm ngày **09/12/2026** trên macOS arm64, Python **3.9.6**, Node **26.0.0**, CPU. Node cần từ **22.12**. Mỗi repo có `.venv`, database và cổng riêng.
+Đã kiểm trên macOS arm64, Python **3.9.6**, Node **22+**, CPU. Mỗi repo có `.venv`, database SQLite và cổng riêng.
 
 ### Bước A — Backend và model
 
@@ -33,9 +37,9 @@ python -m pip install -e '.[dev]' --no-deps
 semantic-search prepare-models
 ```
 
-Hai bộ model chiếm khoảng **1 GiB**. Chỉ lệnh chuẩn bị model cần tải mạng; lúc tìm kiếm, nội dung chạy local. Có thể chỉ tải văn bản trước bằng `semantic-search prepare-models --kind text`. Xem [Cách tải, xác minh và khắc phục lỗi model](docs/MODEL_SETUP.md).
+Hai bộ model chiếm khoảng **1 GiB** (MiniLM ~470 MB + OpenCLIP ~605 MB). Chỉ lệnh `prepare-models` cần tải mạng; lúc tìm kiếm văn bản/ảnh chạy hoàn toàn local. Xem thêm [Cách tải, xác minh và khắc phục lỗi model](docs/MODEL_SETUP.md).
 
-`requirements-lock.txt` ghi môi trường đã kiểm trên Python 3.9/macOS arm64. Nếu dùng Python/OS khác, tạo môi trường riêng rồi cài `python -m pip install -e '.[dev]'`; kiểm thử lại trước khi coi đó là môi trường đã xác nhận.
+Nếu muốn bật dịch truy vấn tiếng Việt → tiếng Anh bằng Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`), sao chép `backend/.env.example` sang `backend/.env` và điền `CLOUDFLARE_ACCOUNT_ID` cùng `CLOUDFLARE_API_TOKEN`. Nếu bỏ trống, hệ thống tự dùng từ điển dịch dự phòng ngoại tuyến.
 
 ### Bước B — Frontend
 
@@ -52,41 +56,52 @@ python3 scripts/dev.py
 ```
 
 - Giao diện: **http://127.0.0.1:5179/**
-- API: **http://127.0.0.1:8014/api/docs**
+- API & Swagger: **http://127.0.0.1:8014/api/docs**
 - Dừng: `Ctrl+C` trong terminal chạy script.
 
-Script áp dụng migration trước khi chạy. Nếu cổng bận, script báo lỗi và không tắt ứng dụng khác. Chọn cổng khác khi cần:
+Script tự áp dụng migration (có sao lưu SQLite tự động) trước khi chạy. Có thể đổi cổng khi cần:
 
 ```bash
 python3 scripts/dev.py --api-port 8114 --web-port 5279
 ```
 
+### Tài khoản RBAC mẫu (dùng chung một kho)
+
+| Vai trò | Email | Mật khẩu | Quyền chính |
+| --- | --- | --- | --- |
+| Quản trị (`admin`) | `admin@may.vn` | `MaySearch1234!` | Toàn quyền: tìm kiếm, thêm/xóa tài nguyên, lập lại chỉ mục, quản lý thành viên |
+| Biên tập (`editor`) | `editor@may.vn` | `MaySearch1234!` | Tìm kiếm, nạp dữ liệu mẫu, thêm/xóa tài nguyên (có tự động lập chỉ mục) |
+| Người xem (`viewer`) | `viewer@may.vn` | `MaySearch1234!` | Chỉ tìm kiếm (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) và xem nguồn đối chiếu |
+
+Bạn cũng có thể tạo thêm tài khoản qua CLI:
+
+```bash
+backend/.venv/bin/semantic-search create-user --email ten@may.vn --name "Tên" --role editor --workspace-owner admin@may.vn
+```
+
 ## 3. Thử một vòng trong 5 phút
 
-1. Bấm **Thêm bộ dữ liệu mẫu** ở thư viện. Có 8 ghi chú tự viết và 4 ảnh; trong đó một ảnh hoa là phiên bản làm mờ của ảnh gốc để thử tìm ảnh tương tự. [Nguồn ảnh](docs/DATA_SOURCES.md).
-2. Ở **Tìm văn bản**, bấm **Tạo chỉ mục**. Model chia văn bản theo giới hạn token, tạo vector và lưu chỉ mục.
-3. Nhập **Mua rồi có trả lại được không?**, bấm **Tìm kiếm**. Mở kết quả để đọc đoạn khớp và toàn bộ ghi chú.
-4. Chọn **Mô tả → ảnh**, tạo chỉ mục ảnh, rồi tìm `a pink flower in a garden` hoặc `a portrait of a female astronaut in an orange spacesuit`.
-5. Mở ảnh hoa, bấm **Tìm ảnh tương tự**, rồi tìm. Ảnh nguồn được loại khỏi danh sách kết quả.
-6. Thêm ghi chú mới. Chỉ mục văn bản chuyển sang **Cần tạo chỉ mục**; tìm kiếm được mở lại sau khi tạo chỉ mục mới. Chỉ mục ảnh vẫn dùng được.
-7. Mở **Xem một lượt tìm đi qua đâu** để xem số vector, số chiều, phiên bản và cách xếp hạng của chính lượt tìm đó.
+1. Mở **http://127.0.0.1:5179/** và đăng nhập bằng `admin@may.vn` / `MaySearch1234!`.
+2. Nếu kho chưa có dữ liệu, bấm **Nạp dữ liệu mẫu** (8 ghi chú tiếng Việt có thẻ Tags + 4 ảnh mẫu) — hệ thống **tự động lập chỉ mục tăng dần ngay lập tức**, sẵn sàng tìm kiếm mà không cần bấm nút lập chỉ mục thủ công.
+3. Ở chế độ **Tất cả** hoặc **Văn bản**, gõ **`Mua rồi có trả lại được không?`** hoặc **`python3 -m venv .venv`** → xem kết quả top-1 trả về trong **~16 ms**, có từ khóa khớp được đánh dấu và mở được toàn văn nguồn.
+4. Chọn **Tìm ảnh**, gõ tiếng Việt **`bông hoa màu hồng trong vườn`** hoặc **`phi hành gia mặc đồ màu cam`** → xem hệ thống tự dịch sang câu mô tả CLIP và trả đúng ảnh top-1.
+5. Chọn **Tìm bằng ảnh**, kéo thả một ảnh từ máy (hoặc bấm **Tìm ảnh tương tự** trong chi tiết ảnh) → đối chiếu trực tiếp không làm rác kho.
+6. Bấm lọc theo **Thẻ (Tags)** như `#chính sách`, `#python` hoặc mở **Chi tiết kỹ thuật** cuối kết quả để xem chiến lược (`hybrid_rrf`), số vector và độ trễ thực tế.
 
-Ngưỡng mặc định **−1** cho xem toàn bộ ứng viên trước khi lấy top-k. Tăng ngưỡng để học tác dụng của bộ lọc; không dùng một ngưỡng chung cho mọi model hay loại truy vấn.
-
-## 4. Công nghệ và dữ liệu
+## 4. Công nghệ và kiến trúc
 
 | Phần | Triển khai |
 | --- | --- |
-| Văn bản | Sentence Transformers 3.4.1, multilingual MiniLM L12 v2, 384 chiều |
-| Ảnh và mô tả ảnh | OpenCLIP 2.32.0, ViT-B/32 OpenAI, QuickGELU, 512 chiều |
-| Tìm kiếm | NumPy, cosine trên vector L2; duyệt chính xác toàn bộ ứng viên |
-| Backend | FastAPI → service → provider/repository; Pydantic, SQLAlchemy, Alembic |
-| Frontend | Vue 3, TypeScript, Vite; API client và composable tách riêng |
-| Lưu trữ | SQLite: tài nguyên, ảnh đã làm sạch, vector, revision và model fingerprint |
+| Văn bản (Dense) | Sentence Transformers, multilingual MiniLM L12 v2, 384 chiều |
+| Văn bản (Lexical) | BM25 tối ưu tiếng Việt (bỏ dấu, stopwords, trọng số tiêu đề + tags) kết hợp **Reciprocal Rank Fusion (RRF)** |
+| Ảnh & mô tả ảnh | OpenCLIP ViT-B/32 OpenAI (QuickGELU), 512 chiều |
+| Cầu nối tiếng Việt → CLIP | Cloudflare `@cf/meta/llama-3.1-8b-instruct-fast` + LRU cache + từ điển dự phòng ngoại tuyến |
+| Model Runtime | **Warm Persistent Worker** (tiến trình riêng giao tiếp JSONL, timeout, auto-respawn) + vectorized NumPy `matrix @ q_vec` |
+| Backend | FastAPI → service → provider/repository; Pydantic, SQLAlchemy, Alembic (`0002_auth_rbac_and_tags`), Argon2id |
+| Frontend | Vue 3, TypeScript, Vite; Search Workstation tối giản, AuthPanel, quản lý thành viên RBAC |
+| Lưu trữ | SQLite WAL: `users`, `auth_sessions`, `collections`, `assets` (`tags_json`), `embeddings` |
 
-Văn bản tiếng Việt đã được thử thực tế. Mô tả tìm ảnh dùng **tiếng Anh**; không có bước tự dịch ngầm. Hai không gian vector được tách riêng. Caption/tên ảnh dùng để hiển thị, không tham gia embedding ảnh.
-
-## 5. Kiểm tra
+## 5. Kiểm tra và đánh giá
 
 Từ thư mục repo:
 
@@ -94,25 +109,25 @@ Từ thư mục repo:
 backend/.venv/bin/pytest backend/tests -q
 backend/.venv/bin/ruff check backend scripts
 backend/.venv/bin/ruff format --check backend scripts
-cd frontend
-npm test
-npm run build
+cd frontend && npm test -- --run && npm run build
 ```
 
-Chạy đánh giá model thật từ thư mục repo, sau khi tải đủ model:
+Chạy bộ đánh giá IR thực tế (Dense-only vs Hybrid RRF, tìm ảnh Anh + Việt, Visual Upload, đo tốc độ Warm Worker):
 
 ```bash
 backend/.venv/bin/python scripts/evaluate.py
 ```
 
-Kiểm thêm phần cuối văn bản dài bằng `backend/.venv/bin/python scripts/check_chunking.py` (đã chạy thật: 8 đoạn, giữ được marker cuối).
+Kiểm tra giữ nguyên phần cuối văn bản dài khi chia đoạn:
 
-Lệnh đánh giá dùng database tạm riêng, không sửa thư viện đang mở. Báo cáo nằm ở `backend/runtime/evaluation_report.json`. Lệnh trả mã **1 nếu có ca sai**, kể cả khi luồng kỹ thuật vẫn hoạt động đúng. Lần kiểm đầu đạt **9/10 top-1** trên bộ mẫu rất nhỏ; câu về thời gian giao hàng xếp nhầm sang đổi trả. Đọc [Đánh giá và giới hạn](docs/EVALUATION.md) để hiểu kết quả này.
+```bash
+backend/.venv/bin/python scripts/check_chunking.py
+```
+
+Xem chi tiết kết quả đo thực tế (`Recall@1`, `Recall@3`, `MRR@5`, `nDCG@5`, độ trễ trung bình `15.8 ms`) tại [Đánh giá và giới hạn](docs/EVALUATION.md).
 
 ## 6. Giới hạn của bản local
 
-Nhận tối đa **40 văn bản**, mỗi văn bản 4.000 ký tự; **24 ảnh**, mỗi ảnh 5 MiB / 20 MP; tối đa **256 đoạn văn bản** khi lập chỉ mục. Ảnh JPEG/PNG/WebP tĩnh được chuyển thành JPEG tối đa cạnh 1.280px, bỏ metadata. Chỉ lưu ảnh đã chuyển đổi để hiển thị và mã hóa nhất quán.
+Nhận tối đa **40 văn bản** (mỗi văn bản 4.000 ký tự), **24 ảnh** (tối đa 5 MiB / 20 MP), tối đa **256 đoạn văn bản** khi lập chỉ mục. Ảnh tĩnh được chuẩn hóa JPEG cạnh tối đa 1.280px và xóa EXIF trước khi lưu.
 
-Tìm kiếm duyệt toàn bộ vector, phù hợp bộ dữ liệu nhỏ ở repo này. Một process model xử lý một yêu cầu tại một thời điểm, giới hạn thời gian mặc định 120 giây; mỗi lượt nạp rồi giải phóng model nên có độ trễ khởi động. Chỉ chạy một API worker local.
-
-Phiên dùng cookie ẩn danh, chưa có tài khoản hay cơ chế đăng nhập production. Mất cookie hoặc đổi `127.0.0.1` sang `localhost` sẽ mở thư viện phiên khác. Chưa có PDF/OCR, tìm đối tượng trong ảnh, nhận diện danh tính, RAG sinh câu trả lời hoặc đánh giá trên dữ liệu nghiệp vụ lớn. Các điểm đó là phạm vi mở rộng, không phải tính năng đã kiểm.
+Tìm kiếm duyệt vector chính xác (exact NumPy matrix multiplication), phù hợp kho nhỏ–trung bình; khi vượt hàng trăm nghìn vector cần chuyển sang chỉ mục ANN (như HNSW/pgvector/Qdrant) và đánh giá lại Recall@k. Một API worker dùng chung một Warm Persistent Worker cục bộ.

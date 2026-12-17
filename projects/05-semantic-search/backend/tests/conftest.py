@@ -45,17 +45,45 @@ class FakeEncoder:
             self.on_query()
         return vector(self.status()[kind]["dimension"])
 
+    def query_image(self, data):
+        if self.on_query:
+            self.on_query()
+        return vector(512)
+
+
+def authenticate(client, email="admin@may.vn", name="Admin Mây", password="Password123!"):
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200
+    client.headers["X-CSRF-Token"] = me.json()["csrf_token"]
+    reg = client.post(
+        "/api/auth/register",
+        json={"email": email, "name": name, "password": password},
+    )
+    if reg.status_code == 409:
+        login = client.post("/api/auth/login", json={"email": email, "password": password})
+        assert login.status_code == 200, login.text
+        client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+        return login.json()["user"]
+    assert reg.status_code == 201, reg.text
+    client.headers["X-CSRF-Token"] = reg.json()["csrf_token"]
+    return reg.json()["user"]
+
 
 @pytest.fixture
 def system(tmp_path):
     settings = Settings(
-        database_path=tmp_path / "test.sqlite3", model_directory=tmp_path / "models"
+        _env_file=None,
+        database_path=tmp_path / "test.sqlite3",
+        model_directory=tmp_path / "models",
+        auto_index_on_write=False,
+        persistent_worker_enabled=False,
+        translator_enabled=False,
     )
     initialize_database(settings)
     encoder = FakeEncoder()
     app = create_app(settings, encoder)
     with TestClient(app, base_url="http://localhost") as client:
-        client.get("/api/workspace")
+        authenticate(client)
         yield client, app, encoder
 
 

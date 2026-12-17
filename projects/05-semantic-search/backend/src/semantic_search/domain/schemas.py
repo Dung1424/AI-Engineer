@@ -3,6 +3,8 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Kind = Literal["text", "image"]
+SearchMode = Literal["all", "text", "description", "similar"]
+SearchStrategy = Literal["hybrid", "dense", "lexical"]
 
 
 class InputModel(BaseModel):
@@ -12,6 +14,7 @@ class InputModel(BaseModel):
 class TextInput(InputModel):
     title: str = Field(min_length=1, max_length=120)
     body: str = Field(min_length=1, max_length=4000)
+    tags: list[str] = Field(default_factory=list, max_length=10)
 
 
 class RevisionInput(InputModel):
@@ -19,11 +22,13 @@ class RevisionInput(InputModel):
 
 
 class SearchInput(InputModel):
-    mode: Literal["text", "description", "similar"] = "text"
+    mode: SearchMode = "all"
+    strategy: SearchStrategy = "hybrid"
     query: str = Field(default="", max_length=500)
     asset_id: Optional[str] = Field(default=None, max_length=32)
-    top_k: int = Field(default=5, ge=1, le=10)
-    min_score: float = Field(default=-1, ge=-1, le=1, allow_inf_nan=False)
+    tags: list[str] = Field(default_factory=list, max_length=10)
+    top_k: int = Field(default=6, ge=1, le=20)
+    min_score: Optional[float] = Field(default=None, ge=-1, le=1, allow_inf_nan=False)
 
     @field_validator("asset_id")
     @classmethod

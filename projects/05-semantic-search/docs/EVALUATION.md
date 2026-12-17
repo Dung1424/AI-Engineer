@@ -1,35 +1,51 @@
-# Kiểm đúng luồng và đo chất lượng tìm kiếm
+# Kiểm đúng luồng và đo chất lượng tìm kiếm (IR Evaluation)
 
-## 1. Phân biệt hai việc cần kiểm
+## 1. Phân biệt hai tầng kiểm chứng
 
-**Kiểm luồng ứng dụng:** request sai có bị chặn không, phiên khác có đọc được dữ liệu không, chỉ mục có bị ghi một nửa hay trả cũ không. Dùng test xác định, thay model bằng fake encoder có vector biết trước; không cần tải model cho bộ test này.
+- **Kiểm luồng ứng dụng (Deterministic tests):** dùng fake encoder và fake translator có đầu ra xác định để kiểm tra RBAC (`admin`/`editor`/`viewer`), CSRF, cách ly kho, Incremental Auto-Indexing, rollback khi xung đột revision, tìm bằng ảnh upload và chống XSS trên giao diện. Không cần tải model thật.
+- **Đo chất lượng truy xuất (IR Benchmark trên model thật):** chạy `scripts/evaluate.py` với **MiniLM L12 v2** + **OpenCLIP ViT-B/32** thật qua **Warm Persistent Worker** để đo **Recall@1, Recall@3, MRR@5, nDCG@5** và độ trễ trung bình thực tế.
 
-**Đo chất lượng model:** với câu hỏi/ảnh thật, tài nguyên liên quan có đứng đầu không. Cần model thật và nhãn kỳ vọng do con người xác định. Test luồng đạt không có nghĩa retrieval đã đủ tốt cho nghiệp vụ.
+## 2. Kết quả đo thực tế trên model thật
 
-## 2. Kết quả local đã kiểm ngày 09/12/2026
+Môi trường kiểm: macOS arm64, Python 3.9.6, CPU, `torch`, Warm Persistent Worker bật (`persistent_worker_enabled=True`), Incremental Auto-Indexing bật (`auto_index_on_write=True`). Bộ dữ liệu gồm 8 ghi chú tiếng Việt (có `tags`) và 4 ảnh mẫu.
 
-Môi trường: macOS arm64, Python 3.9.6, CPU, torch 2.7.1; hai model và fingerprint cố định theo [MODEL_SETUP.md](MODEL_SETUP.md). Bộ dữ liệu gồm 8 ghi chú, 4 ảnh; index lần đầu tạo 8 vector văn bản và 4 vector ảnh.
+### A. So sánh Văn bản: Dense-only vs Hybrid BM25 + RRF (8 truy vấn)
 
-| Ca | Truy vấn / nguồn | Kết quả đứng đầu | Cosine | Đúng kỳ vọng |
+| Chiến lược | Recall@1 | Recall@3 | MRR@5 | nDCG@5 | Độ trễ TB (Warm Worker) |
+| --- | --- | --- | --- | --- | --- |
+| Dense-only (MiniLM 384d) | **0.88** (7/8) | **0.88** (7/8) | 0.875 | 0.875 | **18.1 ms** |
+| Hybrid RRF (MiniLM + BM25 tiếng Việt) | **0.88** (7/8) | **1.00** (8/8) | **0.917** | **0.938** | **15.9 ms** |
+
+| Truy vấn | Kết quả đứng đầu (Hybrid RRF) | Thứ hạng đích | Độ trễ |
+| --- | --- | --- | --- |
+| `Mua rồi có trả lại được không?` | Đổi trả sản phẩm | **Top-1** | 16 ms |
+| `Tôi không nhớ mật khẩu đăng nhập` | Khôi phục tài khoản | **Top-1** | 14 ms |
+| `Bao lâu thì nhận được hàng?` | Đổi trả sản phẩm *(kỳ vọng: Phí và thời gian giao hàng)* | **Top-3** | 15 ms |
+| `Đơn từ 500.000 đồng có được miễn phí ship không?` | Phí và thời gian giao hàng | **Top-1** | 17 ms |
+| `Máy bị hỏng thì được sửa miễn phí bao lâu?` | Bảo hành thiết bị | **Top-1** | 16 ms |
+| `Cách tách thư viện giữa các dự án lập trình` | Chọn môi trường Python | **Top-1** | 15 ms |
+| `python3 -m venv .venv` | Chọn môi trường Python | **Top-1** | 15 ms |
+| `Làm thế nào để cây trồng trong chậu không bị úng?` | Chăm sóc hoa trong chậu | **Top-1** | 18 ms |
+
+> **Ghi chú trung thực:** Ca `"Bao lâu thì nhận được hàng?"` được giữ nguyên để phản ánh giới hạn thực tế của baseline MiniLM trên câu ngắn mơ hồ (ghi chú *"Đổi trả sản phẩm"* chứa đúng 2 từ *"nhận"* và *"hàng"* còn ghi chú giao hàng dùng cụm *"được giao"*). Tài liệu đích vẫn nằm trong **Top-3 (`Recall@3 = 1.00`)**. Để vượt ngưỡng này trên tập dữ liệu thực tế lớn hơn, bước tiếp theo là bổ sung bộ đánh giá hold-out và cân nhắc mô hình retrieval chuyên sâu hơn hoặc Cross-Encoder Reranker.
+
+### B. Tìm ảnh đa phương thức (Tiếng Anh + Tiếng Việt + Visual Upload — 6 truy vấn)
+
+| Loại truy vấn | Truy vấn | Kết quả đứng đầu | Thứ hạng | Độ trễ |
 | --- | --- | --- | --- | --- |
-| Văn bản | Mua rồi có trả lại được không? | Đổi trả sản phẩm | 0,4173 | Có |
-| Văn bản | Tôi không nhớ mật khẩu đăng nhập | Khôi phục tài khoản | 0,6974 | Có |
-| Văn bản | Bao lâu thì nhận được hàng? | **Đổi trả sản phẩm** | 0,3977 | **Không; kỳ vọng Phí và thời gian giao hàng** |
-| Văn bản | Máy bị hỏng thì được sửa miễn phí bao lâu? | Bảo hành thiết bị | 0,6002 | Có |
-| Văn bản | Cách tách thư viện giữa các dự án lập trình | Chọn môi trường Python | 0,5878 | Có |
-| Văn bản | Làm thế nào để cây trồng trong chậu không bị úng? | Chăm sóc hoa trong chậu | 0,8076 | Có |
-| Mô tả ảnh | a pink flower in a garden | Hoa giữa khu vườn | 0,2702 | Có |
-| Mô tả ảnh | a traditional Chinese building with red columns | Sân và kiến trúc truyền thống | 0,2791 | Có |
-| Mô tả ảnh | a portrait of a female astronaut in an orange spacesuit | Chân dung phi hành gia | 0,3331 | Có |
-| Ảnh tương tự | Ảnh hoa gốc | Hoa — phiên bản ảnh mờ | 0,7353 | Có; ảnh nguồn đã bị loại |
+| Mô tả tiếng Anh | `a pink flower in a garden` | Hoa giữa khu vườn | **Top-1** | 34 ms |
+| Mô tả tiếng Anh | `a traditional Chinese building with red columns` | Sân và kiến trúc truyền thống | **Top-1** | 26 ms |
+| Mô tả tiếng Anh | `a portrait of a female astronaut in an orange spacesuit` | Chân dung phi hành gia | **Top-1** | 29 ms |
+| Mô tả tiếng Việt → CLIP | `bông hoa màu hồng trong vườn` | Hoa giữa khu vườn | **Top-1** | 37 ms |
+| Mô tả tiếng Việt → CLIP | `phi hành gia mặc đồ màu cam` | Chân dung phi hành gia | **Top-1** | 44 ms |
+| Kéo thả ảnh trực tiếp | `[visual upload: flower.jpg]` | Hoa giữa khu vườn | **Top-1** | 56 ms |
 
-Kết quả tổng hợp **9/10 top-1**, riêng văn bản **5/6**, mô tả ảnh **3/3**, ảnh tương tự **1/1**. Đây là **bộ smoke test nhỏ do người viết repo tự đặt**, không phải tập hold-out độc lập và không suy ra độ chính xác production. Cặp ảnh hoa có quan hệ gốc–biến đổi, nên ca đó không phải bằng chứng tổng quát hóa trên ảnh mới.
+- **Tổng hợp ảnh đa phương thức:** **Recall@1 = 1.00 (6/6)**, **MRR@5 = 1.000**, **nDCG@5 = 1.000**, độ trễ trung bình **35.0 ms**.
+- **Từ chối truy vấn không liên quan (Adaptive Relevance Cutoff):** **5/5 (100%)** trả về `0 kết quả` (ngưỡng tự động: văn bản `≥ 0.32`, mô tả ảnh `≥ 0.255`, tìm bằng ảnh `≥ 0.72`; người dùng vẫn có thể bấm **Xem tất cả ứng viên** để tắt lọc khi cần kiểm tra điểm thô).
+- **Cải thiện độ trễ Warm Worker:** So với bản cold-start ban đầu (~8.000–12.000 ms/lượt truy vấn), kiến trúc **Warm Persistent Worker** giúp tốc độ phản hồi nhanh hơn **~500 lần** (~15.8 ms cho văn bản và ~37.7 ms cho ảnh).
+- **Kiểm tra trực tiếp Cloudflare Query Translator (live):** Truy vấn `"bông hoa màu hồng trong vườn"` được dịch bởi `@cf/meta/llama-3.1-8b-instruct-fast` → `"Pink flowers in a garden"` (lần đầu ~923 ms, các lần lặp lại phục vụ từ LRU cache ~30 ms) và trả đúng `Hoa giữa khu vườn` ở vị trí #1.
 
-Lần chạy đầu: tạo chỉ mục văn bản khoảng 12,0 giây, ảnh 14,1 giây; truy vấn cần nạp model khoảng 8–12 giây. Ảnh → ảnh dùng vector sẵn có, khoảng 3 ms. Các số này là quan sát một lần, không phải latency SLA; có thể giảm ở các lượt sau nhờ cache hệ điều hành. Chưa đo p95, tải đồng thời hay RAM peak.
-
-Ca sai về giao hàng được giữ nguyên trong script. Không sửa câu hỏi để điểm tổng đẹp hơn. MiniLM là model biểu diễn câu đa ngôn ngữ làm baseline; nghiệp vụ có thể cần model chuyên retrieval, hybrid search hoặc reranker. Muốn chọn cách cải thiện, trước hết phải có thêm dữ liệu đánh giá đại diện.
-
-## 3. Chạy lại
+## 3. Chạy lại đánh giá
 
 Từ thư mục repo:
 
@@ -37,39 +53,21 @@ Từ thư mục repo:
 backend/.venv/bin/python scripts/evaluate.py
 ```
 
-Script tạo database tạm, thêm mẫu, tạo cả hai chỉ mục, tìm từng câu rồi lưu `backend/runtime/evaluation_report.json`. Dữ liệu UI đang dùng không bị thay đổi. Exit 0 khi tất cả ca đạt, exit 1 khi có ca không đúng kỳ vọng; vì vậy baseline hiện tại có thể trả 1 dù API và model chạy bình thường.
+Script tạo database SQLite tạm, đăng ký phiên kiểm thử, nạp mẫu (tự động lập chỉ mục tăng dần), chạy toàn bộ 14 ca đo (8 văn bản Dense + Hybrid, 5 mô tả ảnh Anh/Việt, 1 Visual Upload) và xuất báo cáo JSON tại `backend/runtime/evaluation_report.json`. Dữ liệu UI đang dùng không bị ảnh hưởng.
 
-Kiểm riêng việc văn bản dài không mất phần cuối:
+Kiểm tra riêng việc chia đoạn văn bản dài không mất phần cuối:
 
 ```bash
 backend/.venv/bin/python scripts/check_chunking.py
 ```
 
-Đã kiểm thực tế: ghi chú dài được mã hóa thành **8 đoạn**, marker cuối vẫn nằm trong đoạn cuối. Script dùng văn bản tự tạo có marker ở cuối, kiểm có nhiều đoạn và marker nằm trong đoạn cuối được mã hóa. Nó kiểm việc chia đoạn, không đo khả năng trả lời câu hỏi ở mọi vị trí.
-
 ## 4. Bộ kiểm thử tự động
 
-Lần kiểm hiện tại: **31 test backend**, **11 test frontend** đạt; Learning App **32 test** đạt và build thành công.
+- **Backend (`pytest`):** **34/34 test đạt** (trong ~2.4 giây) và `ruff check` / `ruff format --check` sạch **39/39 file**. Bao phủ: ranking/BM25/RRF/tag filter, Auth/RBAC (`401`/`403` cho `viewer`, CSRF), cách ly kho theo `workspace_id`, Incremental Auto-Indexing, full rebuild rollback khi xung đột revision, Warm Persistent Worker timeout/respawn, dịch truy vấn tiếng Việt và Visual Upload không lưu rác.
+- **Frontend (`vitest` + `vue-tsc` + `vite build`):** **13/13 test đạt** và build production sạch. Bao phủ: gửi multipart kèm `tags` & `X-CSRF-Token`, `/api/search/by-image`, phân quyền `canEdit` theo vai trò, bật/tắt lọc thẻ, giữ bản nháp khi lỗi, đánh dấu `<mark>` an toàn chống XSS và hiển thị thông báo dịch CLIP.
 
-Backend kiểm cosine/gộp đoạn/ngưỡng/top-k, input không hợp lệ, model thiếu, scope phiên ở đọc/xóa/tìm tương tự, duplicate/capacity, cascade, chỉ mục cũ, model fingerprint thay đổi, vector lỗi/incomplete index rollback, dữ liệu đổi trong lúc inference, ảnh sai/metadata/resize và timeout/slot worker.
+## 5. Đánh giá nghiêm túc hơn trong sản phẩm thực tế (M6)
 
-Frontend kiểm bỏ kết quả cũ, giữ câu tìm khi lỗi, ngăn thao tác đồng thời, readiness theo revision/model, chuyển không gian tìm, nội dung HTML được escape, mở nguồn, empty state, giữ bản nháp/lỗi trong dialog và API multipart/204/error.
-
-Xem lệnh chạy trong README. Các test này không gọi API AI tính phí hoặc dùng dữ liệu người dùng thật.
-
-## 5. Đánh giá nghiêm túc hơn thế nào?
-
-Viết câu hỏi và tập tài nguyên liên quan **trước khi nhìn thứ hạng**. Bao gồm câu dễ, gần nghĩa, nhiều đáp án, phủ định, tên riêng/số liệu, câu không có dữ liệu phù hợp và cặp khác ý nhưng chung từ khóa. Với ảnh, thêm nhiều chủ thể/góc chụp/nền khác nhau và tránh ảnh gần trùng lọt cả tập phát triển lẫn đánh giá.
-
-| Metric | Cách hiểu |
-| --- | --- |
-| Hit@k | Có ít nhất một kết quả liên quan trong k vị trí đầu hay không |
-| Recall@k | Lấy được bao nhiêu trong toàn bộ tài nguyên liên quan đã gán nhãn |
-| MRR | Trung bình nghịch đảo thứ hạng kết quả liên quan đầu tiên; vắng kết quả thì 0 |
-| nDCG@k | Đo thứ hạng khi có nhiều mức độ liên quan |
-| Coverage/chunk checks | Đoạn cuối có được mã hóa, có bỏ dữ liệu do lỗi/token limit không |
-| Latency/memory | Tách nạp model, tạo index, query encoding, ranking; đo cold/warm và p95 |
-
-Chọn model/cách chia đoạn/ngưỡng trên tập phát triển, rồi đánh giá trên tập riêng chưa dùng để tinh chỉnh. Luôn đo riêng ba mode; cosine 0,27 ở text → image không thể kết luận kém hơn cosine 0,70 ở text → text.
-
-Baseline kế tiếp có thể là BM25/TF-IDF, multilingual E5 với prefix đúng, hybrid truy xuất hoặc reranker. So bằng cùng nhãn, cùng tập query, cùng quy tắc gộp; không chỉ chạy một câu thấy hay rồi đổi model cho toàn hệ thống.
+Để đưa hệ thống vào tập dữ liệu doanh nghiệp thật, cần xây dựng **bộ đánh giá hold-out độc lập** (không nhìn kết quả trước khi gán nhãn):
+- Bao gồm câu dễ, câu diễn đạt lại (paraphrase), câu chứa mã sản phẩm/SKU/lệnh kỹ thuật, câu phủ định và câu không có tài liệu phù hợp (đo tỷ lệ từ chối đúng).
+- Đo thêm p50/p95 độ trễ, RAM peak của Warm Worker và so sánh thêm với Cross-Encoder Reranker hoặc mô hình embedding chuyên retrieval tiếng Việt (như BGE-M3 / E5 Multilingual).

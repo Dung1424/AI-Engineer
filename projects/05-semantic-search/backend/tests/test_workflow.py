@@ -23,7 +23,8 @@ def index(client, kind="text"):
 
 
 def search(client, **overrides):
-    return client.post("/api/search", json={"query": "Tôi muốn trả hàng", **overrides})
+    payload = {"mode": "text", "strategy": "dense", "query": "Tôi muốn trả hàng", **overrides}
+    return client.post("/api/search", json=payload)
 
 
 def test_full_text_flow(system):
@@ -102,7 +103,10 @@ def test_owner_isolation_all_read_write_paths(system, jpeg):
     ).json()["asset"]
     index(client)
     index(client, "image")
+    from conftest import authenticate
+
     with TestClient(app, base_url="http://localhost") as outsider:
+        authenticate(outsider, email="outsider@may.vn", name="Outsider")
         assert outsider.get("/api/workspace").json()["assets"] == []
         assert outsider.get(f"/api/assets/{image['id']}/image").status_code == 404
         assert (

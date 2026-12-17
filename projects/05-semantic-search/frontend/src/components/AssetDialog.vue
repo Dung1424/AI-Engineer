@@ -4,41 +4,60 @@ import { api, imageUrl } from "../services/api";
 import type { Asset, Kind, SearchResult } from "../types";
 import AppIcon from "./AppIcon.vue";
 
-const props = defineProps<{
-  open: boolean;
-  kind: Kind;
-  asset: Asset | null;
-  result?: SearchResult;
-  busy: boolean;
-  add: (action: () => Promise<unknown>) => Promise<boolean>;
-  remove: (id: string) => Promise<boolean>;
-  error: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    open: boolean;
+    kind: Kind;
+    asset: Asset | null;
+    result?: SearchResult;
+    busy: boolean;
+    canEdit?: boolean;
+    add: (action: () => Promise<unknown>) => Promise<boolean>;
+    remove: (id: string) => Promise<boolean>;
+    error: string;
+  }>(),
+  { canEdit: true },
+);
 const emit = defineEmits<{ close: []; similar: [id: string] }>();
 const dialog = ref<HTMLDialogElement>();
 const title = ref("");
 const body = ref("");
+const tagsInput = ref("");
 const file = ref<File | null>(null);
 const preview = ref("");
 const localError = ref("");
+
 function clearPreview() {
   if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = "";
 }
+
+function parseTags(raw: string): string[] {
+  return raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+}
+
 watch(
   () => props.open,
   (value) => {
     if (value) {
       title.value = "";
       body.value = "";
+      tagsInput.value = "";
       file.value = null;
       localError.value = "";
       clearPreview();
       dialog.value?.showModal();
-    } else dialog.value?.close();
+    } else {
+      dialog.value?.close();
+    }
   },
 );
 onBeforeUnmount(clearPreview);
+
 function close() {
   if (props.busy) return;
   if (
@@ -49,6 +68,7 @@ function close() {
     return;
   emit("close");
 }
+
 function choose(event: Event) {
   const chosen = (event.target as HTMLInputElement).files?.[0];
   clearPreview();
@@ -64,6 +84,7 @@ function choose(event: Event) {
   if (!title.value)
     title.value = chosen.name.replace(/\.[^.]+$/, "").slice(0, 120);
 }
+
 async function save() {
   if (
     !title.value.trim() ||
@@ -73,13 +94,15 @@ async function save() {
     return;
   }
   localError.value = "";
+  const tags = parseTags(tagsInput.value);
   const saved = await props.add(() =>
     props.kind === "text"
-      ? api.addText(title.value, body.value)
-      : api.upload(title.value, file.value!),
+      ? api.addText(title.value, body.value, tags)
+      : api.upload(title.value, file.value!, tags),
   );
   if (saved) emit("close");
 }
+
 async function remove() {
   if (!props.asset || !window.confirm("Xóa tài nguyên và vector của nó?"))
     return;
@@ -115,6 +138,9 @@ async function remove() {
       {{ localError || error }}
     </div>
     <div v-if="asset" class="source-content">
+      <div v-if="asset.tags && asset.tags.length" class="card-tags">
+        <span v-for="tag in asset.tags" :key="tag">#{{ tag }}</span>
+      </div>
       <img
         v-if="asset.kind === 'image'"
         :src="imageUrl(asset.id)"
@@ -124,7 +150,7 @@ async function remove() {
       <template v-else>
         <div v-if="result?.snippet" class="matched-chunk">
           <p class="eyebrow">
-            ĐOẠN KHỚP NHẤT · COSINE {{ result.score.toFixed(3) }}
+            ĐOẠN KHỚP NHẤT · ĐIỂM {{ (result.score * 100).toFixed(0) }}%
           </p>
           <blockquote>{{ result.snippet }}</blockquote>
         </div>
@@ -132,8 +158,7 @@ async function remove() {
         <p class="source-body">{{ asset.body }}</p>
       </template>
       <p class="muted small">
-        Thêm lúc {{ new Date(asset.created_at).toLocaleString("vi-VN") }} · Dữ
-        liệu thuộc phiên trình duyệt này.
+        Thêm lúc {{ new Date(asset.created_at).toLocaleString("vi-VN") }}
       </p>
     </div>
     <form v-else id="asset-form" class="asset-form" @submit.prevent="save">
@@ -145,21 +170,27 @@ async function remove() {
           :disabled="busy"
           placeholder="Tên dễ nhận biết khi mở kết quả"
       /></label>
+      <label
+        >Thẻ phân loại (Tags — tùy chọn, cách nhau dấu phẩy)<input
+          v-model="tagsInput"
+          maxlength="160"
+          :disabled="busy"
+          placeholder="Ví dụ: chính sách, giao hàng"
+      /></label>
       <label v-if="kind === 'text'"
         >Nội dung<textarea
           v-model="body"
-          rows="9"
+          rows="8"
           maxlength="4000"
           required
           :disabled="busy"
           placeholder="Dán một ghi chú, hướng dẫn hoặc chính sách…"
         /><span class="field-hint"
-          >{{ body.length }}/4.000 ký tự · Văn bản dài được chia theo
-          token.</span
+          >{{ body.length }}/4.000 ký tự · Tự động lập chỉ mục ngay khi lưu.</span
         ></label
       >
       <label v-else class="file-picker"
-        ><AppIcon name="upload" :size="28" /><strong>Chọn một ảnh từ máy</strong
+        ><AppIcon name="upload" :size="26" /><strong>Chọn một ảnh từ máy</strong
         ><span>JPEG, PNG, WebP tĩnh · tối đa 5 MiB / 20 MP</span
         ><input
           type="file"
@@ -173,8 +204,13 @@ async function remove() {
     </form>
     <footer class="dialog-footer">
       <template v-if="asset"
-        ><button class="button danger" :disabled="busy" @click="remove">
-          <AppIcon name="trash" />Xóa tài nguyên</button
+        ><button
+          v-if="canEdit"
+          class="button danger"
+          :disabled="busy"
+          @click="remove"
+        >
+          <AppIcon name="trash" />Xóa</button
         ><button
           v-if="asset.kind === 'image'"
           class="button primary"
@@ -183,7 +219,7 @@ async function remove() {
         >
           <AppIcon name="search" />Tìm ảnh tương tự</button
         ><button v-else class="button" :disabled="busy" @click="close">
-          Đóng nguồn
+          Đóng
         </button></template
       >
       <template v-else
@@ -194,7 +230,7 @@ async function remove() {
           form="asset-form"
           :disabled="busy"
         >
-          {{ busy ? "Đang lưu…" : "Lưu vào thư viện"
+          {{ busy ? "Đang lưu…" : "Lưu & lập chỉ mục"
           }}<AppIcon name="right" /></button
       ></template>
     </footer>

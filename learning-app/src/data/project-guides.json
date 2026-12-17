@@ -1990,241 +1990,374 @@
   },
   {
     "id": "05-semantic-search",
-    "purpose": "Xây ô tìm kiếm cho kho ghi chú và ảnh: gõ ý muốn tìm hoặc chọn một ảnh mẫu để nhận danh sách nội dung gần nhất.",
-    "audience": "Người dùng kho nội dung biết mình muốn tìm gì nhưng không nhớ tên file hoặc từ khóa chính xác.",
-    "outcome": "Một danh sách ghi chú hoặc ảnh được xếp từ gần đến xa với yêu cầu, kèm nội dung gốc để mở xem.",
+    "purpose": "Xây Search Workstation đa phương thức cho kho ghi chú và ảnh: tìm hợp nhất văn bản + ảnh (Hybrid BM25 + Vector RRF), tìm ảnh bằng tiếng Việt qua cầu nối dịch CLIP, hoặc kéo thả ảnh trực tiếp để tìm ảnh tương tự trong ~16–45 ms.",
+    "audience": "Đội ngũ vận hành kho tri thức, thương mại điện tử hoặc thư viện tài sản số cần tra cứu nhanh theo cả ý nghĩa, mã kỹ thuật và hình ảnh với phân quyền RBAC.",
+    "outcome": "Danh sách văn bản và ảnh xếp hạng rõ ràng theo Hybrid RRF, có lọc thẻ Tags, đánh dấu từ khóa an toàn, độ trễ ~16–45 ms nhờ Warm Persistent Worker và nguồn gốc mở đối chiếu trực tiếp.",
     "scenario": {
-      "title": "Có một ảnh hoa và muốn tìm ảnh tương tự trong kho",
-      "input": "Một kho ảnh mẫu và một ảnh hoa được chọn làm ảnh truy vấn.",
-      "action": "Nạp dữ liệu mẫu, tạo chỉ mục ảnh rồi chọn tìm ảnh tương tự. Ngoài ra có thể dùng mô tả tiếng Anh để tìm ảnh, hoặc câu tiếng Việt để tìm ghi chú.",
-      "output": "Ứng dụng trả các ảnh được xếp theo độ gần với ảnh truy vấn, không đưa chính ảnh nguồn trở lại danh sách tương tự.",
-      "verify": "Mở ảnh để tự đánh giá kết quả. Điểm gần nhau không phải xác suất ảnh “đúng”. Cần chuẩn bị model đúng loại và tạo lại chỉ mục khi thêm nội dung."
+      "title": "Tìm tài liệu theo ý nghĩa, tìm ảnh bằng tiếng Việt và kéo thả ảnh đối chiếu",
+      "input": "Kho dữ liệu mẫu gồm 8 ghi chú tiếng Việt (kèm thẻ Tags) và 4 ảnh mẫu đã tự động lập chỉ mục sẵn sau khi nạp.",
+      "action": "Đăng nhập tài khoản mẫu, thử gõ câu hỏi tiếng Việt hoặc lệnh kỹ thuật ở chế độ Tất cả/Văn bản, chuyển sang Tìm ảnh và gõ tiếng Việt như 'bông hoa màu hồng trong vườn', hoặc kéo thả trực tiếp một ảnh vào chế độ Tìm bằng ảnh.",
+      "output": "Hệ thống trả kết quả top-1 trong ~16–45 ms, đánh dấu từ khóa khớp an toàn, hiển thị câu mô tả CLIP đã dịch khi tìm ảnh tiếng Việt và không lưu rác vào thư viện khi tìm bằng ảnh tải lên.",
+      "verify": "Mở nguồn gốc để tự đối chiếu, kiểm tra Chi tiết kỹ thuật (chiến lược hybrid_rrf, số vector, độ trễ) và thử đăng nhập vai trò viewer để xác nhận quyền chỉ đọc."
     },
     "concepts": [
       {
-        "term": "Embedding space",
-        "meaning": "Một hệ tọa độ mà vector có thể so sánh theo ý nghĩa.",
-        "example": "MiniLM 384 chiều và CLIP 512 chiều là hai không gian riêng, không trộn lẫn."
+        "term": "Hybrid Search (BM25 + Dense RRF)",
+        "meaning": "Kết hợp sức mạnh hiểu ý nghĩa của vector embedding (Dense) với khả năng khớp mã/từ khóa chính xác của BM25 bằng công thức Reciprocal Rank Fusion.",
+        "example": "Câu hỏi gần nghĩa ('Mua rồi có trả lại được không?') và mã kỹ thuật ('python3 -m venv .venv') đều xếp top-1."
       },
       {
-        "term": "Cosine",
-        "meaning": "Độ gần về hướng giữa hai vector đã chuẩn hóa.",
-        "example": "0,8 không có nghĩa 80% xác suất tài nguyên đúng."
+        "term": "Warm Persistent Worker",
+        "meaning": "Giữ tiến trình chạy model AI nóng sẵn trong RAM và giao tiếp JSONL thay vì khởi động lại PyTorch mỗi truy vấn.",
+        "example": "Giảm độ trễ tìm văn bản trên CPU từ 8–12 giây xuống chỉ còn ~16 ms (~500 lần nhanh hơn)."
       },
       {
-        "term": "Fingerprint",
-        "meaning": "Dấu nhận diện recipe/model gắn với chỉ mục.",
-        "example": "Query phải dùng cùng model/preprocess như dữ liệu đã index."
+        "term": "Incremental Auto-Indexing",
+        "meaning": "Chỉ mã hóa và chèn vector cho tài nguyên vừa thêm/xóa thay vì khóa tìm kiếm và lập lại chỉ mục toàn bộ kho.",
+        "example": "Biên tập viên thêm 1 ghi chú mới thì đồng đội vẫn tìm kiếm trơn tru không bị lỗi 409."
+      },
+      {
+        "term": "Query Translation cho CLIP",
+        "meaning": "Cầu nối dịch ngắn câu mô tả tiếng Việt sang tiếng Anh chuẩn thị giác trước khi đưa vào không gian OpenCLIP 512 chiều.",
+        "example": "'bông hoa màu hồng trong vườn' → 'Pink flowers in a garden' → trả đúng ảnh hoa ở vị trí #1."
+      },
+      {
+        "term": "Adaptive Relevance Cutoff",
+        "meaning": "Ngưỡng cắt độ liên quan tự động theo từng không gian vector (văn bản ≥ 0.32, mô tả ảnh ≥ 0.255, tìm bằng ảnh ≥ 0.72) để loại sạch kết quả rác khi nhập truy vấn không liên quan.",
+        "example": "Nhập 'công thức nấu phở bò' hoặc thả ảnh QR không liên quan → trả 0 kết quả kèm nút bật xem tất cả ứng viên nếu muốn kiểm tra điểm thô."
       }
     ],
     "flows": [
       {
-        "title": "Chuẩn bị thư viện và vector",
-        "summary": "Văn bản và ảnh có revision/index riêng.",
+        "title": "Nạp tài nguyên & Tự động lập chỉ mục tăng dần",
+        "summary": "Thêm/xóa văn bản hoặc ảnh kèm thẻ Tags, tự động cập nhật vector ngay mà không khóa tìm kiếm.",
         "steps": [
           {
-            "title": "Nhập nguồn",
-            "actor": "SearchService",
-            "input": "Văn bản hoặc ảnh tải lên.",
-            "action": "Kiểm schema/hash; ảnh decode và chuẩn hóa JPEG; lưu tài nguyên, tăng revision đúng loại.",
-            "output": "Assets thuộc thư viện phiên.",
-            "why": "Nguồn là thứ có thể mở lại để đối chiếu kết quả tìm kiếm.",
+            "title": "Xác thực RBAC và lưu tài nguyên",
+            "actor": "AuthService → SearchService",
+            "input": "Văn bản hoặc ảnh tải lên kèm danh sách thẻ Tags.",
+            "action": "Kiểm vai trò editor/admin, kiểm CSRF, chống trùng hash, chuẩn hóa JPEG bỏ EXIF và lưu asset kèm tags_json.",
+            "output": "Tài nguyên mới trong kho dùng chung với revision mới.",
+            "why": "Bảo vệ kho bằng phân quyền rõ ràng và đảm bảo ảnh hiển thị chính là ảnh đưa vào model.",
+            "narrative": [
+              "Khi biên tập viên hoặc quản trị viên thêm một ghi chú hay tải ảnh mới kèm thẻ phân loại, hệ thống kiểm tra quyền RBAC và CSRF trước khi chuẩn hóa nội dung và ghi gọn vào SQLite."
+            ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
-            "branch": ""
+            "branch": "Tài khoản viewer hoặc thiếu CSRF bị chặn 403 ngay tại biên API."
           },
           {
-            "title": "Mã hóa đúng không gian",
-            "actor": "LocalEncoder worker",
-            "input": "Snapshot assets và loại index.",
-            "action": "Văn bản chia theo token rồi MiniLM; ảnh dùng CLIP image encoder và preprocess gắn trọng số.",
-            "output": "Vector, snippet và asset IDs.",
-            "why": "Không được dùng model khác chiều/recipe rồi tính cosine chung.",
+            "title": "Mã hóa tăng dần qua Warm Worker",
+            "actor": "LocalEncoder → Persistent Worker",
+            "input": "Duy nhất tài nguyên vừa thêm và loại không gian (text/image).",
+            "action": "Gửi lệnh JSONL tới tiến trình worker đã nạp sẵn MiniLM 384d hoặc OpenCLIP 512d ngoài transaction SQLite.",
+            "output": "Vector L2 chuẩn hóa và đoạn trích nguồn (snippet).",
+            "why": "Không giữ khóa database trong lúc chạy model và tránh nạp lại trọng số PyTorch nặng nề.",
+            "narrative": [
+              "Thay vì khởi động lại PyTorch từ đầu, hệ thống gửi riêng tài nguyên mới qua ống JSONL tới tiến trình model đang giữ nóng trong RAM để lấy vector trong vài chục mili-giây."
+            ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/providers/worker.py",
-            "branch": ""
+            "branch": "Nếu worker quá hạn thời gian sẽ tự hủy và khởi động lại sạch."
           },
           {
-            "title": "Ghi index nguyên tử",
+            "title": "Chèn vector tăng dần nguyên tử",
             "actor": "CatalogRepository",
-            "input": "Vector, revision và fingerprint.",
-            "action": "Kiểm shape/hữu hạn/khác zero, thay toàn bộ index khi snapshot nguồn vẫn khớp.",
-            "output": "Index hiện hành hoàn chỉnh.",
-            "why": "Lỗi giữa chừng không được làm mất một nửa index cũ.",
+            "input": "Vector mới, revision hiện tại và model fingerprint.",
+            "action": "Gọi upsert_asset_vectors kiểm shape/hữu hạn và đồng bộ indexed_revision nguyên tử.",
+            "output": "Chỉ mục cập nhật ngay lập tức, không làm gián đoạn tìm kiếm.",
+            "why": "Giữ toàn vẹn dữ liệu kể cả khi nhiều thao tác diễn ra sát nhau; vẫn giữ full rebuild khi đổi model.",
+            "narrative": [
+              "Vector mới được chèn nguyên tử vào bảng embeddings đồng bộ với revision hiện tại, giúp tài nguyên tìm được ngay mà không làm gián đoạn các phiên tra cứu khác."
+            ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
-            "branch": "Nguồn đổi lúc đang tính: 409, cần tạo index lại."
+            "branch": "Nếu revision đổi giữa chừng, giữ nguyên an toàn và cho phép lập lại chỉ mục."
           }
         ]
       },
       {
-        "title": "Truy vấn và mở nguồn",
-        "summary": "Tìm kiếm là retrieval, chưa có bước sinh câu trả lời.",
+        "title": "Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
+        "summary": "Hỗ trợ 4 chế độ (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) phản hồi trong ~16–45 ms.",
         "steps": [
           {
-            "title": "Chọn cách tìm",
-            "actor": "SearchService",
-            "input": "Query text hoặc ảnh nguồn, top_k và min_score.",
-            "action": "Chọn index text/image; kiểm model và indexed_revision còn hợp lệ.",
-            "output": "Snapshot query/index phù hợp.",
-            "why": "Mỗi cách tìm quyết định encoder nào và tập ứng viên nào.",
-            "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
-            "branch": "Thiếu model/index hoặc fingerprint không khớp: chặn, không bịa kết quả."
+            "title": "Định tuyến chế độ và cầu nối tiếng Việt → CLIP",
+            "actor": "SearchService → QueryTranslator",
+            "input": "Chế độ tìm (all/text/description/similar/visual), câu truy vấn hoặc file ảnh, bộ lọc Tags.",
+            "action": "Nếu tìm ảnh bằng tiếng Việt, dịch sang mô tả tiếng Anh qua Cloudflare LLM (có LRU cache và từ điển ngoại tuyến).",
+            "output": "Truy vấn đã chuẩn bị đúng không gian MiniLM hoặc OpenCLIP.",
+            "why": "OpenCLIP gốc mạnh tiếng Anh; bước dịch nhẹ giúp người dùng Việt tìm ảnh tự nhiên mà vẫn giữ độ chính xác cao.",
+            "narrative": [
+              "Khi người dùng gõ câu tiếng Việt để tìm ảnh, bộ dịch truy vấn nhẹ chuyển câu đó sang mô tả thị giác tiếng Anh chuẩn CLIP (và lưu cache để các lượt sau phản hồi tức thì)."
+            ],
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/translator.py",
+            "branch": "Thiếu khóa Cloudflare hoặc lỗi mạng tự động dùng từ điển ngoại tuyến + BM25 tiêu đề."
           },
           {
-            "title": "Vector hóa truy vấn",
+            "title": "Vector hóa truy vấn bằng Warm Worker",
             "actor": "LocalEncoder",
-            "input": "Câu tiếng Việt, mô tả tiếng Anh hoặc ảnh nguồn.",
-            "action": "Dùng MiniLM cho text search; CLIP text cho mô tả ảnh; dùng embedding ảnh khi tìm ảnh tương tự.",
-            "output": "Query vector cùng không gian ứng viên.",
-            "why": "CLIP nối ảnh với mô tả; MiniLM chỉ phụ trách ghi chú.",
+            "input": "Câu tìm văn bản, mô tả CLIP hoặc ảnh kéo-thả trực tiếp.",
+            "action": "Gửi yêu cầu JSONL tới Warm Worker; với Visual Upload (/api/search/by-image) encode trực tiếp trong RAM không ghi DB.",
+            "output": "Query vector cùng chiều (384d hoặc 512d) trong ~16–45 ms.",
+            "why": "Tìm bằng ảnh không làm rác thư viện và giữ tốc độ tương tác tức thì như sản phẩm thật.",
+            "narrative": [
+              "Truy vấn văn bản hoặc ảnh kéo thả được đưa qua Warm Persistent Worker để lấy vector cùng không gian; riêng ảnh truy vấn chỉ xử lý tạm trong bộ nhớ rồi hủy bỏ sạch sẽ."
+            ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/providers/encoder.py",
-            "branch": ""
+            "branch": "Từ chối ảnh quá 5 MiB hoặc định dạng không hợp lệ ngay từ biên HTTP."
           },
           {
-            "title": "Xếp hạng và trả nguồn",
+            "title": "Xếp hạng Hybrid BM25 + NumPy Dense RRF",
             "actor": "Domain ranking",
-            "input": "Query vector và embeddings đã index.",
-            "action": "Cosine, loại ảnh nguồn, lọc ngưỡng, gộp chunk theo asset, sắp giảm dần và lấy top-k.",
-            "output": "Các hit có điểm và snippet/preview.",
-            "why": "Điểm phải giải thích được từ vector và nguồn; không qua một LLM chấm cảm tính.",
+            "input": "Query vector, ma trận embeddings, tiêu đề/nội dung và thẻ Tags.",
+            "action": "Nhân ma trận NumPy (matrix @ q_vec), chấm BM25 tiếng Việt bỏ dấu, hợp nhất RRF, lọc Tags và tính matched_terms.",
+            "output": "Danh sách top-k kèm điểm, đoạn trích, tags và từ khóa khớp.",
+            "why": "Kết hợp hiểu ngữ nghĩa và khớp chính xác từ khóa/mã kỹ thuật, dễ kiểm thử bằng toán xác định.",
+            "narrative": [
+              "Thuật toán xếp hạng tính độ tương đồng vector đồng loạt bằng NumPy, kết hợp điểm BM25 tiếng Việt qua Reciprocal Rank Fusion và trả danh sách từ khớp để giao diện đánh dấu an toàn."
+            ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/domain/ranking.py",
-            "branch": ""
+            "branch": "Ở chế độ Tất cả, chạy độc lập hai không gian rồi chuẩn hóa điểm để hợp nhất top-k."
           },
           {
-            "title": "Kiểm snapshot lần cuối",
-            "actor": "CatalogRepository → Vue",
-            "input": "Kết quả và revision/fingerprint ban đầu.",
-            "action": "Kiểm dữ liệu vẫn khớp trước trả response; UI mở nguồn của hit được chọn.",
-            "output": "Kết quả nhất quán với thư viện hiện hành.",
-            "why": "Một câu tìm có thể hoàn tất sau khi thư viện đã đổi.",
-            "file": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
-            "branch": ""
+            "title": "Hiển thị an toàn và mở nguồn đối chiếu",
+            "actor": "Vue Search Workstation",
+            "input": "Phản hồi xếp hạng kèm matched_terms và thông báo dịch CLIP.",
+            "action": "Đánh dấu từ khóa bằng thẻ mark thuần (không dùng v-html), gập chi tiết kỹ thuật vào details và mở toàn văn/ảnh gốc khi bấm.",
+            "output": "Kết quả gọn sạch, chống XSS và truy xuất ngược được nguồn gốc.",
+            "why": "Người dùng thấy ngay câu trả lời cần tìm mà vẫn kiểm chứng được nguồn và thông số kỹ thuật khi cần.",
+            "narrative": [
+              "Giao diện hiển thị kết quả rõ ràng ngay dưới thanh tìm kiếm, làm nổi bật từ khóa an toàn không sợ XSS và cho phép mở toàn văn hoặc ảnh gốc để xác minh."
+            ],
+            "file": "projects/05-semantic-search/frontend/src/components/ResultList.vue",
+            "branch": "Khi không có kết quả phù hợp, gợi ý đổi từ khóa hoặc bỏ bớt bộ lọc thẻ."
           }
         ]
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Giữ chế độ tìm, query, bộ lọc và tài nguyên đang mở.",
+        "name": "Giao diện Vue 3",
+        "role": "Search Workstation tối giản, 4 chế độ tìm, kéo-thả ảnh, lọc thẻ, AuthPanel và quản lý thành viên.",
         "files": [
           {
             "path": "projects/05-semantic-search/frontend/src/composables/useSearch.ts",
-            "lookFor": "index và search."
+            "lookFor": "search, searchByImage, toggleTag và canEdit."
+          },
+          {
+            "path": "projects/05-semantic-search/frontend/src/components/ResultList.vue",
+            "lookFor": "splitHighlight và phần Chi tiết kỹ thuật."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Thêm nguồn, seed, tạo index và tìm.",
+        "name": "Biên HTTP & Auth/RBAC",
+        "role": "Xác thực cookie, kiểm CSRF constant-time, phân quyền admin/editor/viewer và giới hạn body.",
         "files": [
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/api/routes.py",
-            "lookFor": "index và search."
+            "lookFor": "search, search_by_image và phân quyền require_roles."
+          },
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/services/auth.py",
+            "lookFor": "AuthService và xác minh Argon2id/CSRF."
           }
         ]
       },
       {
-        "name": "Điều phối",
-        "role": "Chọn không gian, kiểm model và snapshot.",
+        "name": "Điều phối & Dịch truy vấn",
+        "role": "Auto-indexing tăng dần, tìm hợp nhất all, dịch tiếng Việt → CLIP và Visual Upload.",
         "files": [
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
-            "lookFor": "SearchService.index/search."
+            "lookFor": "SearchService.search, search_by_image và _auto_index_asset."
+          },
+          {
+            "path": "projects/05-semantic-search/backend/src/semantic_search/providers/translator.py",
+            "lookFor": "QueryTranslator và offline_translate_vi_to_en."
           }
         ]
       },
       {
-        "name": "Model / xếp hạng",
-        "role": "Worker tạo vector; ranking chỉ làm toán trên vector.",
+        "name": "Warm Worker & Xếp hạng Hybrid",
+        "role": "Giữ model MiniLM/OpenCLIP nóng qua JSONL; tính vectorized NumPy + BM25 + RRF thuần.",
         "files": [
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/providers/worker.py",
-            "lookFor": "text_segments và execute."
+            "lookFor": "serve_forever, _MODEL_CACHE và query_image."
           },
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/domain/ranking.py",
-            "lookFor": "normalize và rank."
+            "lookFor": "rank_hybrid, bm25_scores và matched_terms."
           }
         ]
       },
       {
-        "name": "Lưu trữ",
-        "role": "Thư viện và index hiện hành theo owner/kind.",
+        "name": "Lưu trữ SQLite",
+        "role": "Quản lý tài khoản, phiên, tài nguyên kèm tags và chỉ mục tăng dần theo workspace.",
         "files": [
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
-            "lookFor": "replace_index và confirm_snapshot."
+            "lookFor": "upsert_asset_vectors, replace_index và confirm_snapshot."
           },
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/repositories/models.py",
-            "lookFor": "Collection, Asset, Embedding."
+            "lookFor": "User, AuthSession, Collection, Asset và Embedding."
           }
         ]
       }
     ],
     "storage": [
       {
+        "name": "users / auth_sessions",
+        "content": "Tài khoản Argon2id, vai trò RBAC (admin/editor/viewer), workspace_id và hash token phiên + CSRF.",
+        "lifecycle": "Mọi thành viên cùng workspace_id chia sẻ chung một kho tìm kiếm nhưng khác quyền ghi/xóa."
+      },
+      {
         "name": "collections",
-        "content": "Revision nguồn/index, loại dữ liệu và fingerprint.",
-        "lifecycle": "Thêm/xóa assets làm index stale; mỗi loại có một index hiện hành."
+        "content": "Revision nguồn/chỉ mục, loại dữ liệu (text/image) và model fingerprint theo từng kho.",
+        "lifecycle": "Tự đồng bộ khi bật auto_index_on_write; vẫn hỗ trợ full rebuild khi đổi model."
       },
       {
         "name": "assets / embeddings",
-        "content": "Text/JPEG canonical, hash, snippet và vector float32.",
-        "lifecycle": "Vector xóa theo asset; chưa lưu các thế hệ index cũ hoặc lịch sử truy vấn."
+        "content": "Văn bản/JPEG chuẩn hóa, tags_json, content_hash, đoạn trích và vector float32 little-endian.",
+        "lifecycle": "Vector tự cập nhật khi thêm tài nguyên và tự xóa cascade khi xóa tài nguyên."
       }
     ],
     "ai": {
-      "role": "Tạo biểu diễn vector để tìm gần nghĩa; không tạo câu trả lời hay nội dung ảnh.",
-      "training": "Sử dụng MiniLM/OpenCLIP có sẵn; tạo index là inference trên nguồn, không train lại model.",
-      "inference": "Encoder chạy local trong process riêng, sau đó quét cosine toàn bộ vector.",
-      "available": "Có tích hợp model local thật và bước tải/xác minh bundle riêng. Cần chuẩn bị đúng model cho loại tìm.",
+      "role": "Tạo biểu diễn vector cho văn bản (MiniLM 384d) và ảnh (OpenCLIP 512d), kèm LLM nhẹ dịch câu mô tả ảnh tiếng Việt sang tiếng Anh chuẩn CLIP.",
+      "training": "Không huấn luyện lại; sử dụng MiniLM L12 v2 và OpenCLIP ViT-B/32 đã kiểm hash cùng Llama 3.1 8B Fast cho bước dịch truy vấn.",
+      "inference": "Chạy Warm Persistent Worker cục bộ giữ model trong RAM (~15.8 ms văn bản, ~37.7 ms ảnh), kết hợp vectorized NumPy + BM25 RRF.",
+      "available": "Đã tích hợp đầy đủ model cục bộ thật, Warm Worker, Cloudflare Query Translator (có fallback ngoại tuyến) và bộ đo chuẩn IR (Recall/MRR/nDCG).",
       "limits": [
-        "Bản local quét toàn bộ vector, chưa có ANN/vector database.",
-        "Text-image demo dùng mô tả tiếng Anh; chất lượng tùy model và dữ liệu.",
-        "Mỗi process xử lý model có chi phí nạp; không đồng nghĩa phục vụ tìm kiếm quy mô lớn."
+        "Duyệt vector chính xác bằng NumPy phù hợp kho nhỏ–trung bình; quy mô hàng trăm nghìn vector cần chuyển sang chỉ mục ANN (HNSW/pgvector/Qdrant).",
+        "Chưa tích hợp Cross-Encoder Reranker cho các câu hỏi mơ hồ ngắn (như 'Bao lâu thì nhận được hàng?' hiện nằm ở Top-3).",
+        "Đánh giá hiện tại dựa trên tập mẫu phát triển; cần tập hold-out thực tế để tinh chỉnh ngưỡng và trọng số RRF."
       ]
     },
     "practice": [
       {
-        "title": "Phân biệt hai không gian",
-        "action": "Tìm ghi chú tiếng Việt rồi chuyển sang tìm ảnh bằng mô tả tiếng Anh.",
-        "observe": "Encoder/loại index đổi; kết quả không dùng chung một matrix.",
-        "explanation": "Vector chỉ có thể so trực tiếp khi cùng không gian."
+        "title": "So sánh Hybrid RRF với Dense-only",
+        "action": "Tìm câu kỹ thuật như 'python3 -m venv .venv' rồi đổi chiến lược trong Cài đặt nâng cao giữa Hybrid, Ngữ nghĩa và Từ khóa.",
+        "observe": "Hybrid RRF giữ vững top-1 cho cả câu diễn đạt lại lẫn mã lệnh kỹ thuật chính xác và làm nổi bật từ khớp.",
+        "explanation": "Kết hợp BM25 và Vector giúp khắc phục điểm yếu của từng phương pháp riêng lẻ."
       },
       {
-        "title": "Thử tăng ngưỡng",
-        "action": "Giữ query và tăng min_score.",
-        "observe": "Số hit có thể giảm, thậm chí không còn kết quả.",
-        "explanation": "Top-k là trần số lượng; ngưỡng mới quyết định hit đủ điều kiện."
+        "title": "Tìm ảnh bằng tiếng Việt và kéo thả ảnh",
+        "action": "Ở chế độ Tìm ảnh, gõ 'bông hoa màu hồng trong vườn'; sau đó chuyển sang Tìm bằng ảnh và kéo thả một file ảnh từ máy.",
+        "observe": "Hệ thống tự dịch sang mô tả CLIP tiếng Anh trả đúng ảnh hoa, còn ảnh kéo thả đối chiếu tức thì không làm tăng số ảnh trong thư viện.",
+        "explanation": "Tách biệt ảnh truy vấn tạm khỏi dữ liệu kho giúp tránh làm rác chỉ mục."
       },
       {
-        "title": "Tìm ảnh tương tự",
-        "action": "Chọn ảnh hoa đã index làm nguồn tìm.",
-        "observe": "Ảnh truy vấn bị loại khỏi hit; ảnh mờ cùng cảnh có thể xuất hiện gần.",
-        "explanation": "So kết quả bằng cả hình ảnh và điểm cosine, không gọi điểm là confidence."
+        "title": "Kiểm chứng Incremental Auto-Indexing và RBAC",
+        "action": "Đăng nhập editor thêm 1 ghi chú kèm thẻ mới rồi tìm ngay; sau đó mở cửa sổ ẩn danh đăng nhập viewer@may.vn.",
+        "observe": "Ghi chú mới tìm được ngay không cần bấm lập lại chỉ mục; tài khoản viewer chỉ thấy giao diện tra cứu và không có nút thêm/xóa.",
+        "explanation": "Chỉ mục tăng dần kết hợp phân quyền RBAC là nền tảng của công cụ tìm kiếm đội nhóm thực tế."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Thêm nguồn xong không tìm được",
-        "cause": "Nguồn mới chưa có embedding trong snapshot hiện hành.",
-        "check": "Tạo index lại đúng loại."
+        "symptom": "Lượt đầu sau khi mở server mất vài giây rồi các lượt sau chỉ ~16 ms",
+        "cause": "Warm Persistent Worker nạp model MiniLM/OpenCLIP lần đầu vào RAM, sau đó giữ nóng cho mọi lượt kế tiếp.",
+        "check": "Xem độ trễ trong Chi tiết kỹ thuật từ lượt tìm thứ hai trở đi."
       },
       {
-        "symptom": "Nguồn giống chủ đề nhưng xếp sai",
-        "cause": "Embedding không đủ phân biệt câu hỏi hoặc crop ảnh bỏ chi tiết.",
-        "check": "Mở snippet/ảnh, thử diễn đạt lại và đọc đánh giá model trong repo."
+        "symptom": "Tìm ảnh tiếng Việt báo dùng từ điển dự phòng thay vì Cloudflare",
+        "cause": "Chưa điền khóa Cloudflare trong tệp cấu hình môi trường hoặc đang mất kết nối mạng.",
+        "check": "Hệ thống vẫn hoạt động bình thường nhờ từ điển dự phòng + BM25 tiêu đề; có thể bổ sung khóa Cloudflare khi cần dịch câu phức tạp hơn."
       }
     ],
     "intent": {
-      "problem": "Tên file hoặc từ khóa không luôn diễn tả đúng thứ cần tìm. Bạn có thể nhớ ý của một ghi chú, hoặc muốn tìm ảnh giống một ảnh đang có mà không biết ảnh đó được đặt tên gì.",
-      "manual": "Thử nhiều từ khóa hoặc mở từng ghi chú, lướt từng ảnh để tự chọn nội dung phù hợp.",
-      "assisted": "Ứng dụng biến nội dung và yêu cầu tìm thành các dãy số biểu diễn ý nghĩa hoặc hình ảnh, rồi so độ gần nhau để xếp hạng. Bạn chọn kết quả và mở nguồn để xem.",
-      "aiRole": "Model có sẵn tạo ra các dãy số đó, gọi là embedding. Một model phục vụ ghi chú, một model phục vụ ảnh và mô tả ảnh. Sau đó code tính độ gần; không có chatbot viết câu trả lời.",
-      "learningGoal": "Tự xây luồng tạo embedding cho nguồn, lưu dữ liệu tìm kiếm, tạo embedding cho truy vấn và xếp hạng. Bạn sẽ hiểu nền tảng tìm gần nghĩa dùng lại trong RAG và tìm ảnh.",
+      "problem": "Kho ghi chú và thư viện ảnh ngày càng phình to khiến tìm theo tên file hay từ khóa cứng thường xuyên bỏ sót. Người dùng có thể chỉ nhớ ý chính bằng tiếng Việt, nhớ một mảnh mã lệnh, hoặc chỉ có sẵn một tấm ảnh mẫu trong tay.",
+      "manual": "Phải đoán nhiều từ khóa khác nhau, mở từng tài liệu đọc lướt và cuộn từng thư mục ảnh bằng mắt thường.",
+      "assisted": "Một thanh tìm kiếm duy nhất kết hợp hiểu ngữ nghĩa, khớp từ khóa chính xác, dịch tự động câu mô tả ảnh tiếng Việt và cho phép kéo thả ảnh trực tiếp để đối chiếu trong vài chục mili-giây.",
+      "aiRole": "MiniLM và OpenCLIP biến văn bản và ảnh thành vector số trong hai không gian riêng biệt, còn bộ dịch nhẹ bắc cầu tiếng Việt sang tiếng Anh cho OpenCLIP. Thuật toán Hybrid RRF xếp hạng minh bạch và luôn dẫn về nguồn gốc để đối chiếu.",
+      "learningGoal": "Nắm trọn vẹn kiến trúc một hệ thống tìm kiếm thực tế: Warm Persistent Worker giảm độ trễ ~500 lần, tự động lập chỉ mục tăng dần, Hybrid BM25 + RRF, cầu nối đa ngôn ngữ cho CLIP, phân quyền RBAC và cách đo chất lượng bằng Recall/MRR/nDCG.",
       "comparison": {
         "projectId": "06-recommendation-system",
-        "difference": "Repo 05 cần một yêu cầu hiện tại: câu tìm hoặc ảnh mẫu. Repo 06 có thể gợi ý ngay từ lịch sử xem/thích mà bạn không cần gõ muốn tìm gì."
+        "difference": "Repo 05 cần một truy vấn chủ động ở hiện tại (câu hỏi, từ khóa hoặc ảnh mẫu). Repo 06 chủ động gợi ý từ lịch sử hành vi xem/thích mà không cần người dùng gõ truy vấn."
+      }
+    },
+    "purposeStory": {
+      "title": "Xây bàn làm việc tìm kiếm ngữ nghĩa và hình ảnh tức thì cho đội ngũ",
+      "introduction": "Mây Search là bàn làm việc tìm kiếm đa phương thức giúp đội ngũ tra cứu đồng thời cả ghi chú lẫn hình ảnh chỉ từ một thanh tìm kiếm duy nhất với tốc độ vài chục mili-giây.",
+      "sections": [
+        {
+          "title": "Bài toán thực tế mà công cụ giải quyết",
+          "paragraphs": [
+            "Trong kho tri thức và thư viện tài sản số hằng ngày, có lúc bạn chỉ nhớ đại ý câu hỏi (như quy định đổi trả hàng), có lúc bạn cần khớp đúng một dòng lệnh hay mã kỹ thuật, và có lúc bạn chỉ có một tấm ảnh mẫu muốn tìm các ảnh tương tự.",
+            "Công cụ gom cả bốn nhu cầu đó (Tất cả, Văn bản, Tìm ảnh bằng tiếng Việt, Tìm bằng kéo-thả ảnh) về một giao diện tối giản, trả kết quả tức thì trong vài chục mili-giây và luôn dẫn về tài liệu gốc để kiểm chứng."
+          ]
+        },
+        {
+          "title": "Những nâng cấp kỹ thuật đáng học trong dự án",
+          "paragraphs": [
+            "Thay vì khởi động lại mô hình mỗi lần gõ tìm khiến mất 8–12 giây, hệ thống giữ mô hình nóng trong một tiến trình riêng giúp phản hồi giảm xuống khoảng 16 mili-giây cho văn bản và 38 mili-giây cho ảnh.",
+            "Khi thêm hoặc xóa một tài nguyên kèm thẻ phân loại, chỉ mục tự cập nhật tăng dần ngay lập tức để không làm gián đoạn việc tra cứu của các thành viên khác, kết hợp phân quyền ba vai trò Quản trị, Biên tập và Người xem."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Từ nạp tài nguyên tự động lập chỉ mục đến tra cứu đa phương thức ~16 ms",
+      "introduction": "Theo dõi hai luồng chính của hệ thống tìm kiếm thực tế: tự động lập chỉ mục tăng dần không khóa tìm kiếm khi kho thay đổi, và tra cứu Hybrid RRF + dịch tiếng Việt sang CLIP + kéo-thả ảnh trong tích tắc.",
+      "background": "Văn bản (384 chiều) và hình ảnh (512 chiều) luôn giữ hai không gian vector độc lập trong cùng một cơ sở dữ liệu được bảo vệ bằng phân quyền kho và phiên đăng nhập an toàn.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Thêm tài nguyên kèm thẻ Tags & Tự động lập chỉ mục tăng dần",
+          "introduction": "Kiểm quyền RBAC, chuẩn hóa nguồn, mã hóa duy nhất tài nguyên mới qua Warm Worker và chèn vector nguyên tử mà không khóa tìm kiếm.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
+          "introduction": "Dịch câu mô tả tiếng Việt sang tiếng Anh chuẩn CLIP, encode ảnh tạm không lưu rác kho, xếp hạng NumPy + BM25 RRF và hiển thị đánh dấu an toàn.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi chạy đồng thời backend (8014) và frontend (5179) của Repo 05. Ba tài khoản RBAC mẫu và bộ dữ liệu mẫu tự động lập chỉ mục đã sẵn sàng trong database local.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/05-semantic-search\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8014 5179; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8014 -iTCP:5179 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/05-semantic-search/backend\n.venv/bin/semantic-search init-db\n.venv/bin/python -m uvicorn semantic_search.main:app --host 127.0.0.1 --port 8014 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/05-semantic-search/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Search (Repo 05)",
+          "url": "http://127.0.0.1:5179"
+        },
+        {
+          "label": "API và Swagger",
+          "url": "http://127.0.0.1:8014/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho Mây Search ở database local để bạn thử đủ 3 vai trò RBAC (quản trị, biên tập và người xem chỉ đọc). Cả ba dùng chung mật khẩu bên dưới; mở cửa sổ ẩn danh khi muốn thử song song hai vai trò.",
+        "entries": [
+          {
+            "role": "Quản trị viên (admin)",
+            "email": "admin@may.vn",
+            "password": "MaySearch1234!"
+          },
+          {
+            "role": "Biên tập viên (editor)",
+            "email": "editor@may.vn",
+            "password": "MaySearch1234!"
+          },
+          {
+            "role": "Người xem (viewer)",
+            "email": "viewer@may.vn",
+            "password": "MaySearch1234!"
+          }
+        ]
       }
     }
   },

@@ -1,6 +1,8 @@
-"""Mọi truy vấn tài nguyên đều bị giới hạn bởi owner của phiên hiện tại."""
+"""Kho lưu trữ tài nguyên, thẻ (tags), chỉ mục tăng dần (incremental) và vector float32 BLOB."""
 
 import hashlib
+import json
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -17,8 +19,41 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def clean_tags(raw_tags) -> list:
+    if not raw_tags:
+        return []
+    seen = set()
+    cleaned = []
+    for item in raw_tags:
+        if not isinstance(item, str):
+            continue
+        tag = re.sub(r"\s+", " ", item).strip()[:32]
+        low = tag.lower()
+        if tag and low not in seen:
+            seen.add(low)
+            cleaned.append(tag)
+        if len(cleaned) >= 10:
+            break
+    return cleaned
+
+
+def parse_tags(tags_json: str) -> list:
+    try:
+        loaded = json.loads(tags_json or "[]")
+        return clean_tags(loaded) if isinstance(loaded, list) else []
+    except Exception:
+        return []
+
+
 def public_asset(asset):
-    return {key: getattr(asset, key) for key in ("id", "kind", "title", "body", "created_at")}
+    return {
+        "id": asset.id,
+        "kind": asset.kind,
+        "title": asset.title,
+        "body": asset.body,
+        "tags": parse_tags(getattr(asset, "tags_json", "[]")),
+        "created_at": asset.created_at,
+    }
 
 
 def collection_state(collection):
@@ -64,9 +99,16 @@ class CatalogRepository:
                 .where(Asset.owner_id == owner)
                 .order_by(Asset.created_at.desc(), Asset.id)
             ).all()
-            return {"collections": collections, "assets": [public_asset(item) for item in assets]}
+            public_items = [public_asset(item) for item in assets]
+            all_tags = sorted({tag for item in public_items for tag in item["tags"]}, key=str.lower)
+            return {
+                "collections": collections,
+                "assets": public_items,
+                "tags": all_tags,
+            }
 
-    def add(self, owner, kind, title, body="", image=None):
+    def add(self, owner, kind, title, body="", image=None, tags=None):
+        cleaned_tags = clean_tags(tags)
         source = image if image is not None else (title + "\n" + body).encode()
         digest = hashlib.sha256(source).hexdigest()
         with write_transaction(self.session_factory) as session:
@@ -90,13 +132,19 @@ class CatalogRepository:
                 kind=kind,
                 title=title,
                 body=body,
+                tags_json=json.dumps(cleaned_tags, ensure_ascii=False),
                 image=image,
                 source_hash=digest,
                 created_at=utc_now(),
             )
             session.add(item)
-            self.get_collection(session, owner, kind).revision += 1
-            return {"asset": public_asset(item), "duplicate": False}
+            col = self.get_collection(session, owner, kind)
+            col.revision += 1
+            return {
+                "asset": public_asset(item),
+                "duplicate": False,
+                "revision": col.revision,
+            }
 
     def get(self, owner, asset_id):
         with self.session_factory() as session:
@@ -107,7 +155,7 @@ class CatalogRepository:
                 raise AppError("not_found", "Không tìm thấy tài nguyên trong phiên này.", 404)
             return {**public_asset(item), "image": item.image}
 
-    def remove(self, owner, asset_id, revision):
+    def remove(self, owner, asset_id, revision, keep_indexed=False):
         with write_transaction(self.session_factory) as session:
             item = session.scalar(
                 select(Asset).where(Asset.owner_id == owner, Asset.id == asset_id)
@@ -116,8 +164,51 @@ class CatalogRepository:
                 raise AppError("not_found", "Không tìm thấy tài nguyên trong phiên này.", 404)
             collection = self.get_collection(session, owner, item.kind)
             self.require_revision(collection, revision)
+            was_synced = collection.indexed_revision == collection.revision
             session.delete(item)
             collection.revision += 1
+            if keep_indexed and was_synced:
+                collection.indexed_revision = collection.revision
+                collection.indexed_at = utc_now()
+
+    def upsert_asset_vectors(self, owner, kind, asset_id, expected_revision, fingerprint, vectors):
+        """Incremental indexing: chỉ ghi vector của 1 tài nguyên mới mà không re-index cả kho."""
+        with write_transaction(self.session_factory) as session:
+            collection = self.get_collection(session, owner, kind)
+            asset = session.scalar(
+                select(Asset).where(Asset.owner_id == owner, Asset.id == asset_id)
+            )
+            if asset is None:
+                return False
+            session.execute(delete(Embedding).where(Embedding.asset_id == asset_id))
+            dimension = 384 if kind == "text" else 512
+            for entry in vectors:
+                session.add(
+                    Embedding(
+                        asset_id=asset_id,
+                        snippet=entry["snippet"],
+                        vector=normalize(entry["vector"], dimension).astype("<f4").tobytes(),
+                    )
+                )
+            # Chỉ tự đánh dấu bộ chỉ mục đồng bộ nếu trước khi thêm tài nguyên này nó đã đồng bộ
+            # (hoặc đây là tài nguyên đầu tiên trong kho).
+            total_assets = len(
+                session.scalars(
+                    select(Asset.id).where(Asset.owner_id == owner, Asset.kind == kind)
+                ).all()
+            )
+            can_advance = collection.revision == expected_revision and (
+                (
+                    collection.indexed_revision == expected_revision - 1
+                    and (not collection.fingerprint or collection.fingerprint == fingerprint)
+                )
+                or total_assets == 1
+            )
+            if can_advance:
+                collection.indexed_revision = collection.revision
+                collection.fingerprint = fingerprint
+                collection.indexed_at = utc_now()
+            return can_advance
 
     def snapshot(self, owner, kind):
         # Transaction ngắn tạo một snapshot nhất quán; inference thực hiện sau khi đóng session.
@@ -138,6 +229,8 @@ class CatalogRepository:
                     {
                         "asset_id": asset.id,
                         "title": asset.title,
+                        "body": asset.body,
+                        "tags": parse_tags(asset.tags_json),
                         "kind": asset.kind,
                         "snippet": vector.snippet,
                         "vector": np.frombuffer(vector.vector, dtype="<f4").copy(),
@@ -157,7 +250,8 @@ class CatalogRepository:
             )
             if {entry["asset_id"] for entry in vectors} != ids:
                 raise AppError("index_incomplete", "Chỉ mục chưa bao phủ đủ tài nguyên.", 503)
-            session.execute(delete(Embedding).where(Embedding.asset_id.in_(ids)))
+            if ids:
+                session.execute(delete(Embedding).where(Embedding.asset_id.in_(ids)))
             dimension = 384 if kind == "text" else 512
             for entry in vectors:
                 session.add(

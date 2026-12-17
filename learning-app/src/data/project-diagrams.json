@@ -131,20 +131,20 @@
   },
   "05-semantic-search": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Tìm kiếm văn bản và ảnh",
-      "description": "Hai không gian vector độc lập: MiniLM cho text, CLIP cho ảnh–mô tả. Worker tạo vector; ranking tính cosine; repository giữ revision/index.",
-      "source": "flowchart TD\nUI[\"Vue: thư viện và tìm kiếm\"] --> API[\"FastAPI: assets, index, search\"]\nAPI --> S[\"SearchService: chọn loại và snapshot\"]\nS --> E[\"LocalEncoder: subprocess\"]\nE --> T[\"MiniLM: vector văn bản\"]\nE --> V[\"OpenCLIP: vector ảnh và mô tả\"]\nS --> K[\"Domain ranking: cosine và top-k\"]\nS --> R[\"CatalogRepository: nguồn và index\"]\nR --> DB[(\"SQLite: assets, embeddings, revision\")]\n"
+      "title": "Sơ đồ kiến trúc · Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)",
+      "description": "Hai không gian vector độc lập (MiniLM 384d cho văn bản và OpenCLIP 512d cho ảnh) chạy trong Warm Persistent Worker phản hồi ~16–45 ms, kết hợp Hybrid BM25+RRF, cầu nối dịch tiếng Việt → CLIP, Incremental Auto-Indexing và phân quyền RBAC 3 vai trò.",
+      "source": "flowchart TD\nUI[\"Vue Search Workstation (4 chế độ + Auth/RBAC)\"] --> API[\"FastAPI: Auth, CSRF, Routes\"]\nAPI --> A[\"AuthService (Argon2id + RBAC)\"]\nAPI --> S[\"SearchService (Auto-Index + Multimodal)\"]\nS --> TR[\"QueryTranslator (Cloudflare LLM + Fallback)\"]\nS --> E[\"LocalEncoder (Warm Persistent Worker JSONL)\"]\nE --> T[\"MiniLM 384d: văn bản\"]\nE --> V[\"OpenCLIP 512d: ảnh và mô tả\"]\nS --> K[\"Domain Ranking: NumPy Dense + BM25 + RRF\"]\nS --> R[\"CatalogRepository: Incremental Index & Tags\"]\nA --> AR[\"AuthRepository\"]\nR --> DB[(\"SQLite WAL: users, sessions, assets, embeddings\")]\nAR --> DB\n"
     },
     "flows": [
       {
-        "title": "Chuẩn bị thư viện và vector",
-        "description": "Văn bản và ảnh có revision/index riêng.",
-        "source": "flowchart TD\nA[\"Nhập văn bản hoặc ảnh\"] --> B[\"Kiểm và lưu asset, tăng revision\"]\nB --> C[\"Chụp nguồn để tạo index đúng loại\"]\nC --> D{\"Loại nguồn?\"}\nD -->|Văn bản| T[\"Chia token, MiniLM tạo vector\"]\nD -->|Ảnh| V[\"Chuẩn hóa ảnh, CLIP tạo vector\"]\nT --> E{\"Revision còn khớp?\"}\nV --> E\nE -->|Có| F[\"Thay index nguyên tử và lưu fingerprint\"]\nE -->|Không| X[\"409: tạo index lại\"]\n"
+        "title": "Nạp tài nguyên & Tự động lập chỉ mục tăng dần",
+        "description": "Thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không khóa tìm kiếm (409 index_stale) của thành viên khác.",
+        "source": "flowchart TD\nA[\"Editor/Admin nhập văn bản hoặc ảnh kèm Tags\"] --> B{\"Quyền RBAC + CSRF hợp lệ?\"}\nB -->|Không| X[\"401 hoặc 403\"]\nB -->|Có| C[\"Lưu tài nguyên (chuẩn hóa JPEG/EXIF) và tăng revision\"]\nC --> D[\"Warm Persistent Worker mã hóa riêng tài nguyên mới\"]\nD --> E{\"Loại nguồn?\"}\nE -->|Văn bản| T[\"Chia token + MiniLM 384d\"]\nE -->|Ảnh| V[\"OpenCLIP nhánh ảnh 512d\"]\nT --> F[\"upsert_asset_vectors nguyên tử & đồng bộ indexed_revision\"]\nV --> F\nF --> G[\"Sẵn sàng tìm kiếm ngay lập tức\"]\n"
       },
       {
-        "title": "Truy vấn và mở nguồn",
-        "description": "Tìm kiếm là retrieval, chưa có bước sinh câu trả lời.",
-        "source": "flowchart TD\nA[\"Chọn text, mô tả ảnh hoặc ảnh tương tự\"] --> B{\"Model và index còn hợp lệ?\"}\nB -->|Không| X[\"Chuẩn bị model hoặc tạo index lại\"]\nB -->|Có| C[\"Query vector đúng không gian\"]\nC --> D[\"Cosine với ứng viên\"]\nD --> E[\"Loại ảnh nguồn, lọc ngưỡng, gộp và top-k\"]\nE --> F{\"Snapshot còn khớp?\"}\nF -->|Có| G[\"Trả hit, điểm và nguồn để mở\"]\nF -->|Không| X\n"
+        "title": "Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
+        "description": "Hỗ trợ 4 chế độ (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) trong ~16–45 ms và không làm rác kho khi upload ảnh truy vấn.",
+        "source": "flowchart TD\nA[\"Chọn chế độ: Tất cả / Văn bản / Tìm ảnh / Tìm bằng ảnh\"] --> B{\"Loại truy vấn?\"}\nB -->|Văn bản| C[\"MiniLM 384d + BM25 tiếng Việt\"]\nB -->|Mô tả ảnh tiếng Việt| D[\"QueryTranslator dịch sang tiếng Anh + LRU Cache\"]\nD --> E[\"OpenCLIP nhánh văn bản 512d + BM25 tiêu đề/Tags\"]\nB -->|Kéo-thả ảnh truy vấn| F[\"Warm Worker encode ảnh tạm (không lưu DB)\"]\nC --> G[\"Lọc Tags, gộp Hybrid RRF, tính matched_terms\"]\nE --> G\nF --> G\nG --> H[\"Trả top-k kèm highlight an toàn và mở nguồn đối chiếu\"]\n"
       }
     ]
   },

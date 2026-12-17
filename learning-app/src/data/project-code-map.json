@@ -1699,5 +1699,317 @@
         }
       ]
     }
+  },
+  "05-semantic-search": {
+    "sourcePath": "projects/05-semantic-search/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc hiện tại của Mây Search",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Search Workstation tối giản: 4 chế độ, kéo-thả ảnh truy vấn, lọc Tags và quản lý thành viên."
+          },
+          {
+            "path": "frontend/src/composables/useSearch.ts",
+            "note": "Quản lý truy vấn, chiến lược Hybrid, Tags, tìm bằng ảnh và quyền canEdit theo RBAC."
+          },
+          {
+            "path": "frontend/src/components/ResultList.vue",
+            "note": "Hiển thị kết quả, highlight <mark> an toàn chống XSS và bảng Chi tiết kỹ thuật."
+          },
+          {
+            "path": "frontend/src/components/AuthPanel.vue",
+            "note": "Đăng nhập/đăng ký theo vai trò RBAC và lưu CSRF token."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1 & M3",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/api/routes.py",
+            "note": "Endpoints workspace, seed, assets, index, search và search/by-image có phân quyền."
+          },
+          {
+            "path": "backend/src/semantic_search/api/auth_routes.py",
+            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên kho (/api/admin/users)."
+          },
+          {
+            "path": "backend/src/semantic_search/api/dependencies.py",
+            "note": "Dependency lấy ActorContext và kiểm vai trò admin/editor/viewer."
+          },
+          {
+            "path": "backend/src/semantic_search/api/middleware.py",
+            "note": "Kiểm Origin, CSRF constant-time và giới hạn body (64 KiB JSON / 5 MiB ảnh)."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/services/auth.py",
+            "note": "Nghiệp vụ tài khoản Argon2id, phiên cookie và quản lý thành viên."
+          },
+          {
+            "path": "backend/src/semantic_search/services/passwords.py",
+            "note": "Băm và kiểm mật khẩu bằng argon2-cffi."
+          }
+        ]
+      },
+      {
+        "id": "search",
+        "name": "SearchService",
+        "phase": "M2 & M3",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/services/search.py",
+            "note": "Incremental Auto-Indexing, tìm hợp nhất all, Hybrid RRF, dịch CLIP và Visual Upload."
+          }
+        ]
+      },
+      {
+        "id": "encoder",
+        "name": "LocalEncoder & Worker",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/providers/encoder.py",
+            "note": "Quản lý Warm Persistent Worker JSONL, select.select timeout, auto-respawn và close()."
+          },
+          {
+            "path": "backend/src/semantic_search/providers/worker.py",
+            "note": "Chế độ --serve giữ MiniLM 384d & OpenCLIP 512d nóng trong RAM, hỗ trợ query_image."
+          }
+        ]
+      },
+      {
+        "id": "translator",
+        "name": "QueryTranslator",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/providers/translator.py",
+            "note": "Dịch mô tả ảnh tiếng Việt → tiếng Anh qua Cloudflare Llama 3.1 8B Fast + LRU cache + fallback."
+          }
+        ]
+      },
+      {
+        "id": "ranking",
+        "name": "Domain Ranking",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/domain/ranking.py",
+            "note": "Vectorized NumPy cosine, BM25 tiếng Việt bỏ dấu, RRF Fusion, lọc Tags và matched_terms."
+          },
+          {
+            "path": "backend/src/semantic_search/domain/schemas.py",
+            "note": "Schema Pydantic nghiêm ngặt cho SearchInput, Asset và kết quả xếp hạng."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1 & M2",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/repositories/catalog.py",
+            "note": "Workspace scope, tags_json, upsert_asset_vectors tăng dần và replace_index nguyên tử."
+          },
+          {
+            "path": "backend/src/semantic_search/repositories/auth.py",
+            "note": "Lưu users, auth_sessions và xoay vòng cookie an toàn."
+          },
+          {
+            "path": "backend/src/semantic_search/repositories/models.py",
+            "note": "SQLAlchemy models: User, AuthSession, Collection, Asset, Embedding."
+          }
+        ]
+      },
+      {
+        "id": "composition",
+        "name": "create_app",
+        "phase": "M1–M2",
+        "files": [
+          {
+            "path": "backend/src/semantic_search/main.py",
+            "note": "Kiểm migration_head động, lắp ghép dịch vụ và đóng Warm Worker khi shutdown."
+          },
+          {
+            "path": "backend/src/semantic_search/cli.py",
+            "note": "CLI init-db (có backup SQLite), prepare-models và create-user."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng gồm Search Workstation Vue 3 tối giản (4 chế độ tìm kiếm + Auth/RBAC), API FastAPI bảo vệ bằng Argon2id & CSRF, Warm Persistent Worker giữ MiniLM 384d & OpenCLIP 512d nóng trong RAM (~16–45 ms), bộ dịch tiếng Việt → CLIP (Cloudflare + fallback ngoại tuyến), xếp hạng Hybrid BM25+RRF bằng NumPy và SQLite WAL có Incremental Auto-Indexing.",
+      "diagram": {
+        "title": "Kiến trúc kỹ thuật · Mây Search (Repo 05)",
+        "description": "Phân tách rõ biên xác thực RBAC, điều phối đa phương thức, Warm Persistent Worker giữ model nóng trong RAM, cầu nối dịch tiếng Việt → CLIP, thuật toán xếp hạng Hybrid RRF thuần và lưu trữ SQLite tăng dần.",
+        "source": "flowchart TD\nUI[\"Vue 3 Search Workstation\"] --> API[\"FastAPI Routes & Middleware\"]\nAPI --> Auth[\"AuthService\"]\nAPI --> Search[\"SearchService\"]\nSearch --> Trans[\"QueryTranslator (Cloudflare/Offline)\"]\nSearch --> Enc[\"LocalEncoder (Warm Worker JSONL)\"]\nSearch --> Rank[\"Domain Ranking (NumPy + BM25 + RRF)\"]\nSearch --> Repo[\"CatalogRepository\"]\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> DB[\"SQLite WAL\"]\nAuthRepo --> DB\n"
+      },
+      "components": [
+        {
+          "name": "Search Workstation",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Thanh tìm kiếm hợp nhất 4 chế độ (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh), kéo-thả ảnh truy vấn, lọc Tags, đánh dấu <mark> an toàn và quản lý thành viên RBAC.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "Backend Search & Auth API",
+          "technology": "FastAPI + Pydantic + Argon2id",
+          "responsibility": "Xác thực RBAC 3 vai trò, chống CSRF constant-time, Incremental Auto-Indexing, tìm hợp nhất và endpoint tìm bằng ảnh upload không lưu rác.",
+          "location": "backend/src/semantic_search"
+        },
+        {
+          "name": "Warm Persistent Model Worker",
+          "technology": "MiniLM L12 v2 (384d) + OpenCLIP ViT-B/32 (512d)",
+          "responsibility": "Giữ model nóng trong tiến trình cô lập giao tiếp JSONL có timeout và auto-respawn, giảm độ trễ từ 8–12 giây xuống ~16–45 ms.",
+          "location": "backend/src/semantic_search/providers"
+        },
+        {
+          "name": "Hybrid Ranking & Query Translator",
+          "technology": "NumPy + BM25 tiếng Việt + Cloudflare Llama 3.1 8B Fast",
+          "responsibility": "Nhân ma trận NumPy cosine, BM25 bỏ dấu tiếng Việt, Reciprocal Rank Fusion (RRF) và dịch câu mô tả ảnh tiếng Việt → tiếng Anh chuẩn CLIP.",
+          "location": "backend/src/semantic_search/domain"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python",
+          "description": "Kiến trúc phân lớp rõ ràng: api → services → providers/domain/repositories.",
+          "entries": [
+            {
+              "path": "backend/src/semantic_search/api",
+              "responsibility": "Routes tìm kiếm, upload ảnh truy vấn, Auth/RBAC và Middleware kiểm Origin/CSRF.",
+              "examplePath": "backend/src/semantic_search/api/routes.py"
+            },
+            {
+              "path": "backend/src/semantic_search/services",
+              "responsibility": "SearchService điều phối auto-index & multimodal; AuthService quản lý tài khoản Argon2id.",
+              "examplePath": "backend/src/semantic_search/services/search.py"
+            },
+            {
+              "path": "backend/src/semantic_search/providers",
+              "responsibility": "Warm Persistent Worker (MiniLM/OpenCLIP), quản lý bundle và Cloudflare QueryTranslator.",
+              "examplePath": "backend/src/semantic_search/providers/encoder.py"
+            },
+            {
+              "path": "backend/src/semantic_search/domain",
+              "responsibility": "Schema Pydantic và toán xếp hạng thuần: vectorized NumPy cosine, BM25 tiếng Việt và RRF.",
+              "examplePath": "backend/src/semantic_search/domain/ranking.py"
+            },
+            {
+              "path": "backend/src/semantic_search/repositories",
+              "responsibility": "CatalogRepository (Incremental Auto-Indexing), AuthRepository và SQLAlchemy models.",
+              "examplePath": "backend/src/semantic_search/repositories/catalog.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3",
+          "description": "Search Workstation tối giản, kéo-thả ảnh truy vấn, lọc thẻ Tags và đánh dấu từ khóa an toàn.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "Quản lý trạng thái kho, 4 chế độ tìm, chiến lược Hybrid, lọc Tags và quyền RBAC.",
+              "examplePath": "frontend/src/composables/useSearch.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "AuthPanel, ResultList (highlight an toàn + Chi tiết kỹ thuật), AssetDialog.",
+              "examplePath": "frontend/src/components/ResultList.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi động và xác thực RBAC",
+          "description": "Kiểm migration động, bảo vệ CSRF và phân quyền admin/editor/viewer theo kho.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Lắp ghép dependency, kiểm migration_head() động và đóng Warm Worker khi shutdown.",
+              "dependsOn": ["Settings", "AuthService", "SearchService"],
+              "file": "backend/src/semantic_search/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Class",
+              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time và quản lý thành viên trong kho.",
+              "dependsOn": ["AuthRepository"],
+              "file": "backend/src/semantic_search/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Class",
+              "responsibility": "Lưu tài khoản/vai trò RBAC và bảng auth_sessions theo hash SHA-256.",
+              "dependsOn": ["User", "AuthSession"],
+              "file": "backend/src/semantic_search/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Warm Persistent Worker & Cầu nối đa phương thức",
+          "description": "Giữ model nóng trong tiến trình cô lập và dịch truy vấn tiếng Việt sang tiếng Anh chuẩn CLIP.",
+          "units": [
+            {
+              "name": "LocalEncoder",
+              "kind": "Class",
+              "responsibility": "Điều phối Warm Persistent Worker qua JSONL với timeout select.select và auto-respawn.",
+              "dependsOn": ["worker", "Settings"],
+              "file": "backend/src/semantic_search/providers/encoder.py"
+            },
+            {
+              "name": "QueryTranslator",
+              "kind": "Class",
+              "responsibility": "Dịch câu mô tả ảnh tiếng Việt → tiếng Anh qua Cloudflare LLM kèm LRU cache và fallback ngoại tuyến.",
+              "dependsOn": ["httpx", "Settings"],
+              "file": "backend/src/semantic_search/providers/translator.py"
+            }
+          ]
+        },
+        {
+          "title": "Xếp hạng Hybrid RRF & Lưu trữ tăng dần",
+          "description": "Tính toán vector nhanh bằng NumPy, kết hợp BM25 tiếng Việt và cập nhật chỉ mục không khóa tìm kiếm.",
+          "units": [
+            {
+              "name": "rank_hybrid",
+              "kind": "Hàm",
+              "responsibility": "Hợp nhất điểm Dense cosine (matrix @ q_vec) và BM25 tiếng Việt bằng RRF, lọc Tags và trả matched_terms.",
+              "dependsOn": ["numpy"],
+              "file": "backend/src/semantic_search/domain/ranking.py"
+            },
+            {
+              "name": "SearchService",
+              "kind": "Class",
+              "responsibility": "Điều phối Incremental Auto-Indexing, chế độ hợp nhất all, Hybrid RRF, dịch CLIP và search_by_image.",
+              "dependsOn": ["CatalogRepository", "LocalEncoder", "QueryTranslator"],
+              "file": "backend/src/semantic_search/services/search.py"
+            },
+            {
+              "name": "CatalogRepository",
+              "kind": "Class",
+              "responsibility": "Lưu assets kèm tags_json, upsert_asset_vectors tăng dần và replace_index nguyên tử theo workspace.",
+              "dependsOn": ["Collection", "Asset", "Embedding"],
+              "file": "backend/src/semantic_search/repositories/catalog.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -1,4 +1,4 @@
-"""Một thao tác trong process riêng: giới hạn thời gian, RAM model được trả lại khi xong."""
+"""Worker cô lập cho embedding MiniLM & OpenCLIP: hỗ trợ chạy 1 lần và chế độ giữ nóng (persistent --serve)."""
 
 import base64
 import io
@@ -11,6 +11,8 @@ from PIL import Image, ImageOps
 
 from semantic_search.domain.errors import AppError
 from semantic_search.providers.bundles import verify_bundle
+
+_MODEL_CACHE = {}
 
 
 def sanitize(data):
@@ -53,8 +55,6 @@ def text_segments(model, text):
     start = 0
     while start < len(offsets):
         end = min(start + size, len(offsets))
-        # Cắt giữa một từ có thể làm tokenizer tách lại token ở mép đoạn.
-        # Thu nhỏ biên đến khi chuỗi thực sự đưa vào encode vừa cửa sổ model.
         while end > start:
             snippet = text[offsets[start][0] : offsets[end - 1][1]]
             if len(model.tokenizer.encode(snippet)) <= model.max_seq_length:
@@ -69,26 +69,59 @@ def text_segments(model, text):
     return segments
 
 
+def _load_text_model(directory: Path):
+    cache_key = ("text", str(directory))
+    if cache_key in _MODEL_CACHE:
+        return _MODEL_CACHE[cache_key]
+    if not verify_bundle(directory, "text", full=True):
+        raise AppError("model_unavailable", "Model chưa sẵn sàng. Chạy bước chuẩn bị model.", 503)
+    import torch
+    from sentence_transformers import SentenceTransformer
+
+    torch.set_num_threads(2)
+    model = SentenceTransformer(
+        str(directory / "text"),
+        device="cpu",
+        local_files_only=True,
+        trust_remote_code=False,
+        model_kwargs={"use_safetensors": True},
+    )
+    _MODEL_CACHE[cache_key] = model
+    return model
+
+
+def _load_image_model(directory: Path):
+    cache_key = ("image", str(directory))
+    if cache_key in _MODEL_CACHE:
+        return _MODEL_CACHE[cache_key]
+    if not verify_bundle(directory, "image", full=True):
+        raise AppError("model_unavailable", "Model chưa sẵn sàng. Chạy bước chuẩn bị model.", 503)
+    import open_clip
+    import torch
+
+    torch.set_num_threads(2)
+    model, _, preprocess = open_clip.create_model_and_transforms(
+        "ViT-B-32-quickgelu",
+        pretrained=str(directory / "image/open_clip_model.safetensors"),
+        device="cpu",
+    )
+    model.eval()
+    tokenizer = open_clip.get_tokenizer("ViT-B-32-quickgelu")
+    bundle = (model, preprocess, tokenizer)
+    _MODEL_CACHE[cache_key] = bundle
+    return bundle
+
+
 def execute(payload, directory):
     action = payload["action"]
     if action == "sanitize":
         return {"image": sanitize(base64.b64decode(payload["image"]))}
-    kind = payload["kind"]
-    if not verify_bundle(directory, kind, full=True):
-        raise AppError("model_unavailable", "Model chưa sẵn sàng. Chạy bước chuẩn bị model.", 503)
-    import torch
+    if action == "ping":
+        return {"ok": True}
 
-    torch.set_num_threads(2)
+    kind = payload.get("kind", "image" if action == "query_image" else "text")
     if kind == "text":
-        from sentence_transformers import SentenceTransformer
-
-        model = SentenceTransformer(
-            str(directory / "text"),
-            device="cpu",
-            local_files_only=True,
-            trust_remote_code=False,
-            model_kwargs={"use_safetensors": True},
-        )
+        model = _load_text_model(directory)
         if action == "query":
             if len(model.tokenizer.encode(payload["query"])) > model.max_seq_length:
                 raise AppError(
@@ -97,11 +130,15 @@ def execute(payload, directory):
             return {"vector": model.encode(payload["query"], normalize_embeddings=True).tolist()}
         references = []
         for asset in payload["assets"]:
-            for snippet in text_segments(model, asset["title"] + "\n" + asset["body"]):
+            tags_line = " ".join(asset.get("tags") or [])
+            full_text = (
+                asset["title"] + "\n" + asset["body"] + (f"\n{tags_line}" if tags_line else "")
+            )
+            for snippet in text_segments(model, full_text):
                 references.append({"asset_id": asset["id"], "snippet": snippet})
-        if len(references) > 256:
+        if len(references) > 512:
             raise AppError(
-                "too_many_chunks", "Chỉ mục local tối đa 256 đoạn. Bớt văn bản rồi thử lại.", 422
+                "too_many_chunks", "Chỉ mục local tối đa 512 đoạn. Bớt văn bản rồi thử lại.", 422
             )
         if references:
             vectors = model.encode(
@@ -113,21 +150,20 @@ def execute(payload, directory):
             for entry, vector in zip(references, vectors):
                 entry["vector"] = vector.tolist()
         return {"entries": references}
-    import open_clip
 
-    model, _, preprocess = open_clip.create_model_and_transforms(
-        "ViT-B-32-quickgelu",
-        pretrained=str(directory / "image/open_clip_model.safetensors"),
-        device="cpu",
-    )
-    model.eval()
+    import torch
+
+    model, preprocess, tokenizer = _load_image_model(directory)
     with torch.inference_mode():
         if action == "query":
-            tokenizer = open_clip.get_tokenizer("ViT-B-32-quickgelu")
-            # Không âm thầm cắt phần cuối truy vấn vượt 77 token CLIP.
             if len(tokenizer.encode(payload["query"])) > 75:
                 raise AppError("query_too_long", "Mô tả vượt 75 token CLIP. Hãy rút ngắn.", 422)
             vector = model.encode_text(tokenizer([payload["query"]]), normalize=True)[0]
+            return {"vector": vector.cpu().tolist()}
+        if action == "query_image":
+            canonical_b64 = sanitize(base64.b64decode(payload["image"]))
+            image = Image.open(io.BytesIO(base64.b64decode(canonical_b64))).convert("RGB")
+            vector = model.encode_image(preprocess(image).unsqueeze(0), normalize=True)[0]
             return {"vector": vector.cpu().tolist()}
         entries = []
         for asset in payload["assets"]:
@@ -139,13 +175,13 @@ def execute(payload, directory):
         return {"entries": entries}
 
 
-def main():
+def _safe_execute(payload, directory: Path) -> dict:
     try:
-        result = execute(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[3]))
+        return execute(payload, directory)
     except AppError as error:
-        result = {"error": {"code": error.code, "message": error.message, "status": error.status}}
+        return {"error": {"code": error.code, "message": error.message, "status": error.status}}
     except Exception as error:
-        result = {
+        return {
             "error": {
                 "code": "inference_failed",
                 "message": "Chưa chạy được model. Kiểm tra môi trường/model rồi thử lại.",
@@ -153,6 +189,40 @@ def main():
             },
             "error_type": type(error).__name__,
         }
+
+
+def serve_loop(directory: Path):
+    """Chế độ persistent worker: nạp model 1 lần và phục vụ nhiều request qua stdin/stdout JSONL."""
+    real_stdout = sys.stdout
+    # Chuyển mọi log thư viện (torch/transformers/open_clip) sang stderr để không hỏng giao thức JSON.
+    sys.stdout = sys.stderr
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            result = {
+                "error": {
+                    "code": "invalid_worker_payload",
+                    "message": "Dữ liệu gửi worker không hợp lệ.",
+                    "status": 503,
+                }
+            }
+        else:
+            if payload.get("action") == "shutdown":
+                break
+            result = _safe_execute(payload, directory)
+        real_stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
+        real_stdout.flush()
+
+
+def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--serve":
+        serve_loop(Path(sys.argv[2]))
+        return
+    result = _safe_execute(json.loads(Path(sys.argv[1]).read_text()), Path(sys.argv[3]))
     Path(sys.argv[2]).write_text(json.dumps(result))
 
 

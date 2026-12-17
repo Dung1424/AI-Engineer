@@ -1,89 +1,102 @@
-# Kiến trúc và luồng xử lý
+# Kiến trúc và luồng xử lý — Mây Search
 
 ## 1. Các lớp và trách nhiệm
 
 ```mermaid
-flowchart TB
-  UI["Vue: thư viện, truy vấn, nguồn"] --> API["FastAPI: middleware và routes"]
-  API --> Service["SearchService: điều phối use case"]
-  Service --> Provider["LocalEncoder: process model có timeout"]
-  Service --> Repo["CatalogRepository: scope và transaction"]
-  Provider --> Models["Model local đã kiểm hash"]
-  Repo --> DB["SQLite: tài nguyên và chỉ mục"]
+flowchart TD
+  UI["Vue Search Workstation (4 chế độ + Auth/RBAC)"] --> API["FastAPI: Auth, Middleware CSRF, Routes"]
+  API --> Auth["AuthService (Argon2id + RBAC)"]
+  API --> Service["SearchService: Hybrid, Multimodal, Auto-Index"]
+  Service --> Translator["QueryTranslator (Cloudflare LLM + Offline Fallback)"]
+  Service --> Encoder["LocalEncoder (Warm Persistent Worker JSONL)"]
+  Service --> Rank["Domain Ranking (NumPy Dense + BM25 + RRF)"]
+  Service --> Repo["CatalogRepository (Workspace Scope + Incremental Index)"]
+  Auth --> AuthRepo["AuthRepository"]
+  Encoder --> Models["MiniLM 384d & OpenCLIP 512d (Local Verified)"]
+  Repo --> DB["SQLite WAL: users, sessions, assets, embeddings"]
+  AuthRepo --> DB
 ```
 
 | Lớp | File chính | Chịu trách nhiệm |
 | --- | --- | --- |
-| Cấu hình/composition | `config.py`, `main.py` | Đọc settings, ghép dependency, kiểm migration khi khởi động |
-| Biên HTTP | `api/middleware.py`, `api/routes.py` | Cookie phiên, Origin/Host/body limit; schema; chuyển yêu cầu cho service |
-| Điều phối | `services/search.py` | Thêm mẫu, chọn model, tạo chỉ mục, tìm và kiểm snapshot |
-| Quy tắc thuần | `domain/schemas.py`, `domain/ranking.py` | Giới hạn input; kiểm vector, cosine, gộp đoạn, lọc/top-k |
-| Tích hợp model | `providers/encoder.py`, `worker.py`, `bundles.py` | Tách process, timeout, sanitization, model offline, tokenizer/preprocess |
-| Lưu trữ | `repositories/catalog.py`, `models.py` | Owner scope, chống trùng, revision, ghi chỉ mục nguyên tử |
-| Giao diện | `composables/useSearch.ts`, `services/api.ts`, components | Trạng thái tải/lỗi, thao tác, mở nguồn; không tự tính thứ hạng |
+| Cấu hình / composition | `config.py`, `main.py`, `cli.py` | Đọc settings, kiểm `migration_head()` động, ghép dependency, đóng Warm Worker khi shutdown |
+| Biên HTTP & bảo mật | `api/middleware.py`, `api/dependencies.py`, `api/auth_routes.py`, `api/routes.py` | Xác thực cookie/RBAC (`admin`/`editor`/`viewer`), Origin/CSRF constant-time, giới hạn body (64 KiB JSON / 5 MiB upload) |
+| Xác thực | `services/auth.py`, `services/passwords.py`, `repositories/auth.py` | Băm mật khẩu Argon2id, quản lý phiên `auth_sessions`, cách ly kho theo `workspace_id`, tạo thành viên |
+| Điều phối tìm kiếm | `services/search.py` | Tự động lập chỉ mục tăng dần (Incremental Auto-Indexing), tìm hợp nhất (`all`), Hybrid RRF, dịch truy vấn CLIP, tìm bằng ảnh upload |
+| Quy tắc xếp hạng thuần | `domain/schemas.py`, `domain/ranking.py` | Kiểm vector, nhân ma trận NumPy `matrix @ q_vec`, BM25 tiếng Việt (bỏ dấu, stopwords), **RRF Fusion**, lọc Tags, `matched_terms` |
+| Tích hợp model & dịch | `providers/encoder.py`, `providers/worker.py`, `providers/bundles.py`, `providers/translator.py` | Warm Persistent Worker (`--serve` JSONL) giữ model nóng trong RAM, auto-respawn + timeout, cầu nối tiếng Việt → tiếng Anh cho CLIP |
+| Lưu trữ | `repositories/catalog.py`, `repositories/models.py` | Workspace scope, chống trùng hash, `tags_json`, `upsert_asset_vectors` tăng dần, `replace_index` nguyên tử |
+| Giao diện | `composables/useSearch.ts`, `services/api.ts`, `AuthPanel.vue`, `ResultList.vue`, `AssetDialog.vue`, `App.vue` | Search Workstation tối giản, kéo-thả ảnh truy vấn, lọc thẻ, highlight từ khóa an toàn (`<mark>`, không dùng `v-html`) |
 
-Đường dẫn Python trong bảng tính từ `backend/src/semantic_search/`. Routes không chứa thuật toán embedding; worker không truy cập database; repository không khởi tạo model. `create_app(settings, encoder)` cho phép thay provider khi kiểm thử.
+Đường dẫn Python trong bảng tính từ `backend/src/semantic_search/`. Routes không chứa thuật toán xếp hạng; worker không truy cập database; repository không khởi tạo model. `create_app(settings, encoder, translator)` cho phép thay thế cả encoder và translator khi kiểm thử tự động.
 
-## 2. Không gian vector
+## 2. Hai không gian vector và cầu nối đa phương thức
 
 ```mermaid
 flowchart TB
-  Note["Văn bản nguồn"] --> Chunk["Chia theo token, chồng 24 token"]
-  Chunk --> Text["MiniLM đa ngôn ngữ"]
-  Question["Câu tìm tiếng Việt"] --> Text
-  Text --> TextSpace["384 chiều: chỉ mục văn bản"]
-  Photo["Ảnh đã làm sạch"] --> Vision["CLIP: nhánh ảnh"]
-  Description["Mô tả tiếng Anh"] --> Language["CLIP: nhánh văn bản"]
-  Vision --> ImageSpace["512 chiều: không gian ảnh–văn bản"]
-  Language --> ImageSpace
+  Note["Văn bản + Tags"] --> Chunk["Chia đoạn theo token (chồng 24 token)"]
+  Chunk --> Text["MiniLM đa ngôn ngữ (384d)"]
+  Note --> BM25["BM25 tiếng Việt (bỏ dấu + stopwords)"]
+  Question["Câu tìm tiếng Việt / mã kỹ thuật"] --> Text
+  Question --> BM25
+  Text --> RRF["Hybrid RRF Fusion"]
+  BM25 --> RRF
+
+  Photo["Ảnh JPEG chuẩn hóa"] --> Vision["OpenCLIP nhánh ảnh (512d)"]
+  ViDesc["Mô tả ảnh tiếng Việt"] --> Trans["QueryTranslator (Cloudflare + Fallback)"]
+  Trans --> Lang["OpenCLIP nhánh văn bản (512d)"]
+  Upload["Ảnh kéo-thả truy vấn"] --> Vision
+  Vision --> ImgSpace["Không gian OpenCLIP 512d + BM25 tiêu đề/tags"]
+  Lang --> ImgSpace
 ```
 
-Cả query và dữ liệu đều chuẩn hóa L2. Ảnh dùng cùng preprocessing CLIP: resize/crop đầu vào theo model, cùng mean/std và QuickGELU đúng checkpoint. Không có thao tác trộn vector MiniLM với CLIP. Text query quá cửa sổ token bị từ chối để tránh cắt ngầm; văn bản nguồn dài được chia đoạn.
+- **Tách biệt không gian:** Không trộn vector MiniLM (384 chiều) với OpenCLIP (512 chiều). Ở chế độ **Tất cả (`mode="all"`)**, hệ thống chạy song song truy xuất văn bản và ảnh trên hai không gian độc lập, chuẩn hóa điểm tương đối rồi hợp nhất top-k.
+- **Chuẩn hóa L2:** Mọi vector văn bản và ảnh đều được chuẩn hóa L2, giúp phép tích vô hướng ma trận `matrix @ q_vec` bằng chính xác cosine similarity với độ phức tạp cực thấp.
+- **Cầu nối tiếng Việt cho CLIP:** Khi truy vấn mô tả ảnh có dấu hoặc từ khóa tiếng Việt, `QueryTranslator` dịch ngắn gọn sang câu mô tả thị giác tiếng Anh (có LRU cache trong RAM và từ điển dự phòng khi offline/thiếu khóa Cloudflare), đồng thời kết hợp BM25 trên tiêu đề & thẻ tiếng Việt của ảnh.
 
-## 3. Thêm dữ liệu
+## 3. Warm Persistent Worker (Loại bỏ độ trễ cold-start)
 
-**Văn bản:** Pydantic kiểm tiêu đề/nội dung → service kiểm lại schema → repository tính hash nội dung → trong transaction ngắn, kiểm bản trùng và dung lượng → lưu asset → tăng revision văn bản. Tên và nội dung giống nhau trả asset cũ, không làm cũ chỉ mục.
+Ở kiến trúc cơ bản, mỗi lượt tìm tạo một tiến trình Python mới và nạp lại PyTorch + trọng số (~8–12 giây). Phiên bản nâng cấp giữ tiến trình cô lập **Warm Persistent Worker** (`providers/worker.py --serve`):
 
-**Ảnh:** biên HTTP chặn quá 5 MiB cộng phần bọc multipart → service kiểm số byte thật và tiêu đề → process riêng decode, kiểm kích thước/định dạng/frame → xoay theo EXIF, làm nền trắng nếu trong suốt, thu nhỏ và bỏ metadata → lưu JPEG chuẩn hóa → tăng revision ảnh. Đường dẫn/tên file người gửi không được dùng làm đường dẫn trên máy. Hash ảnh tính trên JPEG đã chuẩn hóa, tên ảnh không làm thay đổi vector.
+1. `LocalEncoder` khởi chạy một tiến trình worker riêng bằng Python của `.venv`, giao tiếp qua stdin/stdout định dạng **JSONL** (redirect `sys.stdout = sys.stderr` trong worker để log của thư viện không bao giờ làm hỏng khung JSON).
+2. Model MiniLM và OpenCLIP được cache trong RAM của worker (`_MODEL_CACHE`), phục vụ các lượt truy vấn sau trong **~15–18 ms (văn bản)** và **~26–45 ms (ảnh)**.
+3. Dùng `select.select` theo `inference_timeout_seconds`; nếu worker bị treo hoặc gặp lỗi bất ngờ, `LocalEncoder` tự động hủy tiến trình lỗi và khởi tạo lại sạch ở lượt tiếp theo.
+4. Khi server FastAPI tắt (`lifespan`), `encoder.close()` đóng tiến trình worker gọn gàng, không để lại tiến trình mồ côi.
 
-Ảnh nguồn thô không được lưu lâu dài. Ảnh preview và ảnh đưa vào CLIP đều xuất phát từ cùng JPEG lưu trong database. CLIP tiếp tục resize/crop theo cấu hình của model; preview đầy đủ không có nghĩa model quan sát mọi chi tiết ở độ phân giải gốc.
+## 4. Incremental Auto-Indexing & Full Rebuild nguyên tử
 
-## 4. Tạo chỉ mục nguyên tử
+- **Thêm tài nguyên (`POST /api/assets/text`, `POST /api/images/upload`, `POST /api/seed`):**
+  1. Lưu tài nguyên (văn bản hoặc JPEG đã làm sạch EXIF) kèm `tags_json` trong transaction ngắn, tăng `revision`.
+  2. Khi `auto_index_on_write=True` và model sẵn sàng, service lập tức mã hóa **duy nhất tài nguyên vừa thêm** qua Warm Worker ngoài transaction SQLite.
+  3. Gọi `CatalogRepository.upsert_asset_vectors()` để chèn vector mới và đồng bộ `indexed_revision = revision` nguyên tử — **không khóa tìm kiếm (`409 index_stale`)** của các thành viên khác trong kho.
+- **Xóa tài nguyên (`DELETE /api/assets/{id}`):** Xóa asset (FK cascade xóa vector của asset đó) và giữ nguyên trạng thái đồng bộ nếu chỉ mục đang sạch (`keep_indexed=True`).
+- **Lập lại toàn bộ chỉ mục (`POST /api/index/{kind}`):** Vẫn giữ nguyên cơ chế chụp snapshot → inference ngoài transaction → kiểm revision `BEGIN IMMEDIATE` → thay toàn bộ vector nguyên tử khi đổi model hoặc cần đồng bộ lại.
 
-1. Lấy snapshot tài nguyên và revision của đúng owner/loại dữ liệu trong transaction ngắn.
-2. Đóng transaction, chạy worker model; không giữ khóa SQLite khi inference.
-3. Worker trả vector kèm `asset_id` và đoạn nguồn. Không tải mạng.
-4. Mở transaction ghi `BEGIN IMMEDIATE`, kiểm revision vẫn khớp.
-5. Kiểm đủ tập asset, đúng chiều, hữu hạn và khác vector 0. Xóa vector cũ, ghi vector mới, cập nhật indexed_revision/fingerprint/time, rồi commit.
+## 5. Tìm kiếm Hybrid RRF & Visual Upload
 
-Lỗi ở bất kỳ bước ghi nào rollback cả transaction. Chỉ mục trước đó không bị thay một nửa. Nếu dữ liệu đã đổi, trả `409 revision_conflict`; người dùng tải lại rồi tạo chỉ mục mới. Lần tạo lại cùng dữ liệu/model dùng cùng fingerprint; thay recipe phải tăng mã phiên bản recipe.
+1. **Văn bản (`mode="text"`):**
+   - Chiến lược mặc định `hybrid`: chạy đồng thời Dense cosine (vectorized NumPy) và BM25 tiếng Việt (hỗ trợ bỏ dấu, stopwords, trọng số tiêu đề và thẻ `tags`), sau đó hợp nhất thứ hạng bằng **Reciprocal Rank Fusion** ($\text{RRF} = \sum \frac{w_i}{k + \text{rank}_i}$).
+   - Trả kèm `matched_terms` để UI đánh dấu từ khóa an toàn bằng thẻ `<mark>` (tuyệt đối không dùng `v-html`).
+   - Hỗ trợ lọc theo **Tags** (`tags: ["chính sách"]`) và chuyển đổi chiến lược `hybrid` / `dense` / `lexical` để học viên so sánh trực tiếp.
+2. **Tìm bằng ảnh tải lên (`POST /api/search/by-image`):**
+   - Kiểm tra dung lượng ≤ 5 MiB, decode + chuẩn hóa JPEG + encode OpenCLIP trực tiếp trong Warm Worker mà **không ghi vào bảng `assets`**.
+   - Đối chiếu với toàn bộ vector ảnh trong kho và trả top-k trong ~45–60 ms.
 
-## 5. Một lượt tìm kiếm
-
-Lấy snapshot chỉ mục của phiên → kiểm có dữ liệu/model và `indexed_revision == revision`, fingerprint khớp model → tạo query vector (hoặc lấy vector ảnh nguồn) → cosine với mọi vector ứng viên → loại ảnh nguồn khi tìm tương tự → lọc ngưỡng → gộp theo asset bằng điểm đoạn lớn nhất → sắp giảm dần, tie-break bằng asset ID → lấy top-k → kiểm lại revision/fingerprint → trả kết quả và metadata luồng.
-
-Không dùng softmax trên tập ảnh rồi gọi đó là confidence. Thêm ảnh mới có thể thay top-k nhưng không cần biến điểm cosine thành một phân phối xác suất. Mỗi kết quả văn bản chứa chính đoạn đã được mã hóa, có thể mở toàn bộ body để kiểm ngữ cảnh.
-
-## 6. Schema và vòng đời dữ liệu
+## 6. Schema SQLite (Migration `0002_auth_rbac_and_tags`)
 
 | Bảng | Dữ liệu chính | Ràng buộc |
 | --- | --- | --- |
-| `collections` | owner, kind, revision, indexed_revision, fingerprint, indexed_at | Khóa ghép owner + kind |
-| `assets` | ID, owner, kind, title, body/JPEG, hash, created_at | Unique owner + kind + hash |
-| `embeddings` | asset_id, snippet, vector float32 | FK asset, xóa cascade |
+| `users` | `id`, `email`, `name`, `password_hash` (Argon2id), `role` (`admin`/`editor`/`viewer`), `workspace_id` | Email duy nhất, mọi thành viên cùng `workspace_id` chia sẻ chung một kho |
+| `auth_sessions` | `token_hash`, `user_id`, `csrf_token`, `expires_at` | Lưu hash SHA-256 của cookie phiên, kiểm CSRF bằng `hmac.compare_digest` |
+| `collections` | `owner_id` (`workspace_id`), `kind`, `revision`, `indexed_revision`, `fingerprint`, `indexed_at` | Khóa ghép `owner_id + kind` |
+| `assets` | `id`, `owner_id`, `kind`, `title`, `body` / `image_bytes`, `tags_json`, `content_hash`, `created_at` | Unique `owner_id + kind + content_hash` |
+| `embeddings` | `asset_id`, `chunk_index`, `snippet`, `vector` (float32 little-endian) | FK `asset_id` có `ON DELETE CASCADE` |
 
-Vector được lưu dạng byte float32 little-endian, đọc bằng NumPy; không dùng pickle cho dữ liệu tải lên. Model dimension/fingerprint nằm ở collection; đây là một chỉ mục hiện hành cho mỗi loại, chưa lưu các thế hệ cũ hay lịch sử tìm kiếm.
+## 7. Ranh giới bảo mật & phân quyền RBAC
 
-Xóa cần revision hiện tại, xóa asset và vector liên quan rồi tăng revision. Chỉ mục còn lại được đánh dấu cũ vì snapshot thư viện đã đổi. Dataset mẫu thêm idempotent theo từng tài nguyên; nếu dừng giữa chừng có thể thêm lại an toàn, không phải một transaction bao trùm toàn bộ bộ mẫu.
-
-## 7. Biên truy cập và trạng thái UI
-
-Cookie ngẫu nhiên HttpOnly/SameSite Strict, backend băm token thành owner. Mọi truy vấn asset/vector đều lọc owner ở repository; request không có trường để tự chọn owner. Hai trình duyệt/phiên không mở được nguồn của nhau. Cookie local dùng HTTP, `Secure=false`; đây chưa thay thế xác thực/tài khoản production.
-
-Host và Origin được giới hạn loopback/cổng cấu hình. Giới hạn body áp dụng cả khi không có Content-Length. Log HTTP chỉ có request ID, route, status, duration; log lỗi worker có mã/loại lỗi, không ghi nội dung, ảnh hay cookie.
-
-UI khóa thao tác xung đột trong lúc chờ; bỏ kết quả cũ khi đổi cách tìm, sửa thư viện hoặc tìm thất bại. Lỗi lưu hiển thị ngay trong dialog và giữ bản nháp; đóng bản nháp cần xác nhận. Tải lại kiểm revision để bỏ kết quả không còn hợp lệ. Không polling tự động; thay đổi ở tab khác được phát hiện khi tải lại hoặc gọi backend.
-
-## 8. Đường mở rộng sau khi hiểu bản này
-
-Đối với tập dữ liệu lớn: tách job tạo chỉ mục, giữ model trong worker lâu dài, quản lý quota/auth, đánh giá retrieval, rồi cân nhắc vector database/ANN, hybrid search và reranker. Khi đổi index sang ANN, cần đo cả tốc độ và recall so với cách duyệt chính xác hiện tại. Không thêm hạ tầng vào repo này ở bước học hiện tại.
+- **Authentication:** Mọi endpoint kho và tìm kiếm đều yêu cầu đăng nhập hợp lệ (`401` nếu chưa đăng nhập). Cookie `HttpOnly`, `SameSite=Strict`; mọi request thay đổi dữ liệu (`POST`, `DELETE`) bắt buộc đi kèm header `X-CSRF-Token` và `Origin` hợp lệ.
+- **Authorization (RBAC):**
+  - `viewer`: được xem workspace, xem ảnh và thực hiện mọi chế độ tìm kiếm (`POST /api/search`, `POST /api/search/by-image`). Bị chặn (`403`) khi thêm/xóa dữ liệu, nạp mẫu hoặc lập chỉ mục.
+  - `editor`: có toàn bộ quyền của `viewer` cộng thêm thêm/xóa tài nguyên, nạp dữ liệu mẫu và lập chỉ mục.
+  - `admin`: có toàn bộ quyền của `editor` cộng thêm xem danh sách và tạo tài khoản mới trong kho (`GET/POST /api/admin/users`).
+- **Chống XSS:** Mọi tiêu đề, thẻ và đoạn trích văn bản đều hiển thị qua nội suy Vue; tính năng đánh dấu từ khóa tách mảng chuỗi thuần thành `<mark>` nên HTML độc hại luôn bị escape an toàn.

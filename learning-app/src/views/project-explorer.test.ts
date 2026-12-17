@@ -215,7 +215,7 @@ it("liên kết phân biệt bài toán mở đúng repo liên quan ở phần m
     "/projects/05-semantic-search",
   );
   expect(wrapper.get(".explorer-purpose").text()).toContain(
-    guideFor("05-semantic-search")!.intent.problem,
+    guideFor("05-semantic-search")!.purposeStory!.title,
   );
 });
 it("kiến trúc, dữ liệu, tự kiểm và liên kết nguồn mở đúng nơi; đổi repo reset bước", async () => {

@@ -1382,5 +1382,322 @@
         }
       ]
     }
+  },
+  "04-image-classification-moderation": {
+    "sourcePath": "projects/04-image-classification-moderation/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Quan hệ giữa các lớp backend của Mây Lens",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Cổng Auth, RBAC, hàng đợi ưu tiên, hộp thoại Policy và phím tắt duyệt nhanh."
+          },
+          {
+            "path": "frontend/src/components/ImageInspector.vue",
+            "note": "Blur Guard bảo vệ kiểm duyệt viên, xem dHash, phân tích lại, xóa và xuất JSON/CSV."
+          },
+          {
+            "path": "frontend/src/components/HistoryPanel.vue",
+            "note": "Lịch sử actor và so sánh Diff giữa snapshot cũ với snapshot hiện tại."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/api/routes.py",
+            "note": "Route ảnh, Policy động, duyệt/phân tích lại và xuất JSON/CSV đơn lẻ + hàng loạt."
+          },
+          {
+            "path": "backend/src/image_review/api/auth_routes.py",
+            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên RBAC."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/services/auth.py",
+            "note": "Argon2id, CSRF constant-time, rate limit và phân quyền 3 vai trò."
+          }
+        ]
+      },
+      {
+        "id": "images",
+        "name": "ImageService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/services/images.py",
+            "note": "Sync Ingestion (<100 ms), tạo Transactional Outbox job (202), escalate Vision và retry."
+          }
+        ]
+      },
+      {
+        "id": "worker",
+        "name": "AnalysisJobWorker",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/services/jobs.py",
+            "note": "Worker nền xử lý analysis_jobs có lease/retry/crash recovery và ghi Pipeline Trace 4 tầng."
+          }
+        ]
+      },
+      {
+        "id": "analysis",
+        "name": "AnalysisService",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/services/analysis.py",
+            "note": "Chạy image_worker trong subprocess cô lập có timeout và giới hạn đồng thời."
+          },
+          {
+            "path": "backend/src/image_review/providers/image_worker.py",
+            "note": "Chuẩn hóa JPEG canonical, đo chất lượng, tính dHash 64-bit và quét mã QR (OpenCV) trong <30 ms."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "Providers",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/providers/phash.py",
+            "note": "Perceptual Hash (dHash 64-bit) và khoảng cách Hamming chống ảnh spam/blocklist."
+          },
+          {
+            "path": "backend/src/image_review/providers/qr.py",
+            "note": "Quét mã QR cục bộ ở Tầng 1 bằng OpenCV QRCodeDetector, trích chuỗi an toàn."
+          },
+          {
+            "path": "backend/src/image_review/providers/vision_client.py",
+            "note": "Cloudflare Llama 4 Scout Vision AI, tự fallback khi thiếu token, lỗi 5016 hoặc hết quota 4006."
+          }
+        ]
+      },
+      {
+        "id": "policy",
+        "name": "PolicyEngine",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/domain/policy.py",
+            "note": "Safety-Aware Vision Gating (decide_vision_gating), đánh giá QR/dHash/chất lượng/Vision và phân 3 làn Đỏ/Vàng/Xanh."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/repositories/images.py",
+            "note": "Lưu ảnh canonical, perceptual_hash, workspace_policies, snapshot bất biến và audit actor."
+          },
+          {
+            "path": "backend/src/image_review/repositories/auth.py",
+            "note": "Lưu user/vai trò RBAC và phiên cookie hash."
+          }
+        ]
+      },
+      {
+        "id": "composition",
+        "name": "create_app",
+        "phase": "M1–M5",
+        "files": [
+          {
+            "path": "backend/src/image_review/main.py",
+            "note": "Lắp ghép dependency, kiểm migration_head động và đóng tài nguyên."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng gồm Moderator Workstation Vue 3 tối giản, API FastAPI có Auth/RBAC, SQLite Persistent Job Queue (Alembic 0003), sàng lọc nhanh không cần PyTorch (Pillow + dHash + OpenCV QR Detector), Cloudflare Llama 4 Scout Vision AI và Policy 3 làn cấu hình động.",
+      "diagram": {
+        "title": "Các thành phần đang chạy của Mây Lens",
+        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt gọi API cùng origin kèm cookie phiên và CSRF.",
+        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue 3 Moderator + Blur Guard\"] -->|HTTP + CSRF| API[\"FastAPI: Auth/RBAC & 202 Queue\"]\n  API --> DB[\"SQLite: ảnh, analysis_jobs, dHash, policy, audit\"]\n  API -->|Worker nền| Worker[\"Pillow / dHash / OpenCV QR / NSFW tùy chọn\"]\n  Worker -->|Safety-Aware Gating| Vision[\"Cloudflare Llama 4 Scout Vision\"]\n"
+      },
+      "components": [
+        {
+          "name": "Moderator Workstation",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Đăng nhập RBAC, tải nhiều ảnh vào hàng đợi live, lưới ảnh gọn, Blur Guard, chỉnh Policy, phím tắt duyệt nhanh và Diff snapshot.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "Backend Moderation API",
+          "technology": "FastAPI + Pydantic + Argon2id",
+          "responsibility": "Xác thực RBAC 3 vai trò, chống CSRF, Sync Ingest 202, Policy 3 làn cấu hình động, dHash blocklist và xuất JSON/CSV.",
+          "location": "backend/src/image_review"
+        },
+        {
+          "name": "Tầng 0–1 Tức thì (Không PyTorch)",
+          "technology": "Pillow + OpenCV QRCodeDetector + NumPy",
+          "responsibility": "Chuẩn hóa JPEG canonical, đo chất lượng, tính dHash 64-bit và quét mã QR trong <30 ms.",
+          "location": "backend/src/image_review/providers"
+        },
+        {
+          "name": "Cloudflare Vision AI & Job Queue",
+          "technology": "Llama 4 Scout Vision + SQLite WAL/Alembic 0003",
+          "responsibility": "Nhận diện nội dung tiếng Việt và gắn cờ an toàn qua Safety-Aware Gating, có Transactional Outbox, Lease/Retry và Crash Recovery.",
+          "location": "backend/src/image_review/repositories"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend FastAPI",
+          "description": "Chia lớp rõ ràng giữa biên HTTP/RBAC, điều phối dịch vụ, subprocess model/dHash, Policy động và lưu trữ.",
+          "entries": [
+            {
+              "path": "backend/src/image_review/api",
+              "responsibility": "Route xác thực, quản lý nhóm, Policy, ảnh, duyệt, phân tích lại và xuất CSV/JSON.",
+              "examplePath": "backend/src/image_review/api/routes.py"
+            },
+            {
+              "path": "backend/src/image_review/services",
+              "responsibility": "AuthService, ImageService (dHash blocklist + Vision + CSV) và AnalysisService.",
+              "examplePath": "backend/src/image_review/services/images.py"
+            },
+            {
+              "path": "backend/src/image_review/providers",
+              "responsibility": "image_worker, phash (dHash), qr (OpenCV QRCodeDetector), safety tùy chọn và vision_client (Llama 4 Scout).",
+              "examplePath": "backend/src/image_review/providers/vision_client.py"
+            },
+            {
+              "path": "backend/src/image_review/domain",
+              "responsibility": "Schema Pydantic nghiêm ngặt và PolicyEngine tính risk_score, priority, sensitive_blur.",
+              "examplePath": "backend/src/image_review/domain/policy.py"
+            },
+            {
+              "path": "backend/src/image_review/repositories",
+              "responsibility": "ImageRepository, AuthRepository và model SQLAlchemy kèm Alembic migration 0002.",
+              "examplePath": "backend/src/image_review/repositories/images.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3",
+          "description": "Bàn kiểm duyệt ảnh có Blur Guard, lọc cờ tín hiệu, sắp xếp ưu tiên, phím tắt và so sánh Diff snapshot.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "Quản lý trạng thái kho ảnh, hàng đợi ưu tiên, quyền RBAC, bản nháp và cập nhật Policy.",
+              "examplePath": "frontend/src/composables/useImages.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "AuthPanel, ImageGallery, ImageInspector (Blur Guard), AnalysisPanel, ReviewForm, HistoryPanel.",
+              "examplePath": "frontend/src/components/ImageInspector.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi động và xác thực RBAC",
+          "description": "Kiểm tra migration, bảo vệ CSRF và phân quyền uploader/moderator/admin.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
+              "dependsOn": ["Settings", "AuthService", "ImageService"],
+              "file": "backend/src/image_review/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Class",
+              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý thành viên kho.",
+              "dependsOn": ["AuthRepository", "RateLimiter"],
+              "file": "backend/src/image_review/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Class",
+              "responsibility": "Lưu tài khoản/vai trò RBAC, xoay phiên cookie và lưu hash token.",
+              "dependsOn": ["User", "AuthSession"],
+              "file": "backend/src/image_review/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Phân tích ảnh, dHash và Vision Hybrid",
+          "description": "Chạy ngoài transaction SQLite để đảm bảo cô lập lỗi và tốc độ phản hồi.",
+          "units": [
+            {
+              "name": "AnalysisService",
+              "kind": "Class",
+              "responsibility": "Chạy image_worker trong subprocess có timeout và giới hạn đồng thời.",
+              "dependsOn": ["image_worker", "Analysis"],
+              "file": "backend/src/image_review/services/analysis.py"
+            },
+            {
+              "name": "detect_qr_codes",
+              "kind": "Hàm",
+              "responsibility": "Quét và giải mã mã QR cục bộ bằng OpenCV QRCodeDetector trong <30 ms ở Tầng 1.",
+              "dependsOn": ["cv2", "numpy"],
+              "file": "backend/src/image_review/providers/qr.py"
+            },
+            {
+              "name": "compute_dhash",
+              "kind": "Hàm",
+              "responsibility": "Tính Perceptual Hash 64-bit bền vững với resize và nén lại JPEG.",
+              "dependsOn": ["Pillow", "numpy"],
+              "file": "backend/src/image_review/providers/phash.py"
+            },
+            {
+              "name": "CloudflareVisionClient",
+              "kind": "Class",
+              "responsibility": "Gọi Vision LLM có proxy/TLS CA bundle và tự fallback sạch khi thiếu token hoặc hết quota 4006.",
+              "dependsOn": ["httpx", "Settings"],
+              "file": "backend/src/image_review/providers/vision_client.py"
+            }
+          ]
+        },
+        {
+          "title": "Policy động, Hàng đợi ưu tiên và Lưu trữ",
+          "description": "Tách quy tắc nghiệp vụ khỏi model; lưu snapshot bất biến và lịch sử actor.",
+          "units": [
+            {
+              "name": "evaluate",
+              "kind": "Hàm",
+              "responsibility": "Chấm tín hiệu chất lượng, mã QR, dHash blocklist và Vision AI theo ngưỡng động; tính risk_score, priority, sensitive_blur và phân 3 làn.",
+              "dependsOn": ["Policy", "Signal"],
+              "file": "backend/src/image_review/domain/policy.py"
+            },
+            {
+              "name": "ImageService",
+              "kind": "Class",
+              "responsibility": "Điều phối upload, dHash blocklist, Vision Hybrid, duyệt/phân tích lại, Policy và xuất CSV/JSON.",
+              "dependsOn": ["ImageRepository", "AnalysisService", "CloudflareVisionClient"],
+              "file": "backend/src/image_review/services/images.py"
+            },
+            {
+              "name": "ImageRepository",
+              "kind": "Class",
+              "responsibility": "Lưu ảnh canonical, dHash, policy theo kho, kiểm revision nguyên tử và ghi audit actor.",
+              "dependsOn": ["ImageRecord", "AnalysisRecord", "ReviewEvent"],
+              "file": "backend/src/image_review/repositories/images.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

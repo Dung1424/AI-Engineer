@@ -1620,239 +1620,371 @@
   },
   {
     "id": "04-image-classification-moderation",
-    "purpose": "Xây bàn duyệt ảnh: xem máy nhận diện ảnh là gì, ảnh có tối hoặc mờ không, rồi để người duyệt chấp nhận hoặc từ chối kèm lý do.",
-    "audience": "Người quản lý kho ảnh hoặc người duyệt nội dung cần thông tin hỗ trợ trước khi đưa ra quyết định.",
-    "outcome": "Một hàng đợi ảnh có dự đoán chủ thể, các cảnh báo chất lượng, quyết định của người duyệt và lịch sử từng lần phân tích.",
+    "purpose": "Xây hệ thống Phân loại & Kiểm duyệt ảnh (Multimodal Moderation Workstation): tiếp nhận bất đồng bộ 202 qua hàng đợi SQLite bền vững, chống spam/trùng ảnh biến đổi bằng Perceptual Hash (dHash), quét mã QR cục bộ (OpenCV), nhận diện & kiểm duyệt ngữ nghĩa bằng Cloudflare Llama 4 Scout Vision qua Safety-Aware Gating, Policy 3 làn cấu hình động và giao diện tối giản theo vai trò RBAC.",
+    "audience": "Nhân viên tải ảnh (uploader), kiểm duyệt viên nội dung (moderator) và quản trị viên (admin) cần vận hành hàng đợi duyệt ảnh nhanh, gọn và có kiểm toán.",
+    "outcome": "Bàn kiểm duyệt ảnh tối giản với lưới ảnh co giãn hiện ngay đầu màn hình, tải nhiều ảnh cùng lúc không treo UI, tự làm mờ bảo vệ mắt (Blur Guard), cảnh báo mã QR, phím tắt duyệt nhanh, mục Chi tiết kỹ thuật gập gọn (Pipeline Trace), so sánh Diff snapshot và xuất báo cáo JSON/CSV.",
     "scenario": {
-      "title": "Duyệt ảnh bông hoa dù máy có thể nhận nhầm",
-      "input": "Ảnh mẫu “Cận cảnh một bông hoa”, hoặc một ảnh bạn tự tải lên.",
-      "action": "Bấm phân tích, xem ảnh cùng 5 nhãn model đề xuất và tín hiệu chất lượng. Sau đó chọn nhãn, quyết định duyệt và ghi lý do của mình.",
-      "output": "Một bản phân tích và một quyết định được lưu riêng. Bạn có thể không đồng ý với dự đoán của máy và xem lại các lần xử lý trước.",
-      "verify": "Nhìn ảnh thật để đối chiếu nhãn. Thử ảnh tối hoặc mờ và so cảnh báo. Bản hiện tại hỗ trợ phân loại/chất lượng; phần kiểm nội dung nhạy cảm mặc định tắt, cần chuẩn bị và kiểm riêng."
+      "title": "Tải nhiều ảnh cùng lúc (202), bắt mã QR spam, chặn ảnh nén lại qua dHash Blocklist và chỉnh Policy động",
+      "input": "Bộ 6 ảnh test thực tế trong backend/data/samples/test-cases/ (ảnh sạch, ảnh spam mã QR, ảnh mờ nặng, ảnh nhỏ/tối, và cặp ảnh gốc/nén lại 15 KB).",
+      "action": "Đăng nhập tài khoản, kéo thả cùng lúc 4 ảnh đầu để xem hàng đợi nền cập nhật live; mở ảnh mã QR để xem link giải mã; từ chối ảnh gốc 05 rồi tải bản nén 06 để kích hoạt Blocklist; chỉnh vision_mode hoặc Làn Xanh bằng tài khoản admin.",
+      "output": "Ảnh mã QR bị bắt ngay cờ qr_detected và gắn cờ Vision AI; ảnh nén lại 06 (khác SHA-256) bị Tầng 0 bắt blocklist_match (0 bit), bật Blur Guard và dừng sớm tiết kiệm VLM; mọi quyết định lưu kèm actor và xuất được CSV/JSON.",
+      "verify": "Đăng nhập uploader@may.vn để thấy bị chặn duyệt và chỉnh Policy (403); đăng nhập mod@may.vn để duyệt nhanh bằng phím tắt A/R/J/K và leo thang Vision AI; đăng nhập admin@may.vn để đổi chế độ Gating / Làn Xanh."
     },
     "concepts": [
       {
-        "term": "Classification",
-        "meaning": "Gán điểm cho các lớp model đã học.",
-        "example": "MobileNet có 1.000 lớp ImageNet; không phải bộ phát hiện mọi vi phạm."
+        "term": "Perceptual Hash (dHash)",
+        "meaning": "Vân tay thị giác 64-bit bền vững với resize, nén lại JPEG hoặc đổi sáng nhẹ.",
+        "example": "Bản nén 15 KB của ảnh kiến trúc đã từ chối có khoảng cách Hamming 0 bit nên bị Tầng 0 bắt blocklist_match và dừng sớm VLM."
       },
       {
-        "term": "Policy signal",
-        "meaning": "Cờ từ số đo và ngưỡng của ứng dụng.",
-        "example": "Ít biên có thể do bố cục ảnh đơn giản, không chắc là ảnh mờ."
+        "term": "OpenCV QR Detector (Tầng 1)",
+        "meaning": "Quét và giải mã mã QR nhúng trên ảnh trong dưới 30 ms mà không cần PyTorch, hiển thị dạng văn bản an toàn.",
+        "example": "Ảnh poster trúng thưởng chèn mã QR lập tức bị gắn cờ qr_detected và đẩy lên Vision AI đọc ngữ cảnh lừa đảo."
       },
       {
-        "term": "Human review",
-        "meaning": "Quyết định nghiệp vụ có người xác nhận.",
-        "example": "approved do thao tác duyệt, không tự sinh từ softmax."
+        "term": "Safety-Aware Vision Gating & Async Queue",
+        "meaning": "Tách upload 202 khỏi xử lý nền qua bảng analysis_jobs có lease/retry; chỉ bỏ qua VLM khi đã dừng sớm ở Blocklist, lỗi chất lượng nặng hoặc đủ bằng chứng an toàn.",
+        "example": "Ảnh trùng Blocklist dHash dừng ngay ở Tầng 0 (tiết kiệm 100% VLM), ảnh có mã QR bắt buộc đẩy lên Llama 4 Scout Vision dù bật tiết kiệm quota."
       }
     ],
     "flows": [
       {
-        "title": "Upload và phân tích",
-        "summary": "Model inference và xử lý ảnh chạy ngoài transaction ghi DB.",
+        "title": "Upload, dHash và chấm điểm rủi ro",
+        "summary": "Sync Ingest trả 202 vào Transactional Outbox; Worker nền chạy Tầng 0 (dHash Blocklist) → Tầng 1 (Chất lượng + QR) → Tầng 2 (Llama 4 Scout Gated) → Tầng 3 (Policy 3 làn).",
         "steps": [
           {
-            "title": "Nhận ảnh và kiểm trùng",
-            "actor": "ImageService",
-            "input": "JPEG/PNG/WebP upload hoặc ảnh mẫu.",
-            "action": "Kiểm bytes/hash và owner; tạo yêu cầu phân tích nếu ảnh mới.",
-            "output": "Ảnh mới cần xử lý hoặc bản hiện có.",
-            "why": "Upload lại không tự làm mất quyết định đã lưu.",
+            "title": "Đăng nhập, nhận ảnh và kiểm trùng SHA-256",
+            "actor": "Vue → AuthService → ImageService",
+            "input": "Phiên đăng nhập + CSRF, file JPEG/PNG/WebP (tối đa 5 MiB) hoặc ảnh mẫu.",
+            "action": "Kiểm phiên, Origin/CSRF, dung lượng và SHA-256 trùng trong cùng kho.",
+            "output": "Ảnh mới cần phân tích hoặc bản đã có nếu trùng đúng bytes.",
+            "why": "Bảo vệ kho theo tài khoản và không làm mất quyết định đã duyệt khi tải lại cùng file.",
             "file": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
-            "branch": ""
+            "branch": "Chưa đăng nhập: 401; sai CSRF/Origin: 403.",
+            "narrative": [
+              "Bạn đăng nhập bằng tài khoản Argon2id; cookie HttpOnly và X-CSRF-Token xác định kho ảnh và vai trò (admin, moderator hoặc uploader).",
+              "Khi tải ảnh mới hoặc chọn ảnh mẫu, hệ thống kiểm dung lượng tối đa 5 MiB và SHA-256 để tránh phân tích lại đúng cùng một file bytes."
+            ]
           },
           {
-            "title": "Chuẩn hóa ảnh",
-            "actor": "Pillow worker",
-            "input": "Bytes ảnh.",
-            "action": "Kiểm định dạng/frame/kích thước, xoay EXIF, ghép alpha, resize và encode JPEG bỏ metadata.",
-            "output": "JPEG canonical cho cả hiển thị và phân tích.",
-            "why": "Người duyệt và model cần dựa trên cùng ảnh đã làm sạch.",
+            "title": "Chuẩn hóa ảnh và tính dHash trong subprocess",
+            "actor": "AnalysisService → image_worker",
+            "input": "Bytes ảnh gốc.",
+            "action": "Chặn ảnh động và decompression bomb 20M pixel; xoay EXIF, xóa metadata, ghép nền trắng alpha, tạo JPEG canonical, đo độ sáng/độ nét và tính dHash 64-bit.",
+            "output": "JPEG canonical, số đo chất lượng và chuỗi dHash 16 ký tự hex.",
+            "why": "Ảnh người duyệt nhìn phải là đúng ảnh đưa vào model; dHash giúp bắt ảnh trùng dù đã resize hoặc nén lại.",
             "file": "projects/04-image-classification-moderation/backend/src/image_review/providers/image_worker.py",
-            "branch": "Ảnh lỗi/động/quá lớn bị từ chối; chưa commit ảnh nếu xử lý thất bại."
+            "branch": "Ảnh hỏng, động hoặc quá giới hạn: từ chối ngay, không ghi DB.",
+            "narrative": [
+              "Toàn bộ giải mã ảnh và PyTorch chạy trong tiến trình phụ cô lập có timeout 45 giây để một ảnh lỗi không làm treo server.",
+              "Worker xoay đúng chiều EXIF, xóa metadata GPS/EXIF, chuyển về JPEG canonical tối đa 2560px, đo độ sáng/biên Laplacian và tính vân tay thị giác dHash 64-bit."
+            ]
           },
           {
-            "title": "Đo và dự đoán",
-            "actor": "Classifier + quality + safety",
-            "input": "JPEG canonical.",
-            "action": "Đo sáng/contrast/sharpness; MobileNet eval/inference_mode tạo top-5; safety là adapter riêng nếu được bật.",
-            "output": "Predictions, số đo và trạng thái từng provider.",
-            "why": "Thiếu model phải hiện unavailable, không trả nhãn mẫu hoặc điểm an toàn giả.",
-            "file": "projects/04-image-classification-moderation/backend/src/image_review/providers/classifier.py",
-            "branch": "Safety chưa chạy cho điểm null; không dùng null như 0 nguy cơ."
+            "title": "Quét mã QR, dHash Blocklist và Cloudflare Vision AI",
+            "actor": "QR Detector + dHash + VisionClient",
+            "input": "JPEG canonical, dHash và danh sách ảnh trong kho.",
+            "action": "Quét mã QR cục bộ bằng OpenCV (<30 ms); so dHash với kho để bắt gần trùng hoặc blocklist_match; gọi Cloudflare Llama 4 Scout Vision theo Safety-Aware Gating để nhận diện nội dung tiếng Việt và đánh giá rủi ro.",
+            "output": "Mô tả tiếng Việt, nhóm nghiệp vụ, mã QR (nếu có), perceptual_matches và cờ rủi ro.",
+            "why": "Loại bỏ hoàn toàn ImageNet classifier yếu và nặng; kết hợp phòng thủ cơ học tức thì với Multimodal VLM có fallback trung thực.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/providers/vision_client.py",
+            "branch": "Gần trùng ảnh đã bị từ chối: gắn blocklist_match, bật Blur Guard và dừng sớm không tốn lượt gọi VLM.",
+            "narrative": [
+              "Ở Tầng 0 và Tầng 1, hệ thống chạy hoàn toàn tức thì không cần PyTorch: so khoảng cách Hamming dHash để chặn ảnh đã từ chối, đo chất lượng ảnh và dùng OpenCV QRCodeDetector bóc mã QR tiềm ẩn rủi ro spam/lừa đảo.",
+              "Ở Tầng 2, Safety-Aware Gating quyết định gọi Cloudflare Llama 4 Scout Vision để hiểu ngữ cảnh bằng tiếng Việt và đánh giá an toàn, đồng thời tự fallback sạch khi offline hoặc hết hạn mức 4006."
+            ]
           },
           {
-            "title": "Tạo tín hiệu và lưu",
-            "actor": "Policy → ImageRepository",
-            "input": "Kết quả provider và ngưỡng.",
-            "action": "Tạo snapshot bất biến, recommendation; lưu ảnh + analysis + event, trạng thái pending.",
-            "output": "Kết quả xem được và chờ người duyệt.",
-            "why": "Policy hỗ trợ quyết định; không tự đổi thành approved.",
+            "title": "Policy động chấm rủi ro và xếp hàng đợi",
+            "actor": "PolicyEngine → ImageRepository",
+            "input": "Kết quả phân tích và ngưỡng Policy hiện hành của kho.",
+            "action": "Tạo danh sách tín hiệu, tính risk_score (0–100), priority (critical/high/normal), sensitive_blur; lưu snapshot bất biến và audit đầu tiên ở trạng thái pending.",
+            "output": "Ảnh nằm đúng vị trí ưu tiên trong hàng đợi chờ kiểm duyệt.",
+            "why": "Đẩy ảnh rủi ro cao lên đầu hàng đợi và không bao giờ tự phê duyệt thay người.",
             "file": "projects/04-image-classification-moderation/backend/src/image_review/domain/policy.py",
-            "branch": ""
+            "branch": "",
+            "narrative": [
+              "PolicyEngine áp dụng đúng ngưỡng đang lưu cho kho để sinh tín hiệu chất lượng, mã QR, dHash blocklist và Vision AI, rồi tính điểm rủi ro 0–100, phân 3 làn (Đỏ/Vàng/Xanh) và mức ưu tiên Khẩn cấp / Ưu tiên / Bình thường.",
+              "Ảnh luôn được lưu ở trạng thái pending kèm snapshot bất biến đầu tiên và thông tin người tải lên."
+            ]
           }
         ]
       },
       {
-        "title": "Duyệt và phân tích lại",
-        "summary": "Giữ lịch sử để biết quyết định nào dựa trên lần phân tích nào.",
+        "title": "Kiểm duyệt RBAC, chỉnh Policy và so sánh Diff",
+        "summary": "Đối chiếu có Blur Guard, lưu quyết định ghi actor, chỉnh Policy động và so sánh Diff giữa các snapshot.",
         "steps": [
           {
-            "title": "Lưu quyết định",
-            "actor": "Người dùng → ImageService",
-            "input": "Decision, reason, inspected, category và revision.",
-            "action": "Kiểm đã xem, lý do, phiên bản rồi lưu quyết định và event.",
-            "output": "Trạng thái mới có lý do.",
-            "why": "UI radio chưa phải dữ liệu đã lưu; backend kiểm lại điều kiện.",
-            "file": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
-            "branch": "Hai tab lưu cùng revision: chỉ một thành công, tab kia nhận 409."
+            "title": "Đối chiếu Blur Guard và lưu quyết định",
+            "actor": "Moderator / Admin → ImageService",
+            "input": "Quyết định (approved/rejected/pending), lý do >= 5 ký tự, xác nhận đã xem và revision.",
+            "action": "Kiểm vai trò moderator/admin, kiểm đã xem ảnh và kiểm revision nguyên tử trong SQLite; ghi actor_email, actor_role và lịch sử before/after.",
+            "output": "Trạng thái mới đã lưu; nếu rejected thì dHash ảnh tự tham gia blocklist của kho.",
+            "why": "Tách trách nhiệm người tải ảnh (uploader) với người duyệt (moderator/admin) và chống hai tab ghi đè nhau.",
+            "file": "projects/04-image-classification-moderation/backend/src/image_review/repositories/images.py",
+            "branch": "Uploader gọi duyệt nhận 403; revision cũ nhận 409 và giữ nguyên bản nháp.",
+            "narrative": [
+              "Với ảnh có cờ nhạy cảm hoặc trùng blocklist, màn hình tự động phủ lớp làm mờ Blur Guard để bảo vệ kiểm duyệt viên cho tới khi bấm Hiện ảnh.",
+              "Kiểm duyệt viên có thể dùng phím tắt A/R/J/K để chọn nhanh quyết định, nhập lý do và lưu; nếu chọn Từ chối, dHash của ảnh tự động trở thành mẫu cảnh báo blocklist cho các lần tải lên sau."
+            ]
           },
           {
-            "title": "Phân tích lại cùng ảnh",
-            "actor": "AnalysisService → Repository",
-            "input": "Bytes JPEG đã lưu và revision hiện tại.",
-            "action": "Chạy lại model, tạo analysis mới; kiểm revision khi commit.",
-            "output": "Snapshot mới, trở về pending; lịch sử cũ còn.",
-            "why": "Kết quả phân tích mới cần được rà soát lại, không thừa hưởng quyết định cũ tự động.",
+            "title": "Chỉnh ngưỡng Policy, phân tích lại và xuất CSV/JSON",
+            "actor": "Admin / Moderator → AnalysisService",
+            "input": "Ngưỡng Policy mới (chỉ admin) hoặc yêu cầu phân tích lại trên revision hiện tại.",
+            "action": "Admin cập nhật ngưỡng Policy của kho; Phân tích lại chạy trên chính JPEG canonical đã lưu, tạo snapshot mới không xóa snapshot cũ để xem Diff và xuất báo cáo JSON/CSV hàng loạt.",
+            "output": "Snapshot mới về trạng thái pending, bảng so sánh Diff và file CSV/JSON.",
+            "why": "Khi siết chính sách hoặc bật thêm model, vẫn giải trình được quyết định cũ dựa trên snapshot nào.",
             "file": "projects/04-image-classification-moderation/backend/src/image_review/services/analysis.py",
-            "branch": ""
+            "branch": "Ảnh đổi revision trong lúc đang inference: trả 409, không ghi đè quyết định mới hơn.",
+            "narrative": [
+              "Quản trị viên mở hộp thoại Policy để đổi chế độ Gating (vision_mode), tùy chọn tự động duyệt Làn Xanh, ngưỡng mờ, sáng/tối, NSFW hoặc khoảng cách dHash mà không cần sửa code hay khởi động lại server.",
+              "Khi bấm Phân tích lại, hệ thống chạy trên đúng ảnh canonical đã lưu, tạo snapshot mới và cho phép mở tab Lịch sử xem Diff giữa bản cũ và bản mới, rồi xuất JSON hoặc CSV (UTF-8 BOM cho Excel) đơn lẻ hoặc hàng loạt."
+            ]
           }
         ]
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Kho ảnh, bản nháp quyết định và xem lịch sử.",
+        "name": "Giao diện Moderator Workstation",
+        "role": "Đăng nhập RBAC, hàng đợi ưu tiên, Blur Guard, chỉnh Policy, phím tắt và Diff snapshot.",
         "files": [
           {
+            "path": "projects/04-image-classification-moderation/frontend/src/App.vue",
+            "lookFor": "Cổng Auth, lọc cờ tín hiệu, modal Nhóm/Policy và phím tắt J/K/A/R."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/frontend/src/components/ImageInspector.vue",
+            "lookFor": "Blur Guard làm mờ ảnh nhạy cảm/blocklist, nút xóa và xuất JSON/CSV."
+          },
+          {
             "path": "projects/04-image-classification-moderation/frontend/src/composables/useImages.ts",
-            "lookFor": "Upload, save review và reanalyze."
+            "lookFor": "Sắp xếp hàng đợi ưu tiên, phân quyền canModerate/canEditPolicy/canDelete."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Upload, preview, review, snapshot, export.",
+        "name": "Biên HTTP & Xác thực",
+        "role": "Auth/CSRF, kiểm vai trò RBAC, route Policy động và xuất hàng loạt CSV/JSON.",
         "files": [
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/api/routes.py",
-            "lookFor": "review và reanalyze."
+            "lookFor": "policy, review, reanalyze và export/batch."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/api/auth_routes.py",
+            "lookFor": "register, login, logout và admin/users."
           }
         ]
       },
       {
-        "name": "Điều phối",
-        "role": "Tổ chức tác vụ và subprocess phân tích.",
+        "name": "Điều phối & Subprocess",
+        "role": "Tách inference PyTorch khỏi transaction ghi DB và ghép dHash blocklist + Vision Hybrid.",
         "files": [
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/services/images.py",
-            "lookFor": "ImageService."
+            "lookFor": "ImageService và _enrich_analysis."
           },
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/services/analysis.py",
-            "lookFor": "AnalysisService."
+            "lookFor": "AnalysisService với timeout subprocess."
           }
         ]
       },
       {
-        "name": "Model và quy tắc",
-        "role": "Model phân loại, số đo và policy có trách nhiệm khác nhau.",
+        "name": "Vision AI, QR, dHash và Policy 3 làn",
+        "role": "Cloudflare Llama 4 Scout Vision, OpenCV QRCodeDetector, Perceptual Hash 64-bit và Policy Safety-Aware Gating.",
         "files": [
           {
-            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/classifier.py",
-            "lookFor": "classify."
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/vision_client.py",
+            "lookFor": "CloudflareVisionClient và fallback an toàn 4006/5016."
           },
           {
-            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/image_worker.py",
-            "lookFor": "sanitize và measure_quality."
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/qr.py",
+            "lookFor": "detect_qr_codes quét mã QR cục bộ ở Tầng 1."
+          },
+          {
+            "path": "projects/04-image-classification-moderation/backend/src/image_review/providers/phash.py",
+            "lookFor": "compute_dhash và hamming_distance."
           },
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/domain/policy.py",
-            "lookFor": "evaluate."
+            "lookFor": "decide_vision_gating, evaluate và compute_routing_lane."
           }
         ]
       },
       {
-        "name": "Lưu trữ",
-        "role": "Ảnh, analyses và sự kiện quyết định theo owner/revision.",
+        "name": "Lưu trữ & Audit",
+        "role": "Ảnh canonical, dHash, workspace_policies, snapshot bất biến và lịch sử actor.",
         "files": [
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/repositories/images.py",
-            "lookFor": "ImageRepository."
+            "lookFor": "ImageRepository và find_perceptual_matches."
           },
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/repositories/models.py",
-            "lookFor": "ImageRecord, AnalysisRecord, ReviewEvent."
+            "lookFor": "User, WorkspacePolicy, ImageRecord, AnalysisRecord, ReviewEvent."
           }
         ]
       }
     ],
     "storage": [
       {
-        "name": "images",
-        "content": "JPEG canonical, hash nguồn, trạng thái/revision và lý do hiện tại.",
-        "lifecycle": "Không giữ EXIF/raw upload lâu dài; thay quyết định tăng revision."
+        "name": "users / auth_sessions / workspace_policies",
+        "content": "Tài khoản Argon2id, vai trò RBAC, phiên hash CSRF và ngưỡng Policy động của từng kho.",
+        "lifecycle": "Chỉnh ngưỡng Policy áp dụng ngay cho ảnh mới và các lần Phân tích lại."
       },
       {
-        "name": "analyses / review_events",
-        "content": "Snapshot model, số đo, recipe/ngưỡng và các lần quyết định.",
-        "lifecycle": "Phân tích lại thêm snapshot; xóa ảnh cascade lịch sử liên quan."
+        "name": "images / analyses / analysis_jobs / review_events",
+        "content": "JPEG canonical, SHA-256, perceptual_hash (dHash), hàng đợi job nền (lease/retry/crash recovery), Pipeline Trace 4 tầng, kết quả QR/Vision và audit có actor.",
+        "lifecycle": "Transactional Outbox đảm bảo ảnh lưu cùng job; khởi động lại server tự thu hồi job quá hạn lease; xóa ảnh cascade toàn bộ dữ liệu liên quan."
       }
     ],
     "ai": {
-      "role": "Phân loại chủ thể của toàn ảnh; hỗ trợ người duyệt, không tự kiểm duyệt toàn diện.",
-      "training": "Dùng trọng số MobileNetV3 ImageNet có sẵn; repo không train classifier mới từ ảnh upload.",
-      "inference": "Pillow chuẩn hóa rồi PyTorch chạy CPU và trả softmax top-5 trên 1.000 lớp.",
-      "available": "Classifier có bước chuẩn bị bundle local; NSFW hai lớp mặc định tắt và chưa inference thật ở lần triển khai trước.",
+      "role": "Kết hợp phòng thủ cơ học tức thì (dHash 64-bit, chất lượng ảnh, OpenCV QRCodeDetector — <30 ms, không cần PyTorch) với Cloudflare Llama 4 Scout Vision AI qua Safety-Aware Gating để hiểu ngữ cảnh tiếng Việt và gắn cờ kiểm duyệt.",
+      "training": "Dùng Multimodal VLM qua Cloudflare Workers AI kết hợp OpenCV QR và thuật toán dHash xác định; repo không cần tải hay train model ImageNet cũ.",
+      "inference": "Sync Ingest chuẩn hóa JPEG + dHash Tầng 0 (<100 ms, trả 202); Worker nền chạy chất lượng + QR (<30 ms) rồi gọi Llama 4 Scout Vision (~2,7–3,4s) khi qua cổng Gating.",
+      "available": "Chất lượng, dHash Blocklist, OpenCV QR và hàng đợi nền chạy 100% offline; Cloudflare Llama 4 Scout Vision bật qua backend/.env (tự fallback sạch khi thiếu key hoặc hết quota 4006).",
       "limits": [
-        "Điểm softmax cao vẫn có thể sai trên ảnh ngoài phân phối.",
-        "NSFW không bao phủ bản quyền, bạo lực và mọi quy tắc cộng đồng.",
-        "Ngưỡng chất lượng là baseline tham khảo, chưa hiệu chỉnh cho dữ liệu sản phẩm."
+        "VLM mạnh về ngữ cảnh tiếng Việt nhưng vẫn có thể bị lách với nội dung tinh vi nên cần con người làm chốt cuối cho ca rủi ro cao.",
+        "dHash bắt tốt ảnh resize/nén lại nhưng không phát hiện được ảnh bị cắt xén quá mạnh hoặc xoay 90 độ.",
+        "Hàng đợi SQLite WAL phù hợp quy mô 1 máy chủ; lên hàng trăm nghìn ảnh/ngày cần chuyển sang Postgres + S3/R2 + SQS/Kafka."
       ]
     },
     "practice": [
       {
-        "title": "Tự bác bỏ nhãn model",
-        "action": "Mở ảnh hoa, đọc top-5 rồi ghi nhãn người duyệt.",
-        "observe": "Có thể duyệt khác gợi ý mà vẫn giữ prediction gốc.",
-        "explanation": "Nhãn người duyệt không phải sửa trọng số model."
+        "title": "Thử tải nhiều ảnh (202) và bắt mã QR spam",
+        "action": "Kéo thả cùng lúc 4 ảnh 01 đến 04 trong backend/data/samples/test-cases/ vào giao diện Mây Lens.",
+        "observe": "Giao diện tiếp nhận ngay lập tức không đơ, cập nhật kết quả live từng ảnh; ảnh 02 hiện thẻ Phát hiện mã QR giải mã đúng URL và gắn cờ rủi ro cao.",
+        "explanation": "Tách Sync Ingest (202) khỏi Worker nền giúp chịu tải burst upload, còn OpenCV QR ở Tầng 1 bắt nhanh link lừa đảo trước khi gửi VLM."
       },
       {
-        "title": "Làm tối ảnh mẫu",
-        "action": "So ảnh gốc với mẫu thiếu sáng/ít chi tiết.",
-        "observe": "Số đo và dự đoán có thể đổi theo biến đổi ảnh.",
-        "explanation": "Model và quy tắc đo hai khía cạnh; cùng một cờ không chứng minh vi phạm."
+        "title": "Thử dHash Blocklist Fast-Fail và Blur Guard",
+        "action": "Tải ảnh 05-anh-kien-truc-goc.jpg, bấm Từ chối kèm lý do, sau đó tải tiếp bản nén 15 KB (06-anh-kien-truc-nen-lai-blocklist.jpg).",
+        "observe": "Dù khác hoàn toàn SHA-256, Tầng 0 vẫn bắt blocklist_match (độ lệch 0 bit), bật sẵn Blur Guard và bỏ qua VLM để tiết kiệm quota.",
+        "explanation": "Perceptual Hash so cấu trúc thị giác thay vì so từng byte và dừng sớm ở Tầng 0 giúp vừa an toàn ngay từ giây đầu vừa tiết kiệm chi phí AI."
       },
       {
-        "title": "Xem lại quyết định cũ",
-        "action": "Lưu review rồi phân tích lại ảnh.",
-        "observe": "Ảnh về pending, snapshot và review cũ vẫn có trong lịch sử.",
-        "explanation": "Tách kết quả model khỏi quyết định nghiệp vụ giúp giải thích được quá trình."
+        "title": "Chỉnh Policy động (Gating / Làn Xanh) và kiểm tra RBAC",
+        "action": "Đăng nhập admin@may.vn mở Policy để thử đổi vision_mode hoặc bật Làn Xanh; sau đó thử đăng nhập uploader@may.vn và mod@may.vn.",
+        "observe": "Uploader bị chặn duyệt/chỉnh Policy (403); Moderator duyệt nhanh bằng phím tắt A/R/J/K, xem Diff snapshot và gọi Phân tích sâu bằng Vision AI khi cần.",
+        "explanation": "Tách Policy khỏi code giúp đội vận hành tinh chỉnh chiến lược kiểm duyệt và chi phí VLM mà không cần sửa mã nguồn."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Không có nhãn phân loại",
-        "cause": "Bundle classifier chưa có hoặc lỗi.",
-        "check": "Đọc trạng thái provider, chuẩn bị model; đừng coi predictions rỗng là ảnh hợp lệ."
+        "symptom": "Thẻ ảnh hiện 'Chưa nhận diện AI' hoặc Fallback",
+        "cause": "Chưa cấu hình Cloudflare API token trong backend/.env hoặc đã hết hạn mức miễn phí trong ngày (mã lỗi 4006).",
+        "check": "Kiểm tra LENS_CLOUDFLARE_ACCOUNT_ID và LENS_CLOUDFLARE_API_TOKEN trong backend/.env; hệ thống vẫn chạy đủ chất lượng, dHash và quét QR."
       },
       {
-        "symptom": "Chưa đánh giá nội dung nhạy cảm",
-        "cause": "Safety mặc định tắt hoặc thiếu model.",
-        "check": "Xem MODEL_SETUP; trạng thái này không có nghĩa an toàn."
+        "symptom": "Một ảnh bị lỗi phân tích nền (processing_state = failed)",
+        "cause": "Quá thời gian xử lý hoặc lỗi tạm thời vượt quá 2 lần thử lại tự động.",
+        "check": "Bấm nút Thử lại ngay trên khung chi tiết ảnh (tài khoản moderator/admin) hoặc xem mục Chi tiết kỹ thuật."
       }
     ],
     "intent": {
-      "problem": "Khi có nhiều ảnh được gửi lên, người duyệt phải vừa nhận biết nội dung vừa kiểm chất lượng. Một nhãn máy đoán ra chưa đủ để quyết định ảnh có được chấp nhận hay không.",
-      "manual": "Mở từng ảnh, tự nhận biết chủ thể, xem ảnh có rõ không rồi ghi nhãn và lý do chấp nhận hoặc từ chối.",
-      "assisted": "Ứng dụng chạy model nhận diện chủ thể, đo các tín hiệu như độ sáng và độ nét, gom kết quả vào một màn hình. Người duyệt xem ảnh và quyết định cuối cùng.",
-      "aiRole": "MobileNetV3 đã được huấn luyện sẵn đề xuất ảnh có thể thuộc những lớp nào. Phần đo chất lượng và lưu quyết định do code xử lý. Ảnh mới tải lên không làm model tự học lại; nhãn dự đoán có thể sai.",
-      "learningGoal": "Tự đưa một model phân loại có sẵn vào ứng dụng, đọc kết quả rồi kết hợp với quy tắc và người duyệt. Bạn sẽ phân biệt dự đoán của model với quyết định nghiệp vụ.",
+      "problem": "Khi có nhiều ảnh được gửi lên liên tiếp, người duyệt phải vừa nhận biết nội dung, phát hiện mã QR lừa đảo, chặn ảnh spam nén lại, vừa tránh giao diện bị treo chờ AI.",
+      "manual": "Mở từng ảnh, tự nhận biết chủ thể, kiểm ảnh mờ/tối/trùng/mã QR rồi ghi nhãn và lý do chấp nhận hoặc từ chối.",
+      "assisted": "Ứng dụng tiếp nhận nhanh (202) qua hàng đợi nền bền vững, chạy dHash Blocklist và quét QR tức thì, gọi Cloudflare Llama 4 Scout Vision qua Safety-Aware Gating, phân 3 làn rủi ro và gom vào giao diện tối giản cho kiểm duyệt viên.",
+      "aiRole": "Cloudflare Llama 4 Scout Vision mô tả tiếng Việt, phân nhóm nội dung và gắn cờ rủi ro ngữ nghĩa; còn chuẩn hóa ảnh, dHash Blocklist, quét QR (OpenCV), hàng đợi nền và Policy 3 làn do code Python xử lý xác định.",
+      "learningGoal": "Tự xây hệ thống kiểm duyệt ảnh đa tầng chuẩn thực tế với Transactional Outbox Job Queue, Perceptual Hash Blocklist, OpenCV QR Detector, Safety-Aware Vision Gating, Blur Guard và phân quyền RBAC.",
       "comparison": {
         "projectId": "05-semantic-search",
-        "difference": "Repo 04 xem một ảnh để đề xuất nhãn và hỗ trợ duyệt. Repo 05 tìm các ảnh phù hợp trong cả kho. Nhận ra “ảnh có thể là bông hoa” và tìm “những ảnh hoa giống ảnh này” là hai nhiệm vụ khác nhau."
+        "difference": "Repo 04 phân loại, quét QR/dHash và kiểm duyệt từng ảnh theo hàng đợi ưu tiên. Repo 05 tìm kiếm ảnh và văn bản tương tự về ngữ nghĩa trên toàn kho bằng vector embedding (OpenCLIP & MiniLM)."
+      }
+    },
+    "purposeStory": {
+      "title": "Xây bàn kiểm duyệt ảnh đa tầng gọn nhẹ, an toàn và có kiểm toán",
+      "introduction": "Các nền tảng thương mại điện tử và mạng xã hội nhận hàng chục nghìn ảnh người dùng mỗi ngày. Mây Lens kết hợp phòng thủ cơ học tức thì (vân tay thị giác dHash, quét mã QR, đo chất lượng) với mô hình thị giác đa phương thức qua hàng đợi xử lý nền bền vững.",
+      "sections": [
+        {
+          "title": "Người dùng làm gì?",
+          "paragraphs": [
+            "Quản trị viên mở kho ảnh, phân vai trò tải ảnh và kiểm duyệt viên trong cùng không gian làm việc, đồng thời chỉnh trực tiếp ngưỡng chất lượng, chế độ gọi AI tiết kiệm chi phí và quy tắc phân 3 làn Đỏ/Vàng/Xanh.",
+            "Kiểm duyệt viên có thể tải nhiều ảnh cùng lúc mà không bị treo chờ, xem ngay tóm tắt nội dung tiếng Việt và cảnh báo mã QR/trùng lặp trên giao diện tối giản, gỡ lớp làm mờ bảo vệ (Blur Guard) khi cần đối chiếu, mở mục Chi tiết kỹ thuật để xem luồng xử lý, so sánh khác biệt snapshot rồi xuất CSV hoặc JSON."
+          ]
+        },
+        {
+          "title": "AI và Quy tắc phối hợp thế nào?",
+          "paragraphs": [
+            "Các bước chuẩn hóa ảnh sạch metadata, đo độ sáng/độ nét, quét mã QR và so vân tay thị giác dHash chống ảnh từng bị từ chối chạy gần như tức thì bằng quy tắc xác định; ảnh trùng danh sách chặn dừng sớm ngay từ đầu để tiết kiệm toàn bộ lượt gọi AI.",
+            "Với ảnh cần hiểu ngữ cảnh, cổng kiểm soát an toàn gửi ảnh tới mô hình thị giác Llama 4 Scout để mô tả tiếng Việt, phân nhóm nội dung và đánh giá rủi ro; khi không thể kết nối đám mây, hệ thống tự lùi về cảnh báo trung thực và luôn để con người giữ quyền quyết định cuối."
+          ]
+        },
+        {
+          "title": "Bản này giải quyết đến đâu?",
+          "paragraphs": [
+            "Đã hoàn thiện quy trình kiểm duyệt ảnh khép kín gồm xác thực theo vai trò, hàng đợi xử lý nền có tự khôi phục khi khởi động lại, quét mã QR, chống trùng dHash blocklist, cổng điều phối AI tiết kiệm chi phí, Policy 3 làn cấu hình động, Blur Guard, so sánh Diff snapshot và xuất CSV/JSON.",
+            "Chưa hỗ trợ kiểm duyệt video theo khung hình hay mở rộng nhiều máy chủ phân tán; bước mở rộng tiếp theo là đo kiểm Precision/Recall trên tập ảnh thực tế đa ngành hàng."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Luồng xử lý ảnh bất đồng bộ qua 4 tầng đến kiểm duyệt và đối chiếu snapshot",
+      "introduction": "Theo dõi hai giai đoạn tách bạch: tiếp nhận nhanh trả 202 vào hàng đợi nền bền vững chạy 4 tầng kiểm tra, sau đó kiểm duyệt theo vai trò RBAC, chỉnh Policy động và so sánh Diff.",
+      "background": "Ảnh chuẩn hóa (JPEG canonical), từng job xử lý nền (analysis_jobs), snapshot phân tích (analyses) và lịch sử quyết định (review_events) luôn lưu tách riêng để mọi quyết định đều truy vết và kiểm toán được.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Tải ảnh 202, hàng đợi nền 4 tầng và chấm điểm rủi ro",
+          "introduction": "Tiếp nhận nhanh dưới 100 ms vào hàng đợi SQLite, chạy dHash Blocklist, đo chất lượng + quét QR, gọi Llama 4 Scout Vision qua Safety-Aware Gating và phân 3 làn.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Duyệt theo RBAC, chỉnh Policy động và so sánh Diff",
+          "introduction": "Đối chiếu qua Blur Guard, lưu quyết định có người chịu trách nhiệm, leo thang gọi Vision AI thủ công, đổi ngưỡng Policy và phân tích lại không mất lịch sử cũ.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới áp dụng migration 0003 rồi chạy đồng thời backend (8013) và frontend (5178) của Repo 04. Đăng nhập bằng 3 tài khoản theo vai trò đã tạo sẵn và dùng thử bộ 6 ảnh test trong backend/data/samples/test-cases/.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/04-image-classification-moderation\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8013 5178; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8013 -iTCP:5178 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/04-image-classification-moderation/backend\n.venv/bin/image-review init-db\n.venv/bin/python -m uvicorn image_review.main:app --host 127.0.0.1 --port 8013 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/04-image-classification-moderation/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Lens (Repo 04)",
+          "url": "http://127.0.0.1:5178"
+        },
+        {
+          "label": "API và Swagger",
+          "url": "http://127.0.0.1:8013/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho ảnh ở database local để bạn thử đủ 3 vai trò RBAC (tải ảnh, kiểm duyệt và quản trị). Cả ba dùng chung mật khẩu bên dưới; khi thử song song nhiều vai trò, hãy mở cửa sổ ẩn danh hoặc hồ sơ trình duyệt riêng.",
+        "entries": [
+          {
+            "role": "Quản trị viên (admin)",
+            "email": "admin@may.vn",
+            "password": "MayLens1234!"
+          },
+          {
+            "role": "Kiểm duyệt viên (moderator)",
+            "email": "mod@may.vn",
+            "password": "MayLens1234!"
+          },
+          {
+            "role": "Nhân viên tải ảnh (uploader)",
+            "email": "uploader@may.vn",
+            "password": "MayLens1234!"
+          }
+        ]
       }
     }
   },

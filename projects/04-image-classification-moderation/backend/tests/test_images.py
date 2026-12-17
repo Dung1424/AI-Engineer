@@ -9,7 +9,6 @@ from image_review.config import BACKEND_ROOT
 from image_review.domain.errors import AppError
 from image_review.domain.policy import evaluate
 from image_review.domain.schemas import Safety
-from image_review.providers.classifier import classify, weight_status
 from image_review.providers.image_worker import measure_quality, sanitize
 from image_review.providers.safety import assess_safety
 from image_review.services.analysis import AnalysisService
@@ -65,30 +64,28 @@ def test_animation_rejected():
 def test_quality_policy_is_not_a_content_safety_model(color, expected):
     image = Image.new("RGB", (100, 100), color)
     analysis = fixture_analysis()
-    policy, signals, recommendation = evaluate(
-        measure_quality(image), analysis.classification, analysis.safety
+    policy, signals, recommendation, risk_score, priority, sensitive_blur = evaluate(
+        measure_quality(image), analysis.safety
     )
     codes = {signal.code for signal in signals}
     assert {expected, "small_image", "low_detail", "content_not_assessed"} <= codes
     assert recommendation == "check_quality"
-    assert policy.version == "local-v1"
+    assert policy.version == "local-v3"
+    assert risk_score >= 60
+    assert priority in {"high", "critical"}
+    assert sensitive_blur is False
 
 
 def test_content_flag_low_score_and_unavailable_are_distinct(tmp_path):
     analysis = fixture_analysis()
     for score, expected in [(0.9, "content_flag"), (0.1, "content_scope")]:
         safety = Safety(status="ready", model="fake", nsfw_score=score, message="test")
-        _, signals, _ = evaluate(analysis.quality, analysis.classification, safety)
+        _, signals, _, _, _, sensitive_blur = evaluate(analysis.quality, safety)
         assert expected in {signal.code for signal in signals}
+        assert sensitive_blur is (expected == "content_flag")
     missing = assess_safety(Image.new("RGB", (224, 224)), True, tmp_path)
     assert missing.status == "unavailable"
     assert missing.nsfw_score is None
-
-
-def test_missing_classifier_has_no_fabricated_predictions(tmp_path):
-    result = classify(Image.new("RGB", (224, 224)), tmp_path)
-    assert result.status == "unavailable"
-    assert result.predictions == []
 
 
 def test_subprocess_timeout_and_slot_release(settings, monkeypatch):
@@ -105,23 +102,14 @@ def test_subprocess_timeout_and_slot_release(settings, monkeypatch):
     analyzer.slot.release()
 
 
-def test_prepared_model_real_inference_and_exact_image_on_reanalysis(settings):
-    directory = BACKEND_ROOT / "runtime/classifier"
-    if not weight_status(directory):
-        pytest.skip("Chưa có trọng số local; xem MODEL_SETUP.md.")
-    settings.model_directory = directory
+def test_local_triage_subprocess_is_deterministic_on_reanalysis(settings):
     service = AnalysisService(settings)
     data = (BACKEND_ROOT / "data/samples/flower.jpg").read_bytes()
     canonical, analysis = service.run(data)
-    assert analysis.classification.status == "ready"
-    predictions = analysis.classification.predictions
-    assert len(predictions) == 5
-    assert all(0 <= prediction.class_id < 1000 for prediction in predictions)
-    assert [item.score for item in predictions] == sorted(
-        [item.score for item in predictions], reverse=True
-    )
+    assert len(analysis.perceptual_hash) == 16
+    assert analysis.qr.found is False
     assert analysis.safety.status == "not_configured"
     same, repeated = service.run(canonical, canonical=True)
     assert canonical == same
-    assert analysis.classification.predictions == repeated.classification.predictions
-    # Không khẳng định nhãn đầu tiên là đúng: đây là smoke test inference, không phải accuracy.
+    assert analysis.perceptual_hash == repeated.perceptual_hash
+    assert analysis.quality == repeated.quality

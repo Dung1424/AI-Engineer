@@ -1,59 +1,50 @@
-# Chuẩn bị model và hiểu phạm vi
+# Cấu hình AI & Kiểm duyệt cho Mây Lens (Repo 04)
 
-## Model phân loại chạy ngay trên Mac
+## 1. Tầng 0–1 chạy tức thì không cần PyTorch (`<30 ms`)
 
-Repo dùng `torch==2.7.1`, `torchvision==0.22.1` và trọng số `MobileNet_V3_Small_Weights.IMAGENET1K_V1`. Đã cài và chạy inference CPU trên Python 3.9.6/macOS arm64. Không cần GPU/MPS cho các ảnh mẫu này.
+Repo 04 đã **gỡ bỏ hoàn toàn MobileNetV3/PyTorch khỏi luồng mặc định** để tối ưu tốc độ, dung lượng và loại bỏ nhãn đoán lệch ImageNet. Tầng kiểm tra cục bộ chạy ngay sau khi cài `pip install -e '.[dev]'`:
 
-Trong `backend`, sau khi cài `.venv`:
+- **Pillow + NumPy:** Chuẩn hóa JPEG canonical, xoay EXIF, xóa metadata, chặn decompression bomb, đo độ sáng/độ nét.
+- **Perceptual Hash (`dHash` 64-bit):** Phát hiện ảnh gần trùng và **Blocklist** ảnh từng bị từ chối kể cả khi bị resize hay nén lại.
+- **OpenCV (`opencv-python-headless` · `cv2.QRCodeDetector`):** Quét và giải mã mã QR nhúng trong ảnh để phát hiện spam/lừa đảo.
 
-```bash
-source .venv/bin/activate
-image-review prepare-model
+## 2. Tầng 2 — Cloudflare Vision AI (`@cf/meta/llama-4-scout-17b-16e-instruct`)
+
+Mây Lens sử dụng **Llama 4 Scout Vision** qua Cloudflare Workers AI (OpenAI-compatible `/ai/v1/chat/completions`) để:
+- Mô tả nội dung ảnh tự nhiên bằng **tiếng Việt**.
+- Phân nhóm danh mục nghiệp vụ (*Thiên nhiên & Thực vật, Kiến trúc & Công trình, Đồ ăn & Thức uống, Động vật, Công nghệ & Thiết bị, Phương tiện, Đồ dùng & Thời trang, Khác*).
+- Đánh giá mức độ rủi ro (`low`, `medium`, `high`) và gắn cờ ngữ nghĩa (`nsfw`, `violence`, `spam_qr`, `text_overlay`, `blurry`, `watermark`).
+
+Cấu hình trong `backend/.env` (tham khảo `backend/.env.example`):
+
+```dotenv
+LENS_VISION_ENABLED=true
+LENS_CLOUDFLARE_ACCOUNT_ID=<account_id>
+LENS_CLOUDFLARE_API_TOKEN=<api_token>
+LENS_CLOUDFLARE_VISION_MODEL=@cf/meta/llama-4-scout-17b-16e-instruct
 ```
 
-Nguồn cố định: `https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth`. CLI kiểm full SHA-256:
+- Không cấu hình token, rớt mạng, quá timeout hoặc hết hạn mức ngày (`4006`): hệ thống **tự fallback an toàn** về kết quả Tầng 0–1 (chất lượng, `dHash`, QR) mà không làm mất ảnh hay kẹt hàng đợi.
+- Lưu ý: một số model Meta cũ (như `llama-3.2-11b-vision-instruct`) yêu cầu chấp thuận giấy phép riêng (lỗi `5016`); mặc định `@cf/meta/llama-4-scout-17b-16e-instruct` chạy trực tiếp không vướng bước này.
 
-```text
-047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f
-```
+## 3. Adapter NSFW cục bộ (tùy chọn nâng cao)
 
-Model và manifest ở `backend/runtime/classifier`. Không có hoặc hash sai thì provider trả unavailable, không chạy random weights hoặc tải ngầm. Trọng số chỉ được nạp bằng `weights_only=True`, CPU, strict state dict. API không nhận đường dẫn model hoặc URL do người dùng truyền.
-
-Mạng nhận tensor batch `[1,3,224,224]` sau preprocess torchvision tương ứng: resize/crop trung tâm, chuẩn hóa theo bộ trọng số. Vì chỉ có crop nên không bảo đảm nhìn đủ vật thể ở mép ảnh. Nhãn gốc giữ tiếng Anh trong metadata; các nhãn có mapping hiển thị tiếng Việt, nhãn chưa dịch dùng mã lớp ImageNet. Dịch nhãn không thay đổi score.
-
-Model này học ImageNet, chưa fine-tune cho kho ảnh của bạn và không có lớp “ảnh ngoài phạm vi” chung. Có thể tự tin đoán sai. Việc chạy inference thành công chỉ kiểm chứng giao thức, không chứng minh độ chính xác ứng dụng.
-
-## Adapter kiểm tra nội dung NSFW tùy chọn
-
-Mặc định **chưa bật**, **chưa cài extra safety hoặc chạy model NSFW thật trong lần kiểm**. Màn hình duyệt thủ công vẫn hoạt động và nói rõ phần nội dung chưa được model đánh giá.
-
-Adapter hỗ trợ bundle `Falconsai/nsfw_image_detection` có hai nhãn `normal` và `nsfw`, tải theo commit cụ thể. Bộ model này không thay thế policy toàn diện về ảnh: điểm NSFW thấp không kiểm tra bản quyền, bạo lực, nội dung thù ghét hoặc các trường hợp khác.
-
-Nếu muốn tự chuẩn bị, đọc model card và chọn **commit SHA đầy đủ 40 ký tự** từ repository chính thức. Trong `backend`:
+Mặc định `LENS_SAFETY_ENABLED=false`. Nếu muốn bổ sung thêm lớp phân loại `normal`/`nsfw` chạy hoàn toàn offline trước khi gọi VLM (giúp chế độ `safety_gated` bỏ qua VLM cho ảnh sạch rõ ràng), cài extra `[safety]` và chuẩn bị bundle theo commit cố định:
 
 ```bash
+cd backend
 python -m pip install -e '.[safety]'
-```
-
-Tại thư mục repo, thay placeholder bằng commit thực đã chọn:
-
-```bash
+cd ..
 backend/.venv/bin/python scripts/prepare_safety.py --revision COMMIT_SHA_40_CHARACTERS
 ```
 
-Script tải đúng `config.json`, `preprocessor_config.json`, `model.safetensors`, ghi manifest gồm revision và SHA-256 từng file vào `runtime/safety-model`. Không dùng `main` trôi nổi, không trộn bundle vào thư mục đã có dữ liệu. Bước này có thể tải hàng trăm MB và cần mạng tới Hugging Face; chưa được thực thi như một phần kiểm model thật ở repo này.
+Sau đó bật `LENS_SAFETY_ENABLED=true` trong `backend/.env` và khởi động lại server.
 
-Sau khi kiểm được bundle và inference, đặt trong `.env`:
+## 4. Bộ 6 ảnh test thực tế
 
-```dotenv
-LENS_SAFETY_ENABLED=true
-LENS_SAFETY_DIRECTORY=runtime/safety-model
-```
-
-Khởi động lại server. Provider chỉ đọc local, kiểm manifest/hash và id2label, tắt remote code, yêu cầu safetensors. Không có bundle hoặc lỗi thì score null và tạo tín hiệu chưa đánh giá. Trạng thái “đã bật cấu hình” không chứng minh model đã chạy; xem status trong kết quả từng ảnh.
-
-Ngưỡng NSFW 0,6 chỉ là ngưỡng tham khảo của `local-v1` để **chuyển người xem lại**, chưa được hiệu chỉnh trên dữ liệu của bạn. Không tự approved/rejected bằng ngưỡng. Khi thay model/recipe, phân tích lại ảnh để tạo snapshot mới rồi duyệt lại.
-
-## Không đưa vào Git
-
-`backend/runtime`, DB, `.venv`, model, cache, node_modules và build output được ignore. Khi chuyển máy, cài dependencies bằng lock/snapshot và chuẩn bị model bằng CLI; không copy nguyên thư viện Python hoặc model vào source tree được commit.
+Thư mục `backend/data/samples/test-cases/` có sẵn 6 ảnh kiểm thử trọn bộ luồng:
+- `01-anh-sach-hoa-cuc.jpg`: ảnh sạch Làn Xanh.
+- `02-anh-spam-ma-qr.jpg`: ảnh spam chèn mã QR thật + text lừa đảo.
+- `03-anh-mo-thieu-chi-tiet.jpg`: ảnh mờ nặng (dừng sớm tiết kiệm VLM).
+- `04-anh-nho-thieu-sang.jpg`: ảnh nhỏ `180×120` thiếu sáng.
+- `05-anh-kien-truc-goc.jpg` & `06-anh-kien-truc-nen-lai-blocklist.jpg`: cặp ảnh khác `SHA-256` để test `dHash` Blocklist + Blur Guard.

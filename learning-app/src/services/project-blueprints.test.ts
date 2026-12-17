@@ -216,3 +216,41 @@ it("repo 03 mô tả đúng kiến trúc IDP dùng thật và giữ M6 chưa ho�
   expect(await mermaid.parse(intake.diagram.source)).toBeTruthy();
   expect(await mermaid.parse(intake.architecture!.diagram.source)).toBeTruthy();
 });
+
+it("repo 04 mô tả đúng kiến trúc Moderation dùng thật và giữ M6 chưa hoàn tất", async () => {
+  const lens = blueprintFor("04-image-classification-moderation")!;
+  const source = readFileSync("../" + lens.sourcePath, "utf8");
+  expect(lens.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(lens.revision).toBe(1);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = lens.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(lens.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = lens.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "AuthService",
+      "ImageService",
+      "AnalysisService",
+      "detect_qr_codes",
+      "compute_dhash",
+      "CloudflareVisionClient",
+      "evaluate",
+      "ImageRepository",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(lens.diagram.source)).toBeTruthy();
+  expect(await mermaid.parse(lens.architecture!.diagram.source)).toBeTruthy();
+});

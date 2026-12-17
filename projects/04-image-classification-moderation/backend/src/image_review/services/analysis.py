@@ -16,7 +16,7 @@ class AnalysisService:
         self.settings = settings
         self.slot = BoundedSemaphore(1)
 
-    def run(self, data, canonical=False):
+    def run(self, data, canonical=False, policy=None):
         if not data or len(data) > (12 * 1024 * 1024 if canonical else MAX_UPLOAD):
             raise AppError("file_size", "Ảnh cần có nội dung, tối đa 5 MiB.", 413)
         if not self.slot.acquire(blocking=False):
@@ -27,19 +27,21 @@ class AnalysisService:
             with tempfile.TemporaryDirectory(prefix="image-review-") as directory:
                 source, destination = Path(directory) / "input", Path(directory) / "canonical.jpg"
                 source.write_bytes(data)
+                cmd = [
+                    sys.executable,
+                    "-m",
+                    "image_review.providers.image_worker",
+                    str(source),
+                    str(destination),
+                    "1" if self.settings.safety_enabled else "0",
+                    str(self.settings.safety_directory),
+                    "1" if canonical else "0",
+                ]
+                if policy is not None:
+                    cmd.append(policy.model_dump_json())
                 try:
                     result = subprocess.run(
-                        [
-                            sys.executable,
-                            "-m",
-                            "image_review.providers.image_worker",
-                            str(source),
-                            str(destination),
-                            str(self.settings.model_directory),
-                            "1" if self.settings.safety_enabled else "0",
-                            str(self.settings.safety_directory),
-                            "1" if canonical else "0",
-                        ],
+                        cmd,
                         stdout=subprocess.PIPE,
                         stderr=subprocess.DEVNULL,
                         check=False,

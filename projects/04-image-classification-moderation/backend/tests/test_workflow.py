@@ -23,7 +23,7 @@ def test_upload_idempotency_does_not_change_review(client):
 
 def test_analysis_never_automatically_approves(client):
     image = sample(client)
-    assert image["analysis"]["classification"]["status"] == "ready"
+    assert len(image["analysis"]["perceptual_hash"]) == 16
     assert image["analysis"]["safety"]["status"] == "not_configured"
     assert image["status"] == "pending"
     assert "content_not_assessed" in {signal["code"] for signal in image["analysis"]["signals"]}
@@ -96,9 +96,9 @@ def test_reanalysis_does_not_replace_a_review_made_during_inference(client, app)
     analyzer = app.state.images.analyzer
     original = analyzer.run
 
-    def delayed(data, canonical=False):
+    def delayed(data, canonical=False, policy=None):
         assert client.put(path + "/review", json=review_payload(image)).status_code == 200
-        return original(data, canonical=canonical)
+        return original(data, canonical=canonical, policy=policy)
 
     analyzer.run = delayed
     response = client.post(path + "/reanalyze", json={"revision": 1})
@@ -108,9 +108,12 @@ def test_reanalysis_does_not_replace_a_review_made_during_inference(client, app)
 
 
 def test_owner_isolation_including_bytes_and_old_results(client, app):
+    from conftest import authenticate
+
     image = sample(client)
     path = "/api/v1/images/" + image["id"]
     other = TestClient(app, base_url="http://localhost")
+    authenticate(other, email="other@may.vn", name="Other Admin")
     assert other.get("/api/v1/workspace").json()["images"] == []
     for suffix in ["", "/preview", "/export", f"/analyses/{image['history'][0]['analysis_id']}"]:
         assert other.get(path + suffix).status_code == 404

@@ -1,81 +1,61 @@
-# Kiến trúc và luồng repo 04
+# Kiến trúc và luồng Repo 04 — Mây Lens
 
-Ứng dụng giữ riêng **kết quả model**, **tín hiệu theo quy tắc** và **quyết định người duyệt**. Không có đường code tự đổi trạng thái ảnh thành approved chỉ vì model nhận ra một nhãn hoặc điểm NSFW thấp.
+Ứng dụng áp dụng kiến trúc **Multimodal Content Moderation** hiện đại: tách bạch hoàn toàn giữa **Sync Ingestion (<100 ms)**, **Hàng đợi xử lý nền bền vững (`analysis_jobs`)**, **Phễu sàng lọc 4 tầng (Tầng 0 → 3)** và **Quyết định của người duyệt có RBAC & Audit**.
 
 ## Các lớp phối hợp
 
 ```mermaid
 flowchart TD
-    UI["Vue components"] --> STATE["useImages: kho và bản nháp"]
-    STATE --> API["API client và FastAPI"]
-    API --> SERVICE["ImageService"]
-    SERVICE --> WORKER["AnalysisService và subprocess"]
-    WORKER --> PROVIDERS["Chuẩn hóa, classifier, safety"]
-    PROVIDERS --> POLICY["Domain policy và snapshot"]
-    SERVICE --> REPO["ImageRepository"]
-    REPO --> DB["SQLite: ảnh, analyses, events"]
+    UI["Vue Moderator Workstation (Live Queue & Blur Guard)"] --> API["FastAPI: Auth/CSRF, RBAC & 202 Upload"]
+    API --> AUTH["AuthService (Argon2id · 3 vai trò)"]
+    API --> SERVICE["ImageService (Sync Ingest + Outbox)"]
+    SERVICE --> REPO["ImageRepository (SQLite WAL)"]
+    WORKER["AnalysisJobWorker (Lease · Retry · Crash Recovery)"] --> REPO
+    WORKER --> SUB["AnalysisService (Subprocess Tầng 1 <30ms)"]
+    SUB --> LOCAL["Pillow + dHash + OpenCV QR + NSFW tùy chọn"]
+    WORKER --> VLM["CloudflareVisionClient (Llama 4 Scout · Gated)"]
+    WORKER --> POLICY["PolicyEngine (Safety-Aware Gating & 3 Làn)"]
+    AUTH --> DB[("SQLite + Alembic 0003")]
+    REPO --> DB
 ```
 
-`main.py` lắp dependencies; route không tính toán tensor hoặc viết SQL. Provider chuyển ảnh thành kết quả có kiểu dữ liệu; domain quyết định tín hiệu nào cần hiện. Service điều phối, repository giữ ranh giới transaction và owner. Frontend hiển thị kết quả server, không tự quyết policy từ phần trăm trên UI.
+`main.py` lắp ghép toàn bộ dependency và bật/tắt `AnalysisJobWorker` trong vòng đời `lifespan`. Route chỉ kiểm hợp đồng HTTP, CSRF và vai trò RBAC. Inference và gọi API Cloudflare luôn chạy **ngoài transaction SQLite** để không khóa DB.
 
-## Luồng 1 — thêm và phân tích ảnh
+## Luồng 1 — Tải ảnh bất đồng bộ (`202`) & Phễu kiểm duyệt 4 tầng
 
-1. Middleware kiểm host local, Origin request ghi và body. Route chỉ đọc tối đa 5 MiB + 1 byte từ UploadFile.
-2. Service kiểm file size, chuẩn hóa tên hiển thị và tính hash raw bytes. Nếu owner đã có hash đó, trả ảnh hiện hành, không làm mất quyết định đã lưu.
-3. AnalysisService giữ một slot trong process API, ghi file tạm bằng tên do server tạo, gọi worker bằng danh sách argv, không nhận URL/lệnh/model path từ upload.
-4. Pillow nhận dạng format thật, từ chối ảnh động/multi-frame và ảnh quá lớn. Ảnh xoay theo EXIF, alpha ghép nền trắng, thu nhỏ cạnh dài tối đa 2560px, encode JPEG mới không EXIF.
-5. Tất cả phép đo và model dùng chính ảnh JPEG canonical sẽ lưu/hiển thị. Grayscale thumbnail tối đa 512px dùng cho phép đo sáng/biên; MobileNet dùng preprocess gắn với trọng số ImageNet-1K.
-6. Classifier chỉ đọc bundle local đúng SHA-256, `torch.load(weights_only=True)`, `eval()` và `inference_mode()`. Model ở CPU, hai thread; lấy softmax trên 1.000 lớp rồi top 5, không chuẩn hóa lại top 5 thành 100%.
-7. Adapter safety mặc định không chạy. Khi được bật, cần bundle safetensors có manifest, commit và schema normal/nsfw đúng; chỉ load local, không remote code. Lỗi/thiếu model cho điểm null, không cho 0 để giả thành an toàn.
-8. Policy tạo danh sách tín hiệu, recommendation và snapshot chứa model/fingerprint, số đo, điểm, ngưỡng và thời gian. Trạng thái nghiệp vụ ban đầu luôn pending.
-9. Repository mở `BEGIN IMMEDIATE`, kiểm lại trùng và quota rồi lưu ảnh + analysis + event trong cùng giao dịch. Inference không giữ transaction DB.
+1. **Sync Ingestion (<100 ms, trả `202 Accepted`):**
+   - Kiểm tra phiên đăng nhập, `Origin` + `X-CSRF-Token`, dung lượng tối đa 5 MiB.
+   - Tính `SHA-256` raw bytes: nếu đã tồn tại trong kho, trả bản hiện hành (`200 OK`, idempotent) không làm mất quyết định đã duyệt.
+   - Giải mã bằng Pillow, từ chối ảnh động/multi-frame và ảnh vượt 20M pixel; xoay theo EXIF, ghép nền trắng alpha, thu nhỏ tối đa 2560px và mã hóa thành **JPEG canonical không EXIF**.
+   - Tính ngay **Tầng 0 (`dHash` 64-bit)** và đối chiếu kho: nếu gần trùng ảnh đã `rejected` (`blocklist_match`), bật sẵn **Blur Guard** ngay từ giây đầu tiên.
+   - **Transactional Outbox:** ghi bản ghi `images` (`processing_state="queued"`), snapshot khởi tạo và job vào bảng `analysis_jobs` trong **cùng 1 transaction SQLite**, đánh thức worker rồi trả `202 Accepted` ngay lập tức (hỗ trợ kéo thả 1–10 ảnh liên tiếp không treo UI).
 
-Nếu worker timeout hoặc ảnh không giải mã được, chưa có ảnh nào được commit. Nếu classifier thiếu/lỗi, số đo chất lượng vẫn có thể được lưu với `classification.status` tương ứng và predictions trống; UI không dựng kết quả mẫu.
+2. **Worker nền (`AnalysisJobWorker`) chạy phễu Tầng 0 → 3:**
+   - **Lease & Crash Recovery:** mỗi job khi nhận (`claim_next_job`) được cấp `lease_until`. Nếu server crash/restart giữa chừng, lần khởi động kế tiếp tự gọi `recover_stale_jobs()` để xếp hàng lại tối đa `max_attempts` lần; quá số lần thử sẽ đánh dấu `failed` kèm nút **Thử lại** trên UI.
+   - **Tầng 0 (Fast-fail Blocklist):** nếu khớp ảnh đã bị từ chối (`blocklist_match`), dừng sớm không tốn lượt gọi VLM.
+   - **Tầng 1 (Local Fast Triage `<30 ms`, không cần PyTorch):** chạy trong subprocess cô lập để đo độ sáng/độ nét (`sharpness`), quét mã QR bằng **`cv2.QRCodeDetector`** (bóc chuỗi văn bản an toàn, gắn cờ `qr_detected`) và tùy chọn chạy model NSFW local nếu đã bật.
+   - **Tầng 2 (Safety-Aware Vision Gating → Cloudflare Llama 4 Scout Vision):**
+     - Quyết định gọi hay bỏ qua VLM dựa trên `policy.vision_mode` (`safety_gated`, `strict_cost_gated`, `always`, `off`): dừng sớm ở Blocklist hoặc ảnh mờ/nhỏ nặng, **không bao giờ tạo an toàn giả** khi thiếu đánh giá an toàn, tự fallback sạch khi mất mạng hoặc hết hạn mức `4006`.
+     - Kiểm duyệt viên có thể bấm **Phân tích sâu bằng Vision AI** (`POST /escalate-vision`) bất cứ lúc nào trên ảnh bị bỏ qua/fallback.
+   - **Tầng 3 (Policy động `local-v3` & Phân 3 làn):** tính `risk_score` (0–100), `priority` (`critical`/`high`/`normal`), `sensitive_blur`, `routing_lane` (`red`/`yellow`/`green`) và lưu `pipeline_trace` (thời gian từng tầng tính bằng ms). Nếu Admin chủ động bật `auto_approve_low_risk` và ảnh đạt **Làn Xanh** (đã xác nhận an toàn rõ, không lỗi chất lượng, không QR/trùng), hệ thống tự duyệt kèm audit `actor_role="system_policy"`.
 
-## Luồng 2 — đưa ra quyết định
+## Luồng 2 — Kiểm duyệt RBAC, Chỉnh Policy & Chống ghi đè
 
-```mermaid
-stateDiagram-v2
-    [*] --> pending: Phân tích ảnh
-    pending --> approved: Người duyệt xem và ghi lý do
-    pending --> rejected: Người duyệt từ chối có lý do
-    approved --> rejected: Đổi quyết định và giữ lịch sử
-    rejected --> approved: Xem lại và ghi lý do mới
-    approved --> pending: Phân tích lại hoặc giữ chờ
-    rejected --> pending: Phân tích lại hoặc giữ chờ
-    pending --> pending: Phân tích lại
-```
+- **Phân quyền 3 vai trò:** `uploader` chỉ tải ảnh và xóa ảnh đang `pending`; `moderator` duyệt/từ chối/phân tích lại/leo thang Vision AI/xuất CSV hàng loạt; `admin` có toàn quyền kèm quản lý nhóm và chỉnh Policy động (`GET/PUT /api/v1/policy`).
+- **Optimistic Locking (`revision`):** mọi thao tác `review`, `reanalyze`, `escalate-vision`, `delete` đều kiểm `revision`. Nếu 2 cửa sổ mở cùng ảnh hoặc Moderator vừa duyệt trong lúc worker đang phân tích lại, transaction trả `409 revision_conflict` và không bao giờ ghi đè quyết định mới hơn.
+- **Snapshot bất biến & Diff:** mỗi lần phân tích lại hoặc gọi bổ sung Vision AI tạo một dòng `analyses` mới; tab **Lịch sử** cho phép xem Diff rủi ro, cờ tín hiệu và ngưỡng Policy giữa bản cũ và bản mới.
 
-UI lưu draft tách với ảnh server. Chọn radio chưa gửi request; bấm Lưu mới gửi decision, reason, category, inspected và revision. Backend yêu cầu xác nhận đã xem và lý do tối thiểu 5 ký tự có nội dung. Đây là xác nhận trong workflow, không chứng minh con người đã thật sự xem hoặc danh tính người duyệt.
-
-Người duyệt có thể quyết định khác recommendation, nhưng phải ghi lý do. Chưa có RBAC; mọi thao tác trong kho ẩn danh cùng phiên có cùng quyền. Category do người dùng xác nhận độc lập với nhãn model: sửa thành “Hoa” không sửa lớp `artichoke` trong snapshot model.
-
-## Phân tích lại và tranh chấp giữa các cửa sổ
-
-Service đọc ảnh/revision và chạy inference trên **nguyên bytes JPEG canonical đã lưu**, không encode JPEG lại. Sau khi worker hoàn tất, repository kiểm lại revision trong transaction ghi. Nếu cửa sổ khác đã duyệt/xóa ảnh trong lúc chờ, không commit kết quả lỗi thời.
-
-Phân tích lại thành công tạo một `analyses` row mới, tăng revision, đưa trạng thái về pending và xóa lý do hiện hành; category người dùng đặt vẫn giữ. Kết quả model/lý do/trạng thái cũ còn trong snapshot và event. Không tự suy ra quyết định cũ còn đúng với kết quả mới.
-
-Hai cửa sổ cùng revision N: chỉ một writer lưu thành N+1; writer còn lại nhận 409. UI giữ draft khi xung đột; “Tải bản mới” yêu cầu xác nhận bỏ draft, không tự ghép các quyết định khác nhau.
-
-## Database
+## Cơ sở dữ liệu (SQLite WAL · Migration `0003`)
 
 | Bảng | Dữ liệu |
 | --- | --- |
-| `images` | Owner hash, raw source hash, tên hiển thị, JPEG canonical, trạng thái/revision/category/reason hiện tại |
-| `analyses` | Snapshot JSON bất biến của mỗi lần phân tích, gắn image_id |
-| `review_events` | Action, revision, analysis_id và before/after của quyết định |
+| `users` / `auth_sessions` | Tài khoản `Argon2id`, vai trò RBAC (`uploader`/`moderator`/`admin`), hash token phiên & `csrf_token` |
+| `workspace_policies` | Cấu hình Policy `local-v3` động của từng kho (`vision_mode`, `auto_approve_low_risk`, các ngưỡng chất lượng & `dHash`) |
+| `images` | JPEG canonical, `SHA-256`, `perceptual_hash` (`dHash`), `processing_state`/`stage`/`error`, `risk_score`, `priority`, quyết định hiện hành |
+| `analysis_jobs` | Hàng đợi bền vững (`queued`/`running`/`done`/`failed`), `expected_revision`, `force_vision`, `attempts`, `lease_until` |
+| `analyses` | Snapshot JSON bất biến kèm `qr`, `vision`, `pipeline_trace`, `routing_lane` (dùng `PersistedModel(extra="ignore")` tương thích snapshot cũ) |
+| `review_events` | Lịch sử hành động (`queued`, `analyzed`, `reanalyzed`, `vision_escalated`, `auto_approved`, `reviewed`) kèm `actor_email`, `actor_role` |
 
-Mọi detail/preview/export/snapshot đi qua kiểm owner. Khóa ngoại bật trong SQLite; xóa ảnh cascade cả analyses và events. Snapshot/trace trong DB giúp lần theo code, chưa là audit log chống người có quyền vào máy chỉnh dữ liệu.
+## Ranh giới quy mô 1 node
 
-## Tín hiệu không phải ground truth
-
-Độ sáng là mean mức xám; contrast là độ lệch chuẩn; sharpness là variance Laplacian bốn láng giềng trên thumbnail. Nền trời phẳng hoặc ảnh tối giản có thể ít biên dù không mờ. Ngưỡng trong `local-v1` là tham khảo để học, chưa hiệu chỉnh theo camera/nội dung của bạn.
-
-MobileNet chỉ phân loại toàn ảnh; crop trung tâm có thể bỏ chủ thể ngoài mép. Điểm softmax cao trên ảnh lạ vẫn có thể sai. NSFW hai lớp cũng không bao phủ bạo lực, nội dung thù ghét, bản quyền hay mọi loại vi phạm. Không sử dụng “không có cờ” làm bằng chứng ảnh phù hợp mọi chính sách.
-
-## Ranh giới local
-
-Cookie ngẫu nhiên HttpOnly/SameSite Strict được hash để làm owner; chưa có đăng nhập, ACL hoặc đa tenant. Không lưu EXIF/raw upload, nhưng ảnh canonical và quyết định vẫn có thể là dữ liệu riêng tư. Preview không cache và được scope theo cookie; script chỉ bind loopback.
-
-Worker có timeout/input limits, một inference mỗi process API. Chưa có queue, cứng hóa sandbox RAM/CPU, cancellation job bền vững, chống request quyết định trùng bằng idempotency key, rate limit phân tán hoặc dashboard vận hành. Request lặp stale revision sẽ 409; không coi đó là cơ chế retry hoàn chỉnh. Các phần cần triển khai tiếp phụ thuộc sản phẩm thực tế, chưa thêm hạ tầng ở repo này.
+Kiến trúc hiện tại đảm bảo đầy đủ các cam kết vận hành chuẩn thực tế trên 1 máy chủ (vài trăm đến vài nghìn ảnh/giờ). Khi mở rộng lên hàng trăm nghìn ảnh/ngày, chỉ cần thay 3 miếng ghép hạ tầng mà giữ nguyên logic nghiệp vụ: **SQLite → PostgreSQL**, **BLOB ảnh → S3/R2 (tách quarantine bucket + presigned URL)** và **bảng `analysis_jobs` → SQS/Kafka + cụm worker độc lập**.

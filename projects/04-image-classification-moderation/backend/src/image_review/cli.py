@@ -1,20 +1,48 @@
-import argparse
-import hashlib
-import json
-import ssl
-import urllib.request
-import uuid
+"""CLI khởi tạo database (có sao lưu) và tạo tài khoản RBAC."""
 
-import certifi
+import argparse
+import getpass
+import sqlite3
+from datetime import datetime, timezone
+
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
 from image_review.config import BACKEND_ROOT, Settings
 from image_review.database import create_database
-from image_review.providers.classifier import WEIGHT_NAME, WEIGHT_SHA256, WEIGHT_URL, weight_status
+
+
+def migration_head():
+    """Đọc revision mới nhất từ thư mục migrations thay vì cố định chuỗi phiên bản."""
+    config = Config(str(BACKEND_ROOT / "alembic.ini"))
+    return ScriptDirectory.from_config(config).get_current_head()
 
 
 def initialize_database(settings):
+    path = settings.database_path
+    head = migration_head()
+    if path.exists():
+        with sqlite3.connect(path) as connection:
+            has_alembic = connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='alembic_version'"
+            ).fetchone()
+            version = (
+                connection.execute("SELECT version_num FROM alembic_version").fetchone()
+                if has_alembic
+                else None
+            )
+            if version and version[0] != head:
+                backup = path.with_name(
+                    path.name
+                    + "."
+                    + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                    + ".bak"
+                )
+                with sqlite3.connect(backup) as destination:
+                    connection.backup(destination)
+                    if destination.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                        raise RuntimeError("Bản sao lưu chưa hợp lệ; chưa nâng database.")
     engine, _ = create_database(settings.database_path)
     config = Config(str(BACKEND_ROOT / "alembic.ini"))
     config.attributes["engine"] = engine
@@ -24,65 +52,52 @@ def initialize_database(settings):
         engine.dispose()
 
 
-def prepare_model(settings):
-    if weight_status(settings.model_directory):
-        print("Đã có trọng số hợp lệ; không tải lại.")
-        return
-    settings.model_directory.mkdir(parents=True, exist_ok=True)
-    temporary = settings.model_directory / (uuid.uuid4().hex + ".part")
+def create_user_cli(settings, email, name, role, workspace_email=None):
+    from image_review.repositories.auth import AuthRepository
+    from image_review.services.passwords import hash_password
+
+    password = getpass.getpass("Nhập mật khẩu (tối thiểu 8 ký tự): ")
+    if len(password) < 8:
+        raise SystemExit("Mật khẩu cần ít nhất 8 ký tự.")
+    engine, session_factory = create_database(settings.database_path)
     try:
-        print("Đang tải trọng số MobileNetV3 Small từ nguồn chính thức PyTorch…", flush=True)
-        request = urllib.request.Request(
-            WEIGHT_URL, headers={"User-Agent": "AI-Engineer-Learning/1.0"}
+        repo = AuthRepository(session_factory, settings)
+        workspace_id = None
+        if workspace_email:
+            owner = repo.find_by_email(workspace_email)
+            if owner is None:
+                raise SystemExit(f"Không tìm thấy tài khoản chủ kho: {workspace_email}")
+            workspace_id = owner.workspace_id
+        user = repo.create_user(
+            email=email,
+            name=name,
+            password_hash=hash_password(password),
+            role=role,
+            workspace_id=workspace_id,
         )
-        with urllib.request.urlopen(
-            request, timeout=20, context=ssl.create_default_context(cafile=certifi.where())
-        ) as response:
-            with temporary.open("wb") as output:
-                size = 0
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    size += len(chunk)
-                    if size > 20 * 1024 * 1024:
-                        raise ValueError("Trọng số vượt kích thước dự kiến.")
-                    output.write(chunk)
-        digest = hashlib.sha256(temporary.read_bytes()).hexdigest()
-        if digest != WEIGHT_SHA256:
-            raise ValueError("Hash trọng số không khớp nguồn torchvision.")
-        temporary.replace(settings.model_directory / WEIGHT_NAME)
-        (settings.model_directory / "manifest.json").write_text(
-            json.dumps(
-                {
-                    "model": "mobilenet_v3_small",
-                    "weights": "IMAGENET1K_V1",
-                    "sha256": digest,
-                    "source": WEIGHT_URL,
-                },
-                indent=2,
-            )
+        print(
+            f"Đã tạo tài khoản {user['email']} ({user['role']}) trong kho {user['workspace_id']}."
         )
-        print("Đã chuẩn bị trọng số, SHA-256:", digest)
-    except Exception as error:
-        raise SystemExit(
-            "Chưa tải được model hoặc hash không hợp lệ. Xem docs/MODEL_SETUP.md. Loại lỗi: "
-            + type(error).__name__
-        ) from None
     finally:
-        temporary.unlink(missing_ok=True)
+        engine.dispose()
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Khởi tạo SQLite hoặc chuẩn bị trọng số phân loại local."
+        description="Khởi tạo SQLite hoặc tạo tài khoản RBAC cho Mây Lens."
     )
-    parser.add_argument("command", choices=["init-db", "prepare-model"])
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("init-db")
+    user_cmd = sub.add_parser("create-user")
+    user_cmd.add_argument("--email", required=True)
+    user_cmd.add_argument("--name", required=True)
+    user_cmd.add_argument("--role", choices=["uploader", "moderator", "admin"], default="moderator")
+    user_cmd.add_argument("--workspace-owner", default=None)
     args = parser.parse_args()
     settings = Settings()
     if args.command == "init-db":
         initialize_database(settings)
         print("Đã áp dụng migration:", settings.database_path)
-    else:
-        prepare_model(settings)
+    elif args.command == "create-user":
+        create_user_cli(settings, args.email, args.name, args.role, args.workspace_owner)
     return 0

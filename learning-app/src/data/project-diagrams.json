@@ -112,20 +112,20 @@
   },
   "04-image-classification-moderation": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Phân loại và duyệt ảnh",
-      "description": "Ảnh canonical là đầu vào chung cho hiển thị và phân tích. Model, tín hiệu policy và quyết định con người được lưu riêng; model không tự approve ảnh.",
-      "source": "flowchart TD\nUI[\"Vue: kho ảnh và quyết định\"] --> API[\"FastAPI: upload, review, reanalyze\"]\nAPI --> S[\"ImageService: điều phối\"]\nS --> A[\"AnalysisService: subprocess\"]\nA --> P[\"Pillow: chuẩn hóa và đo chất lượng\"]\nA --> M[\"MobileNetV3: phân loại ảnh\"]\nA --> N[\"Safety provider: NSFW tùy chọn\"]\nA --> Q[\"Policy: tín hiệu và recommendation\"]\nS --> R[\"ImageRepository: ảnh và snapshot\"]\nR --> DB[(\"SQLite: images, analyses, events\")]\n"
+      "title": "Sơ đồ kiến trúc · Phân loại và duyệt ảnh (Moderation)",
+      "description": "Upload Sync <100ms trả 202 vào SQLite Persistent Job Queue (Transactional Outbox + Crash Recovery), chạy phễu 4 tầng gọn nhẹ không cần PyTorch: Tầng 0 dHash Blocklist → Tầng 1 Chất lượng + OpenCV QR → Tầng 2 Safety-Aware Vision Gating (Llama 4 Scout) → Tầng 3 Policy 3 làn Đỏ/Vàng/Xanh.",
+      "source": "flowchart TD\nUI[\"Vue: Moderator Workstation gọn nhẹ & Blur Guard\"] --> API[\"FastAPI: Auth/CSRF, RBAC & 202 Upload\"]\nAPI --> AUTH[\"AuthService: Argon2id & 3 vai trò\"]\nAPI --> S[\"ImageService: Sync Ingest + Outbox + Escalate\"]\nS --> R[\"ImageRepository: images, analysis_jobs, policy & audit\"]\nW[\"AnalysisJobWorker: Lease, Retry & Crash Recovery\"] --> R\nW --> A[\"AnalysisService: subprocess Tầng 1 (<30ms)\"]\nA --> P[\"Pillow + dHash + OpenCV QR Detector\"]\nA --> N[\"Safety NSFW: tùy chọn\"]\nW --> V[\"CloudflareVision: Llama 4 Scout (Safety-Aware Gated)\"]\nW --> Q[\"PolicyEngine: 3 làn Đỏ/Vàng/Xanh & risk_score\"]\nAUTH --> DB[(\"SQLite WAL + Alembic 0003\")]\nR --> DB\n"
     },
     "flows": [
       {
-        "title": "Upload và phân tích",
-        "description": "Model inference và xử lý ảnh chạy ngoài transaction ghi DB.",
-        "source": "flowchart TD\nA[\"Upload ảnh hoặc chọn mẫu\"] --> B[\"Kiểm hash và giới hạn\"]\nB --> C[\"Pillow tạo JPEG canonical\"]\nC --> D[\"Đo chất lượng, chạy classifier và safety\"]\nD --> E{\"Provider đủ kết quả?\"}\nE -->|Có| F[\"Policy tạo tín hiệu từ kết quả\"]\nE -->|Thiếu model| U[\"Ghi unavailable hoặc null, không bịa\"]\nU --> F\nF --> G[\"Lưu snapshot, ảnh luôn pending\"]\nC -->|Giải mã lỗi| X[\"Từ chối, chưa commit ảnh\"]\n"
+        "title": "Upload, dHash và chấm điểm rủi ro",
+        "description": "Upload Sync trả 202 ngay trong 1 transaction Outbox; Worker nền chạy Tầng 0 → 1 (Chất lượng + QR) → 2 (Gated Llama 4 Scout) → 3 (3 làn).",
+        "source": "flowchart TD\nA[\"Tải 1–10 ảnh hoặc chọn mẫu\"] --> B[\"Sync Ingest <100ms: chuẩn hóa JPEG, xóa EXIF, SHA-256 & dHash Tầng 0\"]\nB --> C[\"Transactional Outbox: lưu image + analysis_job (trả 202 ngay)\"]\nC --> D[\"Worker Tầng 0: trùng Blocklist -> bật Blur Guard & dừng sớm VLM\"]\nD --> E[\"Worker Tầng 1 (<30ms): đo chất lượng & OpenCV QR Detector\"]\nE --> F[\"Worker Tầng 2: Safety-Aware Gating -> gọi hoặc bỏ qua Llama 4 Scout Vision\"]\nF --> G[\"Worker Tầng 3: Policy phân 3 làn Đỏ/Vàng/Xanh, lưu Pipeline Trace\"]\nB -->|Ảnh lỗi/động/quá lớn| X[\"Từ chối 413/415/422, chưa ghi DB\"]\n"
       },
       {
-        "title": "Duyệt và phân tích lại",
-        "description": "Giữ lịch sử để biết quyết định nào dựa trên lần phân tích nào.",
-        "source": "flowchart TD\nA[\"Người duyệt đọc ảnh và snapshot\"] --> B[\"Chọn quyết định, lý do, revision\"]\nB --> C{\"Đủ điều kiện và revision còn khớp?\"}\nC -->|Không| X[\"Báo lỗi, giữ draft\"]\nC -->|Có| D[\"Lưu quyết định và event\"]\nD --> E{\"Phân tích lại?\"}\nE -->|Có| F[\"Chạy trên JPEG đã lưu\"]\nF --> G[\"Snapshot mới, về pending\"]\nG --> A\nE -->|Không| H[\"Xem lịch sử hoặc export\"]\n"
+        "title": "Kiểm duyệt RBAC, chỉnh Policy và so sánh Diff",
+        "description": "Giữ nguyên snapshot cũ để so sánh Diff và ghi đủ actor_email/actor_role.",
+        "source": "flowchart TD\nA[\"Moderator mở ảnh (gỡ Blur Guard nếu có cờ)\"] --> B[\"Chọn quyết định, lý do, xác nhận đã xem và revision\"]\nB --> C{\"Quyền moderator/admin và revision khớp?\"}\nC -->|Không| X[\"403 hoặc 409: giữ bản nháp\"]\nC -->|Có| D[\"Lưu quyết định, actor và tự cập nhật blocklist nếu rejected\"]\nD --> E{\"Admin chỉnh Policy hoặc Phân tích lại?\"}\nE -->|Có| F[\"Chạy lại trên JPEG đã lưu theo ngưỡng mới\"]\nF --> G[\"Snapshot mới, về pending, so sánh Diff với bản cũ\"]\nG --> A\nE -->|Không| H[\"Xuất JSON/CSV đơn lẻ hoặc hàng loạt\"]\n"
       }
     ]
   },

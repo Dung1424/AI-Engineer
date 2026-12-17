@@ -20,8 +20,11 @@ vi.mock("../services/api", async (original) => {
       upload: vi.fn(),
       review: vi.fn(),
       reanalyze: vi.fn(),
+      escalateVision: vi.fn(),
+      retryJob: vi.fn(),
       remove: vi.fn(),
       snapshot: vi.fn(),
+      updatePolicy: vi.fn(),
     },
   };
 });
@@ -33,7 +36,8 @@ const fixture: ImageDetail = {
   status: "pending",
   revision: 1,
   recommendation: "review",
-  top_label: "Atisô",
+  business_group: "Thiên nhiên & Thực vật",
+  summary_vi: "Một bông hoa cúc màu cam nhạt.",
   category: "",
   created_at: "2026-12-08T00:00:00Z",
   updated_at: "2026-12-08T00:00:00Z",
@@ -57,31 +61,21 @@ const fixture: ImageDetail = {
       dark_fraction: 0.03,
       bright_fraction: 0,
     },
-    classification: {
-      status: "ready",
-      model: "test-provider",
-      fingerprint: "test-only",
-      predictions: [
-        {
-          class_id: 944,
-          label: "artichoke",
-          display_label: "Atisô",
-          score: 0.45,
-        },
-        {
-          class_id: 599,
-          label: "honeycomb",
-          display_label: "Tổ ong",
-          score: 0.32,
-        },
-      ],
-      message: "Test model",
-    },
     safety: {
       status: "not_configured",
       model: "test-provider",
       nsfw_score: null,
       message: "Chưa đánh giá nội dung",
+    },
+    vision: {
+      status: "ready",
+      model: "@cf/meta/llama-4-scout-17b-16e-instruct",
+      summary_vi: "Một bông hoa cúc màu cam nhạt.",
+      business_category: "Thiên nhiên & Thực vật",
+      safety_risk: "low",
+      flags: [],
+      reasoning_vi: "Không có dấu hiệu vi phạm.",
+      message: "Phân tích từ Cloudflare Vision.",
     },
     signals: [
       {
@@ -93,20 +87,20 @@ const fixture: ImageDetail = {
     ],
     recommendation: "review",
     policy: {
-      version: "local-v1",
+      version: "local-v3",
       min_short_side: 224,
       dark_brightness: 40,
       bright_brightness: 225,
       blur_threshold: 45,
-      uncertain_top1: 0.35,
       nsfw_review_threshold: 0.6,
+      phash_max_distance: 8,
     },
     duration_ms: 1000,
   },
 };
 const workspace: Workspace = {
   images: [fixture],
-  classifier: { model: "test-provider", weights_present: true },
+  local_checks: { dhash_enabled: true, qr_enabled: true },
   safety_enabled: false,
   max_images: 60,
   samples: [],
@@ -136,23 +130,22 @@ async function setupStore() {
   return store!;
 }
 describe("Xem model và đưa ra quyết định duyệt ảnh", () => {
-  it("hiện điểm gốc, không biến nhãn hoặc thiếu safety model thành kết luận an toàn", () => {
+  it("hiện tóm tắt Vision AI, cảnh báo và không biến tín hiệu thành kết luận an toàn tuyệt đối", () => {
     const wrapper = mount(AnalysisPanel, {
       props: { analysis: fixture.analysis },
     });
     wrappers.push(wrapper);
-    expect(wrapper.get(".prediction-score").text()).toContain("45.0");
+    expect(wrapper.text()).toContain("Thiên nhiên & Thực vật");
+    expect(wrapper.text()).toContain("Một bông hoa cúc màu cam nhạt.");
     expect(wrapper.text()).toContain("Chưa đánh giá nội dung nhạy cảm");
-    expect(wrapper.text()).toContain("không phải xác suất");
     expect(wrapper.text()).not.toContain("Ảnh an toàn");
   });
-  it("không render HTML từ nhãn do provider trả", () => {
+  it("không render HTML từ mô tả do provider trả", () => {
     const analysis = structuredClone(fixture.analysis);
-    analysis.classification.predictions[0]!.display_label =
-      "<img src=x onerror=alert(1)>";
+    analysis.vision!.summary_vi = "<img src=x onerror=alert(1)>";
     const wrapper = mount(AnalysisPanel, { props: { analysis } });
     wrappers.push(wrapper);
-    expect(wrapper.find(".prediction-label img").exists()).toBe(false);
+    expect(wrapper.find(".vision-summary img").exists()).toBe(false);
     expect(wrapper.text()).toContain("<img src=x onerror=alert(1)>");
   });
   it("form yêu cầu lý do và xác nhận đã xem ảnh; bấm chọn chỉ sửa bản nháp", async () => {
@@ -272,5 +265,118 @@ describe("Xem model và đưa ra quyết định duyệt ảnh", () => {
     });
     wrappers.push(dialog);
     expect(dialog.get("[role=alert]").text()).toContain("Ảnh vượt giới hạn");
+  });
+  it("tự bật Blur Guard cho ảnh nhạy cảm/blocklist và chỉ hiện sau khi bấm xác nhận", async () => {
+    const sensitive = {
+      ...structuredClone(fixture),
+      sensitive_blur: true,
+      priority: "critical" as const,
+      risk_score: 90,
+    };
+    const wrapper = mount(ImageInspector, {
+      props: {
+        image: sensitive,
+        draft: {
+          decision: "pending",
+          reason: "",
+          category: "",
+          inspected: false,
+        },
+        disabled: false,
+        dirty: false,
+        canSave: false,
+        canModerate: true,
+        canDelete: true,
+      },
+    });
+    wrappers.push(wrapper);
+    expect(wrapper.find(".blur-guard-overlay").exists()).toBe(true);
+    expect(wrapper.get(".inspector-image img").classes()).toContain(
+      "is-blurred",
+    );
+    await wrapper.get(".reveal-btn").trigger("click");
+    expect(wrapper.find(".blur-guard-overlay").exists()).toBe(false);
+    expect(wrapper.get(".inspector-image img").classes()).not.toContain(
+      "is-blurred",
+    );
+  });
+  it("chặn quyền duyệt và chỉnh Policy với vai trò uploader, mở lại với admin", async () => {
+    const store = await setupStore();
+    store.workspace.value!.user = {
+      id: "u1",
+      email: "up@may.vn",
+      name: "Uploader",
+      role: "uploader",
+      workspace_id: "w1",
+    };
+    expect(store.canModerate.value).toBe(false);
+    expect(store.canEditPolicy.value).toBe(false);
+    expect(store.canDelete({ status: "pending" })).toBe(true);
+    expect(store.canDelete({ status: "approved" })).toBe(false);
+
+    store.workspace.value!.user.role = "admin";
+    expect(store.canModerate.value).toBe(true);
+    expect(store.canEditPolicy.value).toBe(true);
+    expect(store.canDelete({ status: "approved" })).toBe(true);
+  });
+  it("xóa ảnh từ danh sách giữ nguyên ảnh đang mở", async () => {
+    const store = await setupStore();
+    const other = { ...structuredClone(fixture), id: "image-002", name: "b.jpg", revision: 2 };
+    store.workspace.value!.images = [structuredClone(fixture), other];
+    vi.mocked(api.remove).mockResolvedValue(undefined);
+    vi.stubGlobal("confirm", vi.fn(() => true));
+
+    await store.remove(other);
+    expect(api.remove).toHaveBeenCalledWith("image-002", 2);
+    expect(store.workspace.value!.images.map((i) => i.id)).toEqual([fixture.id]);
+    expect(store.current.value!.id).toBe(fixture.id);
+  });
+  it("hiển thị Pipeline Trace, cảnh báo mã QR an toàn và nút gọi Vision AI thủ công khi bị bỏ qua", async () => {
+    const rich = structuredClone(fixture.analysis);
+    rich.routing_lane = "yellow";
+    rich.qr = {
+      found: true,
+      payloads: ["https://spam.example/<script>alert(1)</script>"],
+      message: "Phát hiện 1 mã QR.",
+    };
+    rich.vision = {
+      status: "skipped",
+      model: "@cf/meta/llama-4-scout-17b-16e-instruct",
+      flags: [],
+      skip_reason: "cost_gated_local_confident",
+      message: "Bỏ qua VLM để tiết kiệm quota.",
+    };
+    rich.pipeline_trace = [
+      {
+        stage: "stage0_blocklist",
+        label: "Tầng 0 · Blocklist dHash",
+        status: "passed",
+        duration_ms: 2,
+        detail: "Không trùng Blocklist.",
+      },
+      {
+        stage: "stage2_vision",
+        label: "Tầng 2 · Vision AI Gating",
+        status: "skipped",
+        duration_ms: 0,
+        detail: "Bỏ qua VLM để tiết kiệm quota.",
+      },
+    ];
+    const wrapper = mount(AnalysisPanel, {
+      props: {
+        analysis: rich,
+        canModerate: true,
+        visionConfigured: true,
+        disabled: false,
+      },
+    });
+    wrappers.push(wrapper);
+    expect(wrapper.text()).toContain("PIPELINE TRACE");
+    expect(wrapper.text()).toContain("Làn Vàng");
+    expect(wrapper.text()).toContain("Phát hiện mã QR trong ảnh");
+    expect(wrapper.find(".qr-alert-card script").exists()).toBe(false);
+    expect(wrapper.find(".escalate-btn").exists()).toBe(true);
+    await wrapper.get(".escalate-btn").trigger("click");
+    expect(wrapper.emitted("escalateVision")).toHaveLength(1);
   });
 });

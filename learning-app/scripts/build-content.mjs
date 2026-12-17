@@ -353,7 +353,7 @@ export async function buildContent() {
         title: "Phân loại và duyệt ảnh",
         icon: "BrainCircuit",
         color: "orange",
-        tags: ["PyTorch", "MobileNetV3", "Vue 3"],
+        tags: ["PyTorch + dHash", "Moderation", "RBAC"],
         introPath: "projects/04-image-classification-moderation/README.md",
         architecturePath:
           "projects/04-image-classification-moderation/docs/ARCHITECTURE.md",

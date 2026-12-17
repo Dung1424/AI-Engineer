@@ -30,7 +30,7 @@ INTAKE_OCR_LANGUAGE=vi
 INTAKE_PARSE_TIMEOUT_SECONDS=120
 ```
 
-Khởi động lại `python3 scripts/dev.py` và thử upload ảnh mẫu [hoa-don-chup-vat-8-ocr.png](../backend/data/samples/realistic/hoa-don-chup-vat-8-ocr.png) (trích đủ `9/9` trường, `3/3` dòng hàng hóa, kèm khung SVG bounding box trên ảnh).
+Khởi động lại `python3 scripts/dev.py` và thử upload ảnh mẫu `backend/data/samples/realistic/hoa-don-chup-vat-8-ocr.png` (trích đủ `9/9` trường, `3/3` dòng hàng hóa, kèm khung SVG bounding box trên ảnh).
 
 ## Kiểm chứng bằng ảnh của chính bạn
 

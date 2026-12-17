@@ -1,49 +1,36 @@
-# Học repo 04 theo đường đi của một ảnh
+# Học Repo 04 theo đường đi của một bức ảnh
 
 ## Trước khi đọc code
 
-Mở ảnh hoa, so nhãn model với thứ bạn nhìn thấy. Trong lần kiểm này, model xếp atisô đứng đầu dù ảnh là bông hoa. Bạn vẫn có thể đặt category thủ công là Hoa; nhãn model ban đầu được giữ nguyên. Đây là ví dụ thực tế về sự khác nhau giữa inference và quyết định nghiệp vụ.
-
-Chọn tiếp ảnh tối và ảnh mờ. Đặt ba câu hỏi: **ảnh có gì, ảnh có vấn đề kỹ thuật gì, và ai quyết định ảnh được dùng?** Không gộp ba câu trả lời thành một trường `safe=true`.
+Tải thử bộ 6 ảnh trong `backend/data/samples/test-cases/` lên `http://127.0.0.1:5178/` và quan sát:
+1. Kéo thả cùng lúc 4 ảnh (`01` đến `04`) → giao diện nhận ngay lập tức (`202 Accepted`), worker nền chạy từng ảnh và tự cập nhật kết quả mà không cần F5.
+2. Mở ảnh `02-anh-spam-ma-qr.jpg` → thấy ngay cảnh báo **Phát hiện mã QR** kèm link giải mã an toàn và cờ rủi ro từ **Cloudflare Llama 4 Scout Vision**.
+3. Từ chối ảnh `05-anh-kien-truc-goc.jpg`, sau đó tải tiếp `06-anh-kien-truc-nen-lai-blocklist.jpg` (chỉ 15 KB, khác hoàn toàn SHA-256) → hệ thống tự bật **Blur Guard** và mở mục **`Chi tiết kỹ thuật`** sẽ thấy Tầng 0 dừng sớm, tiết kiệm 100% lượt gọi VLM.
 
 ## Thứ tự đọc code
 
-Các đường dẫn backend tính từ `backend/src/image_review/`.
+Các đường dẫn backend tính từ `backend/src/image_review/`:
 
 | Bước | File | Cần hiểu |
 | --- | --- | --- |
-| 1 | `domain/schemas.py` | Prediction khác Safety, Signal và decision thế nào |
-| 2 | `providers/image_worker.py` | Bytes ảnh → ảnh canonical → số đo → model → snapshot |
-| 3 | `providers/classifier.py` | Load trọng số, preprocess, batch, eval/inference_mode và top-k |
-| 4 | `domain/policy.py` | Dùng số đo/điểm/status tạo tín hiệu; không tự approved |
-| 5 | `services/analysis.py` | Vì sao dùng process riêng, timeout, semaphore và finally release |
-| 6 | `services/images.py` | Theo upload, review, reanalyze, export |
-| 7 | `repositories/images.py` và `models.py` | Đọc/ghi DB theo owner, revision, snapshot, giao dịch ngắn |
-| 8 | `api/routes.py`, `main.py` | Từ HTTP tới service và cách lắp các lớp |
-| 9 | `frontend/src/composables/useImages.ts` | Bản nháp, busy/loading, 409 và tránh thay ảnh khi còn draft |
-| 10 | `AnalysisPanel`, `ReviewForm`, `HistoryPanel` | Điểm model, thao tác người dùng và snapshot cũ được hiện riêng |
+| 1 | `domain/schemas.py` | Tách biệt `Quality`, `QRCodeResult`, `VisionAssessment`, `PipelineStep`, `Policy` và `PersistedModel` tương thích dữ liệu cũ |
+| 2 | `providers/image_worker.py` & `providers/phash.py` | Chuẩn hóa JPEG canonical, xóa EXIF, đo độ sáng/độ nét và tính `dHash` 64-bit |
+| 3 | `providers/qr.py` | Quét mã QR cục bộ trong `<30 ms` bằng OpenCV `QRCodeDetector` |
+| 4 | `providers/vision_client.py` | Gọi Cloudflare Llama 4 Scout Vision, parse JSON có kiểm schema và fallback an toàn `4006`/`5016` |
+| 5 | `domain/policy.py` | `decide_vision_gating` (Safety-Aware Gating), `evaluate` (tính `risk_score`, `priority`, `sensitive_blur`) và `compute_routing_lane` (3 làn) |
+| 6 | `services/images.py` & `services/jobs.py` | Ranh giới Sync Ingestion (`<100 ms`, `202`) vs Async `AnalysisJobWorker` (lease, retry, crash recovery) |
+| 7 | `repositories/images.py` & `models.py` | Transactional Outbox (`images` + `analysis_jobs`), optimistic locking `revision` và audit theo actor |
+| 8 | `api/routes.py`, `api/auth_routes.py`, `main.py` | Biên HTTP, RBAC 3 vai trò, CSRF và vòng đời worker trong `lifespan` |
+| 9 | `frontend/src/composables/useImages.ts` | Multi-upload, live polling tự dừng khi hết job, quản lý bản nháp và `409` |
+| 10 | `AnalysisPanel`, `ImageGallery`, `ImageInspector`, `HistoryPanel` | UI tối giản hiển thị đúng thông tin cần thiết, gập chi tiết kỹ thuật vào `<details>`, Blur Guard và so sánh Diff |
 
-## Theo một lần bấm thật
+## Theo một lần tải ảnh thật
 
-Chọn mẫu hoa → `api.sample('flower')` → route POST sample → service đọc fixture → analyzer gọi worker → Pillow chuẩn hóa → MobileNet tạo 1.000 logits → softmax/top 5 → domain tạo signals → repository lưu ảnh/analysis/event → response → useImages tạo draft → inspector hiển thị.
+Chọn ảnh → `api.upload()` → `POST /api/v1/images/upload` → kiểm CSRF & `SHA-256` trùng → Sync Ingest (chuẩn hóa JPEG + `dHash` Tầng 0) → ghi `images` + `analysis_jobs` trong cùng 1 transaction (trả `202`) → `AnalysisJobWorker` nhận job kèm lease → Tầng 1 subprocess đo chất lượng & quét QR → Tầng 2 `decide_vision_gating` gọi/bỏ qua Cloudflare Llama 4 Scout Vision → Tầng 3 `evaluate` + `compute_routing_lane` → lưu kết quả & `pipeline_trace` → UI tự poll và hiển thị.
 
-Khi bấm Lưu quyết định, không chạy model lại. Request gửi các trường review và revision. Repository kiểm revision, cập nhật current state và ghi event. Nhờ vậy model snapshot không bị sửa để khớp quyết định người dùng.
+## Bài thực hành gợi ý
 
-## Các ý PyTorch cần hiểu vừa đủ
-
-`weights=None` chỉ tạo kiến trúc mạng, chưa biết phân loại. Repo nạp state_dict từ file có hash đúng; không chạy model random để giả có kết quả. `weights.transforms()` lấy đúng resize/crop/normalize của bộ trọng số. Tensor sau thêm batch có dạng `[1, 3, 224, 224]`.
-
-`eval()` chuyển hành vi các lớp như BatchNorm sang suy luận; `inference_mode()` tắt việc ghi đồ thị gradient. Hai việc khác nhau và đều cần khi phục vụ model này. `softmax` tạo phân phối giữa các lớp mà model biết, không đo xác suất đúng ngoài đời. `topk(5)` chỉ lấy 5 lớp đứng đầu, tổng điểm của chúng không bắt buộc bằng 1.
-
-## Bài thực hành
-
-1. Đọc top 5 và giải thích vì sao ảnh hoa vẫn có thể được gán atisô/tổ ong. Thử chụp chủ thể ở giữa và ngoài mép để quan sát crop.
-2. So ảnh gốc, tối và mờ; ghi brightness/sharpness, nhãn và điểm. Đừng sửa nhãn sai trong báo cáo để làm kết quả đẹp.
-3. Tự đổi quality policy, tăng version hoặc ghi rõ thay đổi. Phân tích lại ảnh và xem snapshot cũ vẫn còn nguyên.
-4. Thêm một nhãn tiếng Việt cho class chưa có trong mapping. Đây chỉ là dịch nhãn, không phải train hoặc sửa dự đoán.
-5. Mở cùng ảnh ở hai cửa sổ, lưu quyết định ở cửa sổ đầu rồi thử lưu ở cửa sổ cũ. Phải gặp 409 và giữ draft.
-6. Thử phân tích lại đồng thời với duyệt ở cửa sổ khác. Kết quả inference cũ không được ghi đè quyết định mới.
-7. Upload một PNG trong suốt và ảnh có EXIF xoay. So ảnh canonical, kích thước và việc metadata không được giữ.
-8. Đọc adapter safety khi model chưa bật: score phải null, signals phải nói chưa đánh giá. Không thay null bằng 0.
-
-Nếu muốn train model riêng, phần tiếp theo là dữ liệu có nhãn, taxonomy, split theo nguồn chụp và đánh giá độc lập. Repo này phục vụ inference và review; chưa có script fine-tune hoặc tự học từ quyết định người dùng.
+1. Thử đổi `vision_mode` trong hộp thoại **Policy** (tài khoản `admin@may.vn`) giữa `An toàn thông minh`, `Tiết kiệm quota` và `Tắt Vision AI` để xem hành vi Gating thay đổi ra sao trong mục **Chi tiết kỹ thuật**.
+2. Thử bật **Tự động duyệt Làn Xanh** rồi tải ảnh sạch `01-anh-sach-hoa-cuc.jpg`, xem lịch sử ghi `Tự động (Policy)`, sau đó dùng tài khoản `mod@may.vn` ghi đè quyết định.
+3. Mở cùng 1 ảnh trên 2 tab trình duyệt, duyệt ở tab 1 rồi lưu ở tab 2 để quan sát `409 revision_conflict` bảo vệ dữ liệu.
+4. Đăng nhập `uploader@may.vn` để kiểm chứng vai trò chỉ tải ảnh và xóa ảnh đang `pending`, bị chặn duyệt & chỉnh Policy (`403`).

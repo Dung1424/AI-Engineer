@@ -2011,5 +2011,310 @@
         }
       ]
     }
+  },
+  "06-recommendation-system": {
+    "sourcePath": "projects/06-recommendation-system/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc hiện tại của Mây Picks",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "For You feed tối giản, Cold-Start Onboarding, bộ chọn MMR và điều hướng Admin Studio."
+          },
+          {
+            "path": "frontend/src/composables/useRecommendations.ts",
+            "note": "Quản lý hồ sơ, retry giữ request_id, cập nhật Policy, Catalog CRUD và Retrain."
+          },
+          {
+            "path": "frontend/src/components/AdminStudio.vue",
+            "note": "Dashboard CTR thật, chỉnh trọng số/MMR live, thêm bài mới và Retrain Hot-swap."
+          },
+          {
+            "path": "frontend/src/components/ResourceDialog.vue",
+            "note": "Đọc thử bài kèm rail Tài nguyên tương tự (Item-to-Item)."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1 & M3",
+        "files": [
+          {
+            "path": "backend/src/recommendation/api/routes.py",
+            "note": "Routes workspace, feedback, recommendations, /items/{id}/similar và /admin/* có RBAC."
+          },
+          {
+            "path": "backend/src/recommendation/api/auth_routes.py",
+            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý tài khoản /api/admin/users."
+          },
+          {
+            "path": "backend/src/recommendation/api/dependencies.py",
+            "note": "Dependency lấy danh tính đăng nhập và kiểm vai trò admin/member."
+          },
+          {
+            "path": "backend/src/recommendation/api/middleware.py",
+            "note": "Xác thực cookie, kiểm Origin và CSRF constant-time."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/recommendation/services/auth.py",
+            "note": "Nghiệp vụ tài khoản Argon2id, phiên cookie và tạo thành viên."
+          },
+          {
+            "path": "backend/src/recommendation/services/passwords.py",
+            "note": "Băm và xác minh mật khẩu bằng argon2-cffi."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "RecommendationService",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/recommendation/services/recommendations.py",
+            "note": "Điều phối gợi ý, ghi Exposure Impressions, Item-to-Item, Policy, Catalog CRUD và Hot-swap Retrain."
+          }
+        ]
+      },
+      {
+        "id": "ranking",
+        "name": "Domain Ranking",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/recommendation/domain/ranking.py",
+            "note": "Calibrated Hybrid, Cold-Item Adaptive, Negative Affinity, Onboarding, MMR Diversity & similar_items."
+          },
+          {
+            "path": "backend/src/recommendation/domain/profile.py",
+            "note": "Recency Time-Decay signal_weight và cập nhật trạng thái xem/thích/ẩn."
+          },
+          {
+            "path": "backend/src/recommendation/domain/schemas.py",
+            "note": "Schema Pydantic strict cho Feedback, Recommendation, Policy và CatalogItem."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "Model & Dataset Providers",
+        "phase": "M0 & M3",
+        "files": [
+          {
+            "path": "backend/src/recommendation/providers/model.py",
+            "note": "Fit TF-IDF + Item-Item CF (hỗ trợ gộp custom items/live events), ghi nguyên tử và kiểm SHA-256."
+          },
+          {
+            "path": "backend/src/recommendation/providers/dataset.py",
+            "note": "Chia dữ liệu theo mốc thời gian UTC chống rò rỉ tương lai."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1 & M3",
+        "files": [
+          {
+            "path": "backend/src/recommendation/repositories/profiles.py",
+            "note": "Idempotency ledger, Onboarding, Policy động, Exposure CTR attribution và Custom Catalog."
+          },
+          {
+            "path": "backend/src/recommendation/repositories/auth.py",
+            "note": "Lưu users và auth_sessions theo hash SHA-256."
+          },
+          {
+            "path": "backend/src/recommendation/repositories/models.py",
+            "note": "SQLAlchemy models: User, Profile, ItemState, RecommendationPolicy, RecommendationImpression, CustomCatalogItem."
+          }
+        ]
+      },
+      {
+        "id": "composition",
+        "name": "create_app",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/recommendation/main.py",
+            "note": "Kiểm migration_head() động và ghép AuthService + RecommendationService."
+          },
+          {
+            "path": "backend/src/recommendation/cli.py",
+            "note": "CLI init-db (backup SQLite), build-model và create-user."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng gồm giao diện Vue 3 (For You feed, Onboarding, Item-to-Item, Admin Studio), API FastAPI bảo vệ bằng Argon2id & CSRF, lõi xếp hạng 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), artifact NumPy chỉ đọc kiểm SHA-256 hỗ trợ Hot-swap Retrain và SQLite WAL lưu hồ sơ + Exposure CTR.",
+      "diagram": {
+        "title": "Kiến trúc kỹ thuật · Mây Picks (Repo 06)",
+        "description": "Tách biệt tuyến Offline Build/Retrain với tuyến Online Serving 2 tầng siêu nhanh (<5 ms), khép kín vòng lặp dữ liệu qua Exposure CTR và Hot-swap Retrain.",
+        "source": "flowchart TD\nUI[\"Vue 3 For You + Admin Studio\"] --> API[\"FastAPI Auth/RBAC & CSRF\"]\nAPI --> Auth[\"AuthService\"]\nAPI --> Svc[\"RecommendationService (Hot-Swap)\"]\nSvc --> Rank[\"Domain Ranking (Calibrated Hybrid + MMR)\"]\nSvc --> Model[\"Artifact JSON (SHA-256 Read-Only NumPy)\"]\nSvc --> Repo[\"ProfileRepository (State, Policy, CTR, Catalog)\"]\nRepo -->|Retrain| Fit[\"Offline Fit (TF-IDF + Item-Item CF)\"]\nFit --> Model\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> DB[\"SQLite WAL\"]\nAuthRepo --> DB\n"
+      },
+      "components": [
+        {
+          "name": "For You Feed & Admin Studio",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Onboarding chọn chủ đề, thẻ gợi ý gọn có lý do, màn đọc kèm Item-to-Item và bảng Admin Studio theo dõi CTR + Retrain.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "RecSys API & RBAC",
+          "technology": "FastAPI + Pydantic + Argon2id",
+          "responsibility": "Xác thực admin/member, kiểm CSRF, idempotency request_id, optimistic locking revision và các route quản trị.",
+          "location": "backend/src/recommendation/api"
+        },
+        {
+          "name": "2-Stage Ranking Engine",
+          "technology": "NumPy + Per-channel Calibration + MMR",
+          "responsibility": "Hiệu chỉnh 3 kênh, cứu Cold-item, trừ điểm Negative Affinity, Recency Decay, MMR Diversity (λ) và Item-to-Item.",
+          "location": "backend/src/recommendation/domain"
+        },
+        {
+          "name": "Offline Model & Exposure Loop",
+          "technology": "pandas + scikit-learn + SQLite WAL",
+          "responsibility": "Fit TF-IDF/CF tách mốc thời gian, ghi artifact SHA-256, hoán đổi nóng và đo CTR từ recommendation_impressions.",
+          "location": "backend/src/recommendation/providers"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python",
+          "description": "Phân lớp chuẩn RecSys: api → services → domain/providers/repositories.",
+          "entries": [
+            {
+              "path": "backend/src/recommendation/api",
+              "responsibility": "Routes gợi ý, Item-to-Item, Auth/RBAC, Admin Studio và Middleware CSRF.",
+              "examplePath": "backend/src/recommendation/api/routes.py"
+            },
+            {
+              "path": "backend/src/recommendation/services",
+              "responsibility": "RecommendationService (Hot-Swap Retrain, Exposure, Catalog CRUD) và AuthService.",
+              "examplePath": "backend/src/recommendation/services/recommendations.py"
+            },
+            {
+              "path": "backend/src/recommendation/domain",
+              "responsibility": "Lõi xếp hạng 2 tầng (Calibrated Hybrid, Negative Affinity, MMR, ILD) và Recency Time-Decay.",
+              "examplePath": "backend/src/recommendation/domain/ranking.py"
+            },
+            {
+              "path": "backend/src/recommendation/providers",
+              "responsibility": "Chia thời gian chống leakage, fit TF-IDF/CF, ghi và xác minh artifact SHA-256.",
+              "examplePath": "backend/src/recommendation/providers/model.py"
+            },
+            {
+              "path": "backend/src/recommendation/repositories",
+              "responsibility": "ProfileRepository (Idempotency, CTR Telemetry, Policy, Custom Catalog) và AuthRepository.",
+              "examplePath": "backend/src/recommendation/repositories/profiles.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3",
+          "description": "Giao diện For You tối giản, Onboarding, Item-to-Item và Admin Studio.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "Điều phối hồ sơ, retry giữ request_id, cập nhật Policy và Retrain.",
+              "examplePath": "frontend/src/composables/useRecommendations.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "AuthPanel, ResourceCard, ResourceDialog (Item-to-Item), AdminStudio.",
+              "examplePath": "frontend/src/components/AdminStudio.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi động và xác thực RBAC",
+          "description": "Kiểm migration động, bảo vệ CSRF và phân quyền admin/member.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Lắp ghép dependency, kiểm migration_head() động và thiết lập readiness.",
+              "dependsOn": ["Settings", "AuthService", "RecommendationService"],
+              "file": "backend/src/recommendation/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Class",
+              "responsibility": "Xác minh Argon2id, tạo phiên cookie/CSRF và quản lý thành viên.",
+              "dependsOn": ["AuthRepository"],
+              "file": "backend/src/recommendation/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Class",
+              "responsibility": "Lưu users và auth_sessions theo hash SHA-256.",
+              "dependsOn": ["User", "AuthSession"],
+              "file": "backend/src/recommendation/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Lõi xếp hạng 2 tầng & Huấn luyện Offline",
+          "description": "Tách biệt fit ma trận với xếp hạng online; hiệu chỉnh đa kênh, cứu bài mới và MMR Diversity.",
+          "units": [
+            {
+              "name": "fit_model",
+              "kind": "Hàm",
+              "responsibility": "Fit TF-IDF và Item-Item Cosine (hỗ trợ gộp custom items và tương tác thực) kèm fingerprint.",
+              "dependsOn": ["pandas", "scikit-learn"],
+              "file": "backend/src/recommendation/providers/model.py"
+            },
+            {
+              "name": "recommend",
+              "kind": "Hàm",
+              "responsibility": "Xếp hạng 2 tầng: Calibrated Hybrid, Cold-Item Adaptive, Negative Affinity, Onboarding và MMR Diversity.",
+              "dependsOn": ["numpy", "signal_weight"],
+              "file": "backend/src/recommendation/domain/ranking.py"
+            },
+            {
+              "name": "similar_items",
+              "kind": "Hàm",
+              "responsibility": "Gợi ý tài nguyên tương tự (Item-to-Item) kết hợp nội dung + cộng đồng cho màn hình đọc.",
+              "dependsOn": ["RecommendationModel"],
+              "file": "backend/src/recommendation/domain/ranking.py"
+            }
+          ]
+        },
+        {
+          "title": "Điều phối Hot-Swap & Lưu trữ Telemetry",
+          "description": "Ghi Exposure Impressions đo CTR thật, chỉnh Policy động và hoán đổi model không downtime.",
+          "units": [
+            {
+              "name": "RecommendationService",
+              "kind": "Class",
+              "responsibility": "Điều phối gợi ý, ghi Impressions, Item-to-Item, Policy, Catalog CRUD và Retrain hoán đổi nóng.",
+              "dependsOn": ["ProfileRepository", "fit_model", "recommend"],
+              "file": "backend/src/recommendation/services/recommendations.py"
+            },
+            {
+              "name": "ProfileRepository",
+              "kind": "Class",
+              "responsibility": "Quản lý hồ sơ idempotent, quy chiếu CTR ngược từ Impressions, Policy động và Custom Catalog.",
+              "dependsOn": ["Profile", "ItemState", "RecommendationImpression"],
+              "file": "backend/src/recommendation/repositories/profiles.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

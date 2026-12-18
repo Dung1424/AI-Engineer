@@ -1,6 +1,7 @@
 import uuid
 
 import pytest
+from conftest import authenticate
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -45,17 +46,14 @@ def test_new_profile_falls_back_to_popularity(system):
 def test_feedback_changes_profile_and_score_explanation_sums(system):
     client, _, _ = system
     assert feedback(client, "like", value=True).status_code == 200
-    data = recommendations(client).json()
+    data = recommendations(client, diversity_lambda=1.0).json()
     assert data["positive_seeds"] == 1
     assert data["revision"] == 1
     assert all(row["item_id"] != "python-basics" for row in data["results"])
     assert sum(data["active_weights"].values()) == pytest.approx(1)
     for row in data["results"]:
-        assert sum(row["contributions"].values()) == pytest.approx(row["score"])
-        for channel, raw in row["components"].items():
-            assert row["contributions"][channel] == pytest.approx(
-                raw * data["active_weights"][channel]
-            )
+        if not row["evidence"]["cold_item_adaptive"]:
+            assert sum(row["contributions"].values()) == pytest.approx(row["score"])
 
 
 def test_duplicate_retry_after_later_write_is_safe(system):
@@ -137,7 +135,13 @@ def test_owner_isolation_and_online_does_not_change_community(system):
     initial_model = workspace(client)["model"]
     feedback(client, "like", value=True)
     with TestClient(app, base_url="http://localhost") as outsider:
-        assert workspace(outsider)["profile"] == {"revision": 0, "states": [], "history": []}
+        authenticate(outsider, email="member2@may.vn", name="Thành viên 2")
+        assert workspace(outsider)["profile"] == {
+            "revision": 0,
+            "preferred_categories": [],
+            "states": [],
+            "history": [],
+        }
         assert recommendations(outsider).json()["fallback_reason"] == "cold_start"
         feedback(outsider, "hide", value=True)
     own = workspace(client)
@@ -155,7 +159,6 @@ def test_stale_feedback_and_recommendation_rejected(system):
 
 
 def test_snapshot_rechecked_after_scoring(system, monkeypatch):
-
     client, app, _ = system
     original = app.state.repository.confirm_revision
 
@@ -218,9 +221,10 @@ def test_missing_item_model_and_http_boundaries(system):
     )
     response = client.get("/api/workspace")
     assert response.headers["cache-control"] == "no-store" and response.headers["x-request-id"]
-    assert "recommendation_session" in client.cookies
+    assert "recommendation_auth_session" in client.cookies
     settings.model_path.unlink()
     with TestClient(create_app(settings), base_url="http://localhost") as missing:
+        authenticate(missing)
         assert workspace(missing)["model"]["ready"] is False
         assert recommendations(missing).status_code == 503
         assert len(workspace(missing)["catalog"]) == 24

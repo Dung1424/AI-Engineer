@@ -150,20 +150,20 @@
   },
   "06-recommendation-system": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Hệ thống gợi ý có giải thích",
-      "description": "Tuyến offline build artifact tách với tuyến online gợi ý. Feedback chỉ đổi profile trong SQLite, không tự fit lại cộng đồng mẫu.",
-      "source": "flowchart TD\nData[\"Catalog và cộng đồng trước mốc\"] --> Build[\"Build offline: TF-IDF và item cosine\"]\nBuild --> File[\"Artifact JSON: matrix và fingerprint\"]\nFile --> Model[\"Model provider: nạp chỉ đọc\"]\nUI[\"Vue: xem, thích, ẩn và gợi ý\"] --> API[\"FastAPI: feedback và recommendations\"]\nAPI --> S[\"RecommendationService\"]\nS --> Rank[\"Domain: profile weights và ranking\"]\nS --> Model\nS --> R[\"ProfileRepository: trạng thái và ledger\"]\nR --> DB[(\"SQLite: profile và events\")]\n"
+      "title": "Sơ đồ kiến trúc · Mây Picks (Hệ thống gợi ý 2 tầng)",
+      "description": "Tách biệt Offline Build/Retrain (SHA-256 artifact) và Online Serving 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), kèm Auth/RBAC, Exposure CTR Analytics và Hot-Swap không cần restart.",
+      "source": "flowchart TD\nUI[\"Vue For You + Onboarding + Admin Studio\"] --> API[\"FastAPI: Auth/RBAC, CSRF, Routes\"]\nAPI --> A[\"AuthService (Argon2id + RBAC)\"]\nAPI --> S[\"RecommendationService (Hot-Swap Lock)\"]\nS --> Rank[\"Domain Ranking: Calibrated Hybrid + Negative + MMR\"]\nS --> Model[\"Artifact JSON: SHA-256 Verified Read-Only NumPy\"]\nS --> R[\"ProfileRepository: State, Policy, CTR, Catalog\"]\nR -->|Retrain Live + Custom Items| Fit[\"Offline Fit: TF-IDF + Item-Item CF\"]\nFit -->|Atomic os.replace + Hot-Swap| Model\nA --> AR[\"AuthRepository\"]\nR --> DB[(\"SQLite WAL\")]\nAR --> DB\n"
     },
     "flows": [
       {
-        "title": "Build model offline",
-        "description": "Chuẩn bị ma trận từ dữ liệu mẫu trước mốc thời gian; không chạy lại mỗi khi bấm thích.",
-        "source": "flowchart TD\nA[\"Catalog và event cộng đồng có thời gian\"] --> B[\"Tách trước mốc và tương lai\"]\nB --> C[\"Fit content, collaborative, popularity trên train\"]\nC --> D[\"Lưu matrix theo đúng item IDs\"]\nD --> E[\"Ghi JSON nguyên tử và checksum\"]\nE --> F{\"Artifact và fingerprint hợp lệ?\"}\nF -->|Có| G[\"API nạp model chỉ đọc\"]\nF -->|Không| X[\"Gợi ý unavailable, không dùng model hỏng\"]\n"
+        "title": "Offline Build, Catalog CRUD & Hot-Swap Retrain",
+        "description": "Fit TF-IDF và Item-Item CF chống rò rỉ thời gian; Admin có thể thêm bài mới hoặc gộp tương tác thực để Retrain và hoán đổi nóng an toàn.",
+        "source": "flowchart TD\nA[\"Catalog gốc + Custom Items + Tương tác trước mốc/thực\"] --> B[\"Fit TF-IDF nội dung và Item-Item Cosine\"]\nB --> C[\"Ghi Artifact JSON nguyên tử (os.replace) kèm SHA-256\"]\nC --> D{\"Kiểm Checksum, shape, đối xứng hợp lệ?\"}\nD -->|Có| E[\"Hot-swap ma trận chỉ đọc dưới RLock\"]\nD -->|Không| X[\"Giữ model cũ hoặc báo 503 unavailable\"]\n"
       },
       {
-        "title": "Cập nhật hồ sơ và gợi ý online",
-        "description": "Backend đọc model đã build và trạng thái hiện tại, không cộng bừa toàn bộ lịch sử like.",
-        "source": "flowchart TD\nA[\"Xem, thích hoặc ẩn item\"] --> B[\"Kiểm request key rồi ghi profile\"]\nB --> C[\"Lấy snapshot profile và model\"]\nC --> D{\"Có đủ tín hiệu cá nhân?\"}\nD -->|Không| P[\"Fallback phổ biến\"]\nD -->|Có| H[\"Tính content, CF hoặc hybrid\"]\nP --> E[\"Lọc ứng viên, xếp điểm và lý do\"]\nH --> E\nE --> F[\"Kiểm profile revision trước trả\"]\nF --> G[\"Vue hiển thị mode thực tế và nguồn tín hiệu\"]\n"
+        "title": "Hồ sơ cá nhân, Xếp hạng 2 tầng MMR & Exposure CTR",
+        "description": "Cá nhân hóa qua Onboarding hoặc hành vi Xem/Thích/Ẩn, tái xếp hạng MMR chống bong bóng lọc và ghi nhận CTR thật.",
+        "source": "flowchart TD\nA[\"Onboarding chủ đề hoặc Xem / Thích / Ẩn (request_id)\"] --> B[\"Kiểm CSRF, idempotency, revision & quy chiếu CTR\"]\nB --> C[\"Tầng 1: Hiệu chỉnh 3 kênh + Cold-Item + Negative Penalty\"]\nC --> D[\"Tầng 2: MMR Diversity Re-ranking (λ) & tính ILD\"]\nD --> E[\"Ghi recommendation_impressions phục vụ Admin CTR\"]\nE --> F[\"Vue hiển thị For You + Lý do + Item-to-Item khi đọc\"]\n"
       }
     ]
   },

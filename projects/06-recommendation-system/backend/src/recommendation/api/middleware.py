@@ -1,9 +1,8 @@
-"""Phiên ẩn danh, giới hạn body và log metadata; không log nội dung/lịch sử/cookie."""
+"""Middleware xác thực cookie, kiểm Origin/CSRF constant-time và giới hạn body."""
 
-import hashlib
+import hmac
 import json
 import logging
-import re
 import secrets
 import time
 import uuid
@@ -12,28 +11,46 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 logger = logging.getLogger("recommendation.http")
-COOKIE_NAME = "recommendation_session"
+SESSION_COOKIE = "recommendation_auth_session"
+ANON_CSRF_COOKIE = "recommendation_csrf"
 
 
 class RequestMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, allowed_origins):
+    def __init__(self, app, allowed_origins, cookie_secure: bool = False):
         super().__init__(app)
         self.allowed_origins = set(allowed_origins)
+        self.cookie_secure = cookie_secure
 
     async def dispatch(self, request, call_next):
         started = time.perf_counter()
         request_id = uuid.uuid4().hex
         request.state.request_id = request_id
-        token = request.cookies.get(COOKIE_NAME, "")
-        new_session = re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None
-        if new_session:
-            token = secrets.token_urlsafe(32)
-        request.state.owner_id = hashlib.sha256(token.encode()).hexdigest()
+
+        raw_session = request.cookies.get(SESSION_COOKIE, "")
+        actor = request.app.state.auth.resolve(raw_session) if raw_session else None
+        request.state.actor = actor
+
+        anon_csrf = request.cookies.get(ANON_CSRF_COOKIE, "")
+        set_anon_csrf = False
+        if not anon_csrf:
+            anon_csrf = secrets.token_hex(24)
+            set_anon_csrf = True
+        expected_csrf = actor["csrf_token"] if actor is not None else anon_csrf
+        request.state.csrf_token = expected_csrf
+
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
             if origin and origin not in self.allowed_origins:
                 return self.error(
                     request_id, "origin_not_allowed", "Nguồn gửi yêu cầu không được cho phép.", 403
+                )
+            sent_csrf = request.headers.get("x-csrf-token", "")
+            if not sent_csrf or not hmac.compare_digest(sent_csrf, expected_csrf):
+                return self.error(
+                    request_id,
+                    "csrf_failed",
+                    "Thiếu hoặc sai mã bảo vệ CSRF. Tải lại trang rồi thử lại.",
+                    403,
                 )
             chunks = []
             size = 0
@@ -45,6 +62,7 @@ class RequestMiddleware(BaseHTTPMiddleware):
                     )
                 chunks.append(chunk)
             request._body = b"".join(chunks)
+
         try:
             response = await call_next(request)
         except Exception as error:
@@ -52,14 +70,15 @@ class RequestMiddleware(BaseHTTPMiddleware):
             response = self.error(
                 request_id, "internal_error", "Ứng dụng gặp lỗi. Vui lòng thử lại.", 500
             )
-        if new_session:
+
+        if set_anon_csrf:
             response.set_cookie(
-                COOKIE_NAME,
-                token,
-                max_age=60 * 60 * 24 * 30,
+                ANON_CSRF_COOKIE,
+                anon_csrf,
+                max_age=60 * 60 * 24 * 7,
                 httponly=True,
                 samesite="strict",
-                secure=False,
+                secure=self.cookie_secure,
                 path="/api",
             )
         response.headers["X-Request-ID"] = request_id

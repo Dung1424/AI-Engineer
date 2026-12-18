@@ -2363,102 +2363,125 @@
   },
   {
     "id": "06-recommendation-system",
-    "purpose": "Xây mục “Dành cho bạn”: dựa vào nội dung người dùng đã xem hoặc thích để gợi ý tài nguyên tiếp theo và giải thích vì sao nó được đề xuất.",
-    "audience": "Người đọc một thư viện nội dung muốn khám phá thêm, kể cả khi chưa biết nên tìm từ khóa nào.",
-    "outcome": "Một danh sách đề xuất cho từng hồ sơ, kèm lý do và các thành phần điểm; người mới vẫn có danh sách nội dung phổ biến để bắt đầu.",
+    "purpose": "Xây hệ thống gợi ý cá nhân hóa 2 tầng chuẩn RecSys: hiệu chỉnh điểm Hybrid + cứu bài mới Cold-item, học né chủ đề bị ẩn (Negative Affinity), chống bong bóng lọc bằng MMR Diversity, Onboarding chủ đề, bài tương tự Item-to-Item và vòng lặp Exposure/CTR + Retrain Hot-swap.",
+    "audience": "Đội ngũ sản phẩm nội dung, thương mại điện tử hoặc EdTech muốn tăng tỷ lệ khám phá và giữ chân người dùng bằng gợi ý cá nhân hóa siêu nhanh không tốn token LLM.",
+    "outcome": "Bảng đề xuất Dành cho bạn minh bạch lý do (Hybrid Recall@5 tăng từ 0.306 lên 0.694, Cold-item Recall@5 đạt 0.667, Hybrid+MMR Hit@5 đạt 0.917), kèm rail Tài nguyên tương tự và Admin Studio theo dõi CTR thật + Retrain không cần restart.",
     "scenario": {
-      "title": "Thích vài tài nguyên về AI rồi xem “Dành cho bạn” thay đổi",
-      "input": "Kho 24 tài nguyên mẫu và một hồ sơ mới chưa có lịch sử. Những lượt xem/thích bạn thực hiện sẽ bổ sung vào hồ sơ này.",
-      "action": "Xem gợi ý ban đầu, thích vài mục cùng chủ đề rồi lấy gợi ý lại. Chuyển giữa các cách gợi ý để so danh sách và phần giải thích.",
-      "output": "Danh sách có thể đổi thứ hạng theo sở thích vừa ghi nhận; mỗi đề xuất cho biết tín hiệu nào góp vào điểm.",
-      "verify": "Thử bỏ thích hoặc ẩn một mục để quan sát. Nếu thiếu tín hiệu, hệ thống báo chuyển sang cách phổ biến. Một lượt thích cập nhật hồ sơ, không tự huấn luyện lại dữ liệu cộng đồng mẫu."
+      "title": "Onboarding chủ đề, thử Negative Affinity, MMR Diversity và Retrain Hot-swap",
+      "input": "Kho 24 tài nguyên gốc (có 6 bài mới Cold-item), 72 hồ sơ cộng đồng mô phỏng trước mốc thời gian và 2 tài khoản RBAC mẫu (admin / member).",
+      "action": "Đăng nhập tài khoản mẫu, chọn 1–2 chủ đề Onboarding, bấm Đọc thử để xem mục Bài tương tự (Item-to-Item), bấm Yêu thích hoặc Ẩn một bài để xem điểm các bài tương tự giảm xuống, đổi mức đa dạng MMR (λ), rồi vào Admin Studio xem CTR thật, thêm bài mới và bấm Retrain Hot-swap.",
+      "output": "Thứ hạng cập nhật tức thì trong <5 ms với nhãn Cold-item và lý do minh bạch; Admin Studio ghi nhận chính xác Impressions, CTR, Like Rate, Hide Rate và áp dụng Policy/Model mới ngay lập tức.",
+      "verify": "Chạy evaluate.py để đối chiếu 7 chỉ số (Hit@5, Recall@5, MRR@5, nDCG@5, Cold@5, Coverage, ILD) chứng minh Hybrid Calibrated vượt mọi baseline đơn lẻ."
     },
     "concepts": [
       {
-        "term": "Content-based",
-        "meaning": "Gợi ý theo độ giống metadata với mục bạn quan tâm.",
-        "example": "TF-IDF trên tiêu đề, mô tả và nhãn tạo ma trận item–item."
+        "term": "Calibrated Hybrid & Cold-Item Adaptive",
+        "meaning": "Chuẩn hóa điểm từng kênh (Nội dung, Cộng đồng, Phổ biến) về cùng thang [0, 1] và dùng 100% tín hiệu nội dung cho bài mới chưa có tương tác cộng đồng.",
+        "example": "Kéo Hybrid Recall@5 từ 0.306 lên 0.694 và Cold-item Recall@5 từ 0.000 lên 0.667."
       },
       {
-        "term": "Collaborative",
-        "meaning": "Gợi ý từ mẫu đồng tương tác của cộng đồng.",
-        "example": "Hai tài nguyên cùng được nhiều hồ sơ mẫu xem/thích có độ gần nhất định."
+        "term": "Negative Affinity & Recency Decay",
+        "meaning": "Giảm điểm các bài gần với mục người dùng đã chủ động Ẩn (không quan tâm), đồng thời ưu tiên tương tác gần đây hơn quá khứ.",
+        "example": "Ẩn một bài về Thị giác máy tính sẽ lập tức đẩy nhẹ các bài tương tự xuống dưới."
       },
       {
-        "term": "Cold start",
-        "meaning": "Chưa có đủ lịch sử để cá nhân hóa.",
-        "example": "Profile trống có thể dùng fallback phổ biến, response phải nói rõ."
+        "term": "MMR Diversity (λ) & ILD",
+        "meaning": "Tầng tái xếp hạng Maximal Marginal Relevance cân bằng giữa độ liên quan và độ đa dạng để tránh bong bóng lọc.",
+        "example": "Chuyển λ = 0.78 giúp Hit@5 đạt 0.917 đồng thời nâng độ đa dạng nội bộ ILD lên 0.938."
+      },
+      {
+        "term": "Exposure Telemetry & Hot-Swap Retrain",
+        "meaning": "Ghi lại bài nào đã hiển thị ở hạng mấy (impressions) để đo CTR thật, sau đó gộp tương tác thực huấn luyện lại artifact SHA-256 và hoán đổi nóng không cần restart.",
+        "example": "Admin thêm 1 bài mới trong Admin Studio là người dùng thấy nó xuất hiện trong bảng gợi ý ngay lập tức."
       }
     ],
     "flows": [
       {
-        "title": "Build model offline",
-        "summary": "Chuẩn bị ma trận từ dữ liệu mẫu trước mốc thời gian; không chạy lại mỗi khi bấm thích.",
+        "title": "Offline Build, Catalog CRUD & Hot-Swap Retrain",
+        "summary": "Tách biệt huấn luyện ma trận khỏi phục vụ online; hỗ trợ thêm tài nguyên mới và Retrain hoán đổi nóng an toàn.",
         "steps": [
           {
-            "title": "Tách dữ liệu theo thời gian",
+            "title": "Tách dữ liệu chống rò rỉ thời gian",
             "actor": "Dataset provider",
-            "input": "Catalog và tương tác cộng đồng có timestamp.",
-            "action": "Kiểm IDs và loại event, chia train/tương lai theo mốc toàn cục.",
-            "output": "Nguồn fit và nguồn đánh giá riêng.",
-            "why": "Không cho tương tác tương lai rò vào model cần đánh giá.",
+            "input": "Catalog 24 bài và 480 sự kiện cộng đồng có mốc thời gian UTC.",
+            "action": "Kiểm toàn vẹn ID và chia mốc 2026-02-01 (348 sự kiện train, 132 sự kiện tương lai đánh giá).",
+            "output": "Nguồn huấn luyện sạch không rò rỉ tương lai.",
+            "why": "Mọi thay đổi ở tập tương lai không bao giờ được ảnh hưởng đến ma trận hay fingerprint.",
+            "narrative": [
+              "Hệ thống luôn khóa chặt ranh giới thời gian khi chuẩn bị dữ liệu: chỉ những tương tác trước mốc mới đi vào ma trận cộng đồng, còn dữ liệu sau mốc chỉ dùng để đánh giá trung thực."
+            ],
             "file": "projects/06-recommendation-system/backend/src/recommendation/providers/dataset.py",
             "branch": ""
           },
           {
-            "title": "Fit các kênh và lưu artifact",
-            "actor": "Model provider",
-            "input": "Metadata và tương tác trước mốc.",
-            "action": "Fit TF-IDF, item cosine/cooccurrence, popularity; ghi artifact JSON có fingerprint/checksum.",
-            "output": "Ma trận model có thứ tự item rõ ràng.",
-            "why": "Hàng/cột sai ID sẽ cho điểm sai dù phép tính cosine đúng.",
+            "title": "Fit ma trận, kiểm SHA-256 và hoán đổi nóng",
+            "actor": "Model provider → RecommendationService",
+            "input": "Catalog gốc, bài tùy chỉnh của Admin và tương tác thực từ SQLite.",
+            "action": "Fit TF-IDF + Item-Item Cosine, ghi artifact nguyên tử (os.replace) có SHA-256, xác minh lại rồi hoán đổi nóng dưới RLock.",
+            "output": "Ma trận chỉ đọc sẵn sàng phục vụ ngay không cần khởi động lại server.",
+            "why": "Bảo đảm artifact không bao giờ bị ghi dở dang và cập nhật vòng lặp dữ liệu thực mượt mà.",
+            "narrative": [
+              "Khi quản trị viên thêm tài nguyên mới hoặc bấm Retrain, mô hình mới được huấn luyện, kiểm tra toàn vẹn chữ ký SHA-256 rồi hoán đổi nóng trong bộ nhớ để người dùng nhận gợi ý mới ngay."
+            ],
             "file": "projects/06-recommendation-system/backend/src/recommendation/providers/model.py",
-            "branch": ""
+            "branch": "Artifact hỏng hoặc sai checksum bị từ chối sạch, không ghi đè model đang chạy."
           }
         ]
       },
       {
-        "title": "Cập nhật hồ sơ và gợi ý online",
-        "summary": "Backend đọc model đã build và trạng thái hiện tại, không cộng bừa toàn bộ lịch sử like.",
+        "title": "Hồ sơ cá nhân, Xếp hạng 2 tầng MMR & Exposure CTR",
+        "summary": "Nhận Onboarding hoặc Xem/Thích/Ẩn, tính điểm 2 tầng có giải thích và đo CTR thật.",
         "steps": [
           {
-            "title": "Ghi ý định người dùng",
+            "title": "Ghi ý định idempotent và quy chiếu CTR",
             "actor": "ProfileRepository",
-            "input": "Item, trạng thái muốn đặt, revision và request_id.",
-            "action": "Kiểm ledger trước revision; áp dụng xem/thích/ẩn và lưu trong transaction.",
-            "output": "Hồ sơ mới, revision và event.",
-            "why": "Retry lượt thích không được biến thành một tín hiệu mới mỗi lần gửi lại.",
+            "input": "Tài khoản đăng nhập, hành động (onboarding/view/like/hide), revision và request_id.",
+            "action": "Kiểm CSRF, kiểm sổ cái request_id trước revision, cập nhật trạng thái có updated_at và quy chiếu ngược về lần hiển thị gần nhất.",
+            "output": "Hồ sơ cập nhật an toàn kèm số liệu CTR/Like/Hide thật.",
+            "why": "Chống trùng lệnh khi mạng chập chờn và đo chính xác hiệu quả từng lần gợi ý.",
+            "narrative": [
+              "Mỗi thao tác xem, thích, ẩn hoặc chọn chủ đề khởi tạo đều mang mã yêu cầu duy nhất để thử lại an toàn, đồng thời tự động cập nhật ngược vào thống kê CTR của lượt hiển thị gần nhất."
+            ],
             "file": "projects/06-recommendation-system/backend/src/recommendation/repositories/profiles.py",
-            "branch": "Cùng key khác ý định hoặc revision cũ của lệnh mới: 409."
+            "branch": "Sai CSRF hoặc quyền member vào route quản trị bị chặn 403; trùng mã khác nội dung trả 409."
           },
           {
-            "title": "Chọn model và hồ sơ",
-            "actor": "RecommendationService",
-            "input": "Chế độ, bộ lọc, top-k và snapshot profile.",
-            "action": "Đọc model đã nạp, tạo trọng số từ trạng thái hiện tại.",
-            "output": "Thông tin để xếp hạng.",
-            "why": "Trạng thái bỏ thích phải được phản ánh; không chỉ cộng số event like.",
-            "file": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
-            "branch": "Thiếu/lỗi artifact: catalog vẫn đọc được nhưng gợi ý trả unavailable."
-          },
-          {
-            "title": "Tính điểm có giải thích",
+            "title": "Tầng 1: Hiệu chỉnh 3 kênh, Cold-Item & Negative Penalty",
             "actor": "Domain ranking",
-            "input": "Model content/CF/popularity và profile.",
-            "action": "Lọc ứng viên, chọn mode/fallback, phối điểm theo trọng số và xếp top-k.",
-            "output": "Hit, điểm thành phần, nguồn tín hiệu, fallback reason.",
-            "why": "Giải thích phải dùng chính hạng tử đã tạo điểm, không viết lý do ngẫu nhiên.",
+            "input": "Trạng thái hồ sơ (kèm thời gian), chủ đề Onboarding, Policy động và ma trận model.",
+            "action": "Tính Recency Decay, chuẩn hóa từng kênh về [0, 1], áp dụng Cold-Item Adaptive cho bài mới và trừ điểm bài gần mục đã ẩn.",
+            "output": "Điểm ứng viên công bằng giữa bài mới và bài cũ.",
+            "why": "Loại bỏ lỗi kênh phổ biến đè TF-IDF và giúp hệ thống học né chủ đề người dùng không thích.",
+            "narrative": [
+              "Ở tầng một, các kênh Nội dung, Cộng đồng và Phổ biến được hiệu chỉnh về cùng thang điểm; bài mới chưa có lượt xem vẫn cạnh tranh sòng phẳng bằng nội dung, còn bài gần mục bị ẩn sẽ bị hạ điểm."
+            ],
             "file": "projects/06-recommendation-system/backend/src/recommendation/domain/ranking.py",
-            "branch": ""
+            "branch": "Người mới đã chọn chủ đề Onboarding nhận cá nhân hóa ngay thay vì chỉ xem danh sách phổ biến."
           },
           {
-            "title": "Xác nhận revision rồi hiển thị",
-            "actor": "Service → Vue",
-            "input": "Kết quả và revision profile đã dùng.",
-            "action": "Kiểm profile chưa đổi; UI hiện requested/effective mode và bằng chứng.",
-            "output": "Gợi ý nhất quán với hồ sơ.",
-            "why": "Một lượt gợi ý cũ không được giả thành kết quả cho lượt thích vừa thêm.",
+            "title": "Tầng 2: MMR Diversity Re-ranking & Ghi Impressions",
+            "actor": "Domain ranking → RecommendationService",
+            "input": "Danh sách điểm tầng 1 và tham số đa dạng λ.",
+            "action": "Chạy Maximal Marginal Relevance chọn top-k cân bằng liên quan + đa dạng, tính chỉ số ILD, kiểm lại revision và ghi recommendation_impressions.",
+            "output": "Danh sách đề xuất đa dạng, có lý do và lưu vết hiển thị.",
+            "why": "Ngăn bảng gợi ý lặp đi lặp lại một chủ đề và tạo nguồn dữ liệu đo CTR trực tuyến.",
+            "narrative": [
+              "Ở tầng hai, thuật toán MMR tái xếp hạng để xen kẽ các góc nhìn đa dạng hơn mà vẫn giữ độ liên quan cao, sau đó ghi nhận lượt hiển thị vào cơ sở dữ liệu."
+            ],
             "file": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
+            "branch": "Hồ sơ thay đổi trong lúc tính: trả 409 yêu cầu tải lại để không hiển thị gợi ý cũ."
+          },
+          {
+            "title": "Hiển thị For You, Item-to-Item & Admin Studio",
+            "actor": "Vue 3 Workstation",
+            "input": "Kết quả gợi ý, bài tương tự (/items/{id}/similar) và bảng CTR Admin.",
+            "action": "Hiển thị thẻ gọn kèm lý do 1 dòng, mở bài kèm rail Tài nguyên tương tự và cho phép Admin chỉnh Policy/Retrain trực tiếp.",
+            "output": "Trải nghiệm khám phá liền mạch, minh bạch và dễ vận hành.",
+            "why": "Gợi ý hữu ích cần đi kèm lý do rõ ràng, bài liên quan ngay lúc đọc và công cụ kiểm soát thuật toán cho quản trị viên.",
+            "narrative": [
+              "Giao diện hiển thị bảng gợi ý gọn gàng với lý do ngắn gọn trên từng thẻ; khi mở đọc bài sẽ có ngay mục Tài nguyên tương tự, còn quản trị viên theo dõi CTR và tinh chỉnh thuật toán ngay trong Admin Studio."
+            ],
+            "file": "projects/06-recommendation-system/frontend/src/App.vue",
             "branch": ""
           }
         ]
@@ -2466,38 +2489,46 @@
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Hiển thị catalog, phản hồi và gợi ý; xử lý retry cùng key.",
+        "name": "Giao diện Vue 3",
+        "role": "AuthPanel, Onboarding, For You feed gọn, Item-to-Item reader và Admin Studio.",
         "files": [
           {
             "path": "projects/06-recommendation-system/frontend/src/composables/useRecommendations.ts",
-            "lookFor": "Feedback và recommendations."
+            "lookFor": "feedback, retry, updatePolicy, retrain và createCatalogItem."
+          },
+          {
+            "path": "projects/06-recommendation-system/frontend/src/components/AdminStudio.vue",
+            "lookFor": "KPI CTR Analytics, Policy editor và Hot-swap Retrain."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Hai nhóm thao tác: feedback và lấy gợi ý.",
+        "name": "Biên HTTP & Auth/RBAC",
+        "role": "Xác thực Argon2id, CSRF constant-time, phân quyền admin/member và tuyến API gợi ý/quản trị.",
         "files": [
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/api/routes.py",
-            "lookFor": "feedback và recommendations."
+            "lookFor": "recommendations, similar_items_route và các route /api/admin/*."
+          },
+          {
+            "path": "projects/06-recommendation-system/backend/src/recommendation/services/auth.py",
+            "lookFor": "AuthService."
           }
         ]
       },
       {
-        "name": "Điều phối",
-        "role": "Ghép hồ sơ, model, domain và kiểm revision.",
+        "name": "Điều phối & Hot-Swap",
+        "role": "Ghép hồ sơ, Policy động, Exposure logging, Item-to-Item và Retrain hoán đổi nóng.",
         "files": [
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/services/recommendations.py",
-            "lookFor": "RecommendationService."
+            "lookFor": "RecommendationService.recommendations, similar và retrain."
           }
         ]
       },
       {
-        "name": "Thuật toán / model",
-        "role": "Fit offline tách với recommend online.",
+        "name": "Thuật toán 2 tầng & Model",
+        "role": "Fit offline TF-IDF/CF; xếp hạng Calibrated Hybrid, Negative Affinity, MMR Diversity & ILD.",
         "files": [
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/providers/model.py",
@@ -2505,98 +2536,178 @@
           },
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/domain/ranking.py",
-            "lookFor": "recommend."
+            "lookFor": "recommend, _mmr_rerank, intra_list_diversity và similar_items."
           },
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/domain/profile.py",
-            "lookFor": "signal_weight và apply_change."
+            "lookFor": "signal_weight (Recency Time-Decay) và apply_change."
           }
         ]
       },
       {
-        "name": "Lưu trữ",
-        "role": "Lưu trạng thái profile và ledger theo owner.",
+        "name": "Lưu trữ SQLite",
+        "role": "Lưu tài khoản RBAC, hồ sơ, idempotency ledger, Policy động, Exposure CTR và Custom Catalog.",
         "files": [
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/repositories/profiles.py",
-            "lookFor": "ProfileRepository."
+            "lookFor": "ProfileRepository, log_impressions và analytics_summary."
           },
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/repositories/models.py",
-            "lookFor": "Profile, ItemState, FeedbackEvent."
+            "lookFor": "User, Profile, ItemState, RecommendationPolicy, RecommendationImpression."
           }
         ]
       }
     ],
     "storage": [
       {
-        "name": "Catalog / model JSON",
-        "content": "24 mục và ma trận được build từ cộng đồng mẫu.",
-        "lifecycle": "Nạp khi startup; sửa dữ liệu/recipe cần build lại và restart API."
+        "name": "Model Artifact JSON (SHA-256)",
+        "content": "Ma trận TF-IDF content, Item-Item collaborative, cooccurrence và counts theo thứ tự ID chuẩn.",
+        "lifecycle": "Nạp chỉ đọc khi khởi động và hỗ trợ hoán đổi nóng nguyên tử khi Admin thêm bài mới hoặc bấm Retrain."
       },
       {
-        "name": "profiles / item_states",
-        "content": "Revision và trạng thái xem/thích/ẩn của phiên.",
-        "lifecycle": "Đây là nguồn tính sở thích hiện hành, không phải tổng mọi event."
+        "name": "users / auth_sessions / profiles / item_states",
+        "content": "Tài khoản Argon2id, phiên cookie, chủ đề Onboarding, trạng thái xem/thích/ẩn có updated_at và sổ cái request_id.",
+        "lifecycle": "Mỗi tài khoản sở hữu hồ sơ bền vững xuyên thiết bị; giữ nguyên ledger kể cả sau khi đặt lại hồ sơ."
       },
       {
-        "name": "feedback_events",
-        "content": "Ý định, request key và revision đã áp dụng.",
-        "lifecycle": "Giữ ledger cả khi reset profile để retry lệnh reset cũ không xóa sở thích mới."
+        "name": "recommendation_impressions / policies / custom_catalog_items",
+        "content": "Nhật ký hiển thị phục vụ đo CTR/Like/Hide thật, trọng số Policy động và các tài nguyên Admin thêm mới.",
+        "lifecycle": "Ghi nhận trực tiếp theo từng lượt gợi ý và tham gia vào vòng lặp Retrain khi Admin kích hoạt."
       }
     ],
     "ai": {
-      "role": "Xếp hạng cá nhân hóa bằng tín hiệu hành vi và metadata; không có LLM viết câu gợi ý tự do.",
-      "training": "Build offline fit TF-IDF và thống kê item–item từ dữ liệu mô phỏng trước mốc.",
-      "inference": "Mỗi lần lấy gợi ý tính điểm với profile mới nhất và ma trận đã nạp.",
-      "available": "Bốn phương án để so: phổ biến, content-based, cộng đồng và hybrid. Có đánh giá theo thời gian trên bộ mẫu.",
+      "role": "Xếp hạng cá nhân hóa 2 tầng bằng Machine Learning (TF-IDF + Item-Item CF + Calibrated Hybrid + Negative Affinity + MMR) chạy dưới 5 ms, không tốn token LLM.",
+      "training": "Build offline tách mốc thời gian trên dữ liệu cộng đồng và hỗ trợ Admin Retrain gộp tương tác thực + bài mới với kiểm chứng SHA-256.",
+      "inference": "Nhân ma trận NumPy chỉ đọc theo hồ sơ thời gian thực của từng tài khoản rồi tái xếp hạng đa dạng MMR.",
+      "available": "Đầy đủ 4 chế độ cơ bản + Hybrid Calibrated & MMR Diversity, Item-to-Item, Online CTR Telemetry và bộ đánh giá 7 chỉ số chuẩn RecSys.",
       "limits": [
-        "24 tài nguyên/72 hồ sơ cộng đồng là dữ liệu tự tạo, không đại diện người dùng thật.",
-        "Điểm và trọng số phối hợp không phải xác suất sẽ thích.",
-        "Chưa có thử nghiệm online, exposure log hay cập nhật model liên tục."
+        "24 tài nguyên và 72 hồ sơ cộng đồng gốc là dữ liệu mô phỏng phục vụ học tập; cần lưu lượng thực để chạy A/B test dài hạn.",
+        "Ma trận item–item đầy đủ phù hợp catalog nhỏ–vừa; quy mô hàng trăm nghìn mục cần chuyển sang Two-Tower + ANN retrieval.",
+        "Điểm xếp hạng là điểm tương đối sau hiệu chỉnh, không phải xác suất người dùng chắc chắn sẽ bấm."
       ]
     },
     "practice": [
       {
-        "title": "Tạo cold start",
-        "action": "Đặt lại hồ sơ rồi yêu cầu hybrid.",
-        "observe": "Đọc mode thực tế và lý do fallback.",
-        "explanation": "Hệ thống vẫn cần một cách xếp khi chưa biết sở thích."
+        "title": "Thử Cold-Start Onboarding & Negative Affinity",
+        "action": "Chọn chủ đề Thị giác máy tính khi mới đăng nhập, sau đó thử bấm Ẩn một bài và quan sát danh sách gợi ý đổi ngay.",
+        "observe": "Người mới được cá nhân hóa ngay không cần chờ; các bài gần mục vừa ẩn bị đẩy xuống dưới kèm ghi chú phạt điểm.",
+        "explanation": "Onboarding xử lý người mới, còn Negative Affinity học trực tiếp từ tín hiệu không quan tâm."
       },
       {
-        "title": "So kênh gợi ý",
-        "action": "Thích vài mục rồi chuyển giữa content và collaborative.",
-        "observe": "Thứ hạng và nguồn giải thích có thể khác nhau.",
-        "explanation": "Hai phương pháp học hai kiểu quan hệ, không phải hai tên cho cùng thuật toán."
+        "title": "Thử MMR Diversity & Bài tương tự",
+        "action": "Đổi mức đa dạng MMR giữa λ=1.0 và λ=0.58 rồi mở Chi tiết kỹ thuật xem ILD; bấm Đọc thử một bài để xem rail Bài tương tự.",
+        "observe": "Danh sách bớt lặp một chủ đề duy nhất và chỉ số ILD tăng lên; màn hình đọc đề xuất đúng bài cùng nhánh.",
+        "explanation": "Cân bằng giữa độ liên quan và độ đa dạng giúp người dùng không bị chán vì bong bóng lọc."
       },
       {
-        "title": "Bỏ thích sau khi đã xem",
-        "action": "Xem một mục, thích rồi bỏ thích.",
-        "observe": "Tín hiệu thích mất nhưng trọng số xem có thể còn.",
-        "explanation": "Trạng thái hiện hành gồm nhiều loại tín hiệu, không chỉ boolean like."
+        "title": "Thử vòng lặp Admin Studio: Cold-item + CTR + Retrain",
+        "action": "Đăng nhập admin@may.vn, mở Admin Studio xem CTR vừa tạo, thêm 1 bài mới về Thị giác máy tính rồi quay lại tab Dành cho bạn.",
+        "observe": "Bài mới tinh (gắn nhãn COLD-ITEM) xuất hiện ngay trong gợi ý của người thích chủ đề đó mà không cần restart server.",
+        "explanation": "Cold-Item Adaptive + Hot-swap Retrain giải quyết nạn đói bài mới trong sản phẩm thực tế."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Gợi ý chưa cá nhân hóa",
-        "cause": "Hồ sơ thiếu tín hiệu hoặc đang fallback.",
-        "check": "Đọc effective mode và fallback_reason trước khi kết luận thuật toán hỏng."
+        "symptom": "Tài khoản thành viên không thấy tab Admin Studio",
+        "cause": "Tab chỉnh Policy, xem CTR tổng, thêm bài mới và Retrain chỉ mở cho vai trò quản trị (admin).",
+        "check": "Đăng nhập bằng tài khoản admin@may.vn để mở đầy đủ quyền vận hành."
       },
       {
-        "symptom": "Sửa catalog nhưng model chưa đổi",
-        "cause": "Artifact được build và nạp riêng.",
-        "check": "Build lại theo README rồi restart API, không chỉnh matrix bằng tay."
+        "symptom": "Thứ hạng khác khi thay đổi bộ chọn Đa dạng MMR",
+        "cause": "Tham số λ càng nhỏ thì hệ thống càng ưu tiên xen kẽ chủ đề mới thay vì dồn toàn bộ bài cùng một nhánh.",
+        "check": "Mở Chi tiết kỹ thuật để so sánh trực tiếp λ và chỉ số ILD."
       }
     ],
     "intent": {
-      "problem": "Một kho có nhiều nội dung nhưng người dùng không biết nên xem gì tiếp. Hiển thị cùng một danh sách cho mọi người sẽ bỏ qua sở thích khác nhau của họ.",
-      "manual": "Người dùng tự lướt danh mục và thử từng mục. Người quản lý chỉ chọn được vài nội dung nổi bật chung cho tất cả.",
-      "assisted": "Lưu lượt xem, thích và ẩn. Khi người dùng mở mục gợi ý, ứng dụng kết hợp các tín hiệu phù hợp để xếp nội dung; nếu chưa có lịch sử thì dùng nội dung phổ biến.",
-      "aiRole": "Các thuật toán tính mức phù hợp từ chủ đề nội dung và hành vi cộng đồng. Bản này không cần LLM: nó tính điểm và sắp xếp, không trò chuyện hay viết nội dung mới. Dữ liệu cộng đồng đang là mô phỏng.",
-      "learningGoal": "Tự xây từ ghi nhận hành vi đến tính điểm và trả gợi ý. Bạn sẽ hiểu cách xử lý người mới chưa có dữ liệu, tác dụng của từng tín hiệu và cách kiểm chất lượng danh sách đề xuất.",
+      "problem": "Kho nội dung ngày càng nhiều nhưng người dùng thường không biết nên đọc hay xem gì tiếp theo. Hiển thị cùng một danh sách phổ biến cho tất cả sẽ bỏ lỡ sở thích riêng, còn gợi ý quá hẹp lại gây nhàm chán vì bong bóng lọc.",
+      "manual": "Người dùng tự lướt từng danh mục còn biên tập viên chỉ ghim thủ công vài mục nổi bật chung cho toàn bộ người xem.",
+      "assisted": "Hệ thống tự ghi nhận hành vi xem, thích, ẩn và chủ đề khởi tạo để xếp hạng cá nhân hóa trong vài mili-giây, giữ sự đa dạng bằng MMR, đề xuất bài tương tự khi đọc và đo CTR thật để cải thiện vòng lặp.",
+      "aiRole": "Thuật toán Machine Learning (TF-IDF + Item-Item Collaborative Filtering + Calibrated Hybrid + Negative Affinity + MMR) học độ gần về nội dung và hành vi cộng đồng mà không cần gọi LLM chậm và đắt tiền token.",
+      "learningGoal": "Nắm trọn bộ tư duy RecSys thực chiến: tách Offline Train / Online Serving, chống rò rỉ thời gian, hiệu chỉnh đa kênh & cứu bài mới Cold-item, MMR chống bong bóng lọc, Exposure CTR và Retrain hoán đổi nóng.",
       "comparison": {
         "projectId": "05-semantic-search",
-        "difference": "Repo 05 trả kết quả cho thứ bạn vừa yêu cầu tìm. Repo 06 đoán nội dung bạn có thể quan tâm từ hồ sơ, nên hai người có thể nhận gợi ý khác nhau dù không nhập câu tìm nào."
+        "difference": "Repo 05 trả lời yêu cầu tìm kiếm chủ động bạn vừa nhập (từ khóa hoặc ảnh). Repo 06 chủ động đoán và gợi ý nội dung phù hợp từ lịch sử hành vi của từng tài khoản ngay cả khi bạn không gõ gì."
+      }
+    },
+    "purposeStory": {
+      "title": "Xây hệ thống gợi ý Dành cho bạn chuẩn thực tế, minh bạch và biết tự học",
+      "introduction": "Mây Picks mô phỏng trọn vẹn bộ máy gợi ý cá nhân hóa hai tầng phía sau các nền tảng nội dung và thương mại điện tử: nhanh dưới 5 mili-giây, giải thích được lý do từng đề xuất và không tốn chi phí token LLM.",
+      "sections": [
+        {
+          "title": "Giải quyết triệt để các bài toán khó của gợi ý thực tế",
+          "paragraphs": [
+            "Thay vì cộng thẳng điểm các kênh gây lệch thang đo khiến bài mới không bao giờ xuất hiện, hệ thống hiệu chỉnh từng kênh về cùng thang đo và dùng cơ chế thích ứng riêng giúp bài mới vẫn cạnh tranh sòng phẳng.",
+            "Người mới chưa có lịch sử có thể chọn nhanh tối đa ba chủ đề khởi tạo để nhận cá nhân hóa ngay; khi bấm Ẩn một nội dung không quan tâm, hệ thống tự giảm điểm các bài cùng chủ đề và dùng tầng tái xếp hạng MMR để chống bong bóng lọc."
+          ]
+        },
+        {
+          "title": "Khép kín vòng lặp dữ liệu và vận hành",
+          "paragraphs": [
+            "Mỗi lượt đề xuất đều được ghi nhận hiển thị để đối chiếu với hành vi bấm đọc, yêu thích hay ẩn thực tế, từ đó tính ra tỷ lệ bấm đọc và hiệu quả bài mới trực quan trong khu vực quản trị.",
+            "Quản trị viên có thể tinh chỉnh trọng số xếp hạng, mức độ đa dạng, thêm bài mới và kích hoạt huấn luyện lại để hoán đổi mô hình nóng an toàn mà không làm gián đoạn người đọc."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Từ huấn luyện ma trận tách mốc thời gian đến gợi ý 2 tầng MMR và đo CTR thật",
+      "introduction": "Theo dõi hai tuyến tách bạch nhưng khép kín vòng lặp: tuyến huấn luyện nền tạo artifact có kiểm toàn vẹn SHA-256 hỗ trợ hoán đổi nóng, và tuyến phục vụ thời gian thực xếp hạng 2 tầng kèm ghi nhận CTR.",
+      "background": "Tách biệt dữ liệu trước và sau mốc thời gian giúp đánh giá thuật toán trung thực, trong khi phân quyền tài khoản giúp tách gọn trải nghiệm người đọc với công cụ vận hành của quản trị viên.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Chuẩn bị ma trận chống rò rỉ thời gian & Retrain hoán đổi nóng",
+          "introduction": "Chia mốc dữ liệu cộng đồng, fit ma trận TF-IDF và Item-Item, kiểm chứng SHA-256 và hoán đổi nóng khi có bài mới hoặc tương tác thực.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Xếp hạng 2 tầng Calibrated Hybrid + MMR & Exposure CTR",
+          "introduction": "Nhận Onboarding hoặc hành vi Xem/Thích/Ẩn, hiệu chỉnh 3 kênh, cứu Cold-item, phạt bài gần mục ẩn, tái xếp hạng đa dạng MMR và đo CTR thật.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới áp dụng migration 0002, build model offline rồi chạy đồng thời backend (8015) và frontend (5180) của Repo 06. Hai tài khoản RBAC mẫu (admin và member) đã được tạo sẵn trong database local.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/06-recommendation-system\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8015 5180; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8015 -iTCP:5180 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/06-recommendation-system/backend\n.venv/bin/recommendation init-db\n.venv/bin/recommendation build-model\n.venv/bin/python -m uvicorn recommendation.main:app --host 127.0.0.1 --port 8015 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/06-recommendation-system/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Picks (Repo 06)",
+          "url": "http://127.0.0.1:5180"
+        },
+        {
+          "label": "API và Swagger",
+          "url": "http://127.0.0.1:8015/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Hai tài khoản đã tạo sẵn trong database local để bạn thử đầy đủ trải nghiệm người đọc (hồ sơ sở thích riêng) và quản trị vận hành (Admin Studio xem CTR, chỉnh Policy, thêm bài mới và Retrain Hot-swap).",
+        "entries": [
+          {
+            "role": "Quản trị viên (admin)",
+            "email": "admin@may.vn",
+            "password": "MayPicks1234!"
+          },
+          {
+            "role": "Thành viên (member)",
+            "email": "member@may.vn",
+            "password": "MayPicks1234!"
+          }
+        ]
       }
     }
   },

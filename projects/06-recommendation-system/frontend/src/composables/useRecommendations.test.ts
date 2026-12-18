@@ -7,12 +7,20 @@ vi.mock("../services/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../services/api")>();
   return {
     ...actual,
-    api: { workspace: vi.fn(), feedback: vi.fn(), recommendations: vi.fn() },
+    api: {
+      workspace: vi.fn(),
+      feedback: vi.fn(),
+      recommendations: vi.fn(),
+      retrain: vi.fn(),
+      updatePolicy: vi.fn(),
+    },
   };
 });
+
 const workspace: Workspace = {
+  user: { id: "u1", email: "admin@may.vn", name: "Admin", role: "admin" },
   catalog: [],
-  profile: { revision: 0, states: [], history: [] },
+  profile: { revision: 0, preferred_categories: [], states: [], history: [] },
   model: {
     ready: true,
     fingerprint: "model",
@@ -23,12 +31,15 @@ const workspace: Workspace = {
     cutoff: "2026-02-01",
   },
 };
+
 const response: RecommendationResponse = {
   results: [],
   requested_mode: "hybrid",
   effective_mode: "popular",
   fallback_reason: "cold_start",
   active_weights: { content: 0, collaborative: 0, popular: 1 },
+  diversity_lambda: 0.78,
+  intra_list_diversity: 0.94,
   candidate_count: 24,
   positive_seeds: 0,
   profile_weight: 0,
@@ -36,12 +47,14 @@ const response: RecommendationResponse = {
   fingerprint: "model",
   duration_ms: 1,
 };
+
 beforeEach(() => {
   vi.mocked(api.workspace).mockResolvedValue(structuredClone(workspace));
   vi.mocked(api.recommendations).mockResolvedValue(structuredClone(response));
   vi.mocked(api.feedback).mockResolvedValue({ revision: 1, duplicate: false });
 });
 afterEach(() => vi.resetAllMocks());
+
 describe("Điều phối hồ sơ và gợi ý", () => {
   it("tải hồ sơ trước rồi lấy gợi ý đúng revision", async () => {
     const state = useRecommendations();
@@ -52,9 +65,12 @@ describe("Điều phối hồ sơ và gợi ý", () => {
       null,
       true,
       6,
+      null,
     );
     expect(state.response.value?.fallback_reason).toBe("cold_start");
+    expect(state.isAdmin.value).toBe(true);
   });
+
   it("retry lỗi mạng giữ nguyên mã và nội dung thao tác", async () => {
     const state = useRecommendations();
     await state.load();
@@ -71,6 +87,7 @@ describe("Điều phối hồ sơ và gợi ý", () => {
     expect(vi.mocked(api.feedback).mock.calls[1]![0]).toEqual(first);
     expect(state.pending.value).toBeNull();
   });
+
   it("409 giữ thông báo và bỏ kết quả cũ, không tự ghi đè hồ sơ", async () => {
     const state = useRecommendations();
     await state.load();
@@ -87,6 +104,7 @@ describe("Điều phối hồ sơ và gợi ý", () => {
     expect(state.error.value).toBe("Hồ sơ cũ");
     expect(api.feedback).toHaveBeenCalledOnce();
   });
+
   it("ghi thành công nhưng tải lại lỗi thì không retry ghi", async () => {
     const state = useRecommendations();
     await state.load();
@@ -98,6 +116,7 @@ describe("Điều phối hồ sơ và gợi ý", () => {
     await state.retry();
     expect(api.feedback).toHaveBeenCalledOnce();
   });
+
   it("khóa thao tác xung đột khi đang chờ", async () => {
     const state = useRecommendations();
     await state.load();
@@ -124,6 +143,7 @@ describe("Điều phối hồ sơ và gợi ý", () => {
     await pending;
     expect(state.busy.value).toBe("");
   });
+
   it("thiếu model vẫn mở catalog, không bịa gợi ý", async () => {
     const state = useRecommendations();
     vi.mocked(api.workspace).mockResolvedValue({

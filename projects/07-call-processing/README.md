@@ -12,7 +12,7 @@ Trong tổng đài CSKH thực tế, quản lý và đội QA không thể nghe 
 | --- | --- |
 | Tải file audio / Ghi âm trực tiếp Micro / Chọn 3 cuộc gọi mẫu | WAV mono 16 kHz chuẩn hóa bởi FFmpeg + gắn tên nhân viên; **hệ thống tự chép lời và phân tích ngay**, không cần chọn engine |
 | (Tự động) Chép lời bằng **Cloudflare Whisper v3 Turbo** | Phiên bản bản chép vN kèm mốc thời gian & model fingerprint; tự loại câu "subscribe kênh…" do Whisper bịa |
-| Nghe lại, tìm từ khóa, sửa chữ hoặc gán vai trò NV / KH | Phiên bản hiệu chỉnh mới; giữ nguyên bản nguồn v cũ |
+| Nghe lại, tìm từ khóa, sửa chữ hoặc gán vai trò NV / KH | Phiên bản hiệu chỉnh mới & tự động phân tích lại QA/cảm xúc; giữ nguyên bản nguồn v cũ |
 | (Tự động) Phân tích bằng **Cloudflare Llama 3.1** (thử lại 1 lần nếu JSON dở; nút *Phân tích lại* khi cần) | Tóm tắt, Action Items (`assignee`, `due`), **QA Scorecard 5 tiêu chí (0–100)** & **Cảm xúc khách hàng 3 chặng** (đều buộc trích dẫn đúng câu gốc) |
 | Bấm vào bất kỳ câu trích dẫn hoặc tín hiệu cảm xúc nào | Định vị đoạn thoại và tua trình phát audio đến đúng giây phát biểu |
 | QA Reviewer đối chiếu & chốt điểm QA (`admin` / `reviewer`) | Lưu trạng thái duyệt, `final_qa_score` và ghi nhận vào bảng **Audit Trail (`review_events`)** |

@@ -2725,19 +2725,24 @@
     },
     "concepts": [
       {
-        "term": "ASR",
-        "meaning": "Nhận dạng âm thanh thành chữ.",
-        "example": "Whisper trả các đoạn có thời gian; chưa tự biết danh tính người nói."
+        "term": "ASR (Cloudflare Whisper v3)",
+        "meaning": "Nhận dạng giọng nói thành các đoạn chữ có mốc thời gian start/end và tự lọc câu Whisper hay bịa ở đoạn im lặng cuối file.",
+        "example": "Âm thanh 60 giây được tách thành các đoạn thoại khớp từng giây để bấm vào là nghe ngay."
       },
       {
-        "term": "Transcript version",
-        "meaning": "Một bản chụp lời chép tại một lần xử lý/sửa.",
-        "example": "Report version 1 phải mở nguồn version 1 dù hiện tại đã có version 2."
+        "term": "Grounded QA Scorecard & Cảm xúc 3 chặng",
+        "meaning": "Chấm điểm nhân viên theo 5 tiêu chí (tổng 100 điểm) và theo dõi cảm xúc khách hàng từ đầu → giữa → cuối cuộc gọi, bắt buộc mỗi nhận định phải có câu trích nguyên văn.",
+        "example": "Khách đầu cuộc gọi bức xúc dọa hủy đơn, cuối cuộc gọi yên tâm cảm ơn → hệ thống ghi nhận diễn biến hạ hỏa kèm nút nhảy tới giây nguồn."
       },
       {
-        "term": "Background job",
-        "meaning": "Tác vụ chậm được nhận trước rồi theo dõi trạng thái.",
-        "example": "POST trả 202; Vue đọc queued/running/succeeded thay vì chờ một HTTP dài."
+        "term": "Transcript version & Auto Re-analyze",
+        "meaning": "Mỗi lần hiệu chỉnh câu chữ hoặc vai trò Nhân viên/Khách đều tạo một phiên bản bản chép mới bất biến và tự động chạy phân tích QA lại trên bản mới.",
+        "example": "Báo cáo cũ vẫn giữ nguyên bản chép v1 trong Lịch sử & Audit, còn bản hiện hành tự cập nhật điểm QA cho v2."
+      },
+      {
+        "term": "Che PII & Audit Trail RBAC",
+        "meaning": "Tự che số điện thoại, email, CCCD trên màn hình và file xuất Markdown/JSON/CSV; phân tách quyền Nhân viên (chỉ xem) với QA Reviewer/Admin (chốt điểm có nhật ký audit).",
+        "example": "Bật Che PII sẽ ẩn 0912345678 thành [SĐT ĐÃ CHE] trước khi tải báo cáo CSV/Markdown."
       }
     ],
     "flows": [
@@ -2795,7 +2800,7 @@
             "output": "Bản chép mới sẵn sàng phát đồng bộ từng câu với trình phát audio.",
             "why": "Giữ nguyên các phiên bản bản chép giúp so sánh trực tiếp độ chính xác giữa hai engine nhận dạng và đảm bảo báo cáo cũ luôn trỏ đúng nguồn lúc nó được tạo.",
             "file": "projects/07-call-processing/frontend/src/components/TranscriptPanel.vue",
-            "branch": "Sửa câu chữ hoặc gán vai trò Nhân viên/Khách hàng tạo phiên bản mới thay vì ghi đè bản gốc.",
+            "branch": "Sửa câu chữ hoặc gán vai trò Nhân viên/Khách hàng tạo phiên bản mới và tự động kích hoạt phân tích lại QA & cảm xúc mà không cần bấm thủ công.",
             "narrative": [
               "Người dùng có thể bấm trực tiếp vào bất kỳ mốc thời gian nào để trình phát tua tới đúng câu nói đó, tìm từ khóa trong hội thoại hoặc gán vai trò Nhân viên / Khách hàng.",
               "Mỗi lần sửa câu chữ sẽ tạo phiên bản mới chứ không xóa phiên bản gốc."
@@ -2969,45 +2974,50 @@
     },
     "practice": [
       {
-        "title": "Phân biệt bản tham chiếu và ASR",
-        "action": "Mở mẫu rồi chạy Whisper và so với bản tham chiếu.",
-        "observe": "Có thể có khác biệt câu chữ dù cùng audio.",
-        "explanation": "Mẫu text sẵn không phải bằng chứng độ chính xác của ASR."
+        "title": "Upload tự động chép lời & so sánh 2 kịch bản QA đối lập",
+        "action": "Tải lên lần lượt file 02 (nhân viên xử lý kém) và file 03 (nhân viên hạ hỏa) trong thư mục test-audio/, không cần bấm chọn engine.",
+        "observe": "Hệ thống tự chép lời và chấm điểm: file 02 rơi vào mức Cảnh báo QA (< 70) và lọt bộ lọc QA < 70 / Rủi ro cao; file 03 đạt điểm cao với diễn biến cảm xúc hạ hỏa từ tiêu cực sang tích cực.",
+        "explanation": "Chuỗi job nền tự động nối bước chép lời → phân tích giúp vận hành thực tế không cần thao tác kỹ thuật thủ công."
       },
       {
-        "title": "Làm report cũ bằng việc sửa lời",
-        "action": "Tạo report, sửa một segment rồi lưu transcript mới.",
-        "observe": "Report cũ giữ version nguồn cũ; cần tạo lại cho bản mới.",
-        "explanation": "Version là quan hệ dữ liệu, không chỉ một nhãn hiển thị."
+        "title": "Hiệu chỉnh bản chép hoặc vai trò & xem tự động phân tích lại",
+        "action": "Bấm Hiệu chỉnh, sửa lại một câu thoại hoặc đổi vai trò Nhân viên/Khách rồi bấm Lưu phiên bản.",
+        "observe": "Bản chép tăng lên vN+1 và hệ thống tự động chạy lại phân tích QA & cảm xúc; bản báo cáo cũ vẫn được giữ nguyên trong tab Lịch sử & Audit.",
+        "explanation": "Phiên bản bản chép là quan hệ dữ liệu bất biến giúp truy vết chính xác báo cáo nào sinh ra từ lời chép nào."
       },
       {
-        "title": "Nghe kiểm một citation",
-        "action": "Chọn một ý trong ghi chú, mở đoạn dẫn và nghe tại timestamp.",
-        "observe": "Bạn tự đánh giá ý có được đoạn nguồn hỗ trợ hay không.",
-        "explanation": "Kiểm nguồn kỹ thuật và kiểm đúng ý nghĩa là hai việc bổ sung nhau."
+        "title": "Kiểm chứng trích dẫn, che PII & phân quyền QA Reviewer",
+        "action": "Bấm một câu trích dẫn trên thẻ QA để nghe đúng giây audio, bật công tắc Che PII rồi xuất Markdown/CSV; thử chốt điểm QA bằng qa@may.vn rồi đăng nhập lại bằng agent@may.vn.",
+        "observe": "SĐT/email/CCCD bị ẩn hoàn toàn trong file xuất; lịch sử Audit ghi rõ ai chốt điểm; tài khoản agent chỉ xem được góp ý coaching mà không tự sửa điểm hay xóa cuộc gọi.",
+        "explanation": "Kiểm nguồn audio + phân quyền RBAC + che PII là 3 hàng rào bắt buộc của một hệ thống Call QA thực tế."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Job interrupted sau khi mở lại API",
-        "cause": "Executor trong tiến trình đã dừng khi server restart.",
-        "check": "Xem job cũ và chủ động tạo lần chạy mới; kết quả đã commit vẫn còn."
+        "symptom": "Topbar hiện 'Chưa bật Cloudflare AI', tải lên xong không tự chép lời",
+        "cause": "Thiếu CALL_CLOUDFLARE_ACCOUNT_ID hoặc CALL_CLOUDFLARE_API_TOKEN trong backend/.env.",
+        "check": "Bấm vào pill Trạng thái AI trên Topbar để xem thành phần nào chưa sẵn sàng, điền đủ biến môi trường rồi khởi động lại server."
       },
       {
-        "symptom": "Không có report cho lời chép mới",
-        "cause": "Report đang có thuộc version cũ.",
-        "check": "Tạo ghi chú lại từ transcript hiện hành và kiểm source version."
+        "symptom": "Vai trò Nhân viên / Khách hàng bị gán nhầm ở một câu rất ngắn",
+        "cause": "Audio hiện là 1 kênh mono nên hệ thống suy luận vai trò từ ngữ cảnh hội thoại và khoảng ngắt, chưa tách kênh vật lý.",
+        "check": "Bấm Hiệu chỉnh, chọn lại đúng vai trò ở đoạn đó rồi Lưu phiên bản — hệ thống sẽ giữ nguyên vai trò bạn sửa và tự phân tích lại."
+      },
+      {
+        "symptom": "Job ở trạng thái bị gián đoạn sau khi mở lại server",
+        "cause": "Executor trong tiến trình dừng khi server restart nên tự đánh dấu job đang chạy là interrupted.",
+        "check": "Bấm Chép lại hoặc Phân tích lại trên thanh đầu trang; dữ liệu đã lưu trước đó vẫn còn nguyên."
       }
     ],
     "intent": {
-      "problem": "Thông tin nằm trong file âm thanh. Muốn tìm lại một lời hẹn hoặc một yêu cầu, người dùng phải tua và nghe; ghi chú bằng tay dễ bỏ sót và khó đối chiếu.",
-      "manual": "Nghe toàn bộ cuộc gọi, tự chép ý, ghi thời điểm và nghe lại khi cần xác minh một câu.",
-      "assisted": "Tải audio lên, chuẩn hóa để model đọc, chuyển lời nói thành các đoạn chữ. Bạn sửa chữ sai, tạo ghi chú rồi bấm nguồn của ghi chú để nghe lại.",
-      "aiRole": "Whisper nhận dạng lời nói thành chữ. Cloudflare Llama 3.1 sinh ghi chú, điểm QA và cảm xúc có dẫn nguồn từ bản chép. Việc chuẩn hóa âm thanh, lưu phiên bản và phát lại do code xử lý.",
-      "learningGoal": "Tự nối xử lý audio, tác vụ chạy lâu và nhận dạng lời nói thành một ứng dụng. Bạn sẽ hiểu vì sao cần lưu mốc thời gian và giữ ghi chú gắn với đúng bản chép đã dùng.",
+      "problem": "Thông tin cuộc gọi tổng đài nằm trong file âm thanh. Muốn kiểm soát chất lượng nhân viên, phát hiện khách bức xúc hay tìm lại lời hẹn, đội QA phải nghe thủ công từng cuộc gọi rất tốn thời gian và dễ bỏ sót.",
+      "manual": "Nghe toàn bộ ghi âm, tự chép ý chính, tự chấm điểm vào bảng Excel và tua đi tua lại khi cần đối chiếu với nhân viên.",
+      "assisted": "Tải file ghi âm hoặc ghi trực tiếp bằng micro: hệ thống tự chuẩn hóa 16 kHz, tự chép lời bằng Cloudflare Whisper v3 và tự chấm điểm QA 5 tiêu chí, cảm xúc 3 chặng, việc cần làm có trích dẫn nhảy thẳng tới đúng giây âm thanh.",
+      "aiRole": "Cloudflare Whisper Large v3 Turbo nhận dạng lời nói kèm mốc thời gian; Cloudflare Llama 3.1 tóm tắt, trích việc cần làm, chấm điểm QA 5 tiêu chí và phân tích cảm xúc 3 chặng có dẫn nguồn. Luật chuỗi hội thoại hỗ trợ gán vai trò Nhân viên/Khách; code kiểm định trích dẫn, che PII và lưu Audit Trail.",
+      "learningGoal": "Thiết kế hệ thống Call Center QA có kiểm chứng: nối chuẩn hóa audio, job chạy nền tự động nối chuỗi, kiểm định trích dẫn chống bịa, phân quyền 3 vai trò RBAC và che thông tin nhạy cảm PII.",
       "comparison": {
         "projectId": "03-document-extraction",
-        "difference": "Repo 03 bắt đầu từ tài liệu để lấy các trường cố định. Repo 07 bắt đầu từ âm thanh để lấy lời nói và ghi chú theo thời gian. Bản hiện tại chưa chấm điểm chất lượng cuộc gọi hay tự tách từng người nói."
+        "difference": "Repo 03 đọc tài liệu/hóa đơn để trích các trường cố định theo tọa độ dòng. Repo 07 xử lý âm thanh theo thời gian, tự chép lời, gán vai trò Nhân viên/Khách theo ngữ cảnh, chấm điểm QA 5 tiêu chí và theo dõi diễn biến cảm xúc 3 chặng gắn với từng giây audio."
       }
     },
     "purposeStory": {

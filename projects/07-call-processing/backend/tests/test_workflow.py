@@ -1,8 +1,8 @@
-from conftest import edit_input, job_input, run_job, sample, wait_job
+from conftest import authenticate, edit_input, job_input, run_job, sample, wait_job
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from call_notes.repositories.models import CallRecord, Job, Report, Transcript
+from call_notes.repositories.models import CallRecord, Job, Report, ReviewEvent, Transcript
 
 
 def test_correction_preserves_report_source_and_requires_new_summary(setup):
@@ -50,7 +50,7 @@ def test_job_retry_same_key_even_when_revision_has_changed(setup):
     replay = client.post(url, json=payload)
     assert replay.json() == {"job_id": job_id, "duplicate": True}
     assert pipeline.calls == 1
-    payload["provider"] = "ollama"
+    payload["provider"] = "cloudflare_whisper"
     conflict = client.post(url, json=payload)
     assert conflict.status_code == 409
     assert conflict.json()["error"]["code"] == "idempotency_conflict"
@@ -86,8 +86,8 @@ def test_active_job_guards_and_failure_keeps_old_report(setup):
 def test_transcription_creates_version_and_invalidates_current_report(setup):
     client, _, _ = setup
     initial = run_job(client, sample(client))
-    final = run_job(client, initial, "transcribe", "whisper")
-    assert final["transcript"]["source"] == "whisper"
+    final = run_job(client, initial, "transcribe", "cloudflare_whisper")
+    assert final["transcript"]["source"] == "cloudflare_whisper"
     assert final["current_version"] == 2 and final["report"] is None
     assert len(final["reports"]) == 1
 
@@ -98,6 +98,7 @@ def test_owner_isolation_for_read_write_audio_snapshots_exports(setup):
     call_id, report_id = detail["id"], detail["report"]["id"]
     # Không mở lifespan thứ hai vì startup sẽ phục hồi các job còn dở.
     stranger = TestClient(app, base_url="http://localhost")
+    authenticate(stranger, email="other@may.vn", name="Đội khác", password="OtherUser1234!")
     for path in [
         "",
         "/audio",
@@ -141,7 +142,7 @@ def test_review_revision_and_cascade_delete(setup):
     )
     assert deleted.status_code == 204 and not deleted.content
     with app.state.repository.session_factory() as session:
-        for model in [CallRecord, Transcript, Report, Job]:
+        for model in [CallRecord, Transcript, Report, Job, ReviewEvent]:
             assert session.scalar(select(func.count()).select_from(model)) == 0
 
 

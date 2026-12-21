@@ -16,6 +16,7 @@ vi.mock("../services/api", async (original) => {
       review: vi.fn(),
       snapshot: vi.fn(),
       report: vi.fn(),
+      upload: vi.fn(),
     },
   };
 });
@@ -182,5 +183,55 @@ describe("Tác vụ và polling", () => {
     expect(state.pendingJob.value).toBe(null);
     await state.retryJob();
     expect(api.job).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Tự xử lý sau khi tải lên", () => {
+  it("Tiếp tục poll khi chưa có job active cho tới khi báo cáo xuất hiện", async () => {
+    vi.mocked(api.upload).mockResolvedValue({
+      call: detail().id ? ({ id: "first" } as never) : ({} as never),
+      duplicate: false,
+      auto_started: true,
+    });
+    const done = detail();
+    done.report = report();
+    vi.mocked(api.detail)
+      .mockResolvedValueOnce(detail())
+      .mockResolvedValueOnce(detail())
+      .mockResolvedValue(done);
+    const state = harness();
+    await state.upload("Cuộc gọi mới", new File(["x"], "a.wav"));
+    expect(state.report.value).toBe(null);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state.report.value?.id).toBe("report-1");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(api.detail).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Tự động phân tích lại sau khi hiệu chỉnh bản chép", () => {
+  it("Bắt đầu poll ngay khi API edit trả về job đang chạy và cập nhật báo cáo mới", async () => {
+    const editedWithJob = detail("first", 2);
+    editedWithJob.jobs = [{ ...job, status: "running" }];
+    const analyzed = detail("first", 2);
+    analyzed.jobs = [{ ...job, status: "succeeded" }];
+    analyzed.report = report(2);
+
+    vi.mocked(api.edit).mockResolvedValue(editedWithJob);
+    vi.mocked(api.detail)
+      .mockResolvedValueOnce(detail("first", 1))
+      .mockResolvedValue(analyzed);
+
+    const state = harness();
+    await state.load();
+    state.startEdit();
+    state.draftSegments.value[0]!.text = "Nội dung vừa hiệu chỉnh.";
+    expect(await state.saveEdit()).toBe(true);
+    expect(state.activeJob.value?.status).toBe("running");
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(state.report.value?.transcript_version).toBe(2);
+    expect(state.activeJob.value).toBeUndefined();
   });
 });

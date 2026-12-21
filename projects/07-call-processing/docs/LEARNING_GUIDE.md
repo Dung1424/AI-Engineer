@@ -8,7 +8,7 @@ Mục tiêu là hiểu được vì sao một đoạn âm thanh có thể biến
 
 | Khái niệm | Hiểu bằng ví dụ | Dùng trong repo |
 | --- | --- | --- |
-| Sample rate | 16 kHz là 16.000 mẫu mỗi giây | Thống nhất đầu vào Whisper |
+| Sample rate | 16 kHz là 16.000 mẫu mỗi giây | Thống nhất đầu vào cho Whisper |
 | Bit depth | PCM16 dùng 16 bit cho mỗi mẫu mỗi kênh | WAV sau chuẩn hóa có 2 byte/mẫu |
 | Channel | Mono một kênh, stereo hai kênh | Nhận mono/stereo, đưa về mono |
 | Codec | Cách mã hóa như PCM, MP3 hoặc AAC | FFmpeg giải mã codec thực tế |
@@ -43,7 +43,7 @@ Một đoạn kết quả có dạng:
 
 **Ba khái niệm dễ lẫn:** ASR trả “nói gì”; diarization chia “ai nói lúc nào” theo speaker; speaker identification gắn giọng với người đã biết. Repo chỉ làm ASR. Không được suy ra người phụ trách từ thứ tự các đoạn.
 
-**Thực hành:** mở mẫu tiếng Việt, đọc tham chiếu rồi chạy Whisper. Nghe “mã vận đơn”, “chiều mai” và so chữ model trả. Chuyển sang mẫu Anh, chọn tiếng Anh rồi thử. Cùng model nhưng lỗi có thể khác nhau; hai mẫu không đại diện cho toàn bộ hai ngôn ngữ.
+**Thực hành:** mở mẫu tiếng Việt, đọc tham chiếu rồi bấm Chép lại & phân tích. Nghe “mã vận đơn”, “chiều mai” và so chữ model trả. Chuyển sang mẫu Anh, chọn tiếng Anh rồi thử. Cùng model nhưng lỗi có thể khác nhau; hai mẫu không đại diện cho toàn bộ hai ngôn ngữ.
 
 Đủ để đi tiếp khi bạn chỉ ra được một lỗi nhận dạng và giải thích vì sao câu văn nghe trôi chảy vẫn có thể sai thông tin quan trọng.
 
@@ -51,22 +51,17 @@ Một đoạn kết quả có dạng:
 
 Bản chép trả toàn bộ lời nói. Ghi chú chọn phần cần theo dõi: nội dung chính, việc định làm, điều đã thống nhất. Ví dụ “Tôi sẽ gửi email” là một ý định; không có bằng chứng email đã gửi.
 
-| Cách tạo ghi chú | Cơ chế | Đánh đổi |
-| --- | --- | --- |
-| Baseline trích đoạn | TF-IDF cho các đoạn, lấy đoạn gần trung tâm của tập; từ khóa gợi nhãn việc/quyết định | Nhanh, nguyên văn, ít linh hoạt; có thể lấy ý phụ hoặc gán nhãn sai |
-| Ollama tùy chọn | LLM đọc bản chép rồi sinh JSON theo schema | Diễn đạt lại được, nhưng có thể suy diễn/sai ý; phải kiểm schema và nguồn |
+Ghi chú do LLM (Cloudflare Llama 3.1) đọc bản chép rồi sinh JSON theo schema. LLM diễn đạt lại được nhưng có thể suy diễn hoặc sai ý, nên mọi ý đều phải kèm trích dẫn nguyên văn và đi qua bộ kiểm schema/nguồn. Từ khóa như “sẽ”, “gửi”, “thống nhất” chỉ là luật dự phòng điền các trường LLM bỏ sót; câu “tôi không đồng ý” vẫn chứa “đồng ý”, nên nhãn từ khóa luôn cần người kiểm ngữ nghĩa.
 
-Baseline tính trung bình các vector TF-IDF rồi chấm mức gần với trung bình, lấy tối đa 3 đoạn và trình bày theo thời gian. Các từ “sẽ”, “gửi”, “thống nhất”, “agreed”… là tín hiệu từ khóa. Câu “tôi không đồng ý” vẫn chứa “đồng ý”: nhãn từ khóa cần người kiểm ngữ nghĩa.
-
-Mỗi ý có `segment_id` và `quote` nguyên văn. Backend kiểm ID có tồn tại và quote nằm trong đúng đoạn. Người phụ trách/thời hạn nếu có cũng phải xuất hiện nguyên văn trong câu dẫn; baseline luôn để hai trường này null. Không có thông tin thì UI ghi **Chưa xác định**, không tự bịa tên hoặc ngày tuyệt đối từ “chiều mai”.
+Mỗi ý có `segment_id` và `quote` nguyên văn. Backend kiểm ID có tồn tại và quote nằm trong đúng đoạn. Người phụ trách/thời hạn nếu có cũng phải xuất hiện nguyên văn trong câu dẫn; nếu LLM tự thêm tên hoặc ngày không có trong câu dẫn thì bị loại. Không có thông tin thì UI ghi **Chưa xác định**, không tự bịa tên hoặc ngày tuyệt đối từ “chiều mai”.
 
 **Dẫn nguồn đúng chưa đủ chứng minh ý đúng.** Model vẫn có thể viết “đã gửi” nhưng trích “sẽ gửi”; validator chỉ kiểm cấu trúc và sự hiện diện của câu trích, không hiểu toàn bộ suy luận. Bản chép nguồn cũng có thể nhận dạng sai. Vì vậy quy trình là đọc ý → mở dẫn nguồn → nghe audio → hiệu chỉnh nếu cần → tạo lại ghi chú → lưu kết quả đối chiếu.
 
-ASR và LLM là hai bước khác nhau. Ollama nhận văn bản của bản chép, không trực tiếp nghe file trong repo này. Nếu ASR sai “chiều mai” thành “chiều máy”, summary không thể được coi là nguồn sửa đúng audio.
+ASR và LLM là hai bước khác nhau. LLM chỉ nhận văn bản của bản chép, không trực tiếp nghe file. Nếu ASR sai “chiều mai” thành “chiều máy”, summary không thể được coi là nguồn sửa đúng audio.
 
-**Thực hành:** tạo ghi chú từ tham chiếu, tạo lại từ bản Whisper, so khác biệt. Bấm citation. Thử một câu phủ định trong bản hiệu chỉnh rồi xem baseline gán nhãn; ghi lại lý do nhãn có thể sai.
+**Thực hành:** tạo ghi chú từ bản tham chiếu của mẫu, rồi chép lại bằng Whisper và so khác biệt. Bấm citation. Thử một câu phủ định trong bản hiệu chỉnh, chạy Phân tích lại và ghi lại lý do nhãn có thể sai.
 
-Đủ để đi tiếp khi bạn giải thích được trích đoạn khác sinh văn bản thế nào và vì sao báo cáo luôn bắt đầu ở trạng thái nháp.
+Đủ để đi tiếp khi bạn giải thích được ghi chú có dẫn nguồn khác văn bản sinh tự do thế nào và vì sao báo cáo luôn bắt đầu ở trạng thái nháp.
 
 ## Buổi 4 — Biến demo model thành ứng dụng có dữ liệu
 

@@ -20,10 +20,10 @@ Không cần chạy bước này khi clone: WAV đã có. Kết quả dịch v�
 
 ## Dữ liệu ứng dụng
 
-Upload của bạn được chuẩn hóa local bằng FFmpeg; giữ WAV chuẩn hóa trong SQLite, không giữ file raw upload sau khi xử lý. Whisper đọc file local; baseline chỉ đọc bản chép. Nếu bật adapter Ollama, văn bản được gửi qua HTTP tới service loopback đã cấu hình. Không tích hợp ASR cloud hoặc telemetry nội dung trong code repo.
+Upload của bạn được chuẩn hóa local bằng FFmpeg; giữ WAV chuẩn hóa trong SQLite, không giữ file raw upload sau khi xử lý. Âm thanh chuẩn hóa được gửi tới Cloudflare Workers AI để chép lời và phân tích; không gửi nội dung đó cho dịch vụ nào khác.
 
 Database chưa mã hóa; thư mục tạm chứa audio trong lúc xử lý. Truy cập dựa cookie ẩn danh của trình duyệt, không phải tài khoản. Cookie hết hạn/xóa không đồng nghĩa dữ liệu tự xóa. Nút xóa bản ghi xóa các hàng liên quan; SQLite/ổ đĩa/backup không bảo đảm xóa vật lý mọi dấu vết. Chỉ dùng dữ liệu phù hợp phạm vi học local.
 
 ## Model và thư viện
 
-Whisper tải từ kho chính thức của OpenAI; dependency, code và model có giấy phép/điều khoản upstream cần đọc khi phân phối. FFmpeg là binary riêng trên máy. Ollama/Qwen là tùy chọn chưa chạy thật trong lần kiểm. [MODEL_SETUP](MODEL_SETUP.md) liên kết tới tài liệu chính thức và ghi phiên bản/hash đã dùng; không đưa model lớn, executable, database hay node_modules lên Git.
+Model Whisper Large v3 Turbo và Llama 3.1 chạy trên Cloudflare Workers AI, tuân theo điều khoản của Cloudflare và nhà phát hành model. FFmpeg là binary riêng trên máy. Ollama/Qwen là tùy chọn chưa chạy thật trong lần kiểm. [MODEL_SETUP](MODEL_SETUP.md) liên kết tới tài liệu chính thức và ghi phiên bản/hash đã dùng; không đưa model lớn, executable, database hay node_modules lên Git.

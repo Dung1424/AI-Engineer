@@ -1,6 +1,8 @@
 {
   "id": "vietnamese",
   "title": "Hỏi trạng thái đơn hàng · giọng máy tiếng Việt",
+  "agent_name": "Trần Minh Anh",
+  "description": "Cuộc gọi CSKH tiếng Việt ngắn kiểm tra mã vận đơn và hẹn gọi lại.",
   "reference": {
     "segments": [
       {

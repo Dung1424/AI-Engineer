@@ -308,6 +308,43 @@ onBeforeUnmount(() => {
         >
       </div>
       <div class="header-actions">
+        <details class="ai-status-menu">
+          <summary
+            class="topbar-ai-pill"
+            :class="{ ready: workspace?.vision?.state === 'configured' }"
+          >
+            <i />
+            <span>{{
+              workspace?.vision?.state === "configured"
+                ? "Cloudflare Vision sẵn sàng"
+                : "Chưa cấu hình Vision AI"
+            }}</span>
+            <AppIcon name="down" :size="13" />
+          </summary>
+          <div class="ai-status-popover">
+            <div class="sidebar-label">TRẠNG THÁI AI &amp; MODEL</div>
+            <div class="engine-status">
+              <span
+                :class="{ ready: workspace?.vision?.state === 'configured' }"
+              ></span>
+              <div>
+                <strong>Cloudflare Vision</strong
+                ><small :title="workspace?.vision?.model">{{
+                  workspace?.vision?.state === "configured"
+                    ? workspace?.vision?.model || "Đã cấu hình"
+                    : "Chưa cấu hình"
+                }}</small>
+              </div>
+            </div>
+            <div class="engine-status">
+              <span class="ready"></span>
+              <div>
+                <strong>Kiểm tra nhanh (QR &amp; dHash)</strong
+                ><small>Sẵn sàng (offline)</small>
+              </div>
+            </div>
+          </div>
+        </details>
         <span class="role-pill" :class="user.role">{{
           roleLabels[user.role]
         }}</span>
@@ -352,28 +389,6 @@ onBeforeUnmount(() => {
             ><b>{{ counts[tab.id] }}</b>
           </button>
         </nav>
-        <div class="sidebar-divider"></div>
-        <div class="sidebar-label">TRẠNG THÁI AI</div>
-        <div class="engine-status">
-          <span class="ready"></span>
-          <div>
-            <strong>Kiểm tra nhanh (QR &amp; dHash)</strong
-            ><small>Sẵn sàng (offline)</small>
-          </div>
-        </div>
-        <div class="engine-status">
-          <span
-            :class="{ ready: workspace?.vision?.state === 'configured' }"
-          ></span>
-          <div>
-            <strong>Cloudflare Vision</strong
-            ><small>{{
-              workspace?.vision?.state === "configured"
-                ? "Llama 4 Scout"
-                : "Chưa cấu hình"
-            }}</small>
-          </div>
-        </div>
         <footer class="sidebar-footer">
           <i></i>MÂY LENS<span>REPO 04</span>
         </footer>

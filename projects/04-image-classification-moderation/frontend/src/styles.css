@@ -3728,3 +3728,55 @@ textarea::placeholder {
     max-height: none;
   }
 }
+
+
+/* Topbar AI status popover */
+.ai-status-menu {
+  position: relative;
+}
+.ai-status-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.ai-status-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.topbar-ai-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #e2e8f0;
+}
+.topbar-ai-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #94a3b8;
+}
+.topbar-ai-pill.ready {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+.topbar-ai-pill.ready i {
+  background: #10b981;
+}
+.ai-status-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 300px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  z-index: 60;
+}

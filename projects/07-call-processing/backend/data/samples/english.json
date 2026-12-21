@@ -1,6 +1,8 @@
 {
   "id": "english",
   "title": "Theo dõi giao hàng · giọng máy tiếng Anh",
+  "agent_name": "Alex Nguyen",
+  "description": "Cuộc gọi CSKH tiếng Anh kiểm tra trạng thái giao hàng và hẹn gọi lại.",
   "reference": {
     "segments": [
       {

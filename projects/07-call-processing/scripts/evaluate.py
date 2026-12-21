@@ -1,4 +1,4 @@
-"""Kiểm toàn luồng bằng model thật và audio giọng máy; không phải benchmark cuộc gọi thật."""
+"""Kiểm toàn luồng bằng model thật (Cloudflare Whisper + Cloudflare LLM) trên bộ mẫu."""
 
 import json
 import re
@@ -35,6 +35,22 @@ def require(response):
     return response.json()
 
 
+def authenticate(client):
+    me = require(client.get("/api/auth/me"))
+    client.headers["X-CSRF-Token"] = me["csrf_token"]
+    reg = require(
+        client.post(
+            "/api/auth/register",
+            json={
+                "email": "eval@may.vn",
+                "name": "Evaluation Runner",
+                "password": "EvalPassword123!",
+            },
+        )
+    )
+    client.headers["X-CSRF-Token"] = reg["csrf_token"]
+
+
 def run_job(client, call_id, kind, provider, language):
     detail = require(client.get(f"/api/calls/{call_id}"))
     result = require(
@@ -64,50 +80,58 @@ def run_job(client, call_id, kind, provider, language):
 def main():
     rows = []
     with tempfile.TemporaryDirectory(prefix="call-evaluate-") as temporary:
-        settings = Settings(database_path=Path(temporary) / "evaluation.sqlite3")
+        settings = Settings(
+            database_path=Path(temporary) / "evaluation.sqlite3", auto_process_uploads=False
+        )
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
+            authenticate(client)
             capabilities = require(client.get("/api/workspace"))["capabilities"]
-            for name, language in [("vietnamese", "vi"), ("english", "en")]:
+            if not capabilities.get("cloudflare", {}).get("ready"):
+                raise SystemExit("Cần cấu hình CALL_CLOUDFLARE_* trong backend/.env để đánh giá.")
+            for name, language in [
+                ("vietnamese", "vi"),
+                ("vietnamese_escalation", "vi"),
+                ("english", "en"),
+            ]:
                 reference = json.loads(
                     (BACKEND_ROOT / "data/samples" / f"{name}.json").read_text()
                 )["reference"]
                 call = require(client.post(f"/api/samples/{name}", json={}))["call"]
-                initial, _ = run_job(client, call["id"], "summarize", "extractive", language)
-                old_report = initial["report"]["id"]
-                transcribed, asr_job = run_job(
-                    client, call["id"], "transcribe", "whisper", language
-                )
-                assert transcribed["report"] is None
-                predicted = " ".join(
-                    segment["text"] for segment in transcribed["transcript"]["segments"]
-                )
                 expected = " ".join(segment["text"] for segment in reference["segments"])
-                final, summary_job = run_job(
-                    client, call["id"], "summarize", "extractive", language
+
+                asr, asr_job = run_job(
+                    client, call["id"], "transcribe", "cloudflare_whisper", language
                 )
-                historical = require(client.get(f"/api/calls/{call['id']}/reports/{old_report}"))
-                assert historical["transcript"]["source"] == "reference"
-                assert final["report"]["transcript_version"] == final["current_version"]
+                predicted = " ".join(segment["text"] for segment in asr["transcript"]["segments"])
+                final, llm_job = run_job(
+                    client, call["id"], "summarize", "cloudflare_llm", language
+                )
+                content = final["report"]["content"]
                 row = {
                     "sample": name,
                     "duration_ms": call["duration_ms"],
                     "reference": expected,
-                    "prediction": predicted,
-                    "wer": word_error_rate(expected, predicted),
-                    "asr_duration_ms": asr_job["duration_ms"],
-                    "summary_duration_ms": summary_job["duration_ms"],
-                    "asr_segments": len(transcribed["transcript"]["segments"]),
-                    "key_points": len(final["report"]["content"]["key_points"]),
-                    "actions": len(final["report"]["content"]["actions"]),
-                    "historical_source_preserved": True,
+                    "cloudflare_whisper_prediction": predicted,
+                    "cloudflare_whisper_wer": round(word_error_rate(expected, predicted), 4),
+                    "cloudflare_asr_duration_ms": asr_job["duration_ms"],
+                    "cloudflare_llm_duration_ms": llm_job["duration_ms"],
+                    "qa_score": final["report"]["qa_score"],
+                    "sentiment_label": final["report"]["sentiment_label"],
+                    "sentiment_score": final["report"]["sentiment_score"],
+                    "escalation_risk": final["report"]["escalation_risk"],
+                    "actions": len(content.get("actions", [])),
+                    "summary": content.get("summary", ""),
                 }
                 rows.append(row)
-                print(name, "WER:", round(row["wer"], 4), "→", predicted, flush=True)
+                print(
+                    f"[{name}] WER={row['cloudflare_whisper_wer']} ({row['cloudflare_asr_duration_ms']}ms)"
+                    f" | QA={row['qa_score']}/100 | {row['sentiment_label']} ({row['sentiment_score']})",
+                    flush=True,
+                )
     report = {
-        "scope": "Synthetic TTS smoke set; not real phone-call benchmark",
+        "scope": "Audio tổng hợp (TTS), không phải benchmark cuộc gọi thật có nhiễu",
         "capabilities": capabilities,
-        "ollama_real_inference_verified": False,
         "samples": rows,
     }
     target = BACKEND_ROOT / "runtime/evaluation_report.json"

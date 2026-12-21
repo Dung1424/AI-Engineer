@@ -330,3 +330,42 @@ it("repo 06 mô tả đúng kiến trúc Recommender System 2 tầng và giữ M
   expect(await mermaid.parse(recsys.diagram.source)).toBeTruthy();
   expect(await mermaid.parse(recsys.architecture!.diagram.source)).toBeTruthy();
 });
+
+it("repo 07 mô tả đúng kiến trúc Call QA & Sentiment và giữ M6 chưa hoàn tất", async () => {
+  const callQa = blueprintFor("07-call-processing")!;
+  const source = readFileSync("../" + callQa.sourcePath, "utf8");
+  expect(callQa.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(callQa.revision).toBe(1);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = callQa.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(callQa.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = callQa.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "AuthService",
+      "AuthRepository",
+      "transcribe_cloudflare",
+      "summarize_cloudflare",
+      "validate_report",
+      "redact_pii",
+      "CallService",
+      "CallRepository",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(callQa.diagram.source)).toBeTruthy();
+  expect(await mermaid.parse(callQa.architecture!.diagram.source)).toBeTruthy();
+});

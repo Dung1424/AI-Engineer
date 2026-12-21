@@ -8,9 +8,33 @@ from fastapi.testclient import TestClient
 
 from call_notes.cli import initialize_database
 from call_notes.config import Settings
+from call_notes.domain.call_rules import build_heuristic_qa_and_sentiment, infer_speakers
 from call_notes.domain.errors import AppError
-from call_notes.domain.extractive import summarize
 from call_notes.main import create_app
+
+
+def fake_point(segment, action=False):
+    quote = segment["text"][:450].strip()
+    data = {"text": quote, "citations": [{"segment_id": segment["id"], "quote": quote}]}
+    if action:
+        data.update(assignee=None, due=None)
+    return data
+
+
+def fake_report(segments):
+    """Nội dung báo cáo xác định cho test; model thật nằm ngoài phạm vi test giao thức/DB."""
+    speakers = infer_speakers(segments)
+    scorecard, sentiment = build_heuristic_qa_and_sentiment(segments, speakers)
+    return {
+        "summary": " ".join(s["text"] for s in segments[:2])[:300],
+        "key_points": [fake_point(segments[0])],
+        "decisions": [],
+        "actions": [fake_point(s, True) for s in segments if "sẽ" in s["text"]][:2],
+        "warnings": [],
+        "agent_scorecard": scorecard,
+        "customer_sentiment": sentiment,
+        "speaker_labels": speakers,
+    }
 
 
 class FakePipeline:
@@ -26,9 +50,13 @@ class FakePipeline:
     def status(self):
         return {
             "ffmpeg": True,
-            "whisper": {"ready": True, "model": "fake", "device": "cpu"},
-            "extractive": {"ready": True},
-            "ollama": {"ready": False, "model": "missing", "digest": None},
+            "cloudflare": {
+                "ready": True,
+                "asr_ready": True,
+                "llm_ready": True,
+                "asr_model": "@cf/openai/whisper-large-v3-turbo",
+                "llm_model": "@cf/meta/llama-3.1-8b-instruct-fast",
+            },
         }
 
     def run(self, job, stop):
@@ -41,8 +69,8 @@ class FakePipeline:
             raise AppError("test_failure", "Lỗi model được mô phỏng.", 502)
         if job["kind"] == "summarize":
             return {
-                "content": summarize(job["transcript"]["segments"]),
-                "engine": "test-extractive",
+                "content": fake_report(job["transcript"]["segments"]),
+                "engine": f"test-{job['provider']}",
                 "fingerprint": "test-only",
             }
         return {
@@ -50,19 +78,74 @@ class FakePipeline:
                 {"id": 0, "start": 0.0, "end": 1.0, "text": "Tôi sẽ gửi email.", "flags": []}
             ],
             "language": "vi",
-            "engine": "fake-asr",
+            "engine": f"fake-{job['provider']}",
             "fingerprint": "test-only",
             "warnings": [],
         }
 
 
+def attach_csrf(client: TestClient) -> str:
+    me = client.get("/api/auth/me")
+    assert me.status_code == 200, me.text
+    token = me.json()["csrf_token"]
+    client.headers["X-CSRF-Token"] = token
+    return token
+
+
+def authenticate(
+    client: TestClient,
+    email: str = "admin@may.vn",
+    name: str = "Quản trị viên",
+    password: str = "MayNotes1234!",
+    register: bool = True,
+) -> dict:
+    attach_csrf(client)
+    if register:
+        res = client.post(
+            "/api/auth/register",
+            json={"email": email, "name": name, "password": password},
+        )
+    else:
+        res = client.post(
+            "/api/auth/login",
+            json={"email": email, "password": password},
+        )
+    assert res.status_code in {200, 201}, res.text
+    payload = res.json()
+    client.headers["X-CSRF-Token"] = payload["csrf_token"]
+    return payload["user"]
+
+
 @pytest.fixture
 def setup(tmp_path):
-    settings = Settings(database_path=tmp_path / "calls.sqlite3")
+    settings = Settings(
+        database_path=tmp_path / "calls.sqlite3",
+        cloudflare_account_id="",
+        cloudflare_api_token="",
+        auto_process_uploads=False,
+    )
     initialize_database(settings)
     pipeline = FakePipeline()
     app = create_app(settings, pipeline)
     with TestClient(app, base_url="http://localhost") as client:
+        authenticate(client)
+        yield client, app, pipeline
+        pipeline.gate.set()
+
+
+@pytest.fixture
+def auto_setup(tmp_path):
+    settings = Settings(
+        database_path=tmp_path / "calls.sqlite3",
+        cloudflare_account_id="",
+        cloudflare_api_token="",
+        auto_process_uploads=True,
+    )
+    initialize_database(settings)
+    pipeline = FakePipeline()
+    app = create_app(settings, pipeline)
+    with TestClient(app, base_url="http://localhost") as client:
+        authenticate(client)
         yield client, app, pipeline
         pipeline.gate.set()
 
@@ -73,7 +156,7 @@ def sample(client, name="vietnamese"):
     return client.get(f"/api/calls/{result.json()['call']['id']}").json()
 
 
-def job_input(detail, kind="summarize", provider="extractive"):
+def job_input(detail, kind="summarize", provider="cloudflare_llm"):
     return {
         "revision": detail["revision"],
         "request_id": uuid.uuid4().hex,
@@ -94,7 +177,7 @@ def wait_job(client, call_id, job_id):
     raise AssertionError("Tác vụ kiểm thử chưa hoàn tất.")
 
 
-def run_job(client, detail, kind="summarize", provider="extractive"):
+def run_job(client, detail, kind="summarize", provider="cloudflare_llm"):
     response = client.post(
         f"/api/calls/{detail['id']}/jobs", json=job_input(detail, kind, provider)
     )

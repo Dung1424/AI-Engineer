@@ -1,0 +1,80 @@
+{
+  "id": "vietnamese_escalation",
+  "title": "Khách bức xúc giao trễ — Nhân viên hạ hỏa & giao hỏa tốc",
+  "agent_name": "Nguyễn Thị Lan",
+  "description": "Cuộc gọi leo thang cảm xúc (bức xúc → yên tâm), có SĐT/email mẫu để kiểm thử PII, QA Scorecard 5 tiêu chí và Action Item có hạn.",
+  "reference": {
+    "segments": [
+      {
+        "id": 0,
+        "start": 0.0,
+        "end": 7.144,
+        "speaker": "agent",
+        "text": "Xin chào, em là Lan từ bộ phận chăm sóc khách hàng Mây. Em có thể hỗ trợ gì cho anh hôm nay ạ?",
+        "flags": []
+      },
+      {
+        "id": 1,
+        "start": 7.494,
+        "end": 20.956,
+        "speaker": "customer",
+        "text": "Chào em, tôi rất bực mình. Đơn hàng 8821 đặt bốn ngày rồi mà vẫn chưa giao, gọi tổng đài hai lần không ai xử lý. Nếu hôm nay không xong tôi sẽ hủy đơn luôn.",
+        "flags": []
+      },
+      {
+        "id": 2,
+        "start": 21.306,
+        "end": 31.199,
+        "speaker": "agent",
+        "text": "Em thành thật xin lỗi anh về sự chậm trễ và trải nghiệm chưa tốt vừa rồi ạ. Anh cho em xin số điện thoại để em kiểm tra ngay vận đơn giúp anh nhé.",
+        "flags": []
+      },
+      {
+        "id": 3,
+        "start": 31.549,
+        "end": 44.881,
+        "speaker": "customer",
+        "text": "Số của tôi là 0912345678, email minh.tran@example.com. Tôi cần nhận hàng trước sáng mai để kịp công việc.",
+        "flags": []
+      },
+      {
+        "id": 4,
+        "start": 45.231,
+        "end": 55.531,
+        "speaker": "agent",
+        "text": "Em đã kiểm tra và thấy kiện hàng bị kẹt ở kho trung chuyển. Em đã tạo lệnh giao hỏa tốc miễn phí và tặng anh mã giảm giá một trăm nghìn đồng để bù đắp ạ.",
+        "flags": []
+      },
+      {
+        "id": 5,
+        "start": 55.881,
+        "end": 65.797,
+        "speaker": "agent",
+        "text": "Em sẽ nhắn tin xác nhận mã vận đơn mới qua điện thoại và gửi email cho anh trước 17 giờ chiều nay, đồng thời theo sát đến khi anh nhận được hàng.",
+        "flags": []
+      },
+      {
+        "id": 6,
+        "start": 66.147,
+        "end": 75.207,
+        "speaker": "customer",
+        "text": "Được rồi, nếu giao kịp sáng mai và có xác nhận rõ ràng như vậy thì tôi yên tâm hơn. Cảm ơn em đã hỗ trợ nhiệt tình nhé.",
+        "flags": []
+      },
+      {
+        "id": 7,
+        "start": 75.557,
+        "end": 80.858,
+        "speaker": "agent",
+        "text": "Dạ em cảm ơn anh đã thông cảm cho Mây. Chúc anh một buổi chiều tốt lành ạ.",
+        "flags": []
+      }
+    ],
+    "language": "vi",
+    "engine": "reference-macos-linh",
+    "fingerprint": "self-authored-linh-v1",
+    "warnings": [
+      "Bản chép tham chiếu của audio tổng hợp bằng giọng tiếng Việt macOS Linh, có sẵn nhãn vai trò."
+    ]
+  }
+}

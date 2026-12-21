@@ -1,9 +1,15 @@
 import json
+import uuid
 
 from call_notes.config import BACKEND_ROOT
 from call_notes.domain.errors import AppError
+from call_notes.domain.schemas import JobInput
 from call_notes.domain.validation import validate_segments
 from call_notes.providers.audio import normalize_audio
+
+SAMPLE_IDS = ("vietnamese", "vietnamese_escalation", "english")
+ASR_PROVIDERS = {"cloudflare_whisper"}
+SUMMARY_PROVIDERS = {"cloudflare_llm"}
 
 
 class CallService:
@@ -15,36 +21,64 @@ class CallService:
             settings,
         )
 
-    def workspace(self, owner):
-        return {
-            "calls": self.repository.list(owner),
-            "capabilities": self.pipeline.status(),
-            "samples": [
+    def _sample_catalog(self):
+        samples = []
+        directory = BACKEND_ROOT / "data/samples"
+        for name in SAMPLE_IDS:
+            path = directory / f"{name}.json"
+            if not path.is_file():
+                continue
+            payload = json.loads(path.read_text())
+            samples.append(
                 {
                     "id": name,
-                    "title": json.loads(
-                        (BACKEND_ROOT / "data/samples" / f"{name}.json").read_text()
-                    )["title"],
+                    "title": payload["title"],
+                    "agent_name": payload.get("agent_name", ""),
+                    "description": payload.get("description", ""),
                 }
-                for name in ("vietnamese", "english")
-            ],
-        }
+            )
+        return samples
 
-    def upload(self, owner, title, data):
+    def workspace(self, owner, user=None):
+        payload = {
+            "calls": self.repository.list(owner),
+            "capabilities": self.pipeline.status(),
+            "qa_summary": self.repository.qa_summary(owner),
+            "samples": self._sample_catalog(),
+        }
+        if user is not None:
+            payload["user"] = user
+        return payload
+
+    def upload(self, owner, title, data, agent_name=""):
         title = title.strip()
         if not title or len(title) > 120:
             raise AppError("invalid_title", "Tiêu đề cần từ 1 đến 120 ký tự.", 422)
+        agent_name = (agent_name or "").strip()
+        if len(agent_name) > 80:
+            raise AppError("invalid_agent_name", "Tên nhân viên tối đa 80 ký tự.", 422)
         audio, duration = normalize_audio(data, self.settings)
-        return self.repository.add(owner, title, audio, duration)
+        return self.repository.add(owner, title, audio, duration, agent_name=agent_name)
 
     def sample(self, owner, name):
-        if name not in {"vietnamese", "english"}:
+        if name not in SAMPLE_IDS:
             raise AppError("not_found", "Không có bản ghi mẫu này.", 404)
         directory = BACKEND_ROOT / "data/samples"
-        data = json.loads((directory / f"{name}.json").read_text())
-        audio, duration = normalize_audio((directory / f"{name}.wav").read_bytes(), self.settings)
+        json_path = directory / f"{name}.json"
+        wav_path = directory / f"{name}.wav"
+        if not json_path.is_file() or not wav_path.is_file():
+            raise AppError("not_found", "Không tìm thấy dữ liệu bản ghi mẫu.", 404)
+        data = json.loads(json_path.read_text())
+        audio, duration = normalize_audio(wav_path.read_bytes(), self.settings)
         validate_segments(data["reference"]["segments"], duration)
-        return self.repository.add(owner, data["title"], audio, duration, data["reference"])
+        return self.repository.add(
+            owner,
+            data["title"],
+            audio,
+            duration,
+            data["reference"],
+            agent_name=data.get("agent_name", ""),
+        )
 
     def edit(self, owner, call_id, data):
         current = self.repository.detail(owner, call_id)
@@ -55,7 +89,12 @@ class CallService:
             raise AppError(
                 "segment_mismatch", "Giữ nguyên số đoạn và thứ tự; chỉ sửa câu chữ.", 422
             )
-        updated = [{**segment, "text": edit.text} for segment, edit in zip(original, data.segments)]
+        updated = []
+        for segment, edit_item in zip(original, data.segments):
+            merged = {**segment, "text": edit_item.text}
+            if edit_item.speaker is not None:
+                merged["speaker"] = edit_item.speaker
+            updated.append(merged)
         validate_segments(updated, current["duration_ms"] / 1000)
         self.repository.edit(owner, call_id, data.revision, updated)
 
@@ -63,22 +102,72 @@ class CallService:
         prior = self.repository.existing_job(owner, call_id, data)
         if prior:
             return {"job_id": prior, "duplicate": True}
-        if (data.kind == "transcribe") != (data.provider == "whisper"):
+        if data.kind == "transcribe" and data.provider not in ASR_PROVIDERS:
             raise AppError(
-                "invalid_provider", "Whisper chép lời; extractive/Ollama chỉ tóm tắt.", 422
+                "invalid_provider",
+                "Bước chép lời chỉ hỗ trợ cloudflare_whisper.",
+                422,
+            )
+        if data.kind == "summarize" and data.provider not in SUMMARY_PROVIDERS:
+            raise AppError(
+                "invalid_provider",
+                "Bước phân tích chỉ hỗ trợ cloudflare_llm.",
+                422,
             )
         capabilities = self.pipeline.status()
-        if data.provider == "whisper" and not capabilities["whisper"]["ready"]:
+        if data.provider == "cloudflare_whisper" and not capabilities.get("cloudflare", {}).get(
+            "asr_ready"
+        ):
             raise AppError(
-                "whisper_unavailable", "Cần chuẩn bị model Whisper trước khi chép lời.", 503
+                "cloudflare_unavailable",
+                "Cloudflare Whisper chưa được cấu hình.",
+                503,
             )
-        if data.provider == "ollama" and not capabilities["ollama"]["ready"]:
+        if data.provider == "cloudflare_llm" and not capabilities.get("cloudflare", {}).get(
+            "llm_ready"
+        ):
             raise AppError(
-                "ollama_unavailable",
-                "Ollama/model chưa sẵn sàng. Baseline trích đoạn vẫn dùng được.",
+                "cloudflare_unavailable",
+                "Cloudflare LLM chưa được cấu hình.",
+                503,
+            )
+        if (
+            data.kind == "transcribe"
+            and data.auto_summarize
+            and not capabilities.get("cloudflare", {}).get("llm_ready")
+        ):
+            raise AppError(
+                "cloudflare_unavailable",
+                "Cloudflare LLM chưa được cấu hình nên chưa thể tự phân tích sau khi chép lời.",
                 503,
             )
         job_id, created = self.repository.reserve_job(owner, call_id, data)
         if created:
+            if data.kind == "transcribe" and data.auto_summarize:
+                self.manager.chain[job_id] = data.language
             self.manager.submit(job_id)
         return {"job_id": job_id, "duplicate": not created}
+
+    def auto_process(self, owner, call_id, language="vi"):
+        """Tự chép lời (nếu chưa có) rồi phân tích QA & cảm xúc bằng Cloudflare, không cần chọn engine."""
+        if not self.settings.auto_process_uploads:
+            return {"auto_started": False, "reason": "disabled"}
+        capabilities = self.pipeline.status().get("cloudflare", {})
+        if not capabilities.get("asr_ready") or not capabilities.get("llm_ready"):
+            return {"auto_started": False, "reason": "cloudflare_unavailable"}
+        detail = self.repository.detail(owner, call_id)
+        if detail["jobs"] and detail["jobs"][0]["status"] in {"queued", "running"}:
+            return {"auto_started": False, "reason": "job_active"}
+        has_transcript = bool(detail["transcript"] and detail["transcript"]["segments"])
+        if has_transcript and detail["report"]:
+            return {"auto_started": False, "reason": "already_analyzed"}
+        data = JobInput(
+            revision=detail["revision"],
+            request_id=uuid.uuid4().hex,
+            kind="summarize" if has_transcript else "transcribe",
+            provider="cloudflare_llm" if has_transcript else "cloudflare_whisper",
+            language=language,
+            auto_summarize=not has_transcript,
+        )
+        result = self.start_job(owner, call_id, data)
+        return {"auto_started": True, "job_id": result["job_id"]}

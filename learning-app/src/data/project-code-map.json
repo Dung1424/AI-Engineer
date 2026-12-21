@@ -472,14 +472,20 @@
               "name": "AuthService",
               "kind": "Lớp",
               "responsibility": "Đăng nhập, kiểm mật khẩu, tạo/thu hồi phiên và xác minh danh tính.",
-              "dependsOn": ["SQLAlchemy session", "passwords", "ActorContext"],
+              "dependsOn": [
+                "SQLAlchemy session",
+                "passwords",
+                "ActorContext"
+              ],
               "file": "backend/src/support_chat/services/auth.py"
             },
             {
               "name": "ActorContext",
               "kind": "Kiểu dữ liệu",
               "responsibility": "Mang danh tính và vai trò đã được backend xác minh tới các lớp cần kiểm quyền.",
-              "dependsOn": ["Dữ liệu người dùng/phiên đã kiểm"],
+              "dependsOn": [
+                "Dữ liệu người dùng/phiên đã kiểm"
+              ],
               "file": "backend/src/support_chat/domain/actors.py"
             }
           ]
@@ -492,7 +498,9 @@
               "name": "ConversationService",
               "kind": "Lớp",
               "responsibility": "Tạo, liệt kê và đọc hội thoại/lịch sử theo quyền người dùng.",
-              "dependsOn": ["ConversationRepository"],
+              "dependsOn": [
+                "ConversationRepository"
+              ],
               "file": "backend/src/support_chat/services/conversations.py"
             },
             {
@@ -533,42 +541,58 @@
               "name": "InferenceLimiter",
               "kind": "Lớp",
               "responsibility": "Giới hạn số lượt gọi model đồng thời trong process và theo khách.",
-              "dependsOn": ["Bộ đếm/khóa trong bộ nhớ"],
+              "dependsOn": [
+                "Bộ đếm/khóa trong bộ nhớ"
+              ],
               "file": "backend/src/support_chat/services/inference_limits.py"
             },
             {
               "name": "DialogueState",
               "kind": "Kiểu dữ liệu",
               "responsibility": "Mô tả phần ghi nhớ có cấu trúc: đơn đã xác minh, tác vụ chờ mã, lựa chọn và yêu cầu xác nhận.",
-              "dependsOn": ["Pydantic"],
+              "dependsOn": [
+                "Pydantic"
+              ],
               "file": "backend/src/support_chat/domain/dialogue_state.py"
             },
             {
               "name": "dialogue_context",
               "kind": "Module hàm",
               "responsibility": "Đọc trạng thái trước, gắn mã với căn cứ và quyết định giữ, xóa hoặc xác nhận lại ngữ cảnh. Các hàm chính: analysis_input và next_state.",
-              "dependsOn": ["DialogueState", "Hàm trích mã đơn"],
+              "dependsOn": [
+                "DialogueState",
+                "Hàm trích mã đơn"
+              ],
               "file": "backend/src/support_chat/services/dialogue_context.py"
             },
             {
               "name": "ReplyPlan",
               "kind": "Kiểu dữ liệu",
               "responsibility": "Mô tả các khối sẽ trả lời cùng tham chiếu nguồn và trạng thái hội thoại. Đây là hợp đồng dữ liệu, không phải lớp gọi AI.",
-              "dependsOn": ["ReplyBlock", "DialogueState"],
+              "dependsOn": [
+                "ReplyBlock",
+                "DialogueState"
+              ],
               "file": "backend/src/support_chat/domain/reply_plan.py"
             },
             {
               "name": "ReplyValidator",
               "kind": "Lớp",
               "responsibility": "Kiểm các khối trả lời có khớp ý định và tham chiếu đúng dữ liệu nguồn.",
-              "dependsOn": ["ReplyPlan", "Ý định và nguồn của lượt"],
+              "dependsOn": [
+                "ReplyPlan",
+                "Ý định và nguồn của lượt"
+              ],
               "file": "backend/src/support_chat/services/reply_validator.py"
             },
             {
               "name": "AnswerRenderer",
               "kind": "Lớp",
               "responsibility": "Dựng câu và thẻ từ dữ liệu nguồn cùng các mẫu đã duyệt.",
-              "dependsOn": ["ReplyPlan", "Nguồn đã kiểm"],
+              "dependsOn": [
+                "ReplyPlan",
+                "Nguồn đã kiểm"
+              ],
               "file": "backend/src/support_chat/services/answer_renderer.py"
             }
           ]
@@ -581,7 +605,9 @@
               "name": "PolicyService",
               "kind": "Lớp",
               "responsibility": "Đọc danh mục chính sách và phiên bản đang công bố; xử lý thao tác quản lý chính sách.",
-              "dependsOn": ["PolicyRepository"],
+              "dependsOn": [
+                "PolicyRepository"
+              ],
               "file": "backend/src/support_chat/services/policies.py"
             },
             {
@@ -610,7 +636,10 @@
               "name": "ConversationRepository",
               "kind": "Lớp",
               "responsibility": "Lưu và truy vấn hội thoại, tin nhắn, lịch sử theo phạm vi quyền.",
-              "dependsOn": ["SQLAlchemy session", "Các model database"],
+              "dependsOn": [
+                "SQLAlchemy session",
+                "Các model database"
+              ],
               "file": "backend/src/support_chat/repositories/conversations.py"
             }
           ]
@@ -623,21 +652,29 @@
               "name": "SupportService",
               "kind": "Lớp",
               "responsibility": "Quản lý thao tác yêu cầu hỗ trợ, đọc hộp thư, nhận việc và hoàn tất hỗ trợ.",
-              "dependsOn": ["TicketRepository", "ConversationRepository"],
+              "dependsOn": [
+                "TicketRepository",
+                "ConversationRepository"
+              ],
               "file": "backend/src/support_chat/services/support.py"
             },
             {
               "name": "TicketRepository",
               "kind": "Lớp",
               "responsibility": "Ghi ticket, người nhận, tin nhân viên và thay đổi chế độ; kiểm cạnh tranh khi nhận việc và chặn kết quả bot cũ.",
-              "dependsOn": ["SQLAlchemy session", "Các model database"],
+              "dependsOn": [
+                "SQLAlchemy session",
+                "Các model database"
+              ],
               "file": "backend/src/support_chat/repositories/tickets.py"
             },
             {
               "name": "CommerceService",
               "kind": "Lớp",
               "responsibility": "Xử lý nghiệp vụ sản phẩm, đặt hàng và quản lý đơn.",
-              "dependsOn": ["CommerceRepository"],
+              "dependsOn": [
+                "CommerceRepository"
+              ],
               "file": "backend/src/support_chat/services/commerce.py"
             }
           ]
@@ -650,14 +687,20 @@
               "name": "CloudflareClient",
               "kind": "Lớp",
               "responsibility": "Gửi yêu cầu tới Cloudflare Workers AI, áp dụng timeout/proxy và chuẩn hóa phản hồi/lỗi.",
-              "dependsOn": ["HTTPX", "Settings"],
+              "dependsOn": [
+                "HTTPX",
+                "Settings"
+              ],
               "file": "backend/src/support_chat/providers/cloudflare_client.py"
             },
             {
               "name": "OllamaClient",
               "kind": "Lớp",
               "responsibility": "Kết nối Ollama khi chọn provider local.",
-              "dependsOn": ["HTTPX", "Settings"],
+              "dependsOn": [
+                "HTTPX",
+                "Settings"
+              ],
               "file": "backend/src/support_chat/providers/ollama_client.py"
             }
           ]
@@ -902,21 +945,32 @@
               "name": "create_app",
               "kind": "Hàm",
               "responsibility": "Tạo và nối service, repository, provider; đóng tài nguyên khi dừng.",
-              "dependsOn": ["Settings", "Repositories", "Providers"],
+              "dependsOn": [
+                "Settings",
+                "Repositories",
+                "Providers"
+              ],
               "file": "backend/src/document_rag/main.py"
             },
             {
               "name": "AuthService",
               "kind": "Class",
               "responsibility": "Xác minh mật khẩu, giới hạn thử, kiểm CSRF và phiên khi finalize.",
-              "dependsOn": ["AuthRepository", "Argon2id"],
+              "dependsOn": [
+                "AuthRepository",
+                "Argon2id"
+              ],
               "file": "backend/src/document_rag/services/auth.py"
             },
             {
               "name": "AuthRepository",
               "kind": "Class",
               "responsibility": "Tạo tài khoản/kho, lưu hash token, xoay và thu hồi phiên.",
-              "dependsOn": ["User", "AuthSession", "Workspace"],
+              "dependsOn": [
+                "User",
+                "AuthSession",
+                "Workspace"
+              ],
               "file": "backend/src/document_rag/repositories/auth.py"
             }
           ]
@@ -940,7 +994,11 @@
               "name": "LibraryRepository",
               "kind": "Class",
               "responsibility": "Lưu text/chunks, giữ phiên bản, quota, quyền và revision.",
-              "dependsOn": ["Document", "Chunk", "Workspace"],
+              "dependsOn": [
+                "Document",
+                "Chunk",
+                "Workspace"
+              ],
               "file": "backend/src/document_rag/repositories/library.py"
             },
             {
@@ -958,7 +1016,11 @@
               "name": "IndexRepository",
               "kind": "Class",
               "responsibility": "Đọc vector snapshot cũ để tái dùng, công bố matrix/recipe nguyên tử và đọc nguồn đã lọc quyền.",
-              "dependsOn": ["IndexSnapshot", "Workspace", "Chunk"],
+              "dependsOn": [
+                "IndexSnapshot",
+                "Workspace",
+                "Chunk"
+              ],
               "file": "backend/src/document_rag/repositories/indexes.py"
             }
           ]
@@ -996,21 +1058,30 @@
               "name": "QuestionRepository",
               "kind": "Class",
               "responsibility": "request_id, lease, attempt, replay và kiểm revision trước commit.",
-              "dependsOn": ["Question", "Workspace"],
+              "dependsOn": [
+                "Question",
+                "Workspace"
+              ],
               "file": "backend/src/document_rag/repositories/questions.py"
             },
             {
               "name": "lexical_scores",
               "kind": "Hàm",
               "responsibility": "Tính BM25 tổng quát (unigram + bigram trong cùng mệnh đề), giữ mã định danh và mốc giờ từ văn bản cùng tên mục.",
-              "dependsOn": ["canonical chunks", "query"],
+              "dependsOn": [
+                "canonical chunks",
+                "query"
+              ],
               "file": "backend/src/document_rag/services/ranking.py"
             },
             {
               "name": "fused_ranking",
               "kind": "Hàm",
               "responsibility": "Gộp hạng cosine và BM25 bằng RRF tại backend.",
-              "dependsOn": ["cosine scores", "BM25 scores"],
+              "dependsOn": [
+                "cosine scores",
+                "BM25 scores"
+              ],
               "file": "backend/src/document_rag/services/ranking.py"
             }
           ]
@@ -1023,14 +1094,19 @@
               "name": "CloudflareEmbedder",
               "kind": "Class",
               "responsibility": "Tạo vector, kiểm điều kiện tái dùng recipe và cache query embedding tối đa 5 phút.",
-              "dependsOn": ["CloudflareClient", "EncodedCorpus"],
+              "dependsOn": [
+                "CloudflareClient",
+                "EncodedCorpus"
+              ],
               "file": "backend/src/document_rag/providers/cloudflare.py"
             },
             {
               "name": "CloudflareReranker",
               "kind": "Class",
               "responsibility": "Xếp hạng lại nhóm ứng viên hybrid qua @cf/baai/bge-reranker-base khi bật RAG_RERANKER_ENABLED.",
-              "dependsOn": ["CloudflareClient"],
+              "dependsOn": [
+                "CloudflareClient"
+              ],
               "file": "backend/src/document_rag/providers/cloudflare.py"
             },
             {
@@ -1048,7 +1124,10 @@
               "name": "CloudflareClient",
               "kind": "Class",
               "responsibility": "HTTP, proxy/TLS CA bundle, timeout, rerank, envelope, giới hạn đồng thời và thời gian headers/body/token usage.",
-              "dependsOn": ["httpx", "Settings"],
+              "dependsOn": [
+                "httpx",
+                "Settings"
+              ],
               "file": "backend/src/document_rag/providers/cloudflare_client.py"
             }
           ]
@@ -1300,21 +1379,31 @@
               "name": "create_app",
               "kind": "Hàm",
               "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
-              "dependsOn": ["Settings", "AuthService", "DocumentService"],
+              "dependsOn": [
+                "Settings",
+                "AuthService",
+                "DocumentService"
+              ],
               "file": "backend/src/document_intake/main.py"
             },
             {
               "name": "AuthService",
               "kind": "Class",
               "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý nhóm.",
-              "dependsOn": ["AuthRepository", "RateLimiter"],
+              "dependsOn": [
+                "AuthRepository",
+                "RateLimiter"
+              ],
               "file": "backend/src/document_intake/services/auth.py"
             },
             {
               "name": "AuthRepository",
               "kind": "Class",
               "responsibility": "Lưu user/vai trò, xoay phiên cookie và lưu hash token.",
-              "dependsOn": ["User", "AuthSession"],
+              "dependsOn": [
+                "User",
+                "AuthSession"
+              ],
               "file": "backend/src/document_intake/repositories/auth.py"
             }
           ]
@@ -1327,28 +1416,41 @@
               "name": "ParsingService",
               "kind": "Class",
               "responsibility": "Kiểm chữ ký bytes PDF/DOCX/ảnh và chạy parser_worker trong subprocess có timeout.",
-              "dependsOn": ["parser_worker", "Page"],
+              "dependsOn": [
+                "parser_worker",
+                "Page"
+              ],
               "file": "backend/src/document_intake/services/parsing.py"
             },
             {
               "name": "extract_document",
               "kind": "Hàm",
               "responsibility": "Đánh số L1..Ln, tự phân loại, đối chiếu chéo Quy tắc + LLM và ánh xạ bằng chứng thật.",
-              "dependsOn": ["extract_fields", "extract_line_items_rules", "CloudflareExtractor"],
+              "dependsOn": [
+                "extract_fields",
+                "extract_line_items_rules",
+                "CloudflareExtractor"
+              ],
               "file": "backend/src/document_intake/services/extraction.py"
             },
             {
               "name": "CloudflareExtractor",
               "kind": "Class",
               "responsibility": "Gửi các dòng nguồn đánh số để model phân loại và trích trường/dòng hàng theo evidence_line_ids.",
-              "dependsOn": ["CloudflareClient", "ExtractionDraft"],
+              "dependsOn": [
+                "CloudflareClient",
+                "ExtractionDraft"
+              ],
               "file": "backend/src/document_intake/providers/cloudflare_extractor.py"
             },
             {
               "name": "CloudflareClient",
               "kind": "Class",
               "responsibility": "HTTP client Workers AI hỗ trợ proxy, CA bundle TLS và phân biệt lỗi hết quota 4006.",
-              "dependsOn": ["httpx", "Settings"],
+              "dependsOn": [
+                "httpx",
+                "Settings"
+              ],
               "file": "backend/src/document_intake/providers/cloudflare_client.py"
             }
           ]
@@ -1361,21 +1463,33 @@
               "name": "validate_fields",
               "kind": "Hàm",
               "responsibility": "Chuẩn hóa Decimal (VND/USD/EUR), ngày tiếng Việt, MST VN, kiểm dòng hàng, VAT và trùng hóa đơn.",
-              "dependsOn": ["normalize_money", "normalize_date", "normalize_tax_id"],
+              "dependsOn": [
+                "normalize_money",
+                "normalize_date",
+                "normalize_tax_id"
+              ],
               "file": "backend/src/document_intake/domain/validation.py"
             },
             {
               "name": "DocumentService",
               "kind": "Class",
               "responsibility": "Điều phối upload, review, approve/reject theo vai trò và xuất JSON/CSV hàng loạt.",
-              "dependsOn": ["DocumentRepository", "ParsingService", "extract_document"],
+              "dependsOn": [
+                "DocumentRepository",
+                "ParsingService",
+                "extract_document"
+              ],
               "file": "backend/src/document_intake/services/documents.py"
             },
             {
               "name": "DocumentRepository",
               "kind": "Class",
               "responsibility": "Lưu chứng từ, kiểm revision nguyên tử, tìm hóa đơn trùng nghiệp vụ, preview ảnh và ghi audit.",
-              "dependsOn": ["Document", "ReviewEvent", "validate_fields"],
+              "dependsOn": [
+                "Document",
+                "ReviewEvent",
+                "validate_fields"
+              ],
               "file": "backend/src/document_intake/repositories/documents.py"
             }
           ]
@@ -1617,21 +1731,31 @@
               "name": "create_app",
               "kind": "Hàm",
               "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
-              "dependsOn": ["Settings", "AuthService", "ImageService"],
+              "dependsOn": [
+                "Settings",
+                "AuthService",
+                "ImageService"
+              ],
               "file": "backend/src/image_review/main.py"
             },
             {
               "name": "AuthService",
               "kind": "Class",
               "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý thành viên kho.",
-              "dependsOn": ["AuthRepository", "RateLimiter"],
+              "dependsOn": [
+                "AuthRepository",
+                "RateLimiter"
+              ],
               "file": "backend/src/image_review/services/auth.py"
             },
             {
               "name": "AuthRepository",
               "kind": "Class",
               "responsibility": "Lưu tài khoản/vai trò RBAC, xoay phiên cookie và lưu hash token.",
-              "dependsOn": ["User", "AuthSession"],
+              "dependsOn": [
+                "User",
+                "AuthSession"
+              ],
               "file": "backend/src/image_review/repositories/auth.py"
             }
           ]
@@ -1644,28 +1768,40 @@
               "name": "AnalysisService",
               "kind": "Class",
               "responsibility": "Chạy image_worker trong subprocess có timeout và giới hạn đồng thời.",
-              "dependsOn": ["image_worker", "Analysis"],
+              "dependsOn": [
+                "image_worker",
+                "Analysis"
+              ],
               "file": "backend/src/image_review/services/analysis.py"
             },
             {
               "name": "detect_qr_codes",
               "kind": "Hàm",
               "responsibility": "Quét và giải mã mã QR cục bộ bằng OpenCV QRCodeDetector trong <30 ms ở Tầng 1.",
-              "dependsOn": ["cv2", "numpy"],
+              "dependsOn": [
+                "cv2",
+                "numpy"
+              ],
               "file": "backend/src/image_review/providers/qr.py"
             },
             {
               "name": "compute_dhash",
               "kind": "Hàm",
               "responsibility": "Tính Perceptual Hash 64-bit bền vững với resize và nén lại JPEG.",
-              "dependsOn": ["Pillow", "numpy"],
+              "dependsOn": [
+                "Pillow",
+                "numpy"
+              ],
               "file": "backend/src/image_review/providers/phash.py"
             },
             {
               "name": "CloudflareVisionClient",
               "kind": "Class",
               "responsibility": "Gọi Vision LLM có proxy/TLS CA bundle và tự fallback sạch khi thiếu token hoặc hết quota 4006.",
-              "dependsOn": ["httpx", "Settings"],
+              "dependsOn": [
+                "httpx",
+                "Settings"
+              ],
               "file": "backend/src/image_review/providers/vision_client.py"
             }
           ]
@@ -1678,21 +1814,32 @@
               "name": "evaluate",
               "kind": "Hàm",
               "responsibility": "Chấm tín hiệu chất lượng, mã QR, dHash blocklist và Vision AI theo ngưỡng động; tính risk_score, priority, sensitive_blur và phân 3 làn.",
-              "dependsOn": ["Policy", "Signal"],
+              "dependsOn": [
+                "Policy",
+                "Signal"
+              ],
               "file": "backend/src/image_review/domain/policy.py"
             },
             {
               "name": "ImageService",
               "kind": "Class",
               "responsibility": "Điều phối upload, dHash blocklist, Vision Hybrid, duyệt/phân tích lại, Policy và xuất CSV/JSON.",
-              "dependsOn": ["ImageRepository", "AnalysisService", "CloudflareVisionClient"],
+              "dependsOn": [
+                "ImageRepository",
+                "AnalysisService",
+                "CloudflareVisionClient"
+              ],
               "file": "backend/src/image_review/services/images.py"
             },
             {
               "name": "ImageRepository",
               "kind": "Class",
               "responsibility": "Lưu ảnh canonical, dHash, policy theo kho, kiểm revision nguyên tử và ghi audit actor.",
-              "dependsOn": ["ImageRecord", "AnalysisRecord", "ReviewEvent"],
+              "dependsOn": [
+                "ImageRecord",
+                "AnalysisRecord",
+                "ReviewEvent"
+              ],
               "file": "backend/src/image_review/repositories/images.py"
             }
           ]
@@ -1943,21 +2090,30 @@
               "name": "create_app",
               "kind": "Hàm",
               "responsibility": "Lắp ghép dependency, kiểm migration_head() động và đóng Warm Worker khi shutdown.",
-              "dependsOn": ["Settings", "AuthService", "SearchService"],
+              "dependsOn": [
+                "Settings",
+                "AuthService",
+                "SearchService"
+              ],
               "file": "backend/src/semantic_search/main.py"
             },
             {
               "name": "AuthService",
               "kind": "Class",
               "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time và quản lý thành viên trong kho.",
-              "dependsOn": ["AuthRepository"],
+              "dependsOn": [
+                "AuthRepository"
+              ],
               "file": "backend/src/semantic_search/services/auth.py"
             },
             {
               "name": "AuthRepository",
               "kind": "Class",
               "responsibility": "Lưu tài khoản/vai trò RBAC và bảng auth_sessions theo hash SHA-256.",
-              "dependsOn": ["User", "AuthSession"],
+              "dependsOn": [
+                "User",
+                "AuthSession"
+              ],
               "file": "backend/src/semantic_search/repositories/auth.py"
             }
           ]
@@ -1970,14 +2126,20 @@
               "name": "LocalEncoder",
               "kind": "Class",
               "responsibility": "Điều phối Warm Persistent Worker qua JSONL với timeout select.select và auto-respawn.",
-              "dependsOn": ["worker", "Settings"],
+              "dependsOn": [
+                "worker",
+                "Settings"
+              ],
               "file": "backend/src/semantic_search/providers/encoder.py"
             },
             {
               "name": "QueryTranslator",
               "kind": "Class",
               "responsibility": "Dịch câu mô tả ảnh tiếng Việt → tiếng Anh qua Cloudflare LLM kèm LRU cache và fallback ngoại tuyến.",
-              "dependsOn": ["httpx", "Settings"],
+              "dependsOn": [
+                "httpx",
+                "Settings"
+              ],
               "file": "backend/src/semantic_search/providers/translator.py"
             }
           ]
@@ -1990,21 +2152,31 @@
               "name": "rank_hybrid",
               "kind": "Hàm",
               "responsibility": "Hợp nhất điểm Dense cosine (matrix @ q_vec) và BM25 tiếng Việt bằng RRF, lọc Tags và trả matched_terms.",
-              "dependsOn": ["numpy"],
+              "dependsOn": [
+                "numpy"
+              ],
               "file": "backend/src/semantic_search/domain/ranking.py"
             },
             {
               "name": "SearchService",
               "kind": "Class",
               "responsibility": "Điều phối Incremental Auto-Indexing, chế độ hợp nhất all, Hybrid RRF, dịch CLIP và search_by_image.",
-              "dependsOn": ["CatalogRepository", "LocalEncoder", "QueryTranslator"],
+              "dependsOn": [
+                "CatalogRepository",
+                "LocalEncoder",
+                "QueryTranslator"
+              ],
               "file": "backend/src/semantic_search/services/search.py"
             },
             {
               "name": "CatalogRepository",
               "kind": "Class",
               "responsibility": "Lưu assets kèm tags_json, upsert_asset_vectors tăng dần và replace_index nguyên tử theo workspace.",
-              "dependsOn": ["Collection", "Asset", "Embedding"],
+              "dependsOn": [
+                "Collection",
+                "Asset",
+                "Embedding"
+              ],
               "file": "backend/src/semantic_search/repositories/catalog.py"
             }
           ]
@@ -2248,21 +2420,30 @@
               "name": "create_app",
               "kind": "Hàm",
               "responsibility": "Lắp ghép dependency, kiểm migration_head() động và thiết lập readiness.",
-              "dependsOn": ["Settings", "AuthService", "RecommendationService"],
+              "dependsOn": [
+                "Settings",
+                "AuthService",
+                "RecommendationService"
+              ],
               "file": "backend/src/recommendation/main.py"
             },
             {
               "name": "AuthService",
               "kind": "Class",
               "responsibility": "Xác minh Argon2id, tạo phiên cookie/CSRF và quản lý thành viên.",
-              "dependsOn": ["AuthRepository"],
+              "dependsOn": [
+                "AuthRepository"
+              ],
               "file": "backend/src/recommendation/services/auth.py"
             },
             {
               "name": "AuthRepository",
               "kind": "Class",
               "responsibility": "Lưu users và auth_sessions theo hash SHA-256.",
-              "dependsOn": ["User", "AuthSession"],
+              "dependsOn": [
+                "User",
+                "AuthSession"
+              ],
               "file": "backend/src/recommendation/repositories/auth.py"
             }
           ]
@@ -2275,21 +2456,29 @@
               "name": "fit_model",
               "kind": "Hàm",
               "responsibility": "Fit TF-IDF và Item-Item Cosine (hỗ trợ gộp custom items và tương tác thực) kèm fingerprint.",
-              "dependsOn": ["pandas", "scikit-learn"],
+              "dependsOn": [
+                "pandas",
+                "scikit-learn"
+              ],
               "file": "backend/src/recommendation/providers/model.py"
             },
             {
               "name": "recommend",
               "kind": "Hàm",
               "responsibility": "Xếp hạng 2 tầng: Calibrated Hybrid, Cold-Item Adaptive, Negative Affinity, Onboarding và MMR Diversity.",
-              "dependsOn": ["numpy", "signal_weight"],
+              "dependsOn": [
+                "numpy",
+                "signal_weight"
+              ],
               "file": "backend/src/recommendation/domain/ranking.py"
             },
             {
               "name": "similar_items",
               "kind": "Hàm",
               "responsibility": "Gợi ý tài nguyên tương tự (Item-to-Item) kết hợp nội dung + cộng đồng cho màn hình đọc.",
-              "dependsOn": ["RecommendationModel"],
+              "dependsOn": [
+                "RecommendationModel"
+              ],
               "file": "backend/src/recommendation/domain/ranking.py"
             }
           ]
@@ -2302,15 +2491,389 @@
               "name": "RecommendationService",
               "kind": "Class",
               "responsibility": "Điều phối gợi ý, ghi Impressions, Item-to-Item, Policy, Catalog CRUD và Retrain hoán đổi nóng.",
-              "dependsOn": ["ProfileRepository", "fit_model", "recommend"],
+              "dependsOn": [
+                "ProfileRepository",
+                "fit_model",
+                "recommend"
+              ],
               "file": "backend/src/recommendation/services/recommendations.py"
             },
             {
               "name": "ProfileRepository",
               "kind": "Class",
               "responsibility": "Quản lý hồ sơ idempotent, quy chiếu CTR ngược từ Impressions, Policy động và Custom Catalog.",
-              "dependsOn": ["Profile", "ItemState", "RecommendationImpression"],
+              "dependsOn": [
+                "Profile",
+                "ItemState",
+                "RecommendationImpression"
+              ],
               "file": "backend/src/recommendation/repositories/profiles.py"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "07-call-processing": {
+    "sourcePath": "projects/07-call-processing/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc kỹ thuật · Mây Notes (Repo 07)",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm làm việc Call QA 3 cột mượt, KPI tổng quan, lọc ưu tiên, che PII và quản trị Đội ngũ."
+          },
+          {
+            "path": "frontend/src/composables/useCalls.ts",
+            "note": "Quản lý trạng thái cuộc gọi, polling không chớp trang, retry giữ request_id và đối chiếu QA."
+          },
+          {
+            "path": "frontend/src/components/NotesPanel.vue",
+            "note": "Thẻ điểm QA Scorecard 5 tiêu chí, Cảm xúc khách hàng 3 chặng, Action Items và form chốt điểm."
+          },
+          {
+            "path": "frontend/src/components/TranscriptPanel.vue",
+            "note": "Bản chép lời đồng bộ audio, tìm từ khóa, nhãn vai trò NV/KH và che PII trực tiếp."
+          },
+          {
+            "path": "frontend/src/components/UploadDialog.vue",
+            "note": "Tải file audio và ghi âm trực tiếp bằng Micro trình duyệt (MediaRecorder)."
+          },
+          {
+            "path": "frontend/src/components/AuthPanel.vue",
+            "note": "Màn hình đăng nhập / tạo workspace và chọn nhanh vai trò RBAC."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API/dependencies",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/call_notes/api/routes.py",
+            "note": "REST API cuộc gọi, job bất đồng bộ, phê duyệt QA và xuất Markdown/JSON/CSV che PII."
+          },
+          {
+            "path": "backend/src/call_notes/api/auth_routes.py",
+            "note": "Đăng ký, đăng nhập, đăng xuất và quản trị danh sách thành viên workspace."
+          },
+          {
+            "path": "backend/src/call_notes/api/middleware.py",
+            "note": "Xác thực cookie phiên, kiểm CSRF constant-time, Origin và trần dung lượng body."
+          },
+          {
+            "path": "backend/src/call_notes/api/dependencies.py",
+            "note": "Dependency lấy danh tính đăng nhập và kiểm phân quyền RBAC 3 vai trò."
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "name": "AuthService",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/call_notes/services/auth.py",
+            "note": "Nghiệp vụ đăng ký, đăng nhập Argon2id và tạo thành viên chung kho cuộc gọi."
+          },
+          {
+            "path": "backend/src/call_notes/services/passwords.py",
+            "note": "Hash và xác minh mật khẩu bằng Argon2id."
+          },
+          {
+            "path": "backend/src/call_notes/repositories/auth.py",
+            "note": "Lưu bảng users, auth_sessions và truy vấn danh sách thành viên."
+          }
+        ]
+      },
+      {
+        "id": "services",
+        "name": "CallService & JobManager",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/call_notes/services/calls.py",
+            "note": "Điều phối upload, nạp 3 mẫu cuộc gọi, hiệu chỉnh bản chép và kiểm provider trước khi tạo job."
+          },
+          {
+            "path": "backend/src/call_notes/services/jobs.py",
+            "note": "Executor chạy nền tuần tự, claim job, kiểm định kết quả và ghi trạng thái."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain & Grounding",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/call_notes/domain/schemas.py",
+            "note": "Schema Pydantic chặt chẽ cho QA Scorecard 5 tiêu chí, Cảm xúc 3 chặng và JobInput."
+          },
+          {
+            "path": "backend/src/call_notes/domain/validation.py",
+            "note": "Kiểm chứng mọi câu trích dẫn nguyên văn và biên điểm hợp lệ trước khi lưu DB."
+          },
+          {
+            "path": "backend/src/call_notes/domain/call_rules.py",
+            "note": "Luật xác định: gán vai trò Nhân viên/Khách theo chuỗi hội thoại và điểm QA/cảm xúc dự phòng khi LLM thiếu trường."
+          },
+          {
+            "path": "backend/src/call_notes/domain/pii.py",
+            "note": "Che SĐT VN/Email/CCCD và render báo cáo Markdown / CSV tổng hợp QA."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "AI & Audio Providers",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/call_notes/providers/cloudflare.py",
+            "note": "Adapter Cloudflare Whisper Large v3 Turbo và Llama 3.1 kèm bộ chuẩn hóa quote an toàn."
+          },
+          {
+            "path": "backend/src/call_notes/providers/pipeline.py",
+            "note": "Chạy Cloudflare Whisper và Llama 3.1 trong worker thread; token chỉ nằm trong bộ nhớ."
+          },
+          {
+            "path": "backend/src/call_notes/providers/audio.py",
+            "note": "Chuẩn hóa audio bằng FFprobe/FFmpeg về WAV mono 16 kHz và hỗ trợ byte range 206."
+          }
+        ]
+      },
+      {
+        "id": "repositories",
+        "name": "Repositories",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/call_notes/repositories/calls.py",
+            "note": "Transaction BEGIN IMMEDIATE cho cuộc gọi, snapshot bất biến, QA KPI và ReviewEvent audit."
+          },
+          {
+            "path": "backend/src/call_notes/repositories/models.py",
+            "note": "Mô hình SQLAlchemy 7 bảng: users, auth_sessions, calls, transcripts, reports, review_events, jobs."
+          }
+        ]
+      },
+      {
+        "id": "bootstrap",
+        "name": "create_app",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/call_notes/main.py",
+            "note": "Lắp ghép dependency, kiểm migration_head() động, middleware bảo mật và readiness."
+          },
+          {
+            "path": "backend/src/call_notes/cli.py",
+            "note": "CLI init-db (có tự sao lưu SQLite), create-user và prepare-whisper."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng tổ chức theo kiến trúc phân lớp rõ trách nhiệm: giao diện Vue 3 Call QA Workstation 3 cột, lớp HTTP bảo vệ bằng Argon2id + CSRF + RBAC 3 vai trò, hàng đợi JobManager tự chạy chuỗi chép lời (Cloudflare Whisper v3) rồi phân tích LLM có bộ kiểm chứng trích dẫn chống bịa và SQLite WAL lưu 7 bảng kèm Audit Trail.",
+      "diagram": {
+        "title": "Kiến trúc kỹ thuật · Mây Notes (Repo 07)",
+        "description": "Toàn bộ luồng từ chuẩn hóa âm thanh 16 kHz, Cloudflare ASR/LLM, Quote Grounding Validator đến lưu trữ Audit Trail và che PII.",
+        "source": "flowchart TD\nUI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Auth + CSRF + RBAC\"]\nMW --> Auth[\"AuthService\"]\nMW --> Svc[\"CallService\"]\nSvc --> FF[\"FFmpeg 16 kHz\"]\nSvc --> JM[\"JobManager\"]\nJM --> Pipe[\"CloudflarePipeline\"]\nPipe --> CF[\"Cloudflare Whisper v3 & Llama 3.1\"]\nCF --> Val[\"validate_report (Quote Grounding)\"]\nVal --> Repo[\"CallRepository (SQLite WAL + Audit)\"]\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> PII[\"redact_pii & Export MD/CSV\"]\n"
+      },
+      "components": [
+        {
+          "name": "Call QA Workstation UI",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Ghi âm Micro, lọc hàng đợi ưu tiên QA, nghe lại đồng bộ từng câu, chấm điểm 5 tiêu chí, cảm xúc 3 chặng và che PII.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "FastAPI & RBAC Middleware",
+          "technology": "FastAPI + Argon2id + CSRF",
+          "responsibility": "Bảo vệ toàn bộ API bằng phiên cookie, kiểm CSRF constant-time và phân quyền 3 vai trò admin/reviewer/agent.",
+          "location": "backend/src/call_notes/api"
+        },
+        {
+          "name": "Cloudflare ASR & Grounded LLM Pipeline",
+          "technology": "FFmpeg + Cloudflare Workers AI + Whisper",
+          "responsibility": "Chuẩn hóa âm thanh 16 kHz, tự chép lời và phân tích QA Scorecard + Cảm xúc khách hàng có kiểm trích dẫn.",
+          "location": "backend/src/call_notes/providers"
+        },
+        {
+          "name": "Grounded Domain & PII Layer",
+          "technology": "Pydantic v2 + Regex + Deterministic QA",
+          "responsibility": "Chặn trích dẫn ảo, kiểm biên điểm QA, che SĐT/Email/CCCD và xuất báo cáo Markdown/CSV.",
+          "location": "backend/src/call_notes/domain"
+        },
+        {
+          "name": "SQLite WAL & Audit Storage",
+          "technology": "SQLAlchemy + Alembic 0002",
+          "responsibility": "Lưu 7 bảng có transaction ngắn, phiên bản bất biến, idempotency job và nhật ký phê duyệt QA.",
+          "location": "backend/src/call_notes/repositories"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python",
+          "description": "Phân lớp rõ giữa HTTP, điều phối tác vụ, kiểm định miền, provider AI và lưu trữ SQLite.",
+          "entries": [
+            {
+              "path": "backend/src/call_notes/api",
+              "responsibility": "Routes cuộc gọi, xác thực, quản trị thành viên, RBAC và middleware CSRF.",
+              "examplePath": "backend/src/call_notes/api/routes.py"
+            },
+            {
+              "path": "backend/src/call_notes/services",
+              "responsibility": "CallService, JobManager bất đồng bộ và AuthService Argon2id.",
+              "examplePath": "backend/src/call_notes/services/calls.py"
+            },
+            {
+              "path": "backend/src/call_notes/domain",
+              "responsibility": "Schema QA Scorecard/Sentiment, Quote Grounding Validator, luật dự phòng và che PII.",
+              "examplePath": "backend/src/call_notes/domain/validation.py"
+            },
+            {
+              "path": "backend/src/call_notes/providers",
+              "responsibility": "FFmpeg, Cloudflare Whisper/LLM và điều phối pipeline.",
+              "examplePath": "backend/src/call_notes/providers/cloudflare.py"
+            },
+            {
+              "path": "backend/src/call_notes/repositories",
+              "responsibility": "CallRepository (snapshot, QA KPI, Audit Trail) và AuthRepository.",
+              "examplePath": "backend/src/call_notes/repositories/calls.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3",
+          "description": "Trạm làm việc Call QA 3 cột mượt, ghi âm Micro và hiển thị trích dẫn đồng bộ audio.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useCalls quản lý danh sách, polling job, hiệu chỉnh bản chép và phê duyệt QA.",
+              "examplePath": "frontend/src/composables/useCalls.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "AuthPanel, TranscriptPanel, NotesPanel (QA & Cảm xúc) và UploadDialog (Micro).",
+              "examplePath": "frontend/src/components/NotesPanel.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi động và xác thực RBAC",
+          "description": "Kiểm migration động, xác thực Argon2id, bảo vệ CSRF và phân quyền 3 vai trò.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm",
+              "responsibility": "Lắp ghép dependency, kiểm migration_head() động và thiết lập readiness.",
+              "dependsOn": [
+                "Settings",
+                "AuthService",
+                "CallService"
+              ],
+              "file": "backend/src/call_notes/main.py"
+            },
+            {
+              "name": "AuthService",
+              "kind": "Lớp",
+              "responsibility": "Đăng ký, đăng nhập Argon2id, tạo/thu hồi phiên và quản lý thành viên workspace.",
+              "dependsOn": [
+                "AuthRepository"
+              ],
+              "file": "backend/src/call_notes/services/auth.py"
+            },
+            {
+              "name": "AuthRepository",
+              "kind": "Lớp",
+              "responsibility": "Lưu trữ người dùng và phiên đăng nhập trong SQLite WAL.",
+              "dependsOn": [
+                "User",
+                "AuthSession"
+              ],
+              "file": "backend/src/call_notes/repositories/auth.py"
+            }
+          ]
+        },
+        {
+          "title": "Cloudflare ASR, LLM & Kiểm định nguồn",
+          "description": "Tự chép lời bằng Cloudflare Whisper rồi phân tích QA/Cảm xúc chống bịa.",
+          "units": [
+            {
+              "name": "transcribe_cloudflare",
+              "kind": "Hàm",
+              "responsibility": "Gọi Cloudflare Whisper Large v3 Turbo và chuẩn hóa danh sách đoạn có mốc thời gian.",
+              "dependsOn": [
+                "Settings",
+                "AppError"
+              ],
+              "file": "backend/src/call_notes/providers/cloudflare.py"
+            },
+            {
+              "name": "summarize_cloudflare",
+              "kind": "Hàm",
+              "responsibility": "Gọi Cloudflare Llama 3.1 tạo Summary, Actions, QA Scorecard 5 tiêu chí và Cảm xúc 3 chặng.",
+              "dependsOn": [
+                "Settings",
+                "validate_report"
+              ],
+              "file": "backend/src/call_notes/providers/cloudflare.py"
+            },
+            {
+              "name": "validate_report",
+              "kind": "Hàm",
+              "responsibility": "Kiểm schema chặt chẽ, bắt buộc trích dẫn nguyên văn và kiểm biên điểm QA Scorecard.",
+              "dependsOn": [
+                "ReportContent",
+                "AppError"
+              ],
+              "file": "backend/src/call_notes/domain/validation.py"
+            },
+            {
+              "name": "redact_pii",
+              "kind": "Hàm",
+              "responsibility": "Che SĐT Việt Nam, Email và số CCCD/Thẻ trên bản chép và báo cáo xuất ra.",
+              "dependsOn": [
+                "re"
+              ],
+              "file": "backend/src/call_notes/domain/pii.py"
+            }
+          ]
+        },
+        {
+          "title": "Điều phối tác vụ & Lưu trữ Audit",
+          "description": "Quản lý vòng đời cuộc gọi, hàng đợi bất đồng bộ chống trùng và lịch sử phê duyệt QA.",
+          "units": [
+            {
+              "name": "CallService",
+              "kind": "Lớp",
+              "responsibility": "Chuẩn hóa audio 16 kHz, nạp 3 mẫu cuộc gọi, hiệu chỉnh bản chép và kiểm provider.",
+              "dependsOn": [
+                "CallRepository",
+                "CloudflarePipeline",
+                "JobManager"
+              ],
+              "file": "backend/src/call_notes/services/calls.py"
+            },
+            {
+              "name": "CallRepository",
+              "kind": "Lớp",
+              "responsibility": "Lưu cuộc gọi, snapshot bất biến, thống kê QA KPI và nhật ký ReviewEvent audit trail.",
+              "dependsOn": [
+                "CallRecord",
+                "Report",
+                "ReviewEvent"
+              ],
+              "file": "backend/src/call_notes/repositories/calls.py"
             }
           ]
         }

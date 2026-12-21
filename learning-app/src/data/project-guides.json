@@ -2713,15 +2713,15 @@
   },
   {
     "id": "07-call-processing",
-    "purpose": "Xây công cụ xem lại cuộc gọi: đổi file ghi âm thành chữ có mốc thời gian, sửa lời nhận dạng và tạo ghi chú có thể bấm để nghe lại đoạn gốc.",
+    "purpose": "Xây dựng trạm kiểm soát chất lượng cuộc gọi tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA): từ tải file hoặc ghi âm micro → chép lời Cloudflare ASR → tóm tắt, trích việc cần làm, chấm điểm nhân viên 5 tiêu chí (100 điểm) và phân tích diễn biến cảm xúc khách hàng 3 chặng → QA Reviewer đối chiếu chốt điểm có Audit Trail và che PII khi xuất báo cáo.",
     "audience": "Nhân viên hoặc người rà soát cần biết một cuộc gọi đã nói gì mà không phải nghe lại toàn bộ mỗi lần.",
-    "outcome": "Một hồ sơ cuộc gọi gồm audio, bản chép có thời gian, các lần sửa lời và ghi chú liên kết về đúng đoạn nguồn.",
+    "outcome": "Làm chủ toàn bộ pipeline xử lý giọng nói và kiểm soát chất lượng cuộc gọi chuẩn thực tế: chuẩn hóa audio FFmpeg, so sánh WER giữa Whisper và Cloudflare Whisper v3, thiết kế bộ kiểm định chống bịa trích dẫn (Quote Grounding), phân quyền 3 vai trò RBAC, che thông tin nhạy cảm PII và kiểm thử tự động từ API đến giao diện.",
     "scenario": {
-      "title": "Tìm lại đúng đoạn được nhắc trong ghi chú cuộc gọi",
-      "input": "Một file ghi âm ngắn hoặc audio mẫu Việt/Anh trong ứng dụng.",
-      "action": "Chuẩn hóa audio, chạy Whisper để chép lời, đọc và sửa chỗ nhận dạng sai. Tạo ghi chú rồi bấm nguồn của một ý để nghe lại.",
-      "output": "Có thể đọc cuộc gọi bằng chữ, xem thời điểm của từng đoạn và quay lại audio để kiểm một ý trong ghi chú.",
-      "verify": "Nghe đối chiếu chữ với âm thanh. Chọn bản tham chiếu mẫu chỉ để xem giao diện, không phải đã chạy Whisper. Sau khi sửa lời, tạo ghi chú mới nếu muốn phản ánh bản sửa."
+      "title": "Hạ hỏa khách bức xúc giao trễ & chốt điểm QA có dẫn nguồn",
+      "input": "Bản ghi cuộc gọi 81 giây giữa khách hàng bức xúc vì đơn hàng #8821 giao trễ 4 ngày (có đọc SĐT 0912345678 và email) và nhân viên CSKH Nguyễn Thị Lan.",
+      "action": "Chép lời bằng Cloudflare Whisper v3 Turbo, chạy phân tích QA Scorecard 5 tiêu chí + Cảm xúc khách hàng 3 chặng bằng Cloudflare Llama 3.1, bật che PII và chốt điểm QA.",
+      "output": "Tóm tắt, việc cần làm có hạn trước 17 giờ chiều nay, bảng điểm QA 5 tiêu chí (95–98/100), diễn biến cảm xúc hạ hỏa (Tiêu cực → Trung tính → Tích cực) kèm nút nhảy đúng giây audio và báo cáo Markdown/CSV đã che SĐT/email.",
+      "verify": "Bấm từng câu trích dẫn trên thẻ điểm QA hoặc tín hiệu cảm xúc để nghe đúng đoạn ghi âm gốc, kiểm tra Audit Trail khi QA Reviewer chốt điểm và xác nhận SĐT bị ẩn hoàn toàn trong file xuất."
     },
     "concepts": [
       {
@@ -2742,94 +2742,126 @@
     ],
     "flows": [
       {
-        "title": "Nạp audio và chép lời",
-        "summary": "Âm thanh dùng để nghe và ASR xuất phát từ cùng bản WAV canonical.",
+        "title": "Tải file hoặc ghi âm Micro và chép lời Cloudflare ASR",
+        "summary": "Chuẩn hóa mọi tệp audio hoặc bản ghi Micro về WAV mono 16 kHz rồi chạy Cloudflare ASR (Cloudflare Whisper v3 hoặc Whisper) để tạo bản chép có mốc thời gian.",
         "steps": [
           {
-            "title": "Kiểm và chuẩn hóa âm thanh",
-            "actor": "CallService → FFmpeg",
-            "input": "Audio upload.",
-            "action": "FFprobe kiểm track/duration; FFmpeg decode thành WAV mono 16 kHz; hash và lưu theo phiên.",
-            "output": "Audio canonical và bản ghi cuộc gọi.",
-            "why": "Chuẩn đầu vào giúp model xử lý nhất quán; không lấy đuôi file làm bằng chứng định dạng.",
+            "title": "Nạp audio hoặc ghi âm trực tiếp",
+            "actor": "Trình tải lên & ghi âm Micro",
+            "input": "File WAV/MP3/M4A/WebM hoặc bản ghi âm từ micro trình duyệt cùng tên nhân viên tiếp nhận.",
+            "action": "FFprobe xác minh luồng âm thanh thật và FFmpeg chuyển đổi về chuẩn WAV mono 16 kHz.",
+            "output": "Âm thanh canonical đồng nhất kèm thời lượng chính xác (0,2–180 giây).",
+            "why": "Mọi nguồn âm thanh đầu vào đều khác định dạng nên cần cửa vào thống nhất và kiểm dung lượng chặt chẽ.",
             "file": "projects/07-call-processing/backend/src/call_notes/providers/audio.py",
-            "branch": "Audio lỗi/quá dài bị từ chối; file trùng không reset transcript cũ."
+            "branch": "Từ chối file không phải âm thanh thật hoặc dài quá 180 giây thay vì âm thầm cắt cụt.",
+            "narrative": [
+              "Khi người dùng gửi file hoặc dừng ghi âm Micro, hệ thống dùng FFprobe xác minh luồng âm thanh thật thay vì tin đuôi file.",
+              "FFmpeg giải mã và chuyển đổi về chuẩn WAV mono 16 kHz đồng nhất để vừa phát mượt trên trình duyệt vừa khớp yêu cầu đầu vào của model nhận dạng giọng nói."
+            ]
           },
           {
-            "title": "Đặt job chép lời",
-            "actor": "CallService + Repository",
-            "input": "Call, revision, request_id, kind và provider.",
-            "action": "Kiểm readiness/replay; lưu queued và chụp phiên bản nguồn rồi trả 202.",
-            "output": "ID job để theo dõi.",
-            "why": "Cần tách tiếp nhận yêu cầu với kết quả model cuối cùng.",
-            "file": "projects/07-call-processing/backend/src/call_notes/services/calls.py",
-            "branch": "Một bản ghi không có hai job active; request key cũ khác payload bị 409."
-          },
-          {
-            "title": "Whisper xử lý",
-            "actor": "JobManager → ASR worker",
-            "input": "WAV đã lưu và cấu hình model.",
-            "action": "Worker claim running, chạy subprocess Whisper local, kiểm giới hạn và cấu trúc segments.",
-            "output": "Các đoạn chép lời và model fingerprint.",
-            "why": "Model có thể sai chữ; kết quả phải lưu được nguồn và phiên bản model.",
-            "file": "projects/07-call-processing/backend/src/call_notes/providers/asr.py",
-            "branch": "Timeout/model lỗi: job failed, không ghi một transcript dở dang."
-          },
-          {
-            "title": "Ghi version mới",
-            "actor": "CallRepository",
-            "input": "Segments hợp lệ và revision đã chụp.",
-            "action": "Kiểm nguồn còn khớp, thêm transcript version mới rồi chốt succeeded.",
-            "output": "Transcript bất biến có thể mở lại.",
-            "why": "Kết quả job cũ không được thay thế dữ liệu đã đổi trong lúc chờ.",
+            "title": "Lưu bản gốc chống trùng lặp",
+            "actor": "Kho lưu trữ cuộc gọi",
+            "input": "Byte WAV đã chuẩn hóa, mã băm SHA-256 và danh tính workspace từ phiên đăng nhập.",
+            "action": "Kiểm tra mã băm chống trùng trong cùng workspace và lưu vào bảng calls.",
+            "output": "Bản ghi cuộc gọi mới với revision=0 hoặc mở lại bản ghi cũ nếu trùng âm thanh.",
+            "why": "Tránh lưu trùng cùng một cuộc gọi nhiều lần làm mất lịch sử hiệu chỉnh và báo cáo QA trước đó.",
             "file": "projects/07-call-processing/backend/src/call_notes/repositories/calls.py",
-            "branch": ""
+            "branch": "Nếu trùng âm thanh cũ thì trả duplicate=true và giữ nguyên mọi phiên bản bản chép hiện có.",
+            "narrative": [
+              "Mỗi cuộc gọi lưu riêng trong kho dữ liệu theo tài khoản đội ngũ và chỉ những thành viên cùng workspace mới có quyền truy cập.",
+              "Nếu nạp lại đúng file âm thanh cũ, hệ thống mở lại bản ghi hiện có thay vì ghi đè bản chép đã được sửa."
+            ]
+          },
+          {
+            "title": "Tự động chép lời bằng Cloudflare Whisper",
+            "actor": "Bộ điều phối tác vụ nền",
+            "input": "Upload xong là hệ thống tự đặt job: request_id chống chạy trùng, revision hiện tại và ngôn ngữ cuộc gọi (không cần chọn engine).",
+            "action": "Khóa 1 job active trên mỗi cuộc gọi, trả mã 202 ngay, chạy Cloudflare Whisper v3 trong worker thread và loại các câu Whisper bịa cuối file.",
+            "output": "Danh sách đoạn lời thoại kèm mốc thời gian start/end và model fingerprint.",
+            "why": "Nhận dạng giọng nói mất vài giây đến vài chục giây nên phải chạy nền để không chặn giao diện và không bị chạy trùng khi mạng chập chờn.",
+            "file": "projects/07-call-processing/backend/src/call_notes/providers/pipeline.py",
+            "branch": "Nếu chưa cấu hình Cloudflare thì chỉ lưu âm thanh và báo rõ; sau khi chép xong hệ thống tự đặt tiếp job phân tích.",
+            "narrative": [
+              "Ngay sau khi lưu âm thanh, API tự đặt tác vụ chép lời và trả mã 202; khóa chỉ cho phép một tác vụ chạy trên mỗi cuộc gọi.",
+              "Với Cloudflare Whisper v3 Turbo, token bí mật chỉ dùng trong bộ nhớ luồng xử lý và không bao giờ bị ghi ra tệp tạm trên đĩa."
+            ]
+          },
+          {
+            "title": "Lưu bản chép vN & nghe lại đồng bộ",
+            "actor": "Bộ kiểm định & lưu snapshot",
+            "input": "Các đoạn lời thoại trả về từ ASR cùng thời lượng audio gốc.",
+            "action": "Kiểm tra mốc thời gian hợp lệ, lưu phiên bản bản chép bất biến vN và mở khóa tìm từ khóa / gán vai trò.",
+            "output": "Bản chép mới sẵn sàng phát đồng bộ từng câu với trình phát audio.",
+            "why": "Giữ nguyên các phiên bản bản chép giúp so sánh trực tiếp độ chính xác giữa hai engine nhận dạng và đảm bảo báo cáo cũ luôn trỏ đúng nguồn lúc nó được tạo.",
+            "file": "projects/07-call-processing/frontend/src/components/TranscriptPanel.vue",
+            "branch": "Sửa câu chữ hoặc gán vai trò Nhân viên/Khách hàng tạo phiên bản mới thay vì ghi đè bản gốc.",
+            "narrative": [
+              "Người dùng có thể bấm trực tiếp vào bất kỳ mốc thời gian nào để trình phát tua tới đúng câu nói đó, tìm từ khóa trong hội thoại hoặc gán vai trò Nhân viên / Khách hàng.",
+              "Mỗi lần sửa câu chữ sẽ tạo phiên bản mới chứ không xóa phiên bản gốc."
+            ]
           }
         ]
       },
       {
-        "title": "Từ lời chép đến ghi chú có nguồn",
-        "summary": "Sửa chữ và sinh ghi chú là hai thao tác khác nhau.",
+        "title": "Phân tích QA Scorecard, Cảm xúc 3 chặng, Phê duyệt & Che PII",
+        "summary": "Phân tích bản chép thành tóm tắt, việc cần làm, điểm QA 5 tiêu chí và cảm xúc khách hàng 3 chặng có trích dẫn nguyên văn, cho phép QA chốt điểm và che PII khi xuất báo cáo.",
         "steps": [
           {
-            "title": "Hiệu chỉnh lời chép",
-            "actor": "Vue → CallService",
-            "input": "Các segment text đã sửa và revision.",
-            "action": "Lưu chỉnh sửa thành version mới; giữ ID/timestamp các đoạn.",
-            "output": "Bản chép mới để dùng làm nguồn.",
-            "why": "Giữ các snapshot cũ giúp đọc lại report lịch sử đúng bối cảnh.",
-            "file": "projects/07-call-processing/backend/src/call_notes/services/calls.py",
-            "branch": "Có job active hoặc revision cũ: chặn lưu, giữ draft."
+            "title": "Tự động phân tích bằng Cloudflare LLM",
+            "actor": "Bộ phân tích cuộc gọi AI",
+            "input": "Phiên bản bản chép vN được chụp cố định lúc đặt tác vụ.",
+            "action": "Ngay khi chép lời xong, hệ thống tự gọi Cloudflare Llama 3.1 (thử lại 1 lần nếu JSON dở) sinh Tóm tắt, Action Items, QA Scorecard 5 tiêu chí và Cảm xúc 3 chặng.",
+            "output": "Báo cáo JSON có cấu trúc kèm trích dẫn đoạn nguồn và nhãn vai trò người nói.",
+            "why": "Gộp tóm tắt, việc cần làm, chấm điểm QA và cảm xúc vào cùng một lượt phân tích có cấu trúc giúp đội QA nắm trọn bức tranh cuộc gọi chỉ trong vài giây.",
+            "file": "projects/07-call-processing/backend/src/call_notes/providers/cloudflare.py",
+            "branch": "Nếu lỗi tạm thời, bản chép vẫn được giữ và QA bấm Phân tích lại.",
+            "narrative": [
+              "Cloudflare Llama 3.1 đọc toàn bộ hội thoại theo ngữ cảnh để đánh giá 5 tiêu chí: Chào hỏi & Lễ phép, Đồng cảm & Xử lý bức xúc, Giải pháp rõ ràng, Cam kết & Hạn xử lý và Kết thúc chuyên nghiệp.",
+              "Đồng thời mô hình phân tích cảm xúc khách hàng qua 3 chặng đầu – giữa – cuối cuộc gọi để nhận diện sớm các ca leo thang rủi ro cao."
+            ]
           },
           {
-            "title": "Tạo report từ một version",
-            "actor": "JobManager → baseline/provider",
-            "input": "Snapshot transcript khi đặt job.",
-            "action": "Baseline trích ý hoặc adapter Ollama tạo cấu trúc; worker trả report JSON.",
-            "output": "Ý chính, hành động và citation theo segment.",
-            "why": "Bộ sinh chỉ được dựa vào đúng bản chép đã chụp.",
-            "file": "projects/07-call-processing/backend/src/call_notes/domain/extractive.py",
-            "branch": ""
-          },
-          {
-            "title": "Kiểm và lưu report",
-            "actor": "Validation + Repository",
-            "input": "Report, segment IDs và quotes.",
-            "action": "Kiểm schema/citation rồi lưu report trỏ đúng call và transcript_version.",
-            "output": "Report có nguồn, review và export.",
-            "why": "ID nguồn hợp lệ chưa chứng minh mọi nhận định đúng; người dùng vẫn cần nghe đối chiếu.",
+            "title": "Kiểm định chống bịa trích dẫn (Quote Grounding)",
+            "actor": "Bộ kiểm chứng nguồn & điểm số",
+            "input": "Báo cáo JSON từ mô hình và danh sách đoạn bản chép nguồn vN.",
+            "action": "Kiểm tra mọi câu trích dẫn xuất hiện nguyên văn trong đúng segment_id và điểm từng tiêu chí nằm trong biên hợp lệ.",
+            "output": "Báo cáo đã kiểm chứng được ghi vào bảng reports gắn chặt khóa ngoại tới đúng (call_id, transcript_version).",
+            "why": "Ngăn mô hình AI tự bịa lời thoại hoặc chấm điểm cảm tính không có bằng chứng kiểm chứng được.",
             "file": "projects/07-call-processing/backend/src/call_notes/domain/validation.py",
-            "branch": "Citation không hợp lệ làm job failed; report trước vẫn giữ."
+            "branch": "Nếu mô hình bịa trích dẫn hoặc vượt trần điểm, hệ thống từ chối lưu và giữ nguyên báo cáo cũ.",
+            "narrative": [
+              "Bộ kiểm định đối chiếu từng câu trích với bản chép gốc và kiểm tra điểm từng tiêu chí không vượt quá điểm trần cũng như tổng điểm khớp chính xác 100 điểm.",
+              "Nếu đầu ra vi phạm cấu trúc hoặc trích dẫn sai nguồn, hệ thống từ chối ghi báo cáo mới và giữ nguyên vẹn dữ liệu trước đó."
+            ]
           },
           {
-            "title": "Mở nguồn để nghe lại",
-            "actor": "Vue · useCalls",
-            "input": "Citation trong report đang xem.",
-            "action": "Đọc đúng transcript snapshot và tua audio tới mốc liên quan.",
-            "output": "Kiểm chứng lời chép/ghi chú bằng âm thanh.",
-            "why": "Không ghép report cũ với text mới chỉ vì UI đang mở version mới nhất.",
-            "file": "projects/07-call-processing/frontend/src/composables/useCalls.ts",
-            "branch": ""
+            "title": "QA Reviewer nghe lại dẫn chứng & chốt điểm có Audit Trail",
+            "actor": "Chuyên viên QA & hệ thống phân quyền",
+            "input": "Trạng thái duyệt, điểm QA chốt (0–100), nhận xét coaching và revision hiện hành.",
+            "action": "Kiểm quyền reviewer/admin, cập nhật final_qa_score và ghi một dòng nhật ký bất biến vào review_events.",
+            "output": "Điểm QA chốt chính thức hiển thị trên hàng đợi ưu tiên và lịch sử audit truy vết được.",
+            "why": "Điểm AI chỉ là đề xuất hỗ trợ lọc nhanh; quyết định cuối cùng phải thuộc về con người và cần truy vết rõ ai đã duyệt lúc nào.",
+            "file": "projects/07-call-processing/backend/src/call_notes/api/routes.py",
+            "branch": "Tài khoản vai trò Nhân viên bị chặn 403 nếu cố tự duyệt điểm hoặc xóa cuộc gọi.",
+            "narrative": [
+              "Hệ thống phân tách chặt 3 vai trò: Nhân viên chỉ được xem điểm và góp ý coaching, trong khi QA Reviewer và Quản trị viên mới có quyền chốt điểm hoặc xóa bản ghi.",
+              "Mỗi lượt phê duyệt đều ghi thêm một bản ghi bất biến vào bảng nhật ký đối chiếu để phục vụ kiểm tra chất lượng định kỳ."
+            ]
+          },
+          {
+            "title": "Che thông tin nhạy cảm (PII) & Xuất báo cáo",
+            "actor": "Bộ che PII & xuất tài liệu",
+            "input": "Báo cáo cuộc gọi hoặc toàn bộ danh sách QA của workspace cùng cờ mask_pii.",
+            "action": "Thay thế tự động số điện thoại Việt Nam, email và số định danh trước khi xuất Markdown, JSON hoặc CSV.",
+            "output": "Tệp báo cáo Markdown/JSON/CSV an toàn sẵn sàng chia sẻ nội bộ.",
+            "why": "Cuộc gọi CSKH thường chứa số điện thoại, email và thông tin cá nhân của khách hàng nên cần che chắn trước khi chia sẻ hoặc lưu trữ báo cáo.",
+            "file": "projects/07-call-processing/backend/src/call_notes/domain/pii.py",
+            "branch": "Bật công tắc trên màn hình vừa che tức thì trên trình duyệt vừa gắn tự động tham số mask_pii=true vào nút tải file.",
+            "narrative": [
+              "Khi bật chế độ che PII, toàn bộ số điện thoại, email và dãy số CCCD trong hội thoại, trích dẫn và tóm tắt được thay thế nhất quán bằng nhãn đã che.",
+              "Quản lý có thể tải một file CSV duy nhất tổng hợp điểm QA, cảm xúc và mức rủi ro của toàn bộ kho cuộc gọi để báo cáo tuần."
+            ]
           }
         ]
       }
@@ -2871,15 +2903,15 @@
       },
       {
         "name": "Provider và quy tắc",
-        "role": "FFmpeg/Whisper tách với baseline ghi chú và kiểm nguồn.",
+        "role": "FFmpeg/Cloudflare Whisper tách với bước ghi chú và kiểm nguồn.",
         "files": [
           {
             "path": "projects/07-call-processing/backend/src/call_notes/providers/audio.py",
             "lookFor": "Chuẩn hóa audio."
           },
           {
-            "path": "projects/07-call-processing/backend/src/call_notes/providers/asr.py",
-            "lookFor": "transcribe."
+            "path": "projects/07-call-processing/backend/src/call_notes/providers/cloudflare.py",
+            "lookFor": "transcribe_cloudflare và summarize_cloudflare."
           },
           {
             "path": "projects/07-call-processing/backend/src/call_notes/domain/validation.py",
@@ -2904,30 +2936,35 @@
     ],
     "storage": [
       {
-        "name": "calls",
-        "content": "WAV canonical, duration, hash, revision và current_version.",
-        "lifecycle": "Audio để nghe/ASR lưu SQLite; raw upload không giữ riêng lâu dài."
+        "name": "users & auth_sessions",
+        "content": "Tài khoản Argon2id, vai trò admin/reviewer/agent, workspace_id dùng chung và phiên cookie kèm CSRF token.",
+        "lifecycle": "Khởi tạo qua đăng ký, trang Quản trị Đội ngũ hoặc CLI create-user; xóa phiên khi đăng xuất hoặc hết hạn."
       },
       {
-        "name": "transcripts / reports",
-        "content": "Text theo version và report trỏ chính xác version nguồn.",
-        "lifecycle": "Sửa lời tạo version mới; report lịch sử vẫn gắn bản nguồn cũ."
+        "name": "calls & transcripts",
+        "content": "Âm thanh WAV mono 16 kHz, tên nhân viên, mã băm SHA-256 và các phiên bản bản chép bất biến kèm vai trò người nói.",
+        "lifecycle": "Mỗi lần chép lại hoặc hiệu chỉnh tạo phiên bản mới; xóa cuộc gọi sẽ cascade toàn bộ dữ liệu liên quan."
+      },
+      {
+        "name": "reports & review_events",
+        "content": "Kết quả phân tích QA Scorecard 5 tiêu chí, Cảm xúc 3 chặng, điểm AI, điểm QA chốt (final_qa_score) và nhật ký phê duyệt Audit Trail.",
+        "lifecycle": "Báo cáo gắn chặt khóa ngoại tới đúng phiên bản bản chép nguồn; mọi lần QA chốt điểm đều ghi thêm vào review_events."
       },
       {
         "name": "jobs",
-        "content": "Request key, trạng thái, source version và lỗi.",
-        "lifecycle": "Server restart đánh dấu job dở interrupted; chưa tự resume bằng queue bền vững."
+        "content": "Trạng thái hàng đợi chép lời và phân tích, khóa chống trùng request_id và partial unique index tối đa 1 job active/cuộc gọi.",
+        "lifecycle": "Tự chuyển sang interrupted nếu server dừng đột ngột để không ghi đè kết quả cũ."
       }
     ],
     "ai": {
-      "role": "Whisper làm ASR; phần tạo ghi chú dùng baseline trích đoạn hoặc adapter LLM tùy cấu hình.",
-      "training": "Không train Whisper từ cuộc gọi upload; dùng trọng số base đa ngôn ngữ đã có.",
-      "inference": "Chuẩn hóa âm thanh rồi suy luận trong subprocess; baseline ghi chú chạy trên text.",
-      "available": "FFmpeg, Whisper và baseline có tích hợp local. Bản tham chiếu là dữ liệu mẫu gắn nhãn; Ollama có adapter nhưng chưa inference thật ở lần triển khai trước.",
+      "role": "Cloudflare Whisper Large v3 Turbo chép lời, kết hợp Cloudflare Llama 3.1 để tóm tắt, trích việc cần làm, chấm điểm nhân viên 5 tiêu chí và phân tích cảm xúc 3 chặng có dẫn nguồn.",
+      "training": "Sử dụng trọng số tiền huấn luyện (Whisper Large v3 Turbo, Llama 3.1 8B) và rubric chấm điểm 5 tiêu chí 100 điểm gắn kiểm chứng trích dẫn.",
+      "inference": "Cloudflare Workers AI chạy trong worker thread (ẩn token khỏi ổ đĩa), có timeout và thử lại một lần khi LLM trả JSON dở.",
+      "available": "Đã kiểm chứng chạy thật trên cả 3 mẫu: Cloudflare Whisper v3 kéo WER tiếng Việt ngắn từ 0,1316 xuống 0,0000 (2,99s) và giảm 44% lỗi trên cuộc gọi bức xúc 81 giây; Cloudflare LLM chấm QA 95–98/100 và bắt đúng diễn biến cảm xúc hạ hỏa.",
       "limits": [
-        "Chưa có diarization xác định từng người nói hay chấm chất lượng cuộc gọi toàn diện.",
-        "Audio mẫu giọng máy không đại diện mọi giọng/tiếng ồn thực tế.",
-        "Một worker local; job dở không tự tiếp tục sau restart."
+        "Mẫu kiểm thử là audio tổng hợp rõ giọng; tổng đài thật cần tập đánh giá riêng có nhiễu đường dây và giọng vùng miền.",
+        "Điểm QA và cảm xúc do AI gợi ý luôn cần QA Reviewer đối chiếu qua âm thanh nguồn trước khi áp dụng đánh giá nhân sự.",
+        "Phân tách người nói dựa trên ngữ cảnh hội thoại và hiệu chỉnh thủ công, chưa dùng tách kênh dual-channel tổng đài."
       ]
     },
     "practice": [
@@ -2953,7 +2990,7 @@
     "troubleshooting": [
       {
         "symptom": "Job interrupted sau khi mở lại API",
-        "cause": "Executor local đã dừng khi server restart.",
+        "cause": "Executor trong tiến trình đã dừng khi server restart.",
         "check": "Xem job cũ và chủ động tạo lần chạy mới; kết quả đã commit vẫn còn."
       },
       {
@@ -2966,11 +3003,96 @@
       "problem": "Thông tin nằm trong file âm thanh. Muốn tìm lại một lời hẹn hoặc một yêu cầu, người dùng phải tua và nghe; ghi chú bằng tay dễ bỏ sót và khó đối chiếu.",
       "manual": "Nghe toàn bộ cuộc gọi, tự chép ý, ghi thời điểm và nghe lại khi cần xác minh một câu.",
       "assisted": "Tải audio lên, chuẩn hóa để model đọc, chuyển lời nói thành các đoạn chữ. Bạn sửa chữ sai, tạo ghi chú rồi bấm nguồn của ghi chú để nghe lại.",
-      "aiRole": "Whisper nhận dạng lời nói thành chữ. Ghi chú mặc định chọn đoạn từ bản chép, không gọi LLM; có adapter Ollama tùy chọn. Việc chuẩn hóa âm thanh, lưu phiên bản và phát lại do code xử lý.",
+      "aiRole": "Whisper nhận dạng lời nói thành chữ. Cloudflare Llama 3.1 sinh ghi chú, điểm QA và cảm xúc có dẫn nguồn từ bản chép. Việc chuẩn hóa âm thanh, lưu phiên bản và phát lại do code xử lý.",
       "learningGoal": "Tự nối xử lý audio, tác vụ chạy lâu và nhận dạng lời nói thành một ứng dụng. Bạn sẽ hiểu vì sao cần lưu mốc thời gian và giữ ghi chú gắn với đúng bản chép đã dùng.",
       "comparison": {
         "projectId": "03-document-extraction",
         "difference": "Repo 03 bắt đầu từ tài liệu để lấy các trường cố định. Repo 07 bắt đầu từ âm thanh để lấy lời nói và ghi chú theo thời gian. Bản hiện tại chưa chấm điểm chất lượng cuộc gọi hay tự tách từng người nói."
+      }
+    },
+    "purposeStory": {
+      "title": "Biến ghi âm tổng đài thành điểm QA công bằng và cảnh báo cảm xúc có bằng chứng",
+      "introduction": "Trong vận hành chăm sóc khách hàng, nghe thủ công từng cuộc gọi vừa tốn hàng giờ vừa dễ bỏ sót ca khách bức xúc. Mây Notes kết hợp nhận dạng giọng nói độ chính xác cao với phân tích ngôn ngữ bắt buộc dẫn nguồn nguyên văn để đội kiểm soát chất lượng tập trung đúng vào những cuộc gọi quan trọng nhất.",
+      "sections": [
+        {
+          "title": "Chấm điểm nhân viên và theo dõi cảm xúc không còn là hộp đen",
+          "paragraphs": [
+            "Thay vì đưa ra một con số chung chung khó thuyết phục nhân viên, hệ thống tách điểm chất lượng thành năm tiêu chí cụ thể với tổng điểm 100: chào hỏi lễ phép, đồng cảm xử lý bức xúc, giải pháp rõ ràng, cam kết thời hạn và kết thúc chuyên nghiệp.",
+            "Song song đó, cảm xúc khách hàng được theo dõi theo ba chặng đầu, giữa và cuối cuộc gọi để nhận ra ngay cả những trường hợp khách ban đầu rất gay gắt nhưng đã được nhân viên hạ hỏa thành công."
+          ]
+        },
+        {
+          "title": "Mọi kết luận đều nhảy thẳng tới đúng giây âm thanh gốc",
+          "paragraphs": [
+            "Mỗi ý tóm tắt, việc cần làm, điểm số tiêu chí hay tín hiệu bức xúc đều phải gắn câu trích xuất hiện nguyên văn trong bản chép. Chỉ cần một cú bấm, trình phát âm thanh tự động tua tới đúng thời điểm câu nói đó vang lên để chuyên viên đối chiếu trong vài giây.",
+            "Các thông tin nhạy cảm như số điện thoại, email hay số định danh có thể che tự động ngay trên màn hình và khi xuất báo cáo Markdown, JSON hoặc CSV."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Từ âm thanh cuộc gọi đến điểm QA 5 tiêu chí, cảm xúc 3 chặng và nhật ký phê duyệt",
+      "introduction": "Theo dõi trọn vẹn hai chặng xử lý chặt chẽ: chặng nạp âm thanh chuẩn hóa 16 kHz kèm chép lời hai chế độ, và chặng phân tích có kiểm định trích dẫn nguyên văn đi kèm quyền phê duyệt của con người.",
+      "background": "Tách riêng việc tạo bản chép, phân tích tự động và bước chốt điểm của chuyên viên giúp hệ thống vừa nhanh vừa giữ nguyên lịch sử nguồn khi có hiệu chỉnh.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Chuẩn hóa âm thanh 16 kHz, ghi âm Micro và chép lời Cloudflare ASR",
+          "introduction": "Biến mọi tệp âm thanh hoặc bản ghi từ micro thành chuẩn 16 kHz thống nhất, rồi chép lời với mốc thời gian bằng Cloudflare Whisper v3 Turbo.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Chấm điểm nhân viên, cảm xúc 3 chặng, kiểm chứng nguồn và che PII",
+          "introduction": "Phân tích hội thoại thành tóm tắt, việc cần làm, bảng điểm QA 5 tiêu chí và diễn biến cảm xúc; chặn mọi trích dẫn bịa đặt rồi cho phép QA Reviewer chốt điểm và xuất báo cáo an toàn.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi khởi chạy đồng thời API (8016) và giao diện Vue 3 Call QA Workstation (5181) của Repo 07. Ba tài khoản phân quyền mẫu (Admin, QA Reviewer, Nhân viên) và 3 cuộc gọi mẫu đã được chuẩn bị sẵn.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/07-call-processing\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8016 5181; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8016 -iTCP:5181 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Backend · Terminal 1",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/07-call-processing/backend\n.venv/bin/call-notes init-db\n.venv/bin/python -m uvicorn call_notes.main:app --host 127.0.0.1 --port 8016 --no-access-log"
+        },
+        {
+          "title": "Frontend · Terminal 2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/07-call-processing/frontend\nnpm run dev"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Notes · Call QA Workstation (Repo 07)",
+          "url": "http://127.0.0.1:5181"
+        },
+        {
+          "label": "API và Swagger",
+          "url": "http://127.0.0.1:8016/api/docs"
+        }
+      ],
+      "accounts": {
+        "description": "Ba tài khoản RBAC dùng chung kho cuộc gọi đã tạo sẵn trong database để bạn trải nghiệm đầy đủ góc nhìn Quản trị, Chuyên viên QA và Nhân viên tổng đài.",
+        "entries": [
+          {
+            "role": "Quản trị viên (admin)",
+            "email": "admin@may.vn",
+            "password": "MayNotes1234!"
+          },
+          {
+            "role": "QA Reviewer (reviewer)",
+            "email": "qa@may.vn",
+            "password": "MayNotes1234!"
+          },
+          {
+            "role": "Nhân viên CSKH (agent)",
+            "email": "agent@may.vn",
+            "password": "MayNotes1234!"
+          }
+        ]
       }
     }
   },

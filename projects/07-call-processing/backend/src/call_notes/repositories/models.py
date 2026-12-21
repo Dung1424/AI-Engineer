@@ -1,3 +1,5 @@
+from typing import Optional
+
 from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
@@ -16,12 +18,35 @@ class Base(DeclarativeBase):
     pass
 
 
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(20), default="agent")
+    workspace_id: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class AuthSession(Base):
+    __tablename__ = "auth_sessions"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
 class CallRecord(Base):
     __tablename__ = "calls"
     __table_args__ = (UniqueConstraint("owner_id", "audio_hash"),)
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(120))
+    agent_name: Mapped[str] = mapped_column(String(120), default="")
     audio: Mapped[bytes] = mapped_column(LargeBinary)
     audio_hash: Mapped[str] = mapped_column(String(64))
     duration_ms: Mapped[int] = mapped_column(Integer)
@@ -57,13 +82,35 @@ class Report(Base):
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     call_id: Mapped[str] = mapped_column(String(32))
     transcript_version: Mapped[int] = mapped_column(Integer)
-    provider: Mapped[str] = mapped_column(String(20))
+    provider: Mapped[str] = mapped_column(String(24))
     engine: Mapped[str] = mapped_column(String(120))
     fingerprint: Mapped[str] = mapped_column(String(180))
     content: Mapped[str] = mapped_column(Text)
     review_status: Mapped[str] = mapped_column(String(20), default="draft")
     review_note: Mapped[str] = mapped_column(Text, default="")
+    qa_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    final_qa_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    sentiment_label: Mapped[str] = mapped_column(String(24), default="")
+    sentiment_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    escalation_risk: Mapped[str] = mapped_column(String(16), default="")
     created_at: Mapped[str] = mapped_column(String(40))
+
+
+class ReviewEvent(Base):
+    __tablename__ = "review_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    call_id: Mapped[str] = mapped_column(
+        ForeignKey("calls.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    report_id: Mapped[str] = mapped_column(
+        ForeignKey("reports.id", ondelete="CASCADE"), nullable=False
+    )
+    actor_email: Mapped[str] = mapped_column(String(160), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False)
+    final_qa_score: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
 class Job(Base):
@@ -82,7 +129,7 @@ class Job(Base):
     request_id: Mapped[str] = mapped_column(String(32))
     payload_hash: Mapped[str] = mapped_column(String(64))
     kind: Mapped[str] = mapped_column(String(20))
-    provider: Mapped[str] = mapped_column(String(20))
+    provider: Mapped[str] = mapped_column(String(24))
     language: Mapped[str] = mapped_column(String(20))
     status: Mapped[str] = mapped_column(String(20))
     base_revision: Mapped[int] = mapped_column(Integer)

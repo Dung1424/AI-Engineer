@@ -169,20 +169,20 @@
   },
   "07-call-processing": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Xử lý cuộc gọi có nguồn",
-      "description": "Mũi tên thể hiện thành phần gọi xử lý. Whisper/bộ tạo ghi chú trả kết quả về pipeline và JobManager; JobManager kiểm rồi ghi qua repository. Không có đường model tự ghi DB.",
-      "source": "flowchart TD\nUI[\"Vue: audio, transcript và ghi chú\"] --> API[\"FastAPI: yêu cầu và trạng thái job\"]\nAPI --> S[\"CallService: điều phối nghiệp vụ\"]\nS --> F[\"FFmpeg: chuẩn hóa audio\"]\nS --> J[\"JobManager: quản lý tác vụ\"]\nS --> R[\"CallRepository: đọc và ghi dữ liệu\"]\nJ --> P[\"Pipeline: subprocess và timeout\"]\nP --> W[\"Whisper: nhận dạng lời nói\"]\nP --> G[\"Baseline hoặc Ollama: tạo ghi chú\"]\nJ --> R\nR --> DB[(\"SQLite: audio, versions, reports, jobs\")]\n"
+      "title": "Sơ đồ kiến trúc · Mây Notes Call QA & Sentiment",
+      "description": "Phân lớp tách bạch xác thực RBAC, chuẩn hóa âm thanh 16 kHz, Cloudflare ASR (Whisper v3), phân tích LLM có kiểm chứng trích dẫn (QA Scorecard + Cảm xúc 3 chặng) và che PII khi xuất báo cáo.",
+      "source": "flowchart TD\nUI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Middleware (Auth + CSRF)\"]\nMW --> Auth[\"AuthService (Argon2id + RBAC)\"]\nMW --> S[\"CallService\"]\nS --> F[\"FFmpeg Mono 16 kHz\"]\nF --> R[\"CallRepository (SQLite WAL)\"]\nS --> J[\"JobManager (CAS + Idempotency)\"]\nJ --> P[\"CloudflarePipeline\"]\nP --> CF[\"Cloudflare Workers AI (Whisper v3 + Llama 3.1)\"]\nCF --> Val[\"Quote Grounding & QA Validator\"]\nVal --> R\nR --> PII[\"PII Redaction & Markdown/CSV Export\"]\n"
     },
     "flows": [
       {
-        "title": "Nạp audio và chép lời",
-        "description": "Âm thanh dùng để nghe và ASR xuất phát từ cùng bản WAV canonical.",
-        "source": "flowchart TD\nA[\"Tải audio\"] --> B[\"FFprobe kiểm, FFmpeg tạo WAV\"]\nB --> C[\"Lưu audio canonical\"]\nC --> D[\"Đặt job queued, trả 202\"]\nD --> J[\"JobManager claim running\"]\nJ --> W[\"Subprocess Whisper tạo segments\"]\nW --> V{\"Segments và source revision hợp lệ?\"}\nV -->|Có| T[\"Lưu transcript version mới, succeeded\"]\nV -->|Không| X[\"Job failed, giữ kết quả cũ\"]\nW -->|Timeout hoặc model lỗi| X\nD -.-> UI[\"Vue poll job_id tới trạng thái cuối\"]\nT --> UI\n"
+        "title": "Tải file hoặc ghi âm Micro và chép lời Cloudflare ASR",
+        "description": "Chuẩn hóa mọi nguồn audio về WAV mono 16 kHz rồi tự chép lời bằng Cloudflare Whisper Large v3 Turbo và tự đặt tiếp job phân tích.",
+        "source": "flowchart TD\nA[\"Tải file hoặc ghi âm Micro\"] --> B[\"FFprobe kiểm & FFmpeg tạo WAV 16 kHz\"]\nB --> C[\"Lưu audio canonical & tên nhân viên\"]\nC --> D[\"Tự đặt job chép lời có request_id (202)\"]\nD --> F[\"Cloudflare Whisper v3 Turbo\"]\nF --> G[\"Lọc câu Whisper tự bịa\"]\nG --> H[\"Kiểm timestamp & lưu bản chép vN\"]\nH --> I[\"Tự đặt job phân tích\"]\n"
       },
       {
-        "title": "Từ lời chép đến ghi chú có nguồn",
-        "description": "Sửa chữ và sinh ghi chú là hai thao tác khác nhau.",
-        "source": "flowchart TD\nA[\"Sửa lời nếu cần, lưu version mới\"] --> B[\"Chụp transcript version khi đặt job\"]\nB --> C[\"Baseline hoặc Ollama tạo report\"]\nC --> D{\"Schema, segment và quote hợp lệ?\"}\nD -->|Không| X[\"Job failed, report trước vẫn giữ\"]\nD -->|Có| E[\"Kiểm source, lưu report trỏ đúng version\"]\nE --> F[\"Vue mở citation và tua audio\"]\nF --> G[\"Người dùng nghe đối chiếu, ghi review\"]\n"
+        "title": "Phân tích QA Scorecard, Cảm xúc 3 chặng, Phê duyệt & Che PII",
+        "description": "Phân tích bản chép thành Tóm tắt, Action Items, QA Scorecard và Cảm xúc khách hàng; mọi câu dẫn phải khớp bản gốc trước khi lưu và cho QA Reviewer chốt điểm.",
+        "source": "flowchart TD\nA[\"Chọn bản chép vN hiện hành\"] --> B[\"Đặt job phân tích (Cloudflare LLM)\"]\nB --> C[\"Sinh Summary, Actions, QA 5 tiêu chí & Sentiment 3 chặng\"]\nC --> D{\"Quote Grounding & Điểm hợp lệ?\"}\nD -->|Sai trích dẫn| E[\"Từ chối kết quả, giữ báo cáo cũ\"]\nD -->|Đạt| F[\"Lưu báo cáo gắn đúng (call_id, version)\"]\nF --> G[\"QA Reviewer nghe nguồn, chốt điểm & ghi Audit Trail\"]\nG --> H[\"Bật Che PII & Xuất Markdown / JSON / CSV\"]\n"
       }
     ]
   },

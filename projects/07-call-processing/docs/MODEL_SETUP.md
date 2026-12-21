@@ -1,79 +1,45 @@
-# Chuẩn bị công cụ và model
+# Cấu hình AI cho Mây Notes
 
-## FFmpeg
+Repo chỉ dùng **Cloudflare Workers AI**; không còn model chạy trên máy (đã gỡ Whisper local và Ollama). Việc chép lời và phân tích cuộc gọi cần mạng và token Cloudflare.
 
-Cần cả `ffmpeg` và `ffprobe` có trên PATH. macOS có thể cài qua Homebrew:
+| Bước | Model | Vai trò |
+| --- | --- | --- |
+| Chép lời | `@cf/openai/whisper-large-v3-turbo` | Audio 16 kHz mono → các đoạn có mốc thời gian |
+| Phân tích | `@cf/meta/llama-3.1-8b-instruct-fast` | Tóm tắt, việc cần làm, QA Scorecard 5 tiêu chí, cảm xúc 3 chặng, vai trò người nói |
 
-```bash
-brew install ffmpeg
-ffmpeg -version
-ffprobe -version
-```
+## Thiết lập
 
-Môi trường đã kiểm có FFmpeg/ffprobe 9.0.1. Repo dùng lệnh subprocess với danh sách tham số, chỉ protocol file/pipe, thư mục tạm do server quản lý. Chưa hỗ trợ video hoặc nhiều audio track.
-
-## Whisper base
-
-Whisper là model ASR có sẵn; repo dùng **base đa ngôn ngữ**, không phải `base.en`. CPU, float32, hai thread, task transcribe. Không yêu cầu GPU để chạy hai mẫu ngắn, cũng không huấn luyện trong repo này.
+1. Tạo API token Cloudflare có quyền **Workers AI** và lấy Account ID.
+2. Sao chép `backend/.env.example` thành `backend/.env`, điền hai giá trị:
 
 ```bash
-cd /Users/dangtiendung/Downloads/AI-Engineer/projects/07-call-processing
-backend/.venv/bin/call-notes prepare-whisper
+CALL_CLOUDFLARE_ACCOUNT_ID=...
+CALL_CLOUDFLARE_API_TOKEN=...
 ```
 
-Trọng số lưu `backend/runtime/whisper/base.pt`, kích thước kiểm được **145262807 byte**. SHA-256:
+3. Chạy `python3 scripts/dev.py`. Nếu thiếu token, ứng dụng vẫn lưu được âm thanh nhưng không tự chép lời; giao diện báo "Chưa bật Cloudflare AI".
 
-```text
-ed3a0b6b1c0edf879ad9b11b1af5a0e6ab5db9205f891f668f8b0e6c6326e34e
-```
+Không bao giờ commit `.env`. Token chỉ nằm trong bộ nhớ tiến trình, không ghi vào file tạm hay log.
 
-Downloader dùng URL chính thức theo Whisper v20250625, HTTPS với certifi, tải file tạm, kiểm hash rồi thay atomically. Request không tự tải. Readiness nhẹ chỉ kiểm file/kích thước; trước inference kiểm đủ hash. Trạng thái “có model” không bảo đảm checkpoint chưa bị hỏng; nếu hash sai, chuẩn bị lại.
-
-Nguồn: [OpenAI Whisper](https://github.com/openai/whisper), [mã loader v20250625](https://github.com/openai/whisper/blob/v20250625/whisper/__init__.py). Xem README upstream về model, giới hạn và giấy phép.
-
-## Ollama tùy chọn
-
-Baseline không cần Ollama. Muốn thử LLM, cài ứng dụng/CLI Ollama theo [trang chính thức](https://ollama.com/download), mở dịch vụ và tải model:
-
-```bash
-ollama pull qwen2.5:1.5b
-ollama list
-```
-
-Nếu không dùng app tự mở dịch vụ, chạy `ollama serve` trong một Terminal riêng. Không mở hai service cùng cổng 11434. Adapter mặc định chỉ gọi `http://127.0.0.1:11434`, kiểm model đúng tên từ `/api/tags`. Refresh thư viện trên UI sau khi model sẵn sàng.
-
-Adapter dùng `/api/generate`, stream false, `format` JSON schema, temperature 0, context 8192, output 1024, keep_alive 0. Giới hạn context bằng byte UTF-8 theo ngân sách thận trọng, không tokenizer model chính xác; quá ngân sách sẽ từ chối thay vì cắt mất nguồn. Có thể dùng baseline khi bản chép dài.
-
-**Phạm vi kiểm thực tế:** bản Ollama CLI tải thử đã kiểm checksum nhưng không khởi động được vì môi trường không cho tạo khóa tại `~/.ollama/id_ed25519`. Chưa tải model Qwen và chưa kiểm inference Ollama thật. Không sửa HOME để lách quyền. Bộ kiểm HTTP giả chỉ chứng minh giao thức và kiểm lỗi; cần chạy bộ audio/text đại diện và nghe lại trước khi dùng output LLM.
-
-Nguồn giao thức: [Generate API](https://docs.ollama.com/api/generate), [Structured outputs](https://docs.ollama.com/capabilities/structured-outputs). Model và ứng dụng Ollama có vòng đời riêng; cài xong chưa đồng nghĩa model mong muốn đã tải.
-
-## Cấu hình
-
-Sao chép `backend/.env.example` thành `backend/.env` nếu cần thay mặc định. Đường dẫn tương đối được tính từ backend root.
+## Biến môi trường
 
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
-| `CALL_DATABASE_PATH` | `runtime/calls.sqlite3` | SQLite riêng repo |
-| `CALL_WHISPER_DIRECTORY` | `runtime/whisper` | Nơi tìm base.pt |
-| `CALL_FFMPEG_PATH` / `CALL_FFPROBE_PATH` | `ffmpeg` / `ffprobe` | Binary thực thi |
-| `CALL_ASR_TIMEOUT_SECONDS` | `240` | Deadline subprocess ASR, 30–600 |
-| `CALL_OLLAMA_URL` | `http://127.0.0.1:11434` | HTTP loopback, không user/password/path |
-| `CALL_OLLAMA_MODEL` | `qwen2.5:1.5b` | Tên model khớp tags |
-| `CALL_OLLAMA_TIMEOUT_SECONDS` | `120` | Timeout HTTP, 10–300 |
+| `CALL_CLOUDFLARE_ACCOUNT_ID` | rỗng | Account ID Cloudflare |
+| `CALL_CLOUDFLARE_API_TOKEN` | rỗng | Token Workers AI (bí mật) |
+| `CALL_CLOUDFLARE_ASR_MODEL` | `@cf/openai/whisper-large-v3-turbo` | Model chép lời |
+| `CALL_CLOUDFLARE_LLM_MODEL` | `@cf/meta/llama-3.1-8b-instruct-fast` | Model phân tích |
+| `CALL_CLOUDFLARE_TIMEOUT_SECONDS` | `60` | Timeout mỗi lời gọi, 5–180 |
+| `CALL_AUTO_PROCESS_UPLOADS` | `true` | Upload xong tự chép lời và phân tích |
 
-`scripts/dev.py` tự cấu hình allowed origins và proxy theo cổng được chọn. File .env, runtime, venv, node_modules và trọng số không đưa lên Git. Lockfile npm và Python cùng source, migration, hai WAV nhỏ và reference được giữ.
+`scripts/dev.py` tự cấu hình allowed origins theo cổng được chọn.
 
-## Khi gặp lỗi
+## Lỗi thường gặp
 
-| Hiện tượng | Cách kiểm |
+| Dấu hiệu | Cách kiểm tra |
 | --- | --- |
-| Nút Whisper bị khóa | Chạy prepare-whisper, tải lại workspace; xem file model |
-| FFmpeg chưa có | Kiểm cả ffmpeg/ffprobe trên PATH của process API |
-| Lỗi 409 | Nguồn/revision đã thay đổi hoặc đang có job; đọc bản mới, bản nháp được giữ |
-| Ollama chưa sẵn sàng | Dịch vụ có chạy không, model list có đúng tên không; tiếp tục bằng baseline |
-| Job interrupted | Server đã dừng/restart; dữ liệu cũ giữ nguyên, chạy lại bằng yêu cầu mới |
-| Model trả sai schema/nguồn | Không lưu output; thử baseline, không tắt validator để “chạy cho được” |
-| Mẫu hiện chữ ngay khi thêm | Đó là reference có nhãn; bấm Whisper để chạy ASR thật |
-
-Không cần cài gTTS khi sử dụng thường ngày. Chỉ khi chủ động tái tạo mẫu mới dùng extra samples và mạng, theo [nguồn dữ liệu](DATA_SOURCES.md).
+| Badge "Chưa bật Cloudflare AI" | Kiểm tra hai biến `CALL_CLOUDFLARE_*` trong `backend/.env` rồi restart server |
+| Phân tích báo JSON chưa hợp lệ | LLM thỉnh thoảng trả JSON dở; hệ thống đã tự thử lại một lần, bấm **Phân tích lại** |
+| Cloudflare trả mã 429/5xx | Bị giới hạn lượt gọi hoặc lỗi tạm thời; chờ rồi bấm **Chép lại & phân tích** |
+| Cuối bản chép có câu "subscribe kênh…" | Whisper tự bịa ở đoạn im lặng; hệ thống đã tự lọc các mẫu câu phổ biến |
+| Model trả sai schema/nguồn | Output không được lưu; không tắt validator để "chạy cho được" |

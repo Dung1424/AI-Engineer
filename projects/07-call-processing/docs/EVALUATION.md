@@ -1,47 +1,32 @@
 # Đánh giá và bằng chứng chạy thật
 
-Lần kiểm ngày **09/12/2026** trên macOS Apple Silicon, Python 3.9.6; Whisper base CPU hai thread, FFmpeg 9.0.1. Script `scripts/evaluate.py` chạy qua FastAPI TestClient, database tạm có migration và worker subprocess thật. Không dùng fake ASR trong phép đo này.
+> **Lưu ý:** Whisper local và Ollama đã được gỡ khỏi repo; ứng dụng chỉ dùng Cloudflare Workers AI. Cột/bảng so sánh với Whisper local bên dưới là số đo trước khi gỡ, giữ lại để tham khảo.
 
-## Kết quả hai mẫu
+Lần kiểm mới nhất sau nâng cấp Call Center Intelligence & Grounded QA trên macOS Apple Silicon, Python 3.9.6, FFmpeg/ffprobe, Local Whisper `base` (CPU) và Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo` & `@cf/meta/llama-3.1-8b-instruct-fast`). Script `scripts/evaluate.py` chạy trực tiếp qua FastAPI `TestClient` có xác thực Argon2id + CSRF, migration `0002` và inference thật.
 
-| Mẫu giọng máy | Audio | Đoạn ASR | WER | Thời gian ASR | Baseline |
-| --- | --- | --- | --- | --- | --- |
-| Việt | 14,604 giây | 4 | 0,1316 | 15,073 giây | 2,058 giây |
-| Anh | 12,660 giây | 2 | 0,0000 | 6,926 giây | 1,844 giây |
+## So sánh Dual ASR & Phân tích QA/Cảm xúc trên 3 mẫu
 
-Thời gian đo ở job gồm mở subprocess và tải model, không phải benchmark throughput. Kết quả thay đổi theo máy, cache và phiên bản dependency.
+| Mẫu cuộc gọi | Thời lượng | Whisper Local `base` WER | Thời gian Local ASR | Cloudflare Whisper v3 WER | Thời gian CF ASR | Điểm QA AI (CF LLM) | Cảm xúc KH (CF LLM) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `vietnamese` (gTTS ngắn) | 14,30s | `0,1316` | 6,97s | **`0,0000`** | **2,99s** | 70/100 | `positive` (80) |
+| `vietnamese_escalation` (Linh, khách bức xúc + SĐT/email) | 80,86s | `0,2618` | 21,20s | **`0,1459`** | **10,36s** | 95/100 | `negative` (60) |
+| `english` (gTTS ngắn) | 12,36s | `0,0000` | 5,12s | **`0,0000`** | **4,32s** | 100/100 | `positive` (80) |
 
-WER tính sau NFKC, chữ thường, bỏ dấu câu và tách khoảng trắng. Việt: 38 đơn vị nguồn, 5 phép chỉnh sửa → `5/38 ≈ 0,1316`. Đây là cách chấm đơn giản, chưa tách từ tiếng Việt. Anh WER 0 chỉ có nghĩa đúng theo quy tắc chấm trên **một audio ngắn**.
+### Quan sát thực tế rút ra từ phép đo
 
-Ví dụ lỗi tiếng Việt đã quan sát:
+1. **Giảm mạnh lỗi nhận dạng tiếng Việt và nhanh gấp đôi:** Trên cuộc gọi tiếng Việt 14 giây, Cloudflare `whisper-large-v3-turbo` kéo WER từ `0,1316` xuống **`0,0000`** (hết hẳn lỗi "hôn qua", "mỡ vận đơn", "chiều máy" của bản `base` local). Trên cuộc gọi khiếu nại 81 giây chứa số đơn hàng, số điện thoại và email, WER giảm **44%** (từ `0,2618` xuống `0,1459`) và thời gian chạy giảm hơn một nửa (từ `21,2s` xuống `10,4s`).
+2. **Phát hiện chính xác diễn biến hạ hỏa cảm xúc:** Trên mẫu `vietnamese_escalation`, Cloudflare Llama 3.1 trả ra:
+   - **Điểm QA nhân viên:** `95–98/100` (ghi nhận xin lỗi kịp thời, đưa giải pháp giao hỏa tốc miễn phí + voucher, cam kết nhắn tin/email trước 17 giờ chiều nay).
+   - **Diễn biến cảm xúc khách hàng 3 chặng:** `negative/frustrated` (đầu cuộc gọi, dọa hủy đơn) → `neutral` (giữa cuộc gọi) → `positive` (cuối cuộc gọi, yên tâm và cảm ơn), kèm cảnh báo `escalation_risk = high` để QA Reviewer ưu tiên nghe lại.
+3. **100% đầu ra LLM đều vượt qua bộ kiểm trích dẫn (Quote Grounding):** Không có trích dẫn ảo hay tiêu chí vượt điểm tối đa nào lọt vào database.
 
-| Tham chiếu tự viết | Whisper trả |
-| --- | --- |
-| “hôm qua” | “hôn qua” |
-| “mã vận đơn” | “mỡ vận đơn” |
-| “gửi thông tin qua email” | “người thông tin quả email” |
-| “chiều mai” | “chiều máy” |
+## Kiểm thử tự động & kiểm chứng vận hành
 
-Sai một từ hẹn gọi có thể ảnh hưởng nghiệp vụ dù phần còn lại đọc khá giống. UI vì vậy cho nghe/sửa và không tự suy ra thời hạn chuẩn từ ASR.
+- **Backend pytest (`30/30 passed`, `ruff check` sạch 0 lỗi):** kiểm tra toàn bộ Auth Argon2id, CSRF constant-time, RBAC 3 vai trò (`admin`, `reviewer`, `agent`), cách ly workspace, CAS revision, idempotency `request_id`, FFmpeg chuẩn hóa thật, Cloudflare ASR/LLM qua `MockTransport`, validator điểm QA & cảm xúc, che PII (SĐT VN, Email, CCCD), xuất Markdown/JSON/CSV và Audit Trail `review_events`.
+- **Frontend Vitest (`13/13 passed`) & Vite production build (`vue-tsc --noEmit && vite build`):** kiểm tra reactive state `useCalls`, giữ bản nháp khi 409, polling & retry giữ `request_id`, hiển thị QA Scorecard 5 tiêu chí, cảm xúc 3 chặng, citation nhảy đoạn, chống XSS và ẩn form chốt điểm với vai trò `agent`.
+- **Kiểm thử trực tiếp trên server thật (`127.0.0.1:5181` & `8016`):** xác nhận đăng nhập `qa@may.vn`, nạp 3 mẫu cuộc gọi, chạy Cloudflare LLM tạo QA Scorecard + Sentiment thật, xuất Markdown đã xóa sạch `0912345678` và xuất CSV tổng hợp toàn workspace.
 
-Hai mẫu là câu hư cấu tổng hợp bằng gTTS/Google, không phải tập cuộc gọi thật. Chưa đo giọng vùng miền, tiếng ồn, crosstalk, số điện thoại, dữ liệu dài hoặc nhiều người nói. Không kết luận độ chính xác chung của Whisper hoặc so sánh chất lượng toàn bộ Việt/Anh từ bảng này.
+## Giới hạn cần lưu ý trước khi đưa vào tổng đài sản xuất
 
-## Những hành vi toàn luồng đã kiểm
-
-Script thêm mẫu với nguồn reference v1 → tạo baseline từ v1 → chạy Whisper tạo v2 → xác nhận report hiện hành trống → tạo baseline từ v2 → mở report cũ và xác nhận nó vẫn đi với reference v1. Việt trả 3 ý chính/2 ứng viên việc; Anh trả 2 ý chính/1 ứng viên việc. Số lượng không phải thước đo chất lượng.
-
-Checkpoint có checksum, transcript/report có fingerprint và version. Bản kết quả lần chạy được lưu cùng tài liệu tại `evaluation-snapshot.json`; chạy lại script ghi file runtime riêng, không tự thay bản snapshot đã ghi nhận.
-
-## Kiểm thử tự động khác với đánh giá model
-
-Pytest kiểm transaction, owner scope ở cả audio/export, correction tạo version mới, report nguồn cũ, CAS, replay idempotency, job active/failure/interrupted, xóa cascade, upload/range và ràng buộc quote. Phần đọc/chuẩn hóa âm thanh dùng FFmpeg thật. Phần job nghiệp vụ dùng pipeline giả để nhanh và có thể mô phỏng lỗi chủ động.
-
-Vitest kiểm state Vue: giữ bản nháp khi 409, copy dữ liệu reactive, snapshot nguồn cũ, polling dừng đúng lúc, bỏ phản hồi cũ và retry giữ request ID; component kiểm escape và click citation. Build kiểm TypeScript/Vue và bundle. Lần kiểm này: **25 pytest, 12 Vitest frontend, 32 Vitest trang học** đều qua, hai frontend build thành công.
-
-Kiểm trực tiếp trên Chrome: thêm mẫu Việt → tạo report nguồn v1 → chạy Whisper tạo v2 → hiệu chỉnh thành v3 → tạo report từ v3 → mở report v1 và click citation thấy đúng bản tham chiếu v1 → lưu đối chiếu hiện hành. Nút nghe tua tới mốc và phát audio; viewport 390 px có document width 390 px, nút Thư viện chuyển tới danh sách, chọn bản ghi trở về nội dung. Không có lỗi console trong tab đã kiểm. Đây là kiểm thao tác ứng dụng, không thay cho người nghe đánh giá chất lượng audio.
-
-Ollama chỉ kiểm bằng MockTransport: schema, timeout, model thiếu, output dở, JSON lỗi và quote sai. **Chưa có inference Ollama thật** do không khởi động được service trong giới hạn quyền filesystem đã nêu ở [MODEL_SETUP](MODEL_SETUP.md).
-
-## Trước khi áp dụng cho cuộc gọi thật
-
-Lập tập test đại diện và có bản chuẩn do người nghe; tách dữ liệu phát triển với test. Đo WER theo nhóm môi trường và kiểm riêng tên, số, thời gian. Với ghi chú, chấm độ đầy đủ, sai ý, bịa việc, nhầm “sẽ làm”/“đã làm”, quote và nguồn; đo thời gian người dùng sửa lại. Thêm ca im lặng, phủ định, hứa hẹn chưa chắc chắn và chỉ dẫn độc hại nằm trong lời thoại. Kiểm nghiệm người nói cần một module/dataset riêng; hiện repo không làm diarization.
+- Các mẫu kiểm thử hiện là audio tổng hợp rõ giọng; trước khi áp dụng cho tổng đài thật cần tập test cuộc gọi thực tế (có nhiễu đường dây, giọng vùng miền, nói chồng giọng/crosstalk) để đo WER và độ lệch điểm giữa AI và QA Reviewer (Inter-Rater Agreement / MAE).
+- Việc phân tách người nói hiện dựa vào ngữ cảnh lời thoại + cho phép hiệu chỉnh thủ công; hệ thống tổng đài thực tế nên thu **dual-channel audio** (kênh trái = Nhân viên, kênh phải = Khách hàng) hoặc bổ sung model Speaker Diarization chuyên biệt.

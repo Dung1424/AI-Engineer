@@ -382,10 +382,10 @@ export async function buildContent() {
       },
       {
         id: "07-call-processing",
-        title: "Xử lý cuộc gọi có nguồn",
+        title: "Xử lý cuộc gọi & QA tổng đài",
         icon: "Headphones",
         color: "blue",
-        tags: ["Whisper", "FFmpeg", "Vue 3"],
+        tags: ["Whisper v3", "Call QA", "Sentiment"],
         introPath: "projects/07-call-processing/README.md",
         architecturePath: "projects/07-call-processing/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5181/",

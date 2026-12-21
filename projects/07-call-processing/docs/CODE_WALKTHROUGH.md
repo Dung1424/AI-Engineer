@@ -20,9 +20,9 @@ Xem `providers/audio.py` để thấy validation trước và sau decode. Xem `r
 
 `startJob('transcribe')` tạo UUID không dấu gạch, gửi revision/provider/language. Nếu mạng lỗi trước khi nhận ACK, `pendingJob` giữ nguyên lệnh và ID cho nút xác nhận lại. Nếu đã nhận ACK mà GET detail lỗi, không giữ lệnh POST để gửi lại vô tình.
 
-Backend đi qua `CallService.start_job()` → kiểm replay/nhà cung cấp → `reserve_job()` → `JobManager.submit()`. Không gọi Whisper trong route. `execute()` claim job, `LocalPipeline.run()` mở subprocess `providers.worker`. Worker gọi `asr.transcribe()`.
+Backend đi qua `CallService.start_job()` → kiểm replay/nhà cung cấp → `reserve_job()` → `JobManager.submit()`. Không gọi model trong route. `execute()` claim job, `CloudflarePipeline.run()` gọi `transcribe_cloudflare()` ngay trong worker thread; token chỉ nằm trong bộ nhớ.
 
-`weights.py` kiểm file trọng số; model không tải ngầm trong request. `asr.py` đọc PCM, đổi thành float32, kiểm RMS, chạy model CPU rồi tạo segments. Manager validate lần nữa và `complete_job()` kiểm revision trước khi commit. Nhờ vậy lỗi process hoặc output sai không biến thành dữ liệu thành công.
+`transcribe_cloudflare()` gửi WAV chuẩn hóa tới Cloudflare Whisper, loại các câu Whisper tự bịa ở cuối file rồi tạo segments. Manager validate lần nữa và `complete_job()` kiểm revision trước khi commit. Nếu job được tạo với `auto_summarize`, manager đặt tiếp job phân tích ngay sau khi chép lời thành công. Nhờ vậy lỗi mạng hoặc output sai không biến thành dữ liệu thành công.
 
 UI poll GET detail mỗi giây khi có queued/running, dừng sau hoàn tất. Biến sequence ngăn phản hồi GET cũ ghi đè bản ghi vừa chọn. Poll lỗi thì hiện lỗi và chờ người dùng tải lại, không tự tuyên bố model đã thất bại khi chưa đọc được server.
 
@@ -30,9 +30,9 @@ UI poll GET detail mỗi giây khi có queued/running, dừng sau hoàn tất. B
 
 `startEdit()` sao chép từng segment, không sửa trực tiếp nguồn reactive. `saveEdit()` chỉ gửi id/text cùng revision đã chụp. `CallService.edit()` kiểm IDs/thứ tự, giữ timestamp và chuyển repository tạo version mới. Nếu revision sai, API trả 409 và UI vẫn giữ bản nháp.
 
-Summary dùng cùng job pipeline nhưng input là segments nguồn. `extractive.summarize()` trả report content; worker bổ sung engine/fingerprint. `ollama.summarize()` tùy chọn gửi schema tới dịch vụ local, giới hạn byte đầu ra/context và kiểm model digest trước/sau. Cả hai đều đi qua `validate_report()` để kiểm quote, source ID và thông tin assignee/due.
+Phân tích dùng cùng job pipeline nhưng input là segments nguồn. `summarize_cloudflare()` gửi bản chép tới Cloudflare Llama 3.1 theo schema, thử lại một lần nếu JSON dở, làm sạch từng trích dẫn (`_snap_quote`) rồi điền các trường thiếu bằng luật dự phòng trong `domain/call_rules.py`. `infer_speakers()` kết hợp gợi ý của LLM, từ khóa vai trò và khoảng ngắt giữa các đoạn để gán Nhân viên/Khách. Kết quả đi qua `validate_report()` để kiểm quote, source ID và thông tin assignee/due.
 
-Muốn thay provider, bắt đầu từ contract `LocalPipeline.run()` và cấu trúc `ReportContent`, không đưa HTTP model vào component. Hãy viết kiểm thử provider lỗi/malformed trước khi bật nó trên UI.
+Muốn thay provider, bắt đầu từ contract `CloudflarePipeline.run()` và cấu trúc `ReportContent`, không đưa HTTP model vào component. Hãy viết kiểm thử provider lỗi/malformed trước khi bật nó trên UI.
 
 ## 5. Đối chiếu và xem lịch sử
 
@@ -48,7 +48,7 @@ Tìm `transcript` và `report` computed trong `useCalls.ts`: snapshot có report
 | --- | --- |
 | `backend/tests/test_workflow.py` | Sửa nguồn, replay cùng key, active job, lỗi giữ kết quả cũ, owner isolation, review CAS, cascade |
 | `backend/tests/test_audio_and_grounding.py` | FFmpeg thật, range, quá duration, quote/assignee/due và timestamp sai |
-| `backend/tests/test_ollama.py` | JSON schema qua HTTP giả, timeout, model thiếu, output dở/sai nguồn |
+| `backend/tests/test_call_qa_upgrades.py` | RBAC 3 vai trò, Cloudflare ASR/LLM qua HTTP giả, QA Scorecard, cảm xúc, che PII, gán vai trò, tự xử lý sau upload |
 | `frontend/src/composables/useCalls.test.ts` | Bản nháp, lịch sử, stale poll, ACK/retry |
 | `frontend/src/components/NotesPanel.test.ts` | Escape văn bản và click citation |
 | `scripts/evaluate.py` | Model thật trên mẫu giọng máy, khác với test fake pipeline |

@@ -126,15 +126,3 @@ def test_invalid_segment_timestamps_or_empty_text_rejected(source, field, value)
     source[0][field] = value
     with pytest.raises(AppError):
         validate_segments(source, 2)
-
-
-def test_only_local_ollama_urls_allowed():
-    for url in [
-        "https://example.com",
-        "http://example.com",
-        "http://user:pass@localhost",
-        "http://127.0.0.1/api",
-        "http://127.0.0.1?key=x",
-    ]:
-        with pytest.raises(ValidationError):
-            Settings(ollama_url=url)

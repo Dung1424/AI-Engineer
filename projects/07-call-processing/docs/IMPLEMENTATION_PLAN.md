@@ -3,22 +3,22 @@ Bản chỉnh sau review: 2
 Trạng thái: **Bản Call Center Intelligence & Grounded QA Workstation chuẩn thực tế (chế độ workspace local mở thẳng không cần đăng nhập) đã triển khai M1–M5 và M7; M6 đo độ lệch AI–QA trên cuộc gọi tổng đài thật còn mở**
 
 ## 1. Đích đến của bản đầu tiên
-Mây Notes là trạm làm việc **Xử lý cuộc gọi & Kiểm soát chất lượng tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA Workstation)** mở thẳng vào workspace local cố định (`local-workspace`) toàn quyền, gồm **chép lời tự động bằng `Cloudflare Whisper Large v3 Turbo`** (đã gỡ Whisper local/Ollama), **Ghi âm trực tiếp bằng Micro trình duyệt**, **Phân tích Cloudflare Llama 3.1 kèm Quote Grounding Validator**, **Chấm điểm nhân viên QA Scorecard 5 tiêu chí (100 điểm)**, **Phân tích cảm xúc khách hàng 3 chặng & rủi ro leo thang**, **Hàng đợi ưu tiên QA**, **Che PII tự động (SĐT/Email/CCCD)**, **Hiệu chỉnh điểm QA có Audit Trail** và **Xuất báo cáo Markdown / JSON / CSV**.
+Mây Notes là trạm làm việc **Xử lý cuộc gọi & Kiểm soát chất lượng tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA Workstation)** mở thẳng vào workspace local cố định (`local-workspace`) toàn quyền, gồm **chép lời tự động bằng `Cloudflare Whisper Large v3 Turbo`** (đã gỡ Whisper local/Ollama), **Ghi âm trực tiếp bằng Micro trình duyệt**, **Phân tích Cloudflare Llama 3.1 kèm Quote Grounding Validator**, **Bộ tiêu chí QA động (Dynamic QA Rubric: 3 mẫu CSKH/Sales/Bảo hành, sửa trọng số 100 điểm, mô tả mốc điểm Scoring Anchor & Luật điểm liệt Fatal Error có dẫn chứng)**, **Phân tích cảm xúc khách hàng 3 chặng & rủi ro leo thang**, **Hàng đợi ưu tiên QA**, **Che PII tự động (SĐT/Email/CCCD)**, **Hiệu chỉnh điểm QA có Audit Trail** và **Xuất báo cáo Markdown / JSON / CSV**.
 
 ### Giới hạn phạm vi
 | Thực hiện | Để sau |
 | --- | --- |
 | Chế độ workspace local dùng chung `local-workspace`, mở vào thẳng toàn quyền + Audit Trail `review_events` | SSO doanh nghiệp, đăng nhập đa người dùng và đồng bộ danh bạ tổng đài PBX/SIP |
 | Cloudflare Whisper Large v3 Turbo + ghi âm Micro (`MediaRecorder`) + tự chép lời và phân tích ngay sau upload & sau khi hiệu chỉnh bản chép | Streaming ASR thời gian thực (WebSocket live caption) và dual-channel telephony |
-| Cloudflare Llama 3.1 trích tóm tắt, việc cần làm (`assignee`/`due`), QA Scorecard 5 tiêu chí & Cảm xúc 3 chặng có trích dẫn nguyên văn | Fine-tune rubric riêng cho từng ngành ngân hàng/bảo hiểm trên hàng nghìn cuộc gọi |
+| Cloudflare Llama 3.1 trích tóm tắt, việc cần làm (`assignee`/`due`), **QA Scorecard theo bộ tiêu chí động (`qa_rubrics`, 3 preset, Scoring Anchors, Fatal Error)** & Cảm xúc 3 chặng có trích dẫn nguyên văn | Fine-tune mô hình riêng trên hàng nghìn cuộc gọi có gán nhãn doanh nghiệp |
 | Hàng đợi lọc ưu tiên QA (Rủi ro cao / Cảm xúc xấu / QA < 70 / Chờ duyệt), che PII và xuất Markdown / JSON / CSV | Tích hợp tự động đẩy ticket sang CRM (Salesforce/Zendesk) |
-| Kiểm thử toàn luồng Cloudflare ASR WER + Cloudflare LLM thật trên 3 mẫu Việt/Anh (`26 pytest`, `15 Vitest`) | Đánh giá MAE giữa AI và QA Reviewer trên tập ghi âm tổng đài thật có nhiễu (M6) |
+| Kiểm thử toàn luồng Cloudflare ASR WER + Cloudflare LLM thật + QA Rubric động trên 3 mẫu Việt/Anh (`28 pytest`, `16 Vitest`) | Đánh giá MAE giữa AI và QA Reviewer trên tập ghi âm tổng đài thật có nhiễu (M6) |
 
 ### Hai điểm dừng để tránh làm quá nhiều trước khi dùng thử
 | Điểm dừng | Bắt buộc | Để sau |
 | --- | --- | --- |
-| Trạm Call QA dùng thật | Workspace local mở thẳng, Migration `0002` (QA/Sentiment + Audit Trail `review_events`), Cloudflare ASR + Micro recorder, QA Scorecard 5 tiêu chí, Customer Sentiment 3 chặng, Quote Grounding, PII Redaction, Markdown/JSON/CSV export, UI 3 cột cuộn độc lập + popover Trạng thái AI | Streaming audio thời gian thực, SSO đa tenant và hạ tầng hàng đợi phân tán nhiều worker |
-| Kiểm chứng & bàn giao | 26 test backend, 15 test frontend, benchmark thật chứng minh Cloudflare Whisper giảm 44%–100% lỗi tiếng Việt và chấm đúng diễn biến hạ hỏa, sẵn dữ liệu mẫu trên `local-workspace` | Kiểm định độ lệch điểm AI–QA trên dữ liệu tổng đài thực tế |
+| Trạm Call QA dùng thật | Workspace local mở thẳng, Migration `0003` (`qa_rubrics` + QA/Sentiment + Audit Trail `review_events`), Cloudflare ASR + Micro recorder, Bộ tiêu chí QA động (3 preset, Scoring Anchors, Fatal Error), Customer Sentiment 3 chặng, Quote Grounding, PII Redaction, Markdown/JSON/CSV export, UI 3 cột cuộn độc lập + popover Trạng thái AI | Streaming audio thời gian thực, SSO đa tenant và hạ tầng hàng đợi phân tán nhiều worker |
+| Kiểm chứng & bàn giao | 28 test backend, 16 test frontend, benchmark thật chứng minh Cloudflare Whisper giảm 44%–100% lỗi tiếng Việt và chấm đúng diễn biến hạ hỏa, sẵn dữ liệu mẫu trên `local-workspace` | Kiểm định độ lệch điểm AI–QA trên dữ liệu tổng đài thực tế |
 
 ### Một hành trình để nghiệm thu
 1. Mở thẳng **http://127.0.0.1:5181/** vào giao diện 3 cột cuộn độc lập với đầy đủ quyền thao tác trong `local-workspace`.
@@ -45,12 +45,12 @@ flowchart TD
 ### Trách nhiệm và quy tắc phụ thuộc
 | Lớp | Trách nhiệm | Ranh giới |
 | --- | --- | --- |
-| Vue/composables | Ghi âm Micro, hàng đợi ưu tiên QA, popover Trạng thái AI & Model, đồng bộ audio ↔ bản chép, thẻ QA Scorecard & cảm xúc 3 chặng, che PII và retry giữ `request_id` | Không tự chấm điểm hay sửa trạng thái duyệt ở phía trình duyệt |
-| API/middleware | Hợp đồng HTTP (`/api/workspace`, `/api/calls/*`), gắn `owner_id = "local-workspace"`, kiểm Origin và giới hạn dung lượng body | Không chạy SQL trực tiếp hay chứa logic AI |
+| Vue/composables | Ghi âm Micro, hàng đợi ưu tiên QA, cấu hình Bộ tiêu chí QA động (`RubricModal`), popover Trạng thái AI & Model, đồng bộ audio ↔ bản chép, thẻ QA Scorecard & cảnh báo điểm liệt, cảm xúc 3 chặng, che PII và retry giữ `request_id` | Không tự chấm điểm hay sửa trạng thái duyệt ở phía trình duyệt |
+| API/middleware | Hợp đồng HTTP (`/api/workspace`, `/api/rubric`, `/api/calls/*`), gắn `owner_id = "local-workspace"`, kiểm Origin và giới hạn dung lượng body | Không chạy SQL trực tiếp hay chứa logic AI |
 | CallService & JobManager | Chuẩn hóa audio, kiểm sẵn sàng provider, đặt job idempotent, tự chép lời/phân tích lại, chạy nền tuần tự và kiểm định trích dẫn | Không giữ khóa DB khi FFmpeg hoặc model AI đang chạy |
-| Domain & Grounding | Schema QA Scorecard/Sentiment, kiểm câu trích dẫn nguyên văn, luật dự phòng xác định (vai trò, điểm QA, cảm xúc), che PII và render Markdown/CSV | Thuần Python, không phụ thuộc HTTP hay DB |
-| AI & Audio Providers | FFmpeg 16 kHz, Cloudflare Whisper/LLM (không ghi token ra file tạm) | Không tự quyết định phiên bản hiện hành hay ghi DB |
-| Repositories | Lưu 5 bảng (`calls`, `transcripts`, `reports`, `review_events`, `jobs`) với transaction `BEGIN IMMEDIATE` | Không gọi model AI trong transaction |
+| Domain & Grounding | Bộ tiêu chí QA động (`rubrics.py`), schema QA Scorecard/Fatal Error/Sentiment, kiểm câu trích dẫn nguyên văn, luật dự phòng xác định (vai trò, điểm QA, cảm xúc), che PII và render Markdown/CSV | Thuần Python, không phụ thuộc HTTP hay DB |
+| AI & Audio Providers | FFmpeg 16 kHz, Cloudflare Whisper/LLM nạp rubric động vào prompt (không ghi token ra file tạm) | Không tự quyết định phiên bản hiện hành hay ghi DB |
+| Repositories | Lưu 6 bảng (`qa_rubrics`, `calls`, `transcripts`, `reports`, `review_events`, `jobs`) với transaction `BEGIN IMMEDIATE` | Không gọi model AI trong transaction |
 | create_app | Lắp ghép dependency, kiểm `migration_head()` động và thiết lập readiness (`scope: local_workspace`) | Không chứa logic xử lý audio hay chấm điểm |
 
 ## 3. Các mốc
@@ -79,8 +79,8 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
 **Qua mốc:** Chép lời tiếng Việt nhanh và chính xác trên cả 3 mẫu (đối chiếu số đo Whisper local trước khi gỡ trong EVALUATION). Commit dự kiến: `feat(call-qa): complete m2`.
 
-### M3 — Cloudflare LLM Call Analyzer, QA Scorecard 5 tiêu chí & Customer Sentiment 3 chặng
-**Trạng thái:** completed — Tích hợp `@cf/meta/llama-3.1-8b-instruct-fast` tạo tóm tắt, hành động (`assignee`/`due`), bảng điểm nhân viên 5 tiêu chí (100 điểm), cảm xúc khách hàng 3 chặng (`opening → middle → closing`), rủi ro leo thang và kiểm trích dẫn nguyên văn (`validate_report`).
+### M3 — Cloudflare LLM Call Analyzer, Bộ tiêu chí QA động (Rubric + Fatal Error) & Cảm xúc 3 chặng
+**Trạng thái:** completed — Tích hợp `@cf/meta/llama-3.1-8b-instruct-fast` nạp động bộ tiêu chí QA từ bảng `qa_rubrics` (Migration `0003`, 3 mẫu CSKH / Sales / Bảo hành, chỉnh trọng số 100 điểm, mô tả mốc điểm Scoring Anchor và Luật điểm liệt Fatal Error bắt buộc có trích dẫn nguyên văn) cùng tóm tắt, hành động (`assignee`/`due`), cảm xúc khách hàng 3 chặng (`opening → middle → closing`) và rủi ro leo thang.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
@@ -88,17 +88,17 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
 **Qua mốc:** 100% đầu ra vượt qua bộ kiểm định trích dẫn và điểm hợp lệ. Commit dự kiến: `feat(call-qa): complete m3`.
 
-### M4 — Giao diện Vue 3 Call QA Workstation 3 cột, Che PII & Xuất Markdown/CSV
-**Trạng thái:** completed — Nâng cấp UI 3 cột cuộn độc lập gọn gàng gồm KPI tổng quan, hàng đợi lọc ưu tiên QA, popover Trạng thái AI & Model thật trên Topbar, tìm kiếm trong bản chép, nhãn vai trò NV/KH, công tắc che PII (SĐT/Email/CCCD), xuất Markdown/JSON/CSV và form hiệu chỉnh điểm QA.
+### M4 — Giao diện Vue 3 Call QA Workstation 3 cột, Cấu hình Rubric QA, Che PII & Xuất Markdown/CSV
+**Trạng thái:** completed — Nâng cấp UI 3 cột cuộn độc lập gọn gàng gồm KPI tổng quan, hàng đợi lọc ưu tiên QA, nút **Tiêu chí QA** (`RubricModal.vue` chọn 3 preset, sửa tiêu chí/mốc điểm/luật điểm liệt, kiểm tổng = 100đ trực tiếp), hộp cảnh báo **Vi phạm điểm liệt** có nút nhảy giây audio, popover Trạng thái AI & Model thật trên Topbar, tìm kiếm trong bản chép, nhãn vai trò NV/KH, công tắc che PII (SĐT/Email/CCCD), xuất Markdown/JSON/CSV và form hiệu chỉnh điểm QA.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
 - Loại bỏ tình trạng chớp màn hình khi chuyển cuộc gọi và giữ mọi thao tác gọn gàng trên 1 màn hình làm việc.
 
-**Qua mốc:** 15/15 Vitest và `vue-tsc + vite build` sạch lỗi. Commit dự kiến: `feat(call-qa): complete m4`.
+**Qua mốc:** 16/16 Vitest và `vue-tsc + vite build` sạch lỗi. Commit dự kiến: `feat(call-qa): complete m4`.
 
 ### M5 — Đánh giá thực nghiệm Cloudflare ASR + Cloudflare LLM và Kiểm thử toàn luồng
-**Trạng thái:** completed — Hoàn thiện 26 bài kiểm thử backend (`pytest` + `ruff`), 15 bài kiểm thử frontend (`vitest`), tạo mẫu gọi leo thang tiếng Việt 80,9 giây và chạy `scripts/evaluate.py` với model thật.
+**Trạng thái:** completed — Hoàn thiện 28 bài kiểm thử backend (`pytest` + `ruff`), 16 bài kiểm thử frontend (`vitest`), tạo mẫu gọi leo thang tiếng Việt 80,9 giây và chạy `scripts/evaluate.py` với model thật.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 

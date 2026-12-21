@@ -43,6 +43,10 @@ def redact_snapshot(snapshot: dict) -> dict:
                 c["reason"] = redact_pii(c.get("reason", ""))
                 for cit in c.get("citations", []):
                     cit["quote"] = redact_pii(cit.get("quote", ""))
+            for v in qa.get("fatal_violations", []):
+                v["reason"] = redact_pii(v.get("reason", ""))
+                for cit in v.get("citations", []):
+                    cit["quote"] = redact_pii(cit.get("quote", ""))
         sent = content.get("customer_sentiment")
         if sent:
             sent["summary"] = redact_pii(sent.get("summary", ""))
@@ -73,6 +77,10 @@ def render_markdown(snapshot: dict, mask_pii: bool = False) -> str:
         if final_s is not None:
             score_line += f" · **Điểm QA chốt:** {final_s}/100"
         lines += ["", f"## Chấm điểm nhân viên: {score_line}"]
+        if qa.get("rubric_name"):
+            lines.append(f"- **Bộ tiêu chí áp dụng:** {qa['rubric_name']}")
+        for viol in qa.get("fatal_violations", []):
+            lines.append(f"- **VI PHẠM ĐIỂM LIỆT — {viol['label']}:** {viol['reason']}")
         for crit in qa.get("criteria", []):
             lines.append(
                 f"- **{crit['label']}:** {crit['score']}/{crit['max_score']} — {crit['reason']}"

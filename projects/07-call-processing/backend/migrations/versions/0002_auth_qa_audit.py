@@ -11,9 +11,7 @@ depends_on = None
 
 def upgrade():
     with op.batch_alter_table("calls") as batch:
-        batch.add_column(
-            sa.Column("agent_name", sa.String(120), nullable=False, server_default="")
-        )
+        batch.add_column(sa.Column("agent_name", sa.String(120), nullable=False, server_default=""))
 
     with op.batch_alter_table("reports") as batch:
         batch.add_column(sa.Column("qa_score", sa.Integer(), nullable=True))

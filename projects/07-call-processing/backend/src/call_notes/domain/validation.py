@@ -58,6 +58,13 @@ def validate_report(content, segments):
                 )
             for citation in criterion.citations:
                 _check_citation(citation, sources)
+        for violation in report.agent_scorecard.fatal_violations:
+            for citation in violation.citations:
+                _check_citation(citation, sources)
+        if report.agent_scorecard.fatal_violations and report.agent_scorecard.total_score != 0:
+            raise AppError(
+                "invalid_qa_score", "Khi có vi phạm điểm liệt, tổng điểm QA phải bằng 0.", 422
+            )
     if report.customer_sentiment is not None:
         for signal in report.customer_sentiment.signals:
             if signal.segment_id not in sources or signal.quote not in sources[signal.segment_id]:

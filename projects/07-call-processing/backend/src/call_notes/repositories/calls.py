@@ -7,7 +7,15 @@ from sqlalchemy import func, select
 
 from call_notes.database import write_transaction
 from call_notes.domain.errors import AppError
-from call_notes.repositories.models import CallRecord, Job, Report, ReviewEvent, Transcript
+from call_notes.domain.rubrics import default_rubric
+from call_notes.repositories.models import (
+    CallRecord,
+    Job,
+    QARubric,
+    Report,
+    ReviewEvent,
+    Transcript,
+)
 
 ACTIVE = ("queued", "running")
 
@@ -181,6 +189,49 @@ class CallRepository:
             ):
                 latest[report.call_id] = report
         return latest
+
+    @staticmethod
+    def _rubric_from_session(session, owner):
+        row = session.get(QARubric, owner)
+        if row is None:
+            return default_rubric()
+        return {
+            "name": row.name,
+            "criteria": json.loads(row.criteria_json),
+            "fatal_rules": json.loads(row.fatal_rules_json),
+            "updated_at": row.updated_at,
+        }
+
+    def get_rubric(self, owner):
+        with self.session_factory() as session:
+            return self._rubric_from_session(session, owner)
+
+    def save_rubric(self, owner, data):
+        criteria_payload = [c.model_dump() for c in data.criteria]
+        fatal_payload = [r.model_dump() for r in data.fatal_rules]
+        timestamp = now()
+        with write_transaction(self.session_factory) as session:
+            row = session.get(QARubric, owner)
+            if row is None:
+                row = QARubric(
+                    owner_id=owner,
+                    name=data.name,
+                    criteria_json=encode(criteria_payload),
+                    fatal_rules_json=encode(fatal_payload),
+                    updated_at=timestamp,
+                )
+                session.add(row)
+            else:
+                row.name = data.name
+                row.criteria_json = encode(criteria_payload)
+                row.fatal_rules_json = encode(fatal_payload)
+                row.updated_at = timestamp
+        return {
+            "name": data.name,
+            "criteria": criteria_payload,
+            "fatal_rules": fatal_payload,
+            "updated_at": timestamp,
+        }
 
     def list(self, owner):
         with self.session_factory() as session:
@@ -489,6 +540,7 @@ class CallRepository:
                 "audio": row.audio,
                 "duration": row.duration_ms / 1000,
                 "transcript": transcript_data(transcript),
+                "rubric": self._rubric_from_session(session, row.owner_id),
             }
 
     def complete_job(self, job_id, result, duration_ms):

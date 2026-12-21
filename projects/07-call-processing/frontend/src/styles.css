@@ -3124,3 +3124,184 @@ main {
 .ai-status-popover .eyebrow {
   margin-bottom: 6px;
 }
+
+/* Dynamic QA Rubric Modal & Fatal Error Banner */
+.topbar-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #d5dfed;
+  background: #f8fafd;
+  color: #3f5778;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.topbar-pill-btn:hover {
+  background: #edf3fb;
+  border-color: #b4c8e2;
+}
+.rubric-dialog {
+  width: min(760px, 94vw);
+  max-height: 90dvh;
+  padding: 20px 22px;
+}
+.rubric-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.rubric-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 4px;
+}
+.rubric-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rubric-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.preset-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.preset-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+}
+.preset-chip strong {
+  font-size: 12px;
+  color: #293449;
+}
+.preset-chip span {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.preset-chip.active,
+.preset-chip:hover {
+  border-color: var(--blue);
+  background: #eff5fd;
+}
+.rubric-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rubric-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b6d87;
+}
+.rubric-form input,
+.rubric-form textarea {
+  border: 1px solid #d7e1ef;
+  border-radius: 7px;
+  padding: 7px 9px;
+  font-size: 12px;
+  font-weight: 400;
+  color: #293449;
+  background: #fff;
+}
+.rubric-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rubric-row-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfcfe;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rubric-row-card.fatal-card {
+  border-color: #f3cdd2;
+  background: #fff8f9;
+}
+.rubric-row-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.rubric-row-top .grow {
+  flex: 1;
+}
+.rubric-row-top .score-input {
+  width: 96px;
+}
+.total-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.total-pill.ok {
+  background: #ecfdf5;
+  color: #065f46;
+}
+.total-pill.bad {
+  background: #fff1f2;
+  color: #be123c;
+}
+.rubric-footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.rubric-tag {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.fatal-alert-box {
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fatal-alert-box .eyebrow {
+  color: #be123c;
+  margin-bottom: 0;
+}
+.fatal-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #881337;
+}
+@media (max-width: 720px) {
+  .preset-strip {
+    grid-template-columns: 1fr;
+  }
+}

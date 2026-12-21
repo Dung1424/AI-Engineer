@@ -2,6 +2,8 @@ import type {
   CallDetail,
   CallRecord,
   JobInput,
+  QARubric,
+  RubricPreset,
   Snapshot,
   Workspace,
 } from "../types";
@@ -65,6 +67,14 @@ export async function request<T>(
 
 export const api = {
   workspace: () => request<Workspace>("/workspace"),
+  getRubric: () =>
+    request<{ rubric: QARubric; presets: RubricPreset[] }>("/rubric"),
+  saveRubric: (payload: Omit<QARubric, "updated_at">) =>
+    request<{ rubric: QARubric; presets: RubricPreset[] }>(
+      "/rubric",
+      "PUT",
+      payload,
+    ),
   detail: (id: string) => request<CallDetail>(`/calls/${id}`),
   sample: (id: string) =>
     request<UploadResult>(

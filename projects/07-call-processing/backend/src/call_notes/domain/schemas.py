@@ -2,7 +2,7 @@
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SentimentLabel = Literal["positive", "neutral", "negative", "frustrated"]
 RiskLevel = Literal["low", "medium", "high"]
@@ -55,19 +55,63 @@ class QACriterion(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     key: str = Field(min_length=2, max_length=40)
     label: str = Field(min_length=2, max_length=120)
-    score: int = Field(ge=0, le=25)
-    max_score: int = Field(ge=5, le=25)
+    score: int = Field(ge=0, le=60)
+    max_score: int = Field(ge=5, le=60)
     reason: str = Field(min_length=2, max_length=400)
     citations: list[Citation] = Field(default_factory=list, max_length=2)
 
 
+class FatalViolation(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    key: str = Field(min_length=2, max_length=40)
+    label: str = Field(min_length=2, max_length=140)
+    reason: str = Field(min_length=2, max_length=400)
+    citations: list[Citation] = Field(min_length=1, max_length=2)
+
+
 class AgentScorecard(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    rubric_name: str = Field(default="", max_length=120)
     total_score: int = Field(ge=0, le=100)
     grade: str = Field(min_length=2, max_length=40)
-    criteria: list[QACriterion] = Field(min_length=1, max_length=5)
+    criteria: list[QACriterion] = Field(min_length=1, max_length=8)
+    fatal_violations: list[FatalViolation] = Field(default_factory=list, max_length=5)
     strengths: list[str] = Field(default_factory=list, max_length=4)
     coaching_tips: list[str] = Field(default_factory=list, max_length=4)
+
+
+class RubricCriterionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    key: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9_]+$")
+    label: str = Field(min_length=2, max_length=120)
+    max_score: int = Field(ge=5, le=60)
+    scoring_guide: str = Field(min_length=5, max_length=400)
+
+
+class FatalRuleInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    key: str = Field(min_length=2, max_length=40, pattern=r"^[a-z0-9_]+$")
+    label: str = Field(min_length=2, max_length=140)
+    description: str = Field(min_length=5, max_length=400)
+
+
+class RubricInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=2, max_length=120)
+    criteria: list[RubricCriterionInput] = Field(min_length=2, max_length=8)
+    fatal_rules: list[FatalRuleInput] = Field(default_factory=list, max_length=5)
+
+    @model_validator(mode="after")
+    def validate_rubric_totals(self):
+        if sum(c.max_score for c in self.criteria) != 100:
+            raise ValueError("Tổng điểm tối đa của các tiêu chí phải đúng bằng 100.")
+        keys = [c.key for c in self.criteria]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Mã định danh (key) của các tiêu chí không được trùng nhau.")
+        fatal_keys = [r.key for r in self.fatal_rules]
+        if len(fatal_keys) != len(set(fatal_keys)):
+            raise ValueError("Mã định danh (key) của các luật điểm liệt không được trùng nhau.")
+        return self
 
 
 class SentimentTrajectory(BaseModel):

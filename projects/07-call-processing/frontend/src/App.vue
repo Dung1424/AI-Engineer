@@ -4,6 +4,7 @@ import AppIcon from "./components/AppIcon.vue";
 import TranscriptPanel from "./components/TranscriptPanel.vue";
 import NotesPanel from "./components/NotesPanel.vue";
 import UploadDialog from "./components/UploadDialog.vue";
+import RubricModal from "./components/RubricModal.vue";
 import { useCalls } from "./composables/useCalls";
 import {
   audioUrl,
@@ -11,7 +12,7 @@ import {
   exportUrl,
   formatTime,
 } from "./services/api";
-import type { CallRecord } from "./types";
+import type { CallRecord, QARubric, RubricPreset } from "./types";
 
 const {
   workspace,
@@ -55,6 +56,7 @@ const {
 
 // UI & QA priority filter state
 const uploadOpen = ref(false),
+  rubricOpen = ref(false),
   audio = ref<HTMLAudioElement>(),
   highlight = ref<number | null>(null),
   playback = ref(0);
@@ -180,6 +182,19 @@ function openUpload() {
   uploadOpen.value = true;
 }
 
+function handleRubricSaved(payload: {
+  rubric: QARubric;
+  presets: RubricPreset[];
+}) {
+  if (workspace.value) {
+    workspace.value.rubric = payload.rubric;
+    workspace.value.rubric_presets = payload.presets;
+  }
+  notice.value = current.value
+    ? `Đã lưu bộ tiêu chí "${payload.rubric.name}". Bấm Phân tích lại để chấm lại cuộc gọi đang mở theo tiêu chí mới.`
+    : `Đã lưu bộ tiêu chí "${payload.rubric.name}". Các cuộc gọi mới sẽ tự chấm theo bộ này.`;
+}
+
 function updateSegment(id: number, text: string) {
   const segment = draftSegments.value.find((item) => item.id === id);
   if (segment) segment.text = text;
@@ -240,6 +255,20 @@ onMounted(load);
       <div class="topbar-right">
         <button class="mobile-library-button" @click="showLibrary">
           <AppIcon name="file" :size="16" />Hàng đợi ({{ calls.length }})
+        </button>
+
+        <button
+          type="button"
+          class="topbar-pill-btn"
+          :title="
+            workspace?.rubric?.name
+              ? `Bộ tiêu chí đang áp dụng: ${workspace.rubric.name}`
+              : 'Chỉnh bộ tiêu chí QA'
+          "
+          @click="rubricOpen = true"
+        >
+          <AppIcon name="edit" :size="13" />
+          <span>Tiêu chí QA</span>
         </button>
 
         <details class="ai-status-menu">
@@ -808,5 +837,13 @@ onMounted(load);
         uploadOpen = false;
         error = '';
       "
+    />
+
+    <RubricModal
+      :open="rubricOpen"
+      :rubric="workspace?.rubric ?? null"
+      :presets="workspace?.rubric_presets ?? []"
+      @close="rubricOpen = false"
+      @saved="handleRubricSaved"
     />
 </template>

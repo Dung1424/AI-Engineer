@@ -42,12 +42,46 @@ export interface QACriterion {
   citations: Citation[];
 }
 
+export interface FatalViolation {
+  key: string;
+  label: string;
+  reason: string;
+  citations: Citation[];
+}
+
 export interface AgentScorecard {
+  rubric_name?: string;
   total_score: number;
   grade: string;
   criteria: QACriterion[];
+  fatal_violations?: FatalViolation[];
   strengths: string[];
   coaching_tips: string[];
+}
+
+export interface RubricCriterion {
+  key: string;
+  label: string;
+  max_score: number;
+  scoring_guide: string;
+}
+
+export interface FatalRule {
+  key: string;
+  label: string;
+  description: string;
+}
+
+export interface QARubric {
+  name: string;
+  criteria: RubricCriterion[];
+  fatal_rules: FatalRule[];
+  updated_at?: string;
+}
+
+export interface RubricPreset extends QARubric {
+  id: string;
+  description: string;
 }
 
 export type SentimentLabel = "positive" | "neutral" | "negative" | "frustrated";
@@ -179,6 +213,8 @@ export interface Workspace {
   calls: CallRecord[];
   samples: SampleItem[];
   qa_summary?: QASummary;
+  rubric?: QARubric;
+  rubric_presets?: RubricPreset[];
   capabilities: {
     ffmpeg: boolean;
     cloudflare?: {

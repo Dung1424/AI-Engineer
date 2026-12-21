@@ -15,15 +15,8 @@ from call_notes.domain.call_rules import (
     qa_grade,
 )
 from call_notes.domain.errors import AppError
+from call_notes.domain.rubrics import default_rubric
 from call_notes.domain.validation import validate_report, validate_segments
-
-CRITERIA_META = [
-    ("greeting_politeness", "Chào hỏi & Thái độ", 20),
-    ("empathy_listening", "Lắng nghe & Thấu hiểu", 20),
-    ("resolution_clarity", "Giải pháp & Độ rõ ràng", 25),
-    ("commitment_followup", "Cam kết & Bước tiếp theo", 20),
-    ("closing_professionalism", "Kết thúc cuộc gọi", 15),
-]
 
 
 def _tls_context():
@@ -264,24 +257,51 @@ def _sanitize_points(raw_points, sources: dict, max_items: int, is_action: bool 
     return cleaned
 
 
-def _sanitize_qa(raw_qa, sources: dict, fallback_qa: dict) -> dict:
-    if not isinstance(raw_qa, dict):
-        return fallback_qa
-    raw_criteria = {
-        str(c.get("key", "")): c for c in (raw_qa.get("criteria") or []) if isinstance(c, dict)
-    }
+def _sanitize_qa(raw_qa, sources: dict, fallback_qa: dict, rubric: dict) -> dict:
+    active_rubric = rubric or default_rubric()
+    active_criteria = active_rubric.get("criteria") or default_rubric()["criteria"]
+    active_fatal_rules = {r["key"]: r for r in (active_rubric.get("fatal_rules") or [])}
     fb_by_key = {c["key"]: c for c in fallback_qa["criteria"]}
+    fb_ratio = (fallback_qa.get("total_score", 70) or 70) / 100.0
+    raw_dict = raw_qa if isinstance(raw_qa, dict) else {}
+    raw_criteria = {
+        str(c.get("key", "")): c for c in (raw_dict.get("criteria") or []) if isinstance(c, dict)
+    }
+
     criteria = []
-    for key, label, max_score in CRITERIA_META:
+    for c_def in active_criteria:
+        key = c_def["key"]
+        label = c_def["label"]
+        max_score = int(c_def["max_score"])
+        fb_item = fb_by_key.get(key)
+        default_score = (
+            min(max_score, fb_item["score"])
+            if fb_item
+            else max(0, min(max_score, int(round(max_score * fb_ratio))))
+        )
+        default_reason = (
+            fb_item["reason"] if fb_item else "Đánh giá theo tiêu chí bộ chấm điểm đang áp dụng."
+        )
+        default_cits = fb_item["citations"] if fb_item else []
+
         rc = raw_criteria.get(key)
         if rc is None:
-            criteria.append(fb_by_key[key])
+            criteria.append(
+                {
+                    "key": key,
+                    "label": label,
+                    "score": default_score,
+                    "max_score": max_score,
+                    "reason": default_reason,
+                    "citations": default_cits,
+                }
+            )
             continue
         try:
-            sc = max(0, min(max_score, int(round(float(rc.get("score", fb_by_key[key]["score"]))))))
+            sc = max(0, min(max_score, int(round(float(rc.get("score", default_score))))))
         except (TypeError, ValueError):
-            sc = fb_by_key[key]["score"]
-        reason = str(rc.get("reason", "")).strip()[:400] or fb_by_key[key]["reason"]
+            sc = default_score
+        reason = str(rc.get("reason", "")).strip()[:400] or default_reason
         cits = []
         for cit in (rc.get("citations") or [])[:2]:
             if not isinstance(cit, dict):
@@ -300,18 +320,63 @@ def _sanitize_qa(raw_qa, sources: dict, fallback_qa: dict) -> dict:
                 "score": sc,
                 "max_score": max_score,
                 "reason": reason,
-                "citations": cits or fb_by_key[key]["citations"],
+                "citations": cits or default_cits,
             }
         )
-    total = sum(c["score"] for c in criteria)
-    strengths = [str(s).strip()[:200] for s in (raw_qa.get("strengths") or []) if str(s).strip()][
+
+    fatal_violations = []
+    seen_fatal = set()
+    for item in (raw_dict.get("fatal_violations") or [])[:5]:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key", "")).strip()
+        if key not in active_fatal_rules or key in seen_fatal:
+            continue
+        cits = []
+        for cit in (item.get("citations") or [])[:2]:
+            if not isinstance(cit, dict):
+                continue
+            try:
+                sid = int(cit.get("segment_id"))
+            except (TypeError, ValueError):
+                continue
+            snapped = _snap_quote(sid, str(cit.get("quote", "")), sources)
+            if snapped:
+                cits.append({"segment_id": sid, "quote": snapped})
+        # Chỉ kích hoạt điểm liệt khi có trích dẫn nguyên văn khớp bản chép lời.
+        if not cits:
+            continue
+        rule_meta = active_fatal_rules[key]
+        reason = str(item.get("reason", "")).strip()[:400] or rule_meta["description"][:400]
+        fatal_violations.append(
+            {
+                "key": key,
+                "label": rule_meta["label"],
+                "reason": reason,
+                "citations": cits,
+            }
+        )
+        seen_fatal.add(key)
+
+    if fatal_violations:
+        total = 0
+        grade = "Điểm liệt (Fatal)"
+    else:
+        total = sum(c["score"] for c in criteria)
+        grade = qa_grade(total)
+
+    strengths = [str(s).strip()[:200] for s in (raw_dict.get("strengths") or []) if str(s).strip()][
         :4
     ]
-    tips = [str(s).strip()[:200] for s in (raw_qa.get("coaching_tips") or []) if str(s).strip()][:4]
+    tips = [str(s).strip()[:200] for s in (raw_dict.get("coaching_tips") or []) if str(s).strip()][
+        :4
+    ]
     return {
+        "rubric_name": active_rubric.get("name", ""),
         "total_score": total,
-        "grade": qa_grade(total),
+        "grade": grade,
         "criteria": criteria,
+        "fatal_violations": fatal_violations,
         "strengths": strengths or fallback_qa["strengths"],
         "coaching_tips": tips or fallback_qa["coaching_tips"],
     }
@@ -361,14 +426,40 @@ def _sanitize_sentiment(raw_sent, sources: dict, fallback_sent: dict) -> dict:
     }
 
 
-def summarize_cloudflare(segments: list, settings, transport=None) -> dict:
-    """Gọi Cloudflare LLM phân tích toàn diện cuộc gọi (Summary, Action Items, Agent QA 5 tiêu chí, Customer Sentiment 3 chặng)."""
+def _build_rubric_prompt_section(rubric: dict) -> tuple:
+    criteria_lines = []
+    criteria_schema_lines = []
+    for c in rubric["criteria"]:
+        criteria_lines.append(
+            f"- `{c['key']}` ({c['label']}, tối đa {c['max_score']}đ): {c['scoring_guide']}"
+        )
+        criteria_schema_lines.append(
+            f'      {{"key": "{c["key"]}", "score": 0..{c["max_score"]}, "reason": "...", "citations": [{{"segment_id": 0, "quote": "..."}}]}}'
+        )
+    fatal_rules = rubric.get("fatal_rules") or []
+    if fatal_rules:
+        fatal_lines = [f"- `{r['key']}` ({r['label']}): {r['description']}" for r in fatal_rules]
+        fatal_instruction = (
+            "Luật điểm liệt (Fatal Error — CHỈ đánh dấu vào `fatal_violations` khi nhân viên vi phạm RÕ RÀNG "
+            "và BẮT BUỘC có câu `quote` nguyên văn chứng minh từ lời nhân viên; nếu không vi phạm hãy trả mảng rỗng `[]`):\n"
+            + "\n".join(fatal_lines)
+        )
+    else:
+        fatal_instruction = (
+            "Không có luật điểm liệt trong bộ tiêu chí này; luôn trả `fatal_violations`: []."
+        )
+    return "\n".join(criteria_lines), ",\n".join(criteria_schema_lines), fatal_instruction
+
+
+def summarize_cloudflare(segments: list, settings, rubric=None, transport=None) -> dict:
+    """Gọi Cloudflare LLM phân tích toàn diện cuộc gọi theo bộ tiêu chí QA động (Rubric) & cảm xúc khách hàng."""
     if not cloudflare_ready(settings):
         raise AppError(
             "cloudflare_unavailable",
             "Chưa cấu hình Cloudflare API token.",
             503,
         )
+    active_rubric = rubric or default_rubric()
     sources = {seg["id"]: seg["text"] for seg in segments}
     fb_speakers = infer_speakers(segments)
     fb_qa, fb_sent = build_heuristic_qa_and_sentiment(segments, fb_speakers)
@@ -376,14 +467,18 @@ def summarize_cloudflare(segments: list, settings, transport=None) -> dict:
     transcript_lines = "\n".join(
         f"[{seg['id']}] ({seg['start']:.1f}s-{seg['end']:.1f}s): {seg['text']}" for seg in segments
     )
+    criteria_guide, criteria_schema, fatal_instruction = _build_rubric_prompt_section(active_rubric)
     system_prompt = (
-        "Bạn là chuyên gia QA tổng đài CSKH tiếng Việt. Hãy phân tích bản chép lời cuộc gọi và CHỈ trả về JSON hợp lệ, "
+        "Bạn là chuyên gia QA tổng đài tiếng Việt. Hãy phân tích bản chép lời cuộc gọi và CHỈ trả về JSON hợp lệ, "
         "KHÔNG thêm giải thích ngoài JSON. Mọi `quote` phải trích nguyên văn từ đúng `segment_id` trong bản chép.\n"
         "Quy tắc gán `speaker_labels` cho MỌI segment (agent = nhân viên tổng đài, customer = khách gọi đến): "
         "nhân viên là người chào đón/giới thiệu bộ phận, xin lỗi, tra cứu, đưa giải pháp, cam kết thời hạn, xưng 'em/bên em/chúng tôi' và gọi khách là 'anh/chị/quý khách'; "
         "khách là người nêu vấn đề, phàn nàn, đọc thông tin cá nhân (số điện thoại, email, mã đơn), yêu cầu được hỗ trợ và gọi nhân viên là 'bạn/em/cậu'. "
         "Whisper có thể cắt MỘT lượt nói thành NHIỀU segment liền nhau, nên các segment liên tiếp có thể cùng một người nói; "
         "đừng gán xen kẽ máy móc, hãy dựa vào nội dung từng lượt.\n"
+        f"Bộ tiêu chí QA đang áp dụng: {active_rubric['name']} (tổng 100 điểm). Chấm sát từng mốc điểm dưới đây:\n"
+        f"{criteria_guide}\n"
+        f"{fatal_instruction}\n"
         "Cấu trúc JSON bắt buộc:\n"
         "{\n"
         '  "summary": "Tóm tắt mạch lạc 2-3 câu bằng tiếng Việt",\n'
@@ -393,12 +488,9 @@ def summarize_cloudflare(segments: list, settings, transport=None) -> dict:
         '  "speaker_labels": {"<segment_id>": "agent hoặc customer", ...},\n'
         '  "agent_scorecard": {\n'
         '    "criteria": [\n'
-        '      {"key": "greeting_politeness", "score": 0..20, "reason": "...", "citations": [{"segment_id": 0, "quote": "..."}]},\n'
-        '      {"key": "empathy_listening", "score": 0..20, "reason": "...", "citations": []},\n'
-        '      {"key": "resolution_clarity", "score": 0..25, "reason": "...", "citations": []},\n'
-        '      {"key": "commitment_followup", "score": 0..20, "reason": "...", "citations": []},\n'
-        '      {"key": "closing_professionalism", "score": 0..15, "reason": "...", "citations": []}\n'
+        f"{criteria_schema}\n"
         "    ],\n"
+        '    "fatal_violations": [{"key": "mã_luật", "reason": "Lý do vi phạm cụ thể", "citations": [{"segment_id": 0, "quote": "trích nguyên văn"}]}],\n'
         '    "strengths": ["..."],\n'
         '    "coaching_tips": ["..."]\n'
         "  },\n"
@@ -486,7 +578,7 @@ def summarize_cloudflare(segments: list, settings, transport=None) -> dict:
     if not summary_str and key_points:
         summary_str = key_points[0]["text"]
 
-    qa_clean = _sanitize_qa(parsed.get("agent_scorecard"), sources, fb_qa)
+    qa_clean = _sanitize_qa(parsed.get("agent_scorecard"), sources, fb_qa, active_rubric)
     sent_clean = _sanitize_sentiment(parsed.get("customer_sentiment"), sources, fb_sent)
 
     report_content = {

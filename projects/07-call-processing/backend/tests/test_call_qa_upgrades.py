@@ -473,3 +473,175 @@ def test_edit_transcript_auto_reanalyzes_when_enabled(auto_setup):
     assert final["report"] is not None
     assert final["report"]["transcript_version"] == 2
     assert len(final["reports"]) == 2
+
+
+def test_dynamic_qa_rubric_crud_and_validation(setup):
+    client, _, _ = setup
+
+    # Mặc định trả về bộ tiêu chí CSKH chuẩn và 3 preset dựng sẵn.
+    res = client.get("/api/rubric")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["rubric"]["name"] == "CSKH tổng đài (Chuẩn)"
+    assert sum(c["max_score"] for c in body["rubric"]["criteria"]) == 100
+    assert len(body["presets"]) == 3
+
+    # Từ chối nếu tổng điểm tối đa khác 100.
+    bad_total = client.put(
+        "/api/rubric",
+        json={
+            "name": "Rubric lỗi tổng điểm",
+            "criteria": [
+                {
+                    "key": "c_one",
+                    "label": "Tiêu chí 1",
+                    "max_score": 40,
+                    "scoring_guide": "Mô tả chi tiết cách chấm tiêu chí 1.",
+                },
+                {
+                    "key": "c_two",
+                    "label": "Tiêu chí 2",
+                    "max_score": 40,
+                    "scoring_guide": "Mô tả chi tiết cách chấm tiêu chí 2.",
+                },
+            ],
+            "fatal_rules": [],
+        },
+    )
+    assert bad_total.status_code == 422
+
+    # Lưu bộ tiêu chí tùy chỉnh hợp lệ (tổng đúng 100 điểm) và kiểm tra bền vững qua /api/workspace.
+    sales = next(p for p in body["presets"] if p["id"] == "sales_consulting")
+    saved = client.put(
+        "/api/rubric",
+        json={
+            "name": sales["name"],
+            "criteria": sales["criteria"],
+            "fatal_rules": sales["fatal_rules"],
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["rubric"]["name"] == sales["name"]
+    assert saved.json()["rubric"]["updated_at"]
+
+    ws = client.get("/api/workspace").json()
+    assert ws["rubric"]["name"] == sales["name"]
+    assert len(ws["rubric_presets"]) == 3
+
+
+def test_cloudflare_llm_uses_custom_rubric_and_grounded_fatal_error(monkeypatch):
+    from call_notes.domain.rubrics import RUBRIC_PRESETS
+
+    real_client = httpx.Client
+    sales_rubric = next(p for p in RUBRIC_PRESETS if p["id"] == "sales_consulting")
+    segments = [
+        {"id": 0, "start": 0.0, "end": 2.5, "text": "Alo, bên anh có bán gói doanh nghiệp không?"},
+        {
+            "id": 1,
+            "start": 2.6,
+            "end": 6.0,
+            "text": "Không mua thì thôi đừng hỏi mất thời gian, bên em hoàn tiền 100% trọn đời.",
+        },
+    ]
+    captured_prompt = {}
+
+    llm_response = {
+        "summary": "Khách hỏi gói doanh nghiệp nhưng nhân viên thái độ kém và hứa hoàn tiền sai sự thật.",
+        "speaker_labels": {"0": "customer", "1": "agent"},
+        "key_points": [
+            {
+                "text": "Khách hỏi mua gói doanh nghiệp.",
+                "citations": [{"segment_id": 0, "quote": "có bán gói doanh nghiệp không"}],
+            }
+        ],
+        "decisions": [],
+        "actions": [],
+        "agent_scorecard": {
+            "criteria": [
+                {
+                    "key": "opening_rapport",
+                    "score": 4,
+                    "reason": "Thái độ thiếu thiện cảm.",
+                    "citations": [{"segment_id": 1, "quote": "Không mua thì thôi"}],
+                },
+                {
+                    "key": "needs_discovery",
+                    "score": 5,
+                    "reason": "Không khai thác nhu cầu khách.",
+                    "citations": [],
+                },
+                {
+                    "key": "value_pitch",
+                    "score": 5,
+                    "reason": "Đưa thông tin hoàn tiền sai chính sách.",
+                    "citations": [{"segment_id": 1, "quote": "hoàn tiền 100% trọn đời"}],
+                },
+                {
+                    "key": "next_step_closing",
+                    "score": 0,
+                    "reason": "Không chốt bước tiếp theo.",
+                    "citations": [],
+                },
+                {
+                    "key": "closing_courtesy",
+                    "score": 2,
+                    "reason": "Kết thúc thiếu lịch sự.",
+                    "citations": [],
+                },
+            ],
+            "fatal_violations": [
+                {
+                    "key": "false_promise",
+                    "reason": "Nhân viên hứa hoàn tiền 100% trọn đời sai chính sách.",
+                    "citations": [{"segment_id": 1, "quote": "hoàn tiền 100% trọn đời"}],
+                },
+                {
+                    "key": "aggressive_pressure",
+                    "reason": "Bịa trích dẫn không có thật nên phải bị loại.",
+                    "citations": [{"segment_id": 1, "quote": "câu trích dẫn không tồn tại"}],
+                },
+            ],
+            "strengths": [],
+            "coaching_tips": ["Chấn chỉnh thái độ và tuyệt đối không cam kết sai chính sách."],
+        },
+        "customer_sentiment": {
+            "label": "negative",
+            "score": 30,
+            "escalation_risk": "high",
+            "summary": "Khách không hài lòng với thái độ tư vấn.",
+            "trajectory": {"opening": "neutral", "middle": "negative", "closing": "negative"},
+            "signals": [],
+        },
+    }
+
+    def handler(request):
+        req_json = json.loads(request.content.decode())
+        captured_prompt["system"] = req_json["messages"][0]["content"]
+        return httpx.Response(
+            200,
+            json={
+                "success": True,
+                "result": {"response": json.dumps(llm_response, ensure_ascii=False)},
+            },
+        )
+
+    monkeypatch.setattr(
+        cloudflare.httpx,
+        "Client",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    settings = Settings(cloudflare_account_id="acc-demo", cloudflare_api_token="tok-demo")
+    res = cloudflare.summarize_cloudflare(segments, settings, rubric=sales_rubric)
+    scorecard = res["content"]["agent_scorecard"]
+
+    # Prompt phải mang đúng tiêu chí & hướng dẫn chấm của bộ Sales.
+    assert "needs_discovery" in captured_prompt["system"]
+    assert "false_promise" in captured_prompt["system"]
+    assert scorecard["rubric_name"] == sales_rubric["name"]
+    assert [c["key"] for c in scorecard["criteria"]] == [c["key"] for c in sales_rubric["criteria"]]
+
+    # Chỉ giữ lại vi phạm có trích dẫn khớp nguyên văn, loại vi phạm bịa quote, và kéo tổng điểm về 0.
+    assert len(scorecard["fatal_violations"]) == 1
+    assert scorecard["fatal_violations"][0]["key"] == "false_promise"
+    assert scorecard["total_score"] == 0
+    assert scorecard["grade"] == "Điểm liệt (Fatal)"

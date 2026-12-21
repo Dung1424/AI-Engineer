@@ -1,6 +1,6 @@
 # Repo 07 — Mây Notes (Call Center Intelligence & Grounded QA Workstation)
 
-Ứng dụng xử lý cuộc gọi chăm sóc khách hàng chuẩn thực tế: đi từ **ghi âm / tải file audio → tự động chép lời bằng Cloudflare Whisper Large v3 Turbo → phân tích LLM có dẫn nguồn trích dẫn (Tóm tắt, Việc cần làm, Điểm thống nhất, Chấm điểm nhân viên QA Scorecard 5 tiêu chí 100 điểm, Cảm xúc khách hàng 3 chặng) → QA Reviewer đối chiếu & hiệu chỉnh điểm (Audit Trail) → Che PII & Xuất báo cáo Markdown/JSON/CSV**.
+Ứng dụng xử lý cuộc gọi chăm sóc khách hàng chuẩn thực tế: đi từ **ghi âm / tải file audio → tự động chép lời bằng Cloudflare Whisper Large v3 Turbo → phân tích LLM có dẫn nguồn trích dẫn (Tóm tắt, Việc cần làm, Điểm thống nhất, Chấm điểm nhân viên theo Bộ tiêu chí QA động + Luật điểm liệt Fatal Error, Cảm xúc khách hàng 3 chặng) → QA Reviewer đối chiếu & hiệu chỉnh điểm (Audit Trail) → Che PII & Xuất báo cáo Markdown/JSON/CSV**.
 
 **Bắt đầu học:** [Bản chất và bài thực hành](docs/LEARNING_GUIDE.md) → [Kiến trúc](docs/ARCHITECTURE.md) → [Kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md) → [Kết quả đánh giá](docs/EVALUATION.md).
 
@@ -13,7 +13,8 @@ Trong tổng đài CSKH thực tế, quản lý và đội QA không thể nghe 
 | Tải file audio / Ghi âm trực tiếp Micro / Chọn 3 cuộc gọi mẫu | WAV mono 16 kHz chuẩn hóa bởi FFmpeg + gắn tên nhân viên; **hệ thống tự chép lời và phân tích ngay**, không cần chọn engine |
 | (Tự động) Chép lời bằng **Cloudflare Whisper v3 Turbo** | Phiên bản bản chép vN kèm mốc thời gian & model fingerprint; tự loại câu "subscribe kênh…" do Whisper bịa |
 | Nghe lại, tìm từ khóa, sửa chữ hoặc gán vai trò NV / KH | Phiên bản hiệu chỉnh mới & tự động phân tích lại QA/cảm xúc; giữ nguyên bản nguồn v cũ |
-| (Tự động) Phân tích bằng **Cloudflare Llama 3.1** (thử lại 1 lần nếu JSON dở; nút *Phân tích lại* khi cần) | Tóm tắt, Action Items (`assignee`, `due`), **QA Scorecard 5 tiêu chí (0–100)** & **Cảm xúc khách hàng 3 chặng** (đều buộc trích dẫn đúng câu gốc) |
+| Bấm **Tiêu chí QA** trên Topbar | Chọn nhanh 3 mẫu ngành hàng (**CSKH**, **Sales**, **Bảo hành & Tài chính**) hoặc tự thêm/sửa/xóa tiêu chí (tổng 100đ), chỉnh mô tả mốc điểm (Scoring Anchor) và **Luật điểm liệt (Fatal Error)** lưu trong `qa_rubrics` |
+| (Tự động) Phân tích bằng **Cloudflare Llama 3.1** (thử lại 1 lần nếu JSON dở; nút *Phân tích lại* khi cần) | Tóm tắt, Action Items (`assignee`, `due`), **QA Scorecard theo bộ tiêu chí đang áp dụng** (tự kéo về `0đ` nếu vi phạm điểm liệt có trích dẫn nguyên văn) & **Cảm xúc khách hàng 3 chặng** |
 | Bấm vào bất kỳ câu trích dẫn hoặc tín hiệu cảm xúc nào | Định vị đoạn thoại và tua trình phát audio đến đúng giây phát biểu |
 | Đối chiếu & chốt điểm QA | Lưu trạng thái duyệt, `final_qa_score` và ghi nhận vào bảng **Audit Trail (`review_events`)** |
 | Bật công tắc **Che PII** & Xuất Markdown / JSON / CSV | Che tự động SĐT Việt Nam, Email, CCCD/Thẻ trên màn hình và trong file xuất |
@@ -65,7 +66,7 @@ backend/.venv/bin/python scripts/evaluate.py
 | Tài liệu | Bạn sẽ hiểu |
 | --- | --- |
 | [LEARNING_GUIDE](docs/LEARNING_GUIDE.md) | Âm thanh, ASR, Grounded QA & bài tập tự kiểm |
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | Kiến trúc phân lớp, 5 bảng SQLite, Cloudflare ASR/LLM, PII & Audit Trail |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | Kiến trúc phân lớp, 6 bảng SQLite (gồm `qa_rubrics`), Cloudflare ASR/LLM, PII & Audit Trail |
 | [IMPLEMENTATION_PLAN](docs/IMPLEMENTATION_PLAN.md) | Kế hoạch nâng cấp M0–M7 và ranh giới phụ thuộc |
 | [IMPLEMENTATION_REPORT](docs/IMPLEMENTATION_REPORT.md) | Báo cáo kết quả kiểm chứng và bằng chứng chạy thật |
 | [EVALUATION](docs/EVALUATION.md) | WER Cloudflare Whisper (có đối chiếu số đo Whisper local cũ) & đánh giá QA/Sentiment |

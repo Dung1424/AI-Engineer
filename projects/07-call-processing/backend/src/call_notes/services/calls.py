@@ -3,6 +3,7 @@ import uuid
 
 from call_notes.config import BACKEND_ROOT
 from call_notes.domain.errors import AppError
+from call_notes.domain.rubrics import list_presets
 from call_notes.domain.schemas import JobInput
 from call_notes.domain.validation import validate_segments
 from call_notes.providers.audio import normalize_audio
@@ -45,6 +46,8 @@ class CallService:
             "capabilities": self.pipeline.status(),
             "qa_summary": self.repository.qa_summary(owner),
             "samples": self._sample_catalog(),
+            "rubric": self.repository.get_rubric(owner),
+            "rubric_presets": list_presets(),
         }
 
     def upload(self, owner, title, data, agent_name=""):

@@ -166,6 +166,9 @@ function clean(text: string): string {
               <h3>
                 Xếp loại: <strong>{{ scorecard.grade }}</strong>
               </h3>
+              <p v-if="scorecard.rubric_name" class="rubric-tag">
+                Bộ tiêu chí: <strong>{{ scorecard.rubric_name }}</strong>
+              </p>
             </div>
             <div class="score-badge-group">
               <div class="score-ring" :class="scoreTone(effectiveScore)">
@@ -182,6 +185,35 @@ function clean(text: string): string {
                 AI gợi ý: {{ scorecard.total_score }} · QA đã chốt
               </small>
             </div>
+          </div>
+
+          <div
+            v-if="scorecard.fatal_violations?.length"
+            class="fatal-alert-box"
+            role="alert"
+          >
+            <p class="eyebrow">VI PHẠM ĐIỂM LIỆT (FATAL ERROR · TỔNG ĐIỂM = 0)</p>
+            <article
+              v-for="viol in scorecard.fatal_violations"
+              :key="viol.key"
+              class="fatal-item"
+            >
+              <strong>{{ viol.label }}</strong>
+              <p>{{ clean(viol.reason) }}</p>
+              <div v-if="viol.citations.length" class="citations compact">
+                <button
+                  v-for="(cit, idx) in viol.citations"
+                  :key="idx"
+                  type="button"
+                  :title="clean(cit.quote)"
+                  @click="$emit('seek', cit.segment_id)"
+                >
+                  <AppIcon name="play" :size="11" />Đoạn
+                  {{ cit.segment_id + 1 }}
+                  <span>“{{ clean(cit.quote) }}”</span>
+                </button>
+              </div>
+            </article>
           </div>
 
           <div class="criteria-list">

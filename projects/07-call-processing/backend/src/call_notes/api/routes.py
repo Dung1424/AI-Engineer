@@ -5,7 +5,14 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 from call_notes.api.middleware import LOCAL_WORKSPACE
 from call_notes.domain.pii import redact_snapshot, render_markdown, render_qa_csv
-from call_notes.domain.schemas import JobInput, ReviewInput, RevisionInput, TranscriptEdit
+from call_notes.domain.rubrics import list_presets
+from call_notes.domain.schemas import (
+    JobInput,
+    ReviewInput,
+    RevisionInput,
+    RubricInput,
+    TranscriptEdit,
+)
 from call_notes.providers.audio import MAX_BYTES, audio_response
 
 router = APIRouter(prefix="/api")
@@ -19,6 +26,22 @@ def workspace_owner(request: Request) -> str:
 @router.get("/workspace")
 def workspace(request: Request):
     return request.app.state.calls.workspace(workspace_owner(request))
+
+
+@router.get("/rubric")
+def get_rubric(request: Request):
+    owner = workspace_owner(request)
+    return {
+        "rubric": request.app.state.repository.get_rubric(owner),
+        "presets": list_presets(),
+    }
+
+
+@router.put("/rubric")
+def update_rubric(data: RubricInput, request: Request):
+    owner = workspace_owner(request)
+    saved = request.app.state.repository.save_rubric(owner, data)
+    return {"rubric": saved, "presets": list_presets()}
 
 
 @router.get("/calls/export/csv")
@@ -110,9 +133,7 @@ def edit(
 
 @router.get("/calls/{call_id}/transcripts/{version}")
 def transcript(call_id: str, version: int, request: Request):
-    return request.app.state.repository.snapshot(
-        workspace_owner(request), call_id, version=version
-    )
+    return request.app.state.repository.snapshot(workspace_owner(request), call_id, version=version)
 
 
 @router.get("/calls/{call_id}/reports/{report_id}")
@@ -130,9 +151,7 @@ def review(
     request: Request,
 ):
     owner = workspace_owner(request)
-    request.app.state.repository.review(
-        owner, call_id, report_id, data, actor=LOCAL_REVIEWER
-    )
+    request.app.state.repository.review(owner, call_id, report_id, data, actor=LOCAL_REVIEWER)
     return request.app.state.repository.detail(owner, call_id)
 
 

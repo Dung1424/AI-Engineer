@@ -117,3 +117,12 @@ class Job(Base):
     duration_ms: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(String(40))
     finished_at: Mapped[str] = mapped_column(String(40), default="")
+
+
+class QARubric(Base):
+    __tablename__ = "qa_rubrics"
+    owner_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    criteria_json: Mapped[str] = mapped_column(Text, nullable=False)
+    fatal_rules_json: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)

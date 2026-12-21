@@ -34,5 +34,5 @@ class CloudflarePipeline:
             )
         if job["provider"] == "cloudflare_llm":
             segments = job["transcript"]["segments"] if job["transcript"] else []
-            return summarize_cloudflare(segments, self.settings)
+            return summarize_cloudflare(segments, self.settings, rubric=job.get("rubric"))
         raise AppError("invalid_provider", "Chỉ hỗ trợ Cloudflare Whisper và Cloudflare LLM.", 422)

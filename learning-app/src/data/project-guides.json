@@ -2575,7 +2575,7 @@
   },
   {
     "id": "07-call-processing",
-    "purpose": "Xây dựng trạm kiểm soát chất lượng cuộc gọi tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA): từ tải file hoặc ghi âm micro → chép lời Cloudflare ASR → tóm tắt, trích việc cần làm, chấm điểm nhân viên 5 tiêu chí (100 điểm) và phân tích diễn biến cảm xúc khách hàng 3 chặng → QA Reviewer đối chiếu chốt điểm có Audit Trail và che PII khi xuất báo cáo.",
+    "purpose": "Xây dựng trạm kiểm soát chất lượng cuộc gọi tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA): từ tải file hoặc ghi âm micro → chép lời Cloudflare ASR → tóm tắt, trích việc cần làm, chấm điểm nhân viên theo Bộ tiêu chí QA động (tùy chỉnh trọng số, mốc điểm & luật điểm liệt Fatal Error) và phân tích diễn biến cảm xúc khách hàng 3 chặng → QA Reviewer đối chiếu chốt điểm có Audit Trail và che PII khi xuất báo cáo.",
     "audience": "Nhân viên hoặc người rà soát cần biết một cuộc gọi đã nói gì mà không phải nghe lại toàn bộ mỗi lần.",
     "outcome": "Làm chủ toàn bộ pipeline xử lý giọng nói và kiểm soát chất lượng cuộc gọi chuẩn thực tế: chuẩn hóa audio FFmpeg, so sánh WER giữa Whisper và Cloudflare Whisper v3, thiết kế bộ kiểm định chống bịa trích dẫn (Quote Grounding), chế độ phiên cục bộ toàn quyền, che thông tin nhạy cảm PII và kiểm thử tự động từ API đến giao diện.",
     "scenario": {
@@ -2592,9 +2592,9 @@
         "example": "Âm thanh 60 giây được tách thành các đoạn thoại khớp từng giây để bấm vào là nghe ngay."
       },
       {
-        "term": "Grounded QA Scorecard & Cảm xúc 3 chặng",
-        "meaning": "Chấm điểm nhân viên theo 5 tiêu chí (tổng 100 điểm) và theo dõi cảm xúc khách hàng từ đầu → giữa → cuối cuộc gọi, bắt buộc mỗi nhận định phải có câu trích nguyên văn.",
-        "example": "Khách đầu cuộc gọi bức xúc dọa hủy đơn, cuối cuộc gọi yên tâm cảm ơn → hệ thống ghi nhận diễn biến hạ hỏa kèm nút nhảy tới giây nguồn."
+        "term": "Dynamic QA Rubric & Fatal Error (Điểm liệt)",
+        "meaning": "Bộ tiêu chí chấm điểm cho phép đội QA tùy chỉnh ngay trên UI: chọn mẫu ngành hàng (CSKH / Sales / Bảo hành), sửa trọng số (tổng = 100đ), mô tả mốc điểm (Scoring Anchor) và luật điểm liệt tự kéo tổng điểm về 0 khi có trích dẫn vi phạm nguyên văn.",
+        "example": "Đổi sang bộ Sales rồi bấm Phân tích lại để AI chấm theo tiêu chí Khai thác nhu cầu & Báo giá; nếu nhân viên hứa sai sự thật có câu trích dẫn chứng, tổng điểm tự về 0."
       },
       {
         "term": "Transcript version & Auto Re-analyze",
@@ -2675,17 +2675,17 @@
         "summary": "Phân tích bản chép thành tóm tắt, việc cần làm, điểm QA 5 tiêu chí và cảm xúc khách hàng 3 chặng có trích dẫn nguyên văn, cho phép QA chốt điểm và che PII khi xuất báo cáo.",
         "steps": [
           {
-            "title": "Tự động phân tích bằng Cloudflare LLM",
+            "title": "Tự động phân tích bằng Cloudflare LLM theo Rubric động",
             "actor": "Bộ phân tích cuộc gọi AI",
-            "input": "Phiên bản bản chép vN được chụp cố định lúc đặt tác vụ.",
-            "action": "Ngay khi chép lời xong, hệ thống tự gọi Cloudflare Llama 3.1 (thử lại 1 lần nếu JSON dở) sinh Tóm tắt, Action Items, QA Scorecard 5 tiêu chí và Cảm xúc 3 chặng.",
-            "output": "Báo cáo JSON có cấu trúc kèm trích dẫn đoạn nguồn và nhãn vai trò người nói.",
-            "why": "Gộp tóm tắt, việc cần làm, chấm điểm QA và cảm xúc vào cùng một lượt phân tích có cấu trúc giúp đội QA nắm trọn bức tranh cuộc gọi chỉ trong vài giây.",
+            "input": "Phiên bản bản chép vN được chụp cố định lúc đặt tác vụ cùng bộ tiêu chí QA đang bật trong bảng qa_rubrics.",
+            "action": "Ngay khi chép lời xong, hệ thống tự gọi Cloudflare Llama 3.1 nạp đúng danh sách tiêu chí, mốc chấm điểm và luật điểm liệt để sinh Tóm tắt, Action Items, QA Scorecard và Cảm xúc 3 chặng.",
+            "output": "Báo cáo JSON có cấu trúc kèm tên bộ tiêu chí, vi phạm điểm liệt (nếu có), trích dẫn đoạn nguồn và nhãn vai trò người nói.",
+            "why": "Cho phép đổi bộ tiêu chí theo từng nghiệp vụ (CSKH, Sales, Bảo hành) ngay trên giao diện mà không cần sửa code hay prompt thủ công.",
             "file": "projects/07-call-processing/backend/src/call_notes/providers/cloudflare.py",
-            "branch": "Nếu lỗi tạm thời, bản chép vẫn được giữ và QA bấm Phân tích lại.",
+            "branch": "Nếu lỗi tạm thời, bản chép vẫn được giữ và QA bấm Phân tích lại sau khi sửa rubric.",
             "narrative": [
-              "Cloudflare Llama 3.1 đọc toàn bộ hội thoại theo ngữ cảnh để đánh giá 5 tiêu chí: Chào hỏi & Lễ phép, Đồng cảm & Xử lý bức xúc, Giải pháp rõ ràng, Cam kết & Hạn xử lý và Kết thúc chuyên nghiệp.",
-              "Đồng thời mô hình phân tích cảm xúc khách hàng qua 3 chặng đầu – giữa – cuối cuộc gọi để nhận diện sớm các ca leo thang rủi ro cao."
+              "Cloudflare Llama 3.1 nhận toàn bộ hội thoại cùng bộ tiêu chí QA đang cấu hình (tên tiêu chí, điểm trần, mô tả mốc điểm Scoring Anchor và luật điểm liệt Fatal Error).",
+              "Nếu nhân viên vi phạm luật điểm liệt và có câu trích dẫn nguyên văn khớp bản chép, tổng điểm tự động về 0 kèm hộp cảnh báo đỏ; đồng thời mô hình theo dõi cảm xúc khách hàng qua 3 chặng đầu – giữa – cuối cuộc gọi."
             ]
           },
           {
@@ -2704,16 +2704,16 @@
           },
           {
             "title": "QA Reviewer nghe lại dẫn chứng & chốt điểm có Audit Trail",
-            "actor": "Chuyên viên QA & hệ thống phân quyền",
+            "actor": "Chuyên viên QA & Nhật ký đối chiếu",
             "input": "Trạng thái duyệt, điểm QA chốt (0–100), nhận xét coaching và revision hiện hành.",
-            "action": "Kiểm quyền reviewer/admin, cập nhật final_qa_score và ghi một dòng nhật ký bất biến vào review_events.",
+            "action": "Cập nhật final_qa_score trên báo cáo hiện hành và ghi một dòng nhật ký bất biến vào bảng review_events.",
             "output": "Điểm QA chốt chính thức hiển thị trên hàng đợi ưu tiên và lịch sử audit truy vết được.",
-            "why": "Điểm AI chỉ là đề xuất hỗ trợ lọc nhanh; quyết định cuối cùng phải thuộc về con người và cần truy vết rõ ai đã duyệt lúc nào.",
+            "why": "Điểm AI chỉ là đề xuất hỗ trợ lọc nhanh; quyết định cuối cùng phải thuộc về con người và cần truy vết rõ lịch sử hiệu chỉnh.",
             "file": "projects/07-call-processing/backend/src/call_notes/api/routes.py",
-            "branch": "Tài khoản vai trò Nhân viên bị chặn 403 nếu cố tự duyệt điểm hoặc xóa cuộc gọi.",
+            "branch": "Nếu báo cáo đã cũ hơn phiên bản bản chép hiện hành thì hệ thống chặn 409 để tránh chốt nhầm điểm cũ.",
             "narrative": [
-              "Hệ thống phân tách chặt toàn quyền: Nhân viên chỉ được xem điểm và góp ý coaching, trong khi QA Reviewer và Quản trị viên mới có quyền chốt điểm hoặc xóa bản ghi.",
-              "Mỗi lượt phê duyệt đều ghi thêm một bản ghi bất biến vào bảng nhật ký đối chiếu để phục vụ kiểm tra chất lượng định kỳ."
+              "Trạm làm việc mở thẳng toàn quyền giúp người học thao tác ngay trọn vòng đời QA từ chỉnh bộ tiêu chí, nghe đối chiếu đến chốt điểm cuối cùng.",
+              "Mỗi lượt phê duyệt đều ghi thêm một bản ghi bất biến vào bảng review_events để truy vết đầy đủ điểm AI gợi ý so với điểm QA chốt."
             ]
           },
           {
@@ -2803,6 +2803,11 @@
     ],
     "storage": [
       {
+        "name": "qa_rubrics",
+        "content": "Bộ tiêu chí QA động của workspace: tên bộ tiêu chí, mảng tiêu chí (key, label, max_score tổng = 100, scoring_guide) và luật điểm liệt fatal_rules.",
+        "lifecycle": "Mặc định dùng mẫu CSKH chuẩn; có thể chuyển giữa 3 preset hoặc tùy chỉnh trực tiếp qua GET/PUT /api/rubric và áp dụng ngay cho lượt phân tích tiếp theo."
+      },
+      {
         "name": "calls & transcripts",
         "content": "Âm thanh WAV mono 16 kHz, tên nhân viên, mã băm SHA-256 và các phiên bản bản chép bất biến kèm vai trò người nói.",
         "lifecycle": "Mỗi lần chép lại hoặc hiệu chỉnh tạo phiên bản mới; xóa cuộc gọi sẽ cascade toàn bộ dữ liệu liên quan."
@@ -2841,6 +2846,12 @@
         "action": "Bấm Hiệu chỉnh, sửa lại một câu thoại hoặc đổi vai trò Nhân viên/Khách rồi bấm Lưu phiên bản.",
         "observe": "Bản chép tăng lên vN+1 và hệ thống tự động chạy lại phân tích QA & cảm xúc; bản báo cáo cũ vẫn được giữ nguyên trong tab Lịch sử & Audit.",
         "explanation": "Phiên bản bản chép là quan hệ dữ liệu bất biến giúp truy vết chính xác báo cáo nào sinh ra từ lời chép nào."
+      },
+      {
+        "title": "Tùy chỉnh Bộ tiêu chí QA động & kiểm chứng Luật điểm liệt",
+        "action": "Bấm nút Tiêu chí QA trên Topbar, chuyển sang mẫu Tư vấn & Bán hàng (Sales) hoặc tự sửa trọng số/mốc điểm (tổng = 100đ) và thêm luật điểm liệt, bấm Lưu rồi bấm Phân tích lại trên một cuộc gọi.",
+        "observe": "Thẻ QA Scorecard đổi sang đúng các tiêu chí và tên bộ tiêu chí mới; nếu cuộc gọi có hành vi vi phạm điểm liệt khớp câu gốc, hộp cảnh báo đỏ hiện ra và tổng điểm tự động về 0.",
+        "explanation": "Đưa bộ tiêu chí (Rubric + Scoring Anchors + Fatal Rules) ra DB và nạp động vào prompt giúp một hệ thống QA dùng được cho nhiều phòng ban mà không cần sửa code."
       },
       {
         "title": "Kiểm chứng trích dẫn, che PII & chốt điểm QA có Audit Trail",

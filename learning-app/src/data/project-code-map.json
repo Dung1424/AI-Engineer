@@ -2315,7 +2315,7 @@
         "files": [
           {
             "path": "frontend/src/App.vue",
-            "note": "Trạm làm việc Call QA 3 cột mượt, KPI tổng quan, lọc ưu tiên, che PII và quản trị Đội ngũ."
+            "note": "Trạm làm việc Call QA 3 cột cuộn độc lập, KPI tổng quan, lọc ưu tiên, nút Tiêu chí QA, popover Trạng thái AI & che PII."
           },
           {
             "path": "frontend/src/composables/useCalls.ts",
@@ -2323,7 +2323,11 @@
           },
           {
             "path": "frontend/src/components/NotesPanel.vue",
-            "note": "Thẻ điểm QA Scorecard 5 tiêu chí, Cảm xúc khách hàng 3 chặng, Action Items và form chốt điểm."
+            "note": "Thẻ điểm QA Scorecard theo bộ tiêu chí động, cảnh báo điểm liệt (Fatal Error), Cảm xúc khách hàng 3 chặng, Action Items và form chốt điểm."
+          },
+          {
+            "path": "frontend/src/components/RubricModal.vue",
+            "note": "Modal chỉnh bộ tiêu chí QA động: 3 preset ngành hàng, sửa trọng số (tổng 100đ), mốc điểm Scoring Anchor và Luật điểm liệt."
           },
           {
             "path": "frontend/src/components/TranscriptPanel.vue",
@@ -2342,11 +2346,11 @@
         "files": [
           {
             "path": "backend/src/call_notes/api/routes.py",
-            "note": "REST API cuộc gọi, job bất đồng bộ, phê duyệt QA và xuất Markdown/JSON/CSV che PII."
+            "note": "REST API cuộc gọi, cấu hình rubric động (GET/PUT /api/rubric), job bất đồng bộ, phê duyệt QA và xuất Markdown/JSON/CSV che PII."
           },
           {
             "path": "backend/src/call_notes/api/middleware.py",
-            "note": "Xác thực cookie phiên, kiểm Origin, Origin và trần dung lượng body."
+            "note": "Gắn workspace local cố định (local-workspace), kiểm Origin và giới hạn dung lượng body."
           }
         ]
       },
@@ -2372,11 +2376,15 @@
         "files": [
           {
             "path": "backend/src/call_notes/domain/schemas.py",
-            "note": "Schema Pydantic chặt chẽ cho QA Scorecard 5 tiêu chí, Cảm xúc 3 chặng và JobInput."
+            "note": "Schema Pydantic chặt chẽ cho RubricInput (tổng = 100đ), FatalViolation, QA Scorecard, Cảm xúc 3 chặng và JobInput."
+          },
+          {
+            "path": "backend/src/call_notes/domain/rubrics.py",
+            "note": "3 mẫu bộ tiêu chí QA dựng sẵn (CSKH, Sales, Bảo hành & Tài chính) kèm Scoring Anchor và Luật điểm liệt."
           },
           {
             "path": "backend/src/call_notes/domain/validation.py",
-            "note": "Kiểm chứng mọi câu trích dẫn nguyên văn và biên điểm hợp lệ trước khi lưu DB."
+            "note": "Kiểm chứng mọi câu trích dẫn nguyên văn (kể cả vi phạm điểm liệt) và biên điểm hợp lệ trước khi lưu DB."
           },
           {
             "path": "backend/src/call_notes/domain/call_rules.py",
@@ -2414,11 +2422,11 @@
         "files": [
           {
             "path": "backend/src/call_notes/repositories/calls.py",
-            "note": "Transaction BEGIN IMMEDIATE cho cuộc gọi, snapshot bất biến, QA KPI và ReviewEvent audit."
+            "note": "Transaction BEGIN IMMEDIATE cho qa_rubrics, cuộc gọi, snapshot bất biến, QA KPI và ReviewEvent audit."
           },
           {
             "path": "backend/src/call_notes/repositories/models.py",
-            "note": "Mô hình SQLAlchemy 5 bảng: calls, transcripts, reports, review_events, jobs."
+            "note": "Mô hình SQLAlchemy 6 bảng: qa_rubrics, calls, transcripts, reports, review_events, jobs."
           }
         ]
       },
@@ -2433,13 +2441,13 @@
           },
           {
             "path": "backend/src/call_notes/cli.py",
-            "note": "CLI init-db (có tự sao lưu SQLite), create-user và prepare-whisper."
+            "note": "CLI init-db (có tự sao lưu SQLite trước khi nâng cấp migration)."
           }
         ]
       }
     ],
     "architecture": {
-      "introduction": "Ứng dụng tổ chức theo kiến trúc phân lớp rõ trách nhiệm: giao diện Vue 3 Call QA Workstation 3 cột, lớp HTTP bảo vệ bằng Origin & giới hạn body (local-workspace), hàng đợi JobManager tự chạy chuỗi chép lời (Cloudflare Whisper v3) rồi phân tích LLM có bộ kiểm chứng trích dẫn chống bịa và SQLite WAL lưu 5 bảng kèm Audit Trail.",
+      "introduction": "Ứng dụng tổ chức theo kiến trúc phân lớp rõ trách nhiệm: giao diện Vue 3 Call QA Workstation 3 cột (kèm modal chỉnh bộ tiêu chí QA động), lớp HTTP bảo vệ bằng Origin & giới hạn body (local-workspace), hàng đợi JobManager tự chạy chuỗi chép lời (Cloudflare Whisper v3) rồi phân tích LLM theo rubric động có bộ kiểm chứng trích dẫn chống bịa và SQLite WAL lưu 6 bảng kèm Audit Trail.",
       "diagram": {
         "title": "Kiến trúc kỹ thuật · Mây Notes (Repo 07)",
         "description": "Toàn bộ luồng từ chuẩn hóa âm thanh 16 kHz, Cloudflare ASR/LLM, Quote Grounding Validator đến lưu trữ Audit Trail và che PII.",
@@ -2449,31 +2457,31 @@
         {
           "name": "Call QA Workstation UI",
           "technology": "Vue 3 + TypeScript + Vite",
-          "responsibility": "Ghi âm Micro, lọc hàng đợi ưu tiên QA, nghe lại đồng bộ từng câu, chấm điểm 5 tiêu chí, cảm xúc 3 chặng và che PII.",
+          "responsibility": "Ghi âm Micro, lọc hàng đợi ưu tiên QA, chỉnh bộ tiêu chí QA động & luật điểm liệt, nghe lại đồng bộ từng câu, hiển thị QA Scorecard, cảm xúc 3 chặng và che PII.",
           "location": "frontend/src"
         },
         {
-          "name": "FastAPI & RBAC Middleware",
-          "technology": "FastAPI + Argon2id + CSRF",
-          "responsibility": "Bảo vệ toàn bộ API bằng phiên cookie, chế độ phiên cục bộ toàn quyền.",
+          "name": "FastAPI & Local Workspace Middleware",
+          "technology": "FastAPI + Starlette Middleware",
+          "responsibility": "Hợp đồng REST cho cuộc gọi và QA Rubric trên workspace local cố định (local-workspace), kiểm Origin và giới hạn kích thước body.",
           "location": "backend/src/call_notes/api"
         },
         {
           "name": "Cloudflare ASR & Grounded LLM Pipeline",
-          "technology": "FFmpeg + Cloudflare Workers AI + Whisper",
-          "responsibility": "Chuẩn hóa âm thanh 16 kHz, tự chép lời và phân tích QA Scorecard + Cảm xúc khách hàng có kiểm trích dẫn.",
+          "technology": "FFmpeg + Cloudflare Workers AI",
+          "responsibility": "Chuẩn hóa âm thanh 16 kHz, tự chép lời và phân tích QA Scorecard theo rubric động + Cảm xúc khách hàng có kiểm trích dẫn.",
           "location": "backend/src/call_notes/providers"
         },
         {
-          "name": "Grounded Domain & PII Layer",
-          "technology": "Pydantic v2 + Regex + Deterministic QA",
-          "responsibility": "Chặn trích dẫn ảo, kiểm biên điểm QA, che SĐT/Email/CCCD và xuất báo cáo Markdown/CSV.",
+          "name": "Grounded Domain & Rubric Layer",
+          "technology": "Pydantic v2 + Dynamic Rubric + PII Regex",
+          "responsibility": "Quản lý 3 mẫu rubric + luật điểm liệt, chặn trích dẫn ảo, kiểm biên điểm QA, che SĐT/Email/CCCD và xuất báo cáo Markdown/CSV.",
           "location": "backend/src/call_notes/domain"
         },
         {
           "name": "SQLite WAL & Audit Storage",
-          "technology": "SQLAlchemy + Alembic 0002",
-          "responsibility": "Lưu 5 bảng có transaction ngắn, phiên bản bất biến, idempotency job và nhật ký phê duyệt QA.",
+          "technology": "SQLAlchemy + Alembic 0003",
+          "responsibility": "Lưu 6 bảng (gồm qa_rubrics) có transaction ngắn, phiên bản bất biến, idempotency job và nhật ký phê duyệt QA.",
           "location": "backend/src/call_notes/repositories"
         }
       ],
@@ -2484,27 +2492,27 @@
           "entries": [
             {
               "path": "backend/src/call_notes/api",
-              "responsibility": "Routes cuộc gọi, xác thực, quản trị thành viên, RBAC và middleware CSRF.",
+              "responsibility": "Routes cuộc gọi, QA Rubric động (/api/rubric) và middleware kiểm Origin/dung lượng body.",
               "examplePath": "backend/src/call_notes/api/routes.py"
             },
             {
               "path": "backend/src/call_notes/services",
-              "responsibility": "CallService, JobManager bất đồng bộ và AuthService Argon2id.",
+              "responsibility": "CallService và JobManager bất đồng bộ chạy chuỗi chép lời → phân tích.",
               "examplePath": "backend/src/call_notes/services/calls.py"
             },
             {
               "path": "backend/src/call_notes/domain",
-              "responsibility": "Schema QA Scorecard/Sentiment, Quote Grounding Validator, luật dự phòng và che PII.",
+              "responsibility": "Bộ tiêu chí QA động (rubrics.py), schema QA/Fatal Error/Sentiment, Quote Grounding Validator và che PII.",
               "examplePath": "backend/src/call_notes/domain/validation.py"
             },
             {
               "path": "backend/src/call_notes/providers",
-              "responsibility": "FFmpeg, Cloudflare Whisper/LLM và điều phối pipeline.",
+              "responsibility": "FFmpeg, Cloudflare Whisper/LLM nạp rubric động và điều phối pipeline.",
               "examplePath": "backend/src/call_notes/providers/cloudflare.py"
             },
             {
               "path": "backend/src/call_notes/repositories",
-              "responsibility": "CallRepository (snapshot, QA KPI, Audit Trail) và AuthRepository.",
+              "responsibility": "CallRepository (qa_rubrics, snapshot, QA KPI, Audit Trail) và ORM 6 bảng.",
               "examplePath": "backend/src/call_notes/repositories/calls.py"
             }
           ]
@@ -2520,7 +2528,7 @@
             },
             {
               "path": "frontend/src/components",
-              "responsibility": "TranscriptPanel, NotesPanel (QA & Cảm xúc) và UploadDialog (Micro).",
+              "responsibility": "TranscriptPanel, NotesPanel (QA & Cảm xúc), RubricModal (Tiêu chí QA động) và UploadDialog (Micro).",
               "examplePath": "frontend/src/components/NotesPanel.vue"
             }
           ]
@@ -2528,8 +2536,8 @@
       ],
       "groups": [
         {
-          "title": "Khởi động và xác thực RBAC",
-          "description": "Kiểm migration động, bảo vệ CSRF và phân quyền toàn quyền.",
+          "title": "Khởi động và bộ tiêu chí QA động",
+          "description": "Kiểm migration động, nạp 3 mẫu bộ tiêu chí QA và chuẩn bị ứng dụng.",
           "units": [
             {
               "name": "create_app",
@@ -2540,6 +2548,15 @@
                 "CallService"
               ],
               "file": "backend/src/call_notes/main.py"
+            },
+            {
+              "name": "default_rubric",
+              "kind": "Hàm",
+              "responsibility": "Cung cấp bộ tiêu chí QA mặc định và danh mục 3 preset (CSKH, Sales, Bảo hành) kèm mốc điểm và luật điểm liệt.",
+              "dependsOn": [
+                "RUBRIC_PRESETS"
+              ],
+              "file": "backend/src/call_notes/domain/rubrics.py"
             }
           ]
         },
@@ -2560,9 +2577,10 @@
             {
               "name": "summarize_cloudflare",
               "kind": "Hàm",
-              "responsibility": "Gọi Cloudflare Llama 3.1 tạo Summary, Actions, QA Scorecard 5 tiêu chí và Cảm xúc 3 chặng.",
+              "responsibility": "Gọi Cloudflare Llama 3.1 nạp bộ tiêu chí QA động & luật điểm liệt để tạo Summary, Actions, QA Scorecard và Cảm xúc 3 chặng.",
               "dependsOn": [
                 "Settings",
+                "default_rubric",
                 "validate_report"
               ],
               "file": "backend/src/call_notes/providers/cloudflare.py"

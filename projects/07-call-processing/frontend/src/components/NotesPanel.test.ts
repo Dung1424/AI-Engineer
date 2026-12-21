@@ -54,3 +54,42 @@ it("Bản hiện hành luôn mở form phê duyệt & hiệu chỉnh điểm QA"
   expect(wrapper.emitted("review")).toHaveLength(1);
   wrapper.unmount();
 });
+
+it("Hiển thị tên bộ tiêu chí QA và hộp cảnh báo vi phạm điểm liệt có dẫn chứng", async () => {
+  const fatalReport = report();
+  fatalReport.qa_score = 0;
+  fatalReport.content.agent_scorecard = {
+    ...fatalReport.content.agent_scorecard!,
+    rubric_name: "Tư vấn & Bán hàng (Sales)",
+    total_score: 0,
+    grade: "Điểm liệt (Fatal)",
+    fatal_violations: [
+      {
+        key: "false_promise",
+        label: "Cam kết sai sự thật để chốt đơn",
+        reason: "Nhân viên hứa hoàn tiền trọn đời trái chính sách.",
+        citations: [{ segment_id: 0, quote: "Nội dung nguồn v1." }],
+      },
+    ],
+  };
+
+  const wrapper = mount(NotesPanel, {
+    props: {
+      report: fatalReport,
+      historical: true,
+      disabled: true,
+      reviewNote: "",
+      reviewStatus: "reviewed",
+      reviewScore: null,
+      canReview: false,
+      exportLink: "/api/export",
+    },
+  });
+
+  expect(wrapper.text()).toContain("Tư vấn & Bán hàng (Sales)");
+  expect(wrapper.text()).toContain("VI PHẠM ĐIỂM LIỆT");
+  expect(wrapper.text()).toContain("Cam kết sai sự thật để chốt đơn");
+  await wrapper.find(".fatal-alert-box .citations button").trigger("click");
+  expect(wrapper.emitted("seek")).toEqual([[0]]);
+  wrapper.unmount();
+});

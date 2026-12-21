@@ -18,12 +18,15 @@ import (
 	"github.com/ai-engineer/csv-reporting/internal/service"
 )
 
-func env(name, fallback string) string {
-	if value := os.Getenv(name); value != "" {
-		return value
+func env(fallback string, names ...string) string {
+	for _, name := range names {
+		if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+			return value
+		}
 	}
 	return fallback
 }
+
 func main() {
 	address := flag.String("addr", "127.0.0.1:8017", "Địa chỉ HTTP loopback")
 	flag.Parse()
@@ -36,22 +39,25 @@ func main() {
 		log.Fatal(err)
 	}
 	defer listener.Close()
-	store, err := repository.Open(env("REPORT_DATABASE_PATH", "runtime/reports.sqlite3"))
+	store, err := repository.Open(env("runtime/reports.sqlite3", "REPORT_DATABASE_PATH"))
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer store.DB.Close()
-	ollama, err := provider.NewOllama(env("REPORT_OLLAMA_URL", "http://127.0.0.1:11434"), env("REPORT_OLLAMA_MODEL", "qwen2.5:1.5b"))
-	if err != nil {
-		log.Fatal(err)
-	}
-	worker, err := service.NewWorker(store, ollama)
+
+	cf := provider.NewCloudflare(
+		env("", "REPORT_CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_ACCOUNT_ID"),
+		env("", "REPORT_CLOUDFLARE_API_TOKEN", "CLOUDFLARE_API_TOKEN"),
+		env(provider.DefaultCloudflareModel, "REPORT_CLOUDFLARE_LLM_MODEL"),
+	)
+	worker, err := service.NewWorker(store, cf)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer worker.Close()
+
 	origins := map[string]bool{}
-	for _, origin := range strings.Split(env("REPORT_ALLOWED_ORIGINS", "http://127.0.0.1:5182,http://localhost:5182,http://127.0.0.1:8017,http://localhost:8017"), ",") {
+	for _, origin := range strings.Split(env("http://127.0.0.1:5182,http://localhost:5182,http://127.0.0.1:8017,http://localhost:8017", "REPORT_ALLOWED_ORIGINS"), ",") {
 		origins[strings.TrimSpace(origin)] = true
 	}
 	app := &httpapi.Server{Workspace: &service.Workspace{Store: store, Worker: worker}, Origins: origins}
@@ -66,7 +72,7 @@ func main() {
 			log.Printf("shutdown_failed type=%T", err)
 		}
 	}()
-	log.Printf("Mây Reports API: http://%s", *address)
+	log.Printf("Mây Reports API: http://%s (Cloudflare AI ready=%v)", *address, cf.Status(context.Background()).Ready)
 	if err = server.Serve(listener); err != nil && err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

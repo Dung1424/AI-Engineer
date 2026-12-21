@@ -18,3 +18,6 @@ CREATE TABLE IF NOT EXISTS notes(
  UNIQUE(analysis_id,request_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_active_note ON notes(analysis_id) WHERE status IN ('queued','running');
+CREATE TABLE IF NOT EXISTS ai_text_cache(
+ cache_key TEXT PRIMARY KEY, label TEXT NOT NULL, model TEXT NOT NULL, created_at TEXT NOT NULL
+);

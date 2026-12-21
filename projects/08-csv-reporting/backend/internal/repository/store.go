@@ -132,6 +132,56 @@ func (s *Store) PutDataset(ctx context.Context, owner string, d domain.Dataset) 
 	}
 	return d, false, tx.Commit()
 }
+
+// UpdateDataset cập nhật payload của bộ dữ liệu (dùng khi AI bổ sung cột phân loại mới từ cột văn bản tự do).
+func (s *Store) UpdateDataset(ctx context.Context, owner string, d domain.Dataset) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE datasets SET payload=?, row_count=? WHERE id=? AND owner=?`, Encode(d), d.RowCount, d.ID, owner)
+	if err != nil {
+		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return domain.Fail("not_found", "Không tìm thấy dữ liệu trong phiên này.", 404)
+	}
+	return nil
+}
+
+// GetTextCache đọc các nhãn phân loại văn bản đã lưu cache để tránh gọi AI lặp lại.
+func (s *Store) GetTextCache(ctx context.Context, keys []string) (map[string]string, error) {
+	out := make(map[string]string, len(keys))
+	for _, k := range keys {
+		var label string
+		err := s.DB.QueryRowContext(ctx, `SELECT label FROM ai_text_cache WHERE cache_key=?`, k).Scan(&label)
+		if err == nil {
+			out[k] = label
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// PutTextCache lưu kết quả phân loại văn bản vào SQLite cache.
+func (s *Store) PutTextCache(ctx context.Context, entries map[string]string, model string) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	now := domain.Now()
+	for k, label := range entries {
+		if _, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO ai_text_cache(cache_key,label,model,created_at) VALUES(?,?,?,?)`, k, label, model, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
 func (s *Store) Analysis(ctx context.Context, owner, id string) (domain.Analysis, error) {
 	var raw string
 	var a domain.Analysis

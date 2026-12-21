@@ -1,0 +1,11 @@
+order_id,date,channel,category,amount,status
+DQ01,2026-11-01,Website,Sách,150000,completed
+DQ02,2026-11-02,Shopee,Sách,180000,completed
+DQ03,2026-11-03,Website,Khóa học,,completed
+DQ04,2026-11-05,Cửa hàng,Thiết bị,N/A,completed
+DQ05,2026-11-07,Website,Khóa học,1200000,completed
+DQ06,2026-11-09,Đối tác,Khóa học,1350000,completed
+DQ07,2026-11-12,Shopee,Sách,165000,completed
+DQ08,2026-11-15,Website,Khóa học,19500000,completed
+DQ09,2026-11-18,Cửa hàng,Thiết bị,850000,completed
+DQ10,2026-11-20,Website,Sách,190000,completed

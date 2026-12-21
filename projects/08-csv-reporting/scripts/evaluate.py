@@ -62,8 +62,8 @@ def main():
         retry = call(f"/api/analyses/{result['id']}/notes", command)
         assert retry['duplicate'] and retry['note']['id']==note['id']
         cases.append({'sample':name,'source_rows':len(source),'used_rows':len(expected_rows),'expected_sum':str(expected),'actual_sum':result['result']['overall']['display'],'exact':result['result']['overall']['exact'],'groups_checked':len(result['result']['groups']),'evidence_rows_checked':evidence_count,'note_provider':'template','idempotent_replay':True})
-    capabilities = call('/api/workspace')['ollama']
-    report = {'scope':'Hai CSV hư cấu, API Go/SQLite thật đối chiếu Python Decimal; không đo suy luận LLM','ollama':capabilities,'ollama_real_inference_verified':False,'cases':cases}
+    capabilities = call('/api/workspace')['ai']
+    report = {'scope':'Hai CSV hư cấu, API Go/SQLite thật đối chiếu Python Decimal','ai':capabilities,'cases':cases}
     path = ROOT/'backend/runtime/evaluation-report.json'
     path.write_text(json.dumps(report,ensure_ascii=False,indent=2))
     print(json.dumps(report,ensure_ascii=False,indent=2))

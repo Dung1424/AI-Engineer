@@ -33,22 +33,53 @@ type Row struct {
 	Cells  []string `json:"cells"`
 }
 type Column struct {
-	Name       string `json:"name"`
-	Kind       string `json:"kind"`
-	Missing    int    `json:"missing"`
-	Numbers    int    `json:"numbers"`
-	NonNumeric int    `json:"non_numeric"`
-	Distinct   int    `json:"distinct"`
+	Name         string   `json:"name"`
+	Kind         string   `json:"kind"`
+	FreeText     bool     `json:"free_text,omitempty"`
+	Missing      int      `json:"missing"`
+	Numbers      int      `json:"numbers"`
+	NonNumeric   int      `json:"non_numeric"`
+	Dates        int      `json:"dates"`
+	Outliers     int      `json:"outliers"`
+	Distinct     int      `json:"distinct"`
+	SampleValues []string `json:"sample_values,omitempty"`
+}
+type ColumnEnrichment struct {
+	SourceColumn string   `json:"source_column"`
+	TargetColumn string   `json:"target_column"`
+	Model        string   `json:"model"`
+	Categories   []string `json:"categories"`
+	TotalRows    int      `json:"total_rows"`
+	Processed    int      `json:"processed"`
+	SkippedEmpty int      `json:"skipped_empty"`
+	CacheHits    int      `json:"cache_hits"`
+	CreatedAt    string   `json:"created_at"`
+}
+type TextItem struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+type SourceRelation struct {
+	Mode        string   `json:"mode"`
+	Files       []string `json:"files"`
+	PrimaryFile string   `json:"primary_file,omitempty"`
+	JoinKey     string   `json:"join_key,omitempty"`
+	MatchedRows int      `json:"matched_rows,omitempty"`
+	TotalRows   int      `json:"total_rows,omitempty"`
+	Summary     string   `json:"summary"`
 }
 type Dataset struct {
-	ID        string   `json:"id"`
-	Title     string   `json:"title"`
-	Hash      string   `json:"hash"`
-	Delimiter string   `json:"delimiter"`
-	CreatedAt string   `json:"created_at"`
-	RowCount  int      `json:"row_count"`
-	Columns   []Column `json:"columns"`
-	Rows      []Row    `json:"rows"`
+	ID            string             `json:"id"`
+	Title         string             `json:"title"`
+	Hash          string             `json:"hash"`
+	Delimiter     string             `json:"delimiter"`
+	CreatedAt     string             `json:"created_at"`
+	RowCount      int                `json:"row_count"`
+	DuplicateRows int                `json:"duplicate_rows"`
+	Relation      *SourceRelation    `json:"relation,omitempty"`
+	Enrichments   []ColumnEnrichment `json:"enrichments,omitempty"`
+	Columns       []Column           `json:"columns"`
+	Rows          []Row              `json:"rows"`
 }
 type Filter struct {
 	Column   string `json:"column"`
@@ -59,6 +90,7 @@ type Query struct {
 	Metric        string   `json:"metric"`
 	ValueColumn   string   `json:"value_column"`
 	GroupBy       string   `json:"group_by"`
+	GroupByPeriod string   `json:"group_by_period,omitempty"`
 	InvalidPolicy string   `json:"invalid_policy"`
 	Filters       []Filter `json:"filters"`
 }
@@ -68,12 +100,13 @@ type Value struct {
 	Rounded bool   `json:"rounded"`
 }
 type Group struct {
-	ID      string `json:"id"`
-	Key     string `json:"key"`
-	Missing bool   `json:"missing"`
-	Count   int    `json:"count"`
-	Value   Value  `json:"value"`
-	Records []int  `json:"records"`
+	ID       string   `json:"id"`
+	Key      string   `json:"key"`
+	Missing  bool     `json:"missing"`
+	Count    int      `json:"count"`
+	Value    Value    `json:"value"`
+	SharePct *float64 `json:"share_pct,omitempty"`
+	Records  []int    `json:"records"`
 }
 type Excluded struct {
 	Record int    `json:"record"`
@@ -106,19 +139,35 @@ type Analysis struct {
 	Query       Query  `json:"query"`
 	Result      Result `json:"result"`
 }
+type BriefHighlight struct {
+	FactID string `json:"fact_id"`
+	Text   string `json:"text"`
+}
+type ExecutiveBrief struct {
+	Summary    string           `json:"summary"`
+	Highlights []BriefHighlight `json:"highlights"`
+	Cautions   []string         `json:"cautions"`
+}
+type NLQueryResponse struct {
+	Question    string `json:"question"`
+	Explanation string `json:"explanation"`
+	Query       Query  `json:"query"`
+	Model       string `json:"model"`
+}
 type Note struct {
-	ID              string   `json:"id"`
-	AnalysisID      string   `json:"analysis_id"`
-	Provider        string   `json:"provider"`
-	Status          string   `json:"status"`
-	SelectedFactIDs []string `json:"selected_fact_ids"`
-	Engine          string   `json:"engine"`
-	Fingerprint     string   `json:"fingerprint"`
-	Error           string   `json:"error"`
-	Revision        int      `json:"revision"`
-	ReviewStatus    string   `json:"review_status"`
-	ReviewNote      string   `json:"review_note"`
-	CreatedAt       string   `json:"created_at"`
+	ID              string          `json:"id"`
+	AnalysisID      string          `json:"analysis_id"`
+	Provider        string          `json:"provider"`
+	Status          string          `json:"status"`
+	SelectedFactIDs []string        `json:"selected_fact_ids"`
+	Brief           *ExecutiveBrief `json:"brief,omitempty"`
+	Engine          string          `json:"engine"`
+	Fingerprint     string          `json:"fingerprint"`
+	Error           string          `json:"error"`
+	Revision        int             `json:"revision"`
+	ReviewStatus    string          `json:"review_status"`
+	ReviewNote      string          `json:"review_note"`
+	CreatedAt       string          `json:"created_at"`
 }
 
 // Không đoán dấu phân cách hàng nghìn, số mũ, NaN hoặc đơn vị tiền từ một chuỗi.
@@ -144,6 +193,60 @@ func Format(value *big.Rat) Value {
 func MetricLabel(metric string) string {
 	return map[string]string{"count": "Số dòng", "sum": "Tổng", "mean": "Trung bình", "min": "Nhỏ nhất", "max": "Lớn nhất"}[metric]
 }
+var dateLayouts = []string{
+	"2006-01-02",
+	"2006/01/02",
+	"02/01/2006",
+	"02-01-2006",
+	time.RFC3339,
+	"2006-01-02 15:04:05",
+}
+
+// ParseDate nhận diện ngày tháng chuẩn phổ biến (ISO, VN DD/MM/YYYY) mà không đoán mơ hồ MM/DD.
+func ParseDate(text string) (time.Time, bool) {
+	text = strings.TrimSpace(text)
+	if len(text) < 8 || len(text) > 35 {
+		return time.Time{}, false
+	}
+	for _, layout := range dateLayouts {
+		if parsed, err := time.Parse(layout, text); err == nil {
+			return parsed, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// YearMonth trả về khóa nhóm tháng YYYY-MM từ chuỗi ngày hợp lệ.
+func YearMonth(text string) (string, bool) {
+	parsed, ok := ParseDate(text)
+	if !ok {
+		return "", false
+	}
+	return parsed.Format("2006-01"), true
+}
+
+func CheckBrief(brief *ExecutiveBrief, facts []Fact) error {
+	if brief == nil {
+		return Fail("invalid_brief", "Thiếu nội dung báo cáo điều hành.", 422)
+	}
+	summary := strings.TrimSpace(brief.Summary)
+	if len([]rune(summary)) < 10 || len([]rune(summary)) > 800 {
+		return Fail("invalid_brief", "Tóm tắt điều hành cần từ 10 đến 800 ký tự.", 422)
+	}
+	if len(brief.Highlights) < 1 || len(brief.Highlights) > 4 {
+		return Fail("invalid_brief", "Báo cáo cần 1 đến 4 điểm nổi bật gắn mã kết quả.", 422)
+	}
+	ids := make([]string, 0, len(brief.Highlights))
+	for _, item := range brief.Highlights {
+		text := strings.TrimSpace(item.Text)
+		if len([]rune(text)) < 5 || len([]rune(text)) > 360 {
+			return Fail("invalid_brief", "Nội dung điểm nổi bật không hợp lệ.", 422)
+		}
+		ids = append(ids, item.FactID)
+	}
+	return CheckSelection(ids, facts)
+}
+
 func CheckSelection(ids []string, facts []Fact) error {
 	if len(ids) < 1 || len(ids) > 4 {
 		return Fail("invalid_selection", "Chỉ chọn từ 1 đến 4 kết quả có nguồn.", 422)

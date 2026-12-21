@@ -13,6 +13,7 @@ vi.mock("../services/api", async (original) => {
       dataset: vi.fn(),
       analysis: vi.fn(),
       analyze: vi.fn(),
+      ask: vi.fn(),
       note: vi.fn(),
       review: vi.fn(),
       evidence: vi.fn(),
@@ -79,7 +80,7 @@ it("Nhận snapshot mới và reset dấu chưa chạy", async () => {
   await state.analyze();
   expect(state.analysis.value?.id).toBe("a2");
   expect(state.formDirty.value).toBe(false);
-  expect(state.tab.value).toBe("analysis");
+  expect(state.tab.value).toBe("report");
 });
 it("Retry nhận xét giữ cùng key sau mất ACK", async () => {
   vi.mocked(api.note)
@@ -160,4 +161,24 @@ it("Giữ ghi chú khi review CAS lỗi và mở đúng nhận xét lịch sử"
   expect(state.reviewText.value).toBe("Đã kiểm nhóm A.");
   expect(state.latestNote.value?.id).toBe("old");
   expect(state.reviewDirty.value).toBe(true);
+});
+it("Hỏi dữ liệu tiếng Việt (NL-to-Query) điền cấu hình và mở snapshot mới", async () => {
+  vi.mocked(api.ask).mockResolvedValue({
+    plan: {
+      question: "Tổng doanh thu theo danh mục?",
+      explanation: "Tính tổng amount nhóm theo category.",
+      query: analysis("a3").query,
+      model: "@cf/meta/llama-3.1-8b-instruct-fast",
+    },
+    analysis: analysis("a3"),
+    duplicate: false,
+  });
+  vi.mocked(api.analysis).mockResolvedValue(detail("a3"));
+  const state = harness();
+  await state.load();
+  expect(state.provider.value).toBe("cloudflare");
+  expect(await state.askQuestion("Tổng doanh thu theo danh mục?")).toBe(true);
+  expect(state.lastPlan.value?.explanation).toContain("Tính tổng amount");
+  expect(state.analysis.value?.id).toBe("a3");
+  expect(state.tab.value).toBe("report");
 });

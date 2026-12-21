@@ -4,15 +4,16 @@ Bạn tải CSV, kiểm chất lượng cột, chọn bộ lọc/phép tính r�
 
 **Thứ tự học:** [Nền tảng và bài thực hành](docs/LEARNING_GUIDE.md) → [Kiến trúc](docs/ARCHITECTURE.md) → [Đọc code](docs/CODE_WALKTHROUGH.md) → [Đánh giá](docs/EVALUATION.md).
 
-## Vai trò của Go và AI
+## Vai trò của Go và AI (Cloudflare Workers AI)
 
-**Go chịu trách nhiệm toàn bộ việc đọc, kiểm tra, lọc, nhóm và tính số.** Phép tính dùng `math/big.Rat`: `0.1 + 0.2` được lưu chính xác thành `3/10`; số hiển thị có tối đa 6 chữ số thập phân. Không chuyển ô sai số thành 0.
+**Go chịu trách nhiệm toàn bộ việc đọc nhiều file CSV & Excel `.xlsx` (tự chuẩn hóa Unicode NFC tiếng Việt, tự nhận diện dấu phân cách, tự gộp kỳ Union hoặc ghép bảng Left Join theo khóa chung), kiểm chất lượng dữ liệu, lọc, nhóm và tính số.** Phép tính dùng `math/big.Rat`: `0.1 + 0.2` được lưu chính xác thành `3/10`; tự tính **tỷ trọng `%` (`share_pct`) tổng luôn khớp đúng `100,0%`** (thuật toán phần dư lớn nhất Largest Remainder), nhận diện cột **ngày tháng** để nhóm **theo tháng (`YYYY-MM`)** và phát hiện **dòng trùng lặp / giá trị ngoại lai (IQR outlier) / cột văn bản tự do**. Không chuyển ô sai số thành 0.
 
-Go dựng các câu kết quả có mã `fact_id`, gắn snapshot và dòng nguồn. Mẫu xác định chọn tối đa 4 fact đầu. Adapter **Ollama tùy chọn chỉ chọn 1–4 fact ID đã có** để làm nổi bật; backend kiểm ID tồn tại/không trùng rồi dùng câu do Go dựng. Model không nhận toàn bộ CSV, không sinh SQL/code, không tự tính số hoặc viết kết luận mới.
+**3 vai trò thực chiến của Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`):**
+1. **Làm giàu dữ liệu (Batch AI Enrichment):** Tự phát hiện cột văn bản tự do (`customer_note`, `ghi_chu`, `ly_do_huy`…), lọc bỏ ô trống/ngắn để tiết kiệm token, tra cứu SQLite cache (`ai_text_cache`), gom nhóm theo lô 25 văn bản thành cột `<cột>_ai_group` rồi giao lại cho Go thống kê tỷ trọng chính xác `100,0%`.
+2. **Hỏi đáp tiếng Việt (NL-to-Query):** Dịch câu hỏi tự nhiên thành cấu hình JSON chuẩn rồi Go tính.
+3. **Báo cáo điều hành có dẫn nguồn (Executive Brief):** Tự sinh ngay khi tải file (Zero-click Auto-Report), gắn `fact_id` có kiểm định và xuất trực tiếp **Word `.docx` (có dòng Tổng cộng) / In PDF / Markdown / CSV / JSON**.
 
-Đây là bài thực hành về AI có phạm vi rõ và kết quả kiểm được. Chưa có agent tự phân tích câu hỏi tự do, chưa dùng Eino; có thể bổ sung khi cần điều phối nhiều tool. Model chỉ chọn fact cũng có thể bỏ sót điều quan trọng, nên người dùng vẫn cần kiểm phạm vi, dữ liệu và ý nghĩa số.
-
-**Đã chạy thật:** Go, SQLite, phân tích số, nhận xét mẫu, export và Vue. **Ollama:** service/model chưa sẵn sàng trong lần kiểm; adapter đã kiểm bằng HTTP giả lập, chưa inference LLM thật. Xem [thiết lập model](docs/MODEL_SETUP.md).
+**Đã chạy thật:** Go (`go test -race`), SQLite (`local-workspace` + `ai_text_cache`), đọc trực tiếp Excel `.xlsx` bằng Go thuần + trộn lẫn `.xlsx`/`.csv` Left Join/Union, chuẩn hóa Unicode NFC tiếng Việt, làm tròn tỷ trọng `%` tổng đúng `100,0%`, Batch AI phân loại cột văn bản tự do, Auto-Report 3 góc nhìn, Cloudflare NL-to-Query & Executive Brief, xuất Word `.docx` / Markdown / PDF / CSV / JSON và giao diện Vue 3 Report-first.
 
 ## Chạy trên máy
 
@@ -36,13 +37,10 @@ python3 scripts/dev.py --api-port 8027 --web-port 5192
 
 ## Dùng thử theo một vòng rõ ràng
 
-1. Chọn **Doanh số 24 đơn hư cấu**, đọc hồ sơ cột. Ngày/mã đơn vẫn là văn bản; “khác dạng số” không có nghĩa cột văn bản bị lỗi.
-2. Mở **Phân tích & báo cáo**: tính tổng `amount`, nhóm `category`, không lọc. Tổng là **3.730.000**.
-3. Bấm nhóm **Khóa học**: có 6 dòng, tổng **2.390.000**. Đối chiếu bảng nguồn.
-4. Thêm điều kiện `status` bằng `completed`, chạy lại. Đây là phạm vi khác, tạo snapshot riêng; không gọi tổng toàn bảng là doanh thu đã hoàn tất.
-5. Tạo nhận xét bằng mẫu xác định; xem câu và dòng nguồn, ghi chú đối chiếu, xuất CSV/JSON.
-6. Thử **CSV có ô thiếu và sai số**: mặc định dừng với 1 ô thiếu/2 ô sai số ở `amount`. Chọn loại dòng có ghi nhận rồi chạy lại: dùng 5/8 dòng, tổng **150,15**.
-7. Lọc mẫu lỗi theo `channel=Website` AND `category=Sách`: hai dòng `0.1`, `0.2`, tổng **0,3**. Mở snapshot trước để thấy nó vẫn giữ tổng 150,15 và cấu hình riêng.
+1. Bấm chọn mẫu **2 bảng liên kết: Đơn hàng + Khách hàng** (hoặc tải cùng lúc nhiều file CSV từ máy) → hệ thống **tự động ghép bảng (Left Join)** qua khóa `customer_id` (khớp `47/48` dòng, báo rõ 1 dòng thiếu mã khách), tự tính 3 góc nhìn (`category`, `date theo tháng`, `segment`) và tự sinh **Báo cáo điều hành Cloudflare AI** ngay trên màn hình **Báo cáo chuẩn**.
+2. Bấm các nút chuyển góc nhìn đã tính sẵn (`Theo category`, `Theo tháng`, `Theo segment`) và bấm trực tiếp vào từng thanh nhóm hoặc nút **Dòng nguồn** để đối chiếu dòng CSV gốc.
+3. Bấm **Tải Báo cáo (.md)** hoặc **In / Lưu PDF** ngay trên đầu trang để xuất trọn bộ báo cáo tổng hợp gồm tóm tắt điều hành, bảng tỷ trọng `%` đa góc nhìn và cảnh báo dữ liệu.
+4. Mở tab **Hỏi thêm (AI) & Tùy chỉnh** nếu muốn hỏi câu tiếng Việt tự do (VD: *"Tổng doanh thu các đơn completed theo phân khúc khách hàng?"*) hoặc tự chỉnh bộ lọc thủ công.
 
 ## Chức năng và giới hạn
 

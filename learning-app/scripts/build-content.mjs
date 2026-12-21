@@ -392,10 +392,10 @@ export async function buildContent() {
       },
       {
         id: "08-csv-reporting",
-        title: "Phân tích CSV và báo cáo có nguồn",
+        title: "Phân tích CSV/Excel & Báo cáo tự động",
         icon: "ChartNoAxesCombined",
         color: "teal",
-        tags: ["Go", "CSV Analytics", "Vue 3"],
+        tags: ["Go", "CSV & Excel", "Cloudflare AI"],
         introPath: "projects/08-csv-reporting/README.md",
         architecturePath: "projects/08-csv-reporting/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5182/",

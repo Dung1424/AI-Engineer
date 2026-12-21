@@ -1,0 +1,21 @@
+ticket_id,date,channel,amount,customer_note
+TK-01,2026-10-02,Shopee,450000,Giao hàng chậm hơn dự kiến 4 ngày nên khách yêu cầu hủy đơn
+TK-02,2026-10-03,Website,1250000,Thẻ tín dụng bị trừ tiền 2 lần khi thanh toán trên web
+TK-03,2026-10-04,TikTok Shop,320000,Hộp hàng bị móp méo và sản phẩm bên trong bị nứt vỏ
+TK-04,2026-10-05,Shopee,590000,Shipper hẹn giao 2 lần nhưng không thấy gọi lại nên khách hủy
+TK-05,2026-10-06,Website,890000,Khách đặt nhầm màu sắc muốn đổi sang đơn mới
+TK-06,2026-10-07,Zalo OA,740000,Cổng thanh toán VNPay báo lỗi không xác nhận được giao dịch
+TK-07,2026-10-08,Shopee,410000,Sản phẩm nhận được không giống mô tả và thiếu phụ kiện đi kèm
+TK-08,2026-10-09,TikTok Shop,280000,Giao hàng chậm hơn dự kiến 4 ngày nên khách yêu cầu hủy đơn
+TK-09,2026-10-10,Website,1520000,Khách tìm thấy nơi khác có mã giảm giá tốt hơn nên không lấy nữa
+TK-10,2026-10-11,Shopee,360000,
+TK-11,2026-10-12,Zalo OA,670000,Áo bị rách đường chỉ ngay khi mở túi kiểm tra
+TK-12,2026-10-13,Website,950000,Đơn bị kẹt ở kho trung chuyển 5 ngày chưa giao tới
+TK-13,2026-10-14,TikTok Shop,520000,App báo thanh toán thất bại nhưng tài khoản ngân hàng vẫn bị trừ
+TK-14,2026-10-15,Shopee,310000,-
+TK-15,2026-10-16,Website,1180000,Khách báo đổi ý không còn nhu cầu sử dụng sản phẩm này nữa
+TK-16,2026-10-17,Zalo OA,490000,Giao sai kích cỡ đã đặt và bao bì bị rách góc
+TK-17,2026-10-18,Shopee,620000,Quá thời hạn giao hàng cam kết nên khách không nhận
+TK-18,2026-10-19,TikTok Shop,840000,Lỗi áp mã giảm giá lúc thanh toán làm sai tổng tiền
+TK-19,2026-10-20,Website,430000,không
+TK-20,2026-10-21,Shopee,710000,Hàng giao chậm cuối tuần khách đi công tác không nhận được

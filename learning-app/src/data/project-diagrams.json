@@ -188,20 +188,20 @@
   },
   "08-csv-reporting": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Phân tích CSV và báo cáo có nguồn",
-      "description": "Go tính số liệu bằng quy tắc xác định. Worker chỉ chọn fact cho nhận xét; provider không tự tính lại tổng hoặc sửa analysis snapshot.",
-      "source": "flowchart TD\nUI[\"Vue: CSV, query và evidence\"] --> API[\"Go net/http: biên HTTP\"]\nAPI --> S[\"Workspace: điều phối import và phân tích\"]\nS --> I[\"Ingest: parse CSV và profile\"]\nS --> A[\"Analytics: filter, group, exact arithmetic\"]\nS --> R[\"Repository: nguồn và snapshot\"]\nAPI --> J[\"Worker: job chọn fact\"]\nJ --> P[\"Template hoặc Ollama: chọn IDs\"]\nJ --> V[\"Domain: kiểm fact IDs\"]\nJ --> R\nR --> DB[(\"SQLite: datasets, analyses, notes\")]\n"
+      "title": "Sơ đồ kiến trúc · Phân tích CSV/Excel và báo cáo tự động có nguồn",
+      "description": "Đọc trực tiếp Excel (.xlsx) & CSV bằng Go thuần, chuẩn hóa Unicode NFC, tự Union/Left Join, AI phân loại cột văn bản tự do theo lô có SQLite cache, Go tính big.Rat + tỷ trọng tổng đúng 100,0% và xuất Word (.docx) / PDF / Markdown.",
+      "source": "flowchart TD\nUI[\"Vue Report-first: Upload CSV/Excel, AI phân loại cột & Tải Word/PDF\"] --> API[\"Go net/http (local-workspace)\"]\nAPI --> S[\"Workspace: ImportFiles, EnrichColumn, AutoReport & Ask\"]\nS --> I[\"Ingest: CSV + pure-Go XLSX, Unicode NFC, Union/Left Join, IQR & FreeText\"]\nS --> A[\"Analytics: lọc, nhóm tháng, big.Rat & tỷ trọng 100,0% (Largest Remainder)\"]\nS --> R[\"Repository: nguồn, snapshot & ai_text_cache\"]\nS --> CF[\"Cloudflare Workers AI (Batch Classify, NL-to-Query & Executive Brief)\"]\nAPI --> J[\"Worker: tự sinh Báo cáo điều hành\"]\nJ --> CF\nJ --> V[\"Domain: kiểm ExecutiveBrief & fact_id\"]\nJ --> R\nR --> DB[(\"SQLite: datasets, analyses, notes, ai_text_cache\")]\n"
     },
     "flows": [
       {
         "title": "CSV → báo cáo có dòng nguồn",
-        "description": "Phần quyết định số liệu không cần LLM.",
-        "source": "flowchart TD\nA[\"CSV và delimiter\"] --> B[\"Parse, kiểm header và row shape\"]\nB --> C[\"Lưu dataset bất biến theo owner/hash\"]\nC --> D[\"Kiểm query và lọc dòng\"]\nD --> E{\"Giá trị thiếu hoặc sai?\"}\nE -->|Reject| X[\"Dừng và báo lỗi\"]\nE -->|Exclude| L[\"Bỏ có thống kê record IDs\"]\nE -->|Không| V[\"Các dòng được dùng\"]\nL --> V\nV --> F[\"Nhóm, tính big.Rat và tạo facts\"]\nF --> G[\"Lưu snapshot, mở evidence hoặc export\"]\n"
+        "description": "Phần quyết định số liệu hoàn toàn do Go tính bằng số hữu tỷ, chuẩn hóa NFC và làm tròn 100,0%.",
+        "source": "flowchart TD\nA[\"1 hoặc nhiều file CSV / Excel (.xlsx)\"] --> B[\"Parse CSV / pure-Go XLSX, chuẩn hóa Unicode NFC, Union / Left Join\"]\nB --> C[\"Lập hồ sơ cột (số, ngày, trùng lặp, IQR, văn bản tự do) & lưu SQLite\"]\nC --> D[\"Kiểm query và lọc dòng (số / ngày / chữ NFC)\"]\nD --> E{\"Giá trị thiếu hoặc sai?\"}\nE -->|Reject| X[\"Dừng và báo lỗi\"]\nE -->|Exclude| L[\"Bỏ có thống kê record IDs\"]\nE -->|Không| V[\"Các dòng được dùng\"]\nL --> V\nV --> F[\"Nhóm (tháng tăng dần), tính big.Rat & tỷ trọng 100,0% (Largest Remainder)\"]\nF --> G[\"Lưu snapshot, mở evidence hoặc xuất Word (.docx) / PDF / Markdown / CSV / JSON\"]\n"
       },
       {
-        "title": "Nhận xét từ fact đã có",
-        "description": "Model chỉ đề xuất chọn fact; backend giữ quyền xác nhận và lưu.",
-        "source": "flowchart TD\nA[\"Analysis, provider, request_id\"] --> B[\"Reserve note queued và trả ID\"]\nB --> C[\"Worker chọn 1–4 fact IDs\"]\nC --> D{\"IDs thuộc snapshot, không trùng?\"}\nD -->|Không| X[\"Note failed, analysis giữ nguyên\"]\nD -->|Có| E[\"Lưu lựa chọn và fingerprint\"]\nE --> F[\"UI hiện nhận xét từ facts thật\"]\nF --> G[\"Review có revision, export\"]\n"
+        "title": "Hỏi tiếng Việt (NL-to-Query) & Báo cáo điều hành có dẫn nguồn",
+        "description": "Cloudflare AI làm giàu cột văn bản tự do theo lô có cache, dịch câu hỏi sang JSON và viết tóm tắt điều hành; Go kiểm định và tính 100% số liệu.",
+        "source": "flowchart TD\nA[\"Cột văn bản tự do / Câu hỏi tiếng Việt\"] --> B[\"Lọc ô trống + tra ai_text_cache → Cloudflare AI phân loại lô / dịch Query JSON\"]\nB --> C[\"Go kiểm định & tính chính xác bằng big.Rat (tỷ trọng 100,0%)\"]\nC --> D[\"Worker gửi facts đã format sang Cloudflare AI viết Báo cáo điều hành\"]\nD --> E{\"Mọi fact_id đều hợp lệ, không trùng?\"}\nE -->|Không| X[\"Báo lỗi an toàn, bảng số Go giữ nguyên\"]\nE -->|Có| F[\"Lưu Báo cáo điều hành & mở dòng nguồn đối chiếu\"]\nF --> G[\"Đối chiếu có revision, xuất Word (.docx) chuẩn quản trị / PDF / Markdown\"]\n"
       }
     ]
   },

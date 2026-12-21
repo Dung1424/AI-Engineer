@@ -1,0 +1,8 @@
+order_id,date,region,category,amount,status
+T10-01,2026-10-02,TP.HCM,Khóa học,1800000,completed
+T10-02,2026-10-05,Hà Nội,Sách,240000,completed
+T10-03,2026-10-09,Đà Nẵng,Thiết bị,1250000,completed
+T10-04,2026-10-14,TP.HCM,Khóa học,2100000,completed
+T10-05,2026-10-19,Hà Nội,Thiết bị,1350000,completed
+T10-06,2026-10-24,Cần Thơ,Sách,195000,completed
+T10-07,2026-10-28,TP.HCM,Khóa học,1950000,refunded

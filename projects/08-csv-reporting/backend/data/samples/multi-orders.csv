@@ -1,0 +1,49 @@
+order_id,date,customer_id,category,channel,amount,status
+M001,2026-09-02,C001,Khóa học,Website,2400000,completed
+M002,2026-09-04,C002,Sách,Shopee,185000,completed
+M003,2026-09-05,C004,Khóa học,Đối tác,3200000,completed
+M004,2026-09-07,C005,Thiết bị,Website,1450000,completed
+M005,2026-09-09,C003,Văn phòng phẩm,Cửa hàng,120000,completed
+M006,2026-09-11,C006,Khóa học,Website,1850000,completed
+M007,2026-09-13,C007,Thiết bị,Đối tác,2100000,completed
+M008,2026-09-15,C008,Sách,Shopee,165000,refunded
+M009,2026-09-17,C009,Khóa học,Website,1950000,completed
+M010,2026-09-19,C010,Khóa học,Đối tác,2800000,completed
+M011,2026-09-22,C011,Sách,Shopee,210000,completed
+M012,2026-09-24,C012,Thiết bị,Website,1680000,completed
+M013,2026-09-26,C013,Văn phòng phẩm,Cửa hàng,95000,completed
+M014,2026-09-28,C014,Khóa học,Đối tác,2650000,completed
+M015,2026-09-29,C015,Khóa học,Website,2150000,completed
+M015,2026-09-29,C015,Khóa học,Website,2150000,completed
+M016,2026-10-02,C001,Thiết bị,Website,2350000,completed
+M017,2026-10-04,C004,Khóa học,Đối tác,3500000,completed
+M018,2026-10-06,C005,Khóa học,Website,2050000,completed
+M019,2026-10-08,C002,Sách,Shopee,240000,completed
+M020,2026-10-10,C006,Thiết bị,Website,1520000,completed
+M021,2026-10-12,C010,Khóa học,Đối tác,3100000,completed
+M022,2026-10-14,C016,Văn phòng phẩm,Cửa hàng,135000,cancelled
+M023,2026-10-16,C009,Khóa học,Website,2250000,completed
+M024,2026-10-18,C007,Khóa học,Đối tác,2750000,completed
+M025,2026-10-20,C012,Khóa học,Website,2900000,completed
+M026,2026-10-22,C003,Sách,Shopee,195000,completed
+M027,2026-10-24,C015,Thiết bị,Website,1620000,completed
+M028,2026-10-26,C014,Thiết bị,Đối tác,2450000,completed
+M029,2026-10-28,C004,Khóa học,Đối tác,9800000,completed
+M030,2026-10-30,C008,Sách,Shopee,175000,completed
+M031,2026-11-01,C001,Khóa học,Website,2950000,completed
+M032,2026-11-03,C006,Khóa học,Website,2400000,completed
+M033,2026-11-05,C010,Thiết bị,Đối tác,2600000,completed
+M034,2026-11-07,C005,Khóa học,Website,2300000,completed
+M035,2026-11-09,C009,Thiết bị,Website,1780000,completed
+M036,2026-11-11,C012,Khóa học,Đối tác,3150000,completed
+M037,2026-11-13,C011,Sách,Shopee,225000,completed
+M038,2026-11-15,C015,Khóa học,Website,2500000,completed
+M039,2026-11-17,C004,Khóa học,Đối tác,4100000,completed
+M040,2026-11-19,C007,Thiết bị,Đối tác,2250000,completed
+M041,2026-11-21,C013,Văn phòng phẩm,Cửa hàng,145000,completed
+M042,2026-11-23,C014,Khóa học,Đối tác,3050000,completed
+M043,2026-11-25,C002,Sách,Shopee,260000,completed
+M044,2026-11-26,C001,Khóa học,Website,10500000,completed
+M045,2026-11-27,C016,Sách,Shopee,190000,pending
+M046,2026-11-28,C006,Khóa học,Website,2650000,completed
+M047,2026-11-29,C099,Sách,Website,310000,completed

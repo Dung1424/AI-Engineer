@@ -14,6 +14,7 @@ export function dataset(id = "csv-1"): DatasetDetail {
       delimiter: "comma",
       created_at: "",
       row_count: 3,
+      duplicate_rows: 0,
       columns: [
         {
           name: "category",
@@ -21,7 +22,10 @@ export function dataset(id = "csv-1"): DatasetDetail {
           missing: 0,
           numbers: 0,
           non_numeric: 3,
+          dates: 0,
+          outliers: 0,
           distinct: 2,
+          sample_values: ["A", "B"],
         },
         {
           name: "amount",
@@ -29,7 +33,10 @@ export function dataset(id = "csv-1"): DatasetDetail {
           missing: 0,
           numbers: 3,
           non_numeric: 0,
+          dates: 0,
+          outliers: 0,
           distinct: 3,
+          sample_values: ["0.1", "0.2"],
         },
       ],
       rows: [{ record: 1, line: 2, cells: ["A", "0.1"] }],
@@ -49,6 +56,7 @@ export function analysis(id = "a1"): Analysis {
       metric: "sum",
       value_column: "amount",
       group_by: "category",
+      group_by_period: "",
       invalid_policy: "reject",
       filters: [],
     },
@@ -68,6 +76,7 @@ export function analysis(id = "a1"): Analysis {
           missing: false,
           count: 2,
           value: { exact: "3/10", display: "0.3", rounded: false },
+          share_pct: 100,
           records: [1, 2],
         },
       ],
@@ -84,6 +93,14 @@ export function note(id = "n1", status = "ready"): Note {
     provider: "template",
     status,
     selected_fact_ids: status === "ready" ? ["coverage"] : [],
+    brief:
+      status === "ready"
+        ? {
+            summary: "Tóm tắt kiểm thử từ 3 dòng nguồn.",
+            highlights: [{ fact_id: "coverage", text: "Có 3 dòng nguồn." }],
+            cautions: [],
+          }
+        : undefined,
     engine: "test",
     fingerprint: "test",
     error: "",
@@ -99,7 +116,12 @@ export function detail(id = "a1", notes: Note[] = []): AnalysisDetail {
 export function workspace(): Workspace {
   return {
     datasets: [dataset().dataset],
-    ollama: { ready: false, model: "test", digest: "" },
+    ai: {
+      ready: true,
+      provider: "cloudflare",
+      model: "@cf/meta/llama-3.1-8b-instruct-fast",
+      message: "Sẵn sàng",
+    },
     samples: [],
   };
 }

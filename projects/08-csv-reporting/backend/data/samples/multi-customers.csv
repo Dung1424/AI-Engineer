@@ -1,0 +1,17 @@
+customer_id,customer_name,region,segment
+C001,Công ty Minh Anh,TP.HCM,Doanh nghiệp
+C002,Nguyễn Thu Hà,Hà Nội,Cá nhân
+C003,Trần Quốc Bảo,Đà Nẵng,Cá nhân
+C004,Tập đoàn Sao Việt,TP.HCM,Doanh nghiệp
+C005,Lê Minh Khôi,Hà Nội,Khách VIP
+C006,Phạm Lan Chi,TP.HCM,Khách VIP
+C007,Công ty An Phát,Cần Thơ,Doanh nghiệp
+C008,Võ Hoàng Nam,Đà Nẵng,Cá nhân
+C009,Đặng Thùy Linh,Hà Nội,Khách VIP
+C010,Công ty Đông Á,TP.HCM,Doanh nghiệp
+C011,Bùi Gia Huy,Cần Thơ,Cá nhân
+C012,Hoàng Ngọc Mai,Hà Nội,Doanh nghiệp
+C013,Trương Văn Dũng,TP.HCM,Cá nhân
+C014,Công ty Hòa Bình,Đà Nẵng,Doanh nghiệp
+C015,Lý Thanh Thảo,TP.HCM,Khách VIP
+C016,Ngô Đức Mạnh,Hà Nội,Cá nhân

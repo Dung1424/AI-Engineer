@@ -110,3 +110,58 @@ func TestUnknownColumnsOperatorsAndNoRows(t *testing.T) {
 		}
 	}
 }
+func TestMonthlyGroupingDateFilterAndSharePct(t *testing.T) {
+	d := source(t, "date,category,amount\n2026-10-05,Sách,300\n2026-10-20,Khóa học,700\n2026-11-03,Sách,500\n2026-12-01,Khóa học,500\n")
+	q := domain.Query{
+		Metric:        "sum",
+		ValueColumn:   "amount",
+		GroupBy:       "date",
+		GroupByPeriod: "month",
+		InvalidPolicy: "reject",
+		Filters:       []domain.Filter{{Column: "date", Operator: "gte", Value: "2026-10-01"}, {Column: "date", Operator: "lte", Value: "2026-11-30"}},
+	}
+	result, err := Analyze(d, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Overall.Display != "1500" || len(result.Groups) != 2 {
+		t.Fatalf("Nhóm theo tháng/lọc ngày sai: %+v", result)
+	}
+	if result.Groups[0].Key != "2026-10" || result.Groups[0].SharePct == nil || *result.Groups[0].SharePct != 66.7 {
+		t.Fatalf("Tỷ trọng tháng 10 sai: %+v", result.Groups[0])
+	}
+	if result.Groups[1].Key != "2026-11" || result.Groups[1].SharePct == nil || *result.Groups[1].SharePct != 33.3 {
+		t.Fatalf("Tỷ trọng tháng 11 sai: %+v", result.Groups[1])
+	}
+}
+
+func TestLargestRemainderSharesAlwaysSumTo100(t *testing.T) {
+	// 3 nhóm bằng nhau (1/3 mỗi nhóm): làm tròn độc lập ra 33.3 * 3 = 99.9%,
+	// Largest Remainder phải bù phần dư để tổng luôn đúng 100.0%.
+	ds := domain.Dataset{
+		RowCount: 3,
+		Columns: []domain.Column{
+			{Name: "region", Kind: "text"},
+			{Name: "amount", Kind: "number", Numbers: 3},
+		},
+		Rows: []domain.Row{
+			{Record: 1, Line: 2, Cells: []string{"Bắc", "10"}},
+			{Record: 2, Line: 3, Cells: []string{"Trung", "10"}},
+			{Record: 3, Line: 4, Cells: []string{"Nam", "10"}},
+		},
+	}
+	res, err := Analyze(ds, domain.Query{Metric: "sum", ValueColumn: "amount", GroupBy: "region", InvalidPolicy: "reject"})
+	if err != nil {
+		t.Fatalf("Analyze lỗi: %v", err)
+	}
+	sumTenths := 0
+	for _, g := range res.Groups {
+		if g.SharePct == nil {
+			t.Fatal("Thiếu share_pct")
+		}
+		sumTenths += int(*g.SharePct*10 + 0.5)
+	}
+	if sumTenths != 1000 {
+		t.Fatalf("Tổng tỷ trọng phải đúng 100.0%% (1000 tenths), nhận %d", sumTenths)
+	}
+}

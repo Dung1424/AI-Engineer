@@ -1,0 +1,8 @@
+order_id,date,category,region,status,amount
+T11-01,2026-11-03,Khóa học,TP.HCM,completed,2400000
+T11-02,2026-11-06,Sách,Hà Nội,completed,290000
+T11-03,2026-11-11,Thiết bị,TP.HCM,completed,1680000
+T11-04,2026-11-15,Khóa học,Hà Nội,completed,2250000
+T11-05,2026-11-20,Thiết bị,Đà Nẵng,completed,1420000
+T11-06,2026-11-25,Sách,Cần Thơ,completed,210000
+T11-07,2026-11-29,Khóa học,TP.HCM,completed,2650000

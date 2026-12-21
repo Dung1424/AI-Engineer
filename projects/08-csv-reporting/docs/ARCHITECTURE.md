@@ -7,13 +7,13 @@ Backend là một ứng dụng Go chia package theo trách nhiệm, dùng `net/h
 | Package | Trách nhiệm |
 | --- | --- |
 | `cmd/server` | Ghép dependency, bind loopback, cấu hình HTTP, graceful shutdown |
-| `internal/httpapi` | Route, cookie owner, body/origin/host, JSON/form và export |
-| `internal/service` | Điều phối import/phân tích và worker nhận xét |
-| `internal/ingest` | Parse CSV, kiểm cấu trúc, hồ sơ cột và hash nguồn |
-| `internal/analytics` | Validate query, filter/group/aggregate bằng số hữu tỷ |
-| `internal/domain` | Model dữ liệu, grammar số, định dạng exact/display, quy tắc chọn fact |
-| `internal/provider` | HTTP Ollama, schema, timeout, model fingerprint |
-| `internal/repository` | SQL, transaction, owner scope, snapshot, job, review CAS |
+| `internal/httpapi` | Route (`/api/datasets/{id}/ask`, `/api/datasets/{id}/enrich`, `/api/analyses/{id}/export?format=docx|markdown|csv|json`), `docx.go` xuất Word A4 chuẩn quản trị, `local-workspace`, kiểm Origin/Host và body limit |
+| `internal/service` | Điều phối import nhiều file (`ImportFiles`), `AutoReport` (tự chạy tối đa 3 góc nhìn + tự viết Brief), Batch AI Enrichment (`EnrichColumn`), NL-to-Query (`Ask`) và worker nền |
+| `internal/ingest` | Parse CSV (`csv.go`) & Excel `.xlsx` thuần Go (`xlsx.go`), `Combine` (tự Union gộp kỳ / Left Join ghép bảng), nhận diện cột ngày, dòng trùng lặp, ngoại lai IQR và cột văn bản tự do (`free_text`) |
+| `internal/analytics` | Validate query, lọc số/ngày/chữ NFC, nhóm theo tháng tăng dần (`YYYY-MM`), tính chính xác bằng `big.Rat` và làm tròn tỷ trọng `100,0%` (`roundSharesTo100`) |
+| `internal/domain` | Model dữ liệu, chuẩn hóa Unicode NFC (`nfc.go`), grammar số, parser ngày, kiểm chứng `ExecutiveBrief` & `fact_id` chống bịa |
+| `internal/provider` | Adapter Cloudflare Workers AI (`ClassifyTexts`, `PlanQuery`, `WriteBrief`), retry JSON và đọc response an toàn |
+| `internal/repository` | SQL, transaction, snapshot, job idempotency, review CAS và cache nhãn AI (`ai_text_cache`) |
 
 Domain/analytics không đọc cookie, không ghi DB, không gọi model. Service nhận repository/provider qua dependency; worker chỉ biết interface `Selector`. HTTP không tự cộng các ô CSV. Hiện dùng `*repository.Store` cụ thể cho phần lưu, không dựng thêm nhiều interface chỉ để bọc lại từng hàm.
 
@@ -29,8 +29,8 @@ flowchart TD
     B --> H["Worker: chọn fact cho nhận xét"]
     H --> I{"Provider"}
     I --> J["Mẫu xác định"]
-    I --> K["Ollama loopback"]
-    J --> L["Kiểm ID fact"]
+    I --> K["Cloudflare Workers AI (Llama 3.1)"]
+    J --> L["Kiểm ExecutiveBrief & fact_id"]
     K --> L
     L --> F
 ```
@@ -59,7 +59,8 @@ erDiagram
 | --- | --- |
 | `datasets` | Owner hash, raw-content/delimiter hash, title, row_count, JSON cột/row/profile; unique owner/hash |
 | `analyses` | FK dataset, query_hash, snapshot JSON, created_at; unique dataset/query_hash |
-| `notes` | FK analysis, request_id, provider, status, JSON lựa chọn/review; unique analysis/request_id; partial unique một active/phân tích |
+| `notes` | FK analysis, request_id, provider, status, JSON báo cáo điều hành & review CAS; partial unique một active/phân tích |
+| `ai_text_cache` | Cache nhãn phân loại văn bản tự do theo `(model, column, hints, text)` để chạy lại không tốn token AI |
 | `schema_versions` | Schema version 1, kiểm khi mở DB |
 
 Foreign keys và busy timeout bật trên một connection; `SetMaxOpenConns(1)` tuần tự hóa transaction ở bản local. Các kiểm tra tồn tại/quota/dedup rồi insert nằm cùng transaction. Xóa dataset cascade analyses/notes, nhưng từ chối nếu có note active. JSON payload giữ snapshot có cấu trúc, không phải mô hình truy vấn phân tích lớn bằng SQL.
@@ -94,4 +95,4 @@ Notes được poll mỗi giây chỉ khi queued/running. Sequence token bỏ re
 
 Cookie ngẫu nhiên HttpOnly/SameSite Strict, hash owner lưu DB; đọc/ghi/evidence/export đều kiểm owner. Host/origin giới hạn local, body có trần, no-store, nosniff; log metadata không ghi CSV/cookie. Export CSV thêm nháy đơn vào nhãn có dấu hiệu formula; JSON giữ nhãn gốc. Đây là giảm nguy cơ mở CSV trong bảng tính, không phải đảm bảo an toàn mọi client hoặc thực thi formula.
 
-Giới hạn production: cookie HTTP chưa Secure, chưa tài khoản/RBAC, chưa mã hóa/retention, snapshot JSON trong SQLite và một connection/worker. Không có file Excel/PDF, nhiều file join, streaming lớn hay agent tự chạy tool. Các phần đó cần thiết kế riêng khi vượt mục tiêu học local.
+Giới hạn bản học local: dùng cố định `local-workspace` (chưa có tài khoản/RBAC), DB SQLite 1 connection/worker tối đa 5.000 dòng/bảng, và chưa nạp mẫu Word doanh nghiệp cố định theo từng đơn vị. Các phần đó cần tách riêng khi triển khai production quy mô lớn.

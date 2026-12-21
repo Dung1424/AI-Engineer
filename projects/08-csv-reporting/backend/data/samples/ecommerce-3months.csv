@@ -1,0 +1,61 @@
+order_id,date,region,channel,category,amount,quantity,status
+ORD-901,2026-09-02,TP.HCM,Website,Khóa học,1200000,1,completed
+ORD-902,2026-09-03,Hà Nội,Shopee,Sách,185000,2,completed
+ORD-903,2026-09-04,Đà Nẵng,Cửa hàng,Văn phòng phẩm,95000,4,completed
+ORD-904,2026-09-05,TP.HCM,Website,Khóa học,1450000,1,completed
+ORD-905,2026-09-06,Hà Nội,Website,Sách,210000,2,completed
+ORD-906,2026-09-08,TP.HCM,Đối tác,Khóa học,1800000,1,completed
+ORD-907,2026-09-10,Cần Thơ,Shopee,Văn phòng phẩm,120000,5,completed
+ORD-908,2026-09-12,TP.HCM,Cửa hàng,Sách,160000,2,completed
+ORD-909,2026-09-14,Hà Nội,Website,Khóa học,1350000,1,completed
+ORD-910,2026-09-15,Đà Nẵng,Shopee,Sách,140000,1,refunded
+ORD-911,2026-09-18,TP.HCM,Website,Thiết bị,980000,1,completed
+ORD-912,2026-09-19,Hà Nội,Cửa hàng,Văn phòng phẩm,110000,4,completed
+ORD-913,2026-09-21,TP.HCM,Shopee,Sách,230000,3,completed
+ORD-914,2026-09-23,Đà Nẵng,Website,Khóa học,1250000,1,completed
+ORD-915,2026-09-25,Hà Nội,Đối tác,Thiết bị,1150000,1,completed
+ORD-916,2026-09-27,TP.HCM,Website,Văn phòng phẩm,85000,3,cancelled
+ORD-917,2026-09-28,Cần Thơ,Website,Sách,175000,2,completed
+ORD-918,2026-09-29,TP.HCM,Cửa hàng,Khóa học,1500000,1,completed
+ORD-918,2026-09-29,TP.HCM,Cửa hàng,Khóa học,1500000,1,completed
+ORD-919,2026-09-30,Hà Nội,Shopee,Thiết bị,890000,1,completed
+ORD-920,2026-10-02,TP.HCM,Website,Khóa học,1600000,1,completed
+ORD-921,2026-10-03,Hà Nội,Website,Thiết bị,1250000,1,completed
+ORD-922,2026-10-04,Đà Nẵng,Cửa hàng,Sách,195000,2,completed
+ORD-923,2026-10-06,TP.HCM,Shopee,Văn phòng phẩm,135000,5,completed
+ORD-924,2026-10-08,TP.HCM,Đối tác,Khóa học,2200000,2,completed
+ORD-925,2026-10-09,Hà Nội,Shopee,Sách,240000,3,completed
+ORD-926,2026-10-11,Cần Thơ,Website,Thiết bị,920000,1,completed
+ORD-927,2026-10-12,TP.HCM,Website,Khóa học,1550000,1,completed
+ORD-928,2026-10-14,Đà Nẵng,Đối tác,Văn phòng phẩm,150000,6,completed
+ORD-929,2026-10-16,Hà Nội,Cửa hàng,Khóa học,1480000,1,completed
+ORD-930,2026-10-17,TP.HCM,Shopee,Thiết bị,1050000,1,refunded
+ORD-931,2026-10-19,Hà Nội,Website,Sách,265000,3,completed
+ORD-932,2026-10-21,TP.HCM,Website,Khóa học,1720000,1,completed
+ORD-933,2026-10-22,Đà Nẵng,Shopee,Văn phòng phẩm,115000,4,completed
+ORD-934,2026-10-24,TP.HCM,Đối tác,Thiết bị,1380000,1,completed
+ORD-935,2026-10-25,Hà Nội,Website,Khóa học,1650000,1,pending
+ORD-936,2026-10-27,Cần Thơ,Cửa hàng,Sách,190000,2,completed
+ORD-937,2026-10-28,TP.HCM,Website,Khóa học,8900000,5,completed
+ORD-938,2026-10-29,Hà Nội,Shopee,Văn phòng phẩm,145000,5,completed
+ORD-939,2026-10-30,TP.HCM,Cửa hàng,Thiết bị,1180000,1,completed
+ORD-940,2026-11-01,TP.HCM,Website,Khóa học,1850000,1,completed
+ORD-941,2026-11-02,Hà Nội,Website,Khóa học,1790000,1,completed
+ORD-942,2026-11-04,Đà Nẵng,Shopee,Sách,220000,2,completed
+ORD-943,2026-11-05,TP.HCM,Đối tác,Thiết bị,1490000,1,completed
+ORD-944,2026-11-07,Hà Nội,Cửa hàng,Văn phòng phẩm,160000,6,completed
+ORD-945,2026-11-08,TP.HCM,Website,Khóa học,1950000,1,completed
+ORD-946,2026-11-10,Cần Thơ,Shopee,Sách,205000,2,completed
+ORD-947,2026-11-11,TP.HCM,Website,Thiết bị,1620000,1,completed
+ORD-948,2026-11-12,Hà Nội,Đối tác,Khóa học,2400000,2,completed
+ORD-949,2026-11-14,Đà Nẵng,Website,Văn phòng phẩm,130000,4,completed
+ORD-950,2026-11-15,TP.HCM,Shopee,Sách,280000,3,completed
+ORD-951,2026-11-17,Hà Nội,Website,Thiết bị,1340000,1,completed
+ORD-952,2026-11-19,TP.HCM,Cửa hàng,Khóa học,1880000,1,completed
+ORD-953,2026-11-20,Cần Thơ,Website,Văn phòng phẩm,125000,4,cancelled
+ORD-954,2026-11-22,Hà Nội,Shopee,Khóa học,1720000,1,completed
+ORD-955,2026-11-24,TP.HCM,Website,Thiết bị,1550000,1,completed
+ORD-956,2026-11-25,Đà Nẵng,Cửa hàng,Sách,215000,2,completed
+ORD-957,2026-11-26,TP.HCM,Đối tác,Khóa học,9600000,6,completed
+ORD-958,2026-11-28,Hà Nội,Website,Sách,250000,3,completed
+ORD-959,2026-11-29,TP.HCM,Shopee,Văn phòng phẩm,170000,5,completed

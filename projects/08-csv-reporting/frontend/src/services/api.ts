@@ -1,11 +1,13 @@
 import type {
   AnalysisDetail,
   Analysis,
-  Dataset,
   DatasetDetail,
+  EnrichResponse,
   Evidence,
+  NLQueryResponse,
   Note,
   Query,
+  UploadResponse,
   Workspace,
 } from "../types";
 export class ApiError extends Error {
@@ -60,21 +62,19 @@ export const api = {
   dataset: (id: string, page = 1) =>
     request<DatasetDetail>(`/datasets/${id}?page=${page}`),
   sample: (id: string) =>
-    request<{ dataset: Dataset; duplicate: boolean }>(
-      `/samples/${id}`,
-      "POST",
-      {},
-    ),
-  upload: (title: string, delimiter: string, file: File) => {
+    request<UploadResponse>(`/samples/${id}`, "POST", {}),
+  upload: (title: string, delimiter: string, files: File | File[]) => {
     const form = new FormData();
-    form.append("title", title);
-    form.append("delimiter", delimiter);
-    form.append("file", file);
-    return request<{ dataset: Dataset; duplicate: boolean }>(
-      "/datasets/upload",
-      "POST",
-      form,
-    );
+    if (title.trim()) form.append("title", title.trim());
+    form.append("delimiter", delimiter || "auto");
+    if (Array.isArray(files)) {
+      for (const file of files) {
+        form.append("files", file);
+      }
+    } else {
+      form.append("file", files);
+    }
+    return request<UploadResponse>("/datasets/upload", "POST", form);
   },
   analyze: (id: string, query: Query) =>
     request<{ analysis: Analysis; duplicate: boolean }>(
@@ -82,6 +82,17 @@ export const api = {
       "POST",
       query,
     ),
+  ask: (id: string, question: string) =>
+    request<{
+      plan: NLQueryResponse;
+      analysis: Analysis;
+      duplicate: boolean;
+    }>(`/datasets/${id}/ask`, "POST", { question }),
+  enrich: (id: string, column: string, categories?: string[]) =>
+    request<EnrichResponse>(`/datasets/${id}/enrich`, "POST", {
+      column,
+      categories: categories ?? [],
+    }),
   analysis: (id: string) => request<AnalysisDetail>(`/analyses/${id}`),
   evidence: (id: string, scope: string, groupId: string, page = 1) =>
     request<Evidence>(

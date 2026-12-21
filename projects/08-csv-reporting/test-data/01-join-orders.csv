@@ -1,0 +1,20 @@
+order_id,date,customer_id,category,channel,amount,status
+DH001,2026-09-03,KH01,Phần mềm,Website,4500000,completed
+DH002,2026-09-05,KH02,Đào tạo,Đối tác,2800000,completed
+DH003,2026-09-08,KH03,Thiết bị,Cửa hàng,1650000,completed
+DH004,2026-09-12,KH04,Phần mềm,Website,5200000,completed
+DH005,2026-09-18,KH05,Tài liệu,Shopee,320000,completed
+DH006,2026-09-25,KH01,Đào tạo,Website,3100000,completed
+DH006,2026-09-25,KH01,Đào tạo,Website,3100000,completed
+DH007,2026-10-02,KH02,Phần mềm,Đối tác,4900000,completed
+DH008,2026-10-06,KH06,Thiết bị,Website,1850000,refunded
+DH009,2026-10-10,KH04,Phần mềm,Đối tác,6100000,completed
+DH010,2026-10-15,KH03,Tài liệu,Shopee,290000,completed
+DH011,2026-10-21,KH07,Đào tạo,Website,3400000,completed
+DH012,2026-10-28,KH01,Phần mềm,Đối tác,18500000,completed
+DH013,2026-11-04,KH05,Thiết bị,Cửa hàng,1420000,completed
+DH014,2026-11-09,KH04,Đào tạo,Website,3950000,completed
+DH015,2026-11-14,KH06,Phần mềm,Website,4750000,completed
+DH016,2026-11-20,KH02,Tài liệu,Shopee,360000,cancelled
+DH017,2026-11-24,KH07,Phần mềm,Đối tác,5600000,completed
+DH018,2026-11-28,KH99,Thiết bị,Website,1250000,completed

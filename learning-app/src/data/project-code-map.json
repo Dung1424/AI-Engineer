@@ -2636,5 +2636,345 @@
         }
       ]
     }
+  },
+  "08-csv-reporting": {
+    "sourcePath": "projects/08-csv-reporting/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc kỹ thuật · Mây Reports (Repo 08)",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm báo cáo Report-first: 4 thẻ KPI, Báo cáo điều hành, gợi ý AI phân loại cột văn bản tự do, biểu đồ chuyển góc nhìn có dòng Tổng cộng 100,0%, menu Tải báo cáo và hộp thoại soi dòng gốc."
+          },
+          {
+            "path": "frontend/src/composables/useReports.ts",
+            "note": "Quản lý trạng thái upload đa file, polling Báo cáo điều hành, Batch AI Enrichment, NL-to-Query, đối chiếu revision và mở dòng nguồn."
+          },
+          {
+            "path": "frontend/src/components/UploadDialog.vue",
+            "note": "Hộp thoại tải cùng lúc 1–5 file lẫn CSV và Excel (.xlsx) với tùy chọn dấu phân cách tự động."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "HTTP client cho /upload, /enrich, /ask, /analyses, /evidence, /export và hàm định dạng số bằng chuỗi."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API & Export",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/internal/httpapi/server.go",
+            "note": "REST API trên local-workspace, kiểm Host/Origin, nhận upload đa file, gọi enrich/ask/analyze và xuất Markdown/CSV/JSON."
+          },
+          {
+            "path": "backend/internal/httpapi/docx.go",
+            "note": "Sinh trực tiếp Word (.docx) chuẩn quản trị A4 bằng Go stdlib (Times New Roman, word/styles.xml, 4 thẻ KPI, khung tóm tắt, bảng 6 cột có Tổng cộng 100,0% và chữ ký)."
+          },
+          {
+            "path": "backend/cmd/server/main.go",
+            "note": "Điểm khởi động nạp SQLite, Cloudflare Workers AI, Worker và HTTP Server loopback với graceful shutdown."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Workspace & Worker",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/internal/service/workspace.go",
+            "note": "Điều phối ImportFiles (Union/Left Join), Zero-click AutoReport 3 góc nhìn, Batch AI EnrichColumn có cache SQLite và NL-to-Query Ask."
+          },
+          {
+            "path": "backend/internal/service/worker.go",
+            "note": "Worker chạy nền tuần tự viết Executive Brief có idempotency request_id và đánh dấu interrupted khi khởi động lại."
+          }
+        ]
+      },
+      {
+        "id": "ingest_domain",
+        "name": "Ingest & Domain",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/internal/ingest/xlsx.go",
+            "note": "Đọc file Excel (.xlsx) thuần Go (archive/zip + encoding/xml): sharedStrings, inlineStr, ô thưa và đổi ngày serial Excel sang YYYY-MM-DD."
+          },
+          {
+            "path": "backend/internal/ingest/combine.go",
+            "note": "Tự phát hiện quan hệ nhiều file để gộp dọc (Union kèm _source_file) hoặc ghép bảng (Left Join theo khóa duy nhất)."
+          },
+          {
+            "path": "backend/internal/ingest/csv.go",
+            "note": "Đọc CSV/TSV tự nhận diện dấu phân cách và lập hồ sơ cột (số, ngày, dòng trùng, ngoại lai IQR, cột văn bản tự do free_text)."
+          },
+          {
+            "path": "backend/internal/domain/nfc.go",
+            "note": "Chuẩn hóa Unicode NFD (macOS) sang NFC (Windows) cho chữ tiếng Việt hoàn toàn bằng Go stdlib."
+          },
+          {
+            "path": "backend/internal/domain/models.go",
+            "note": "Kiểu dữ liệu, grammar số thập phân nghiêm ngặt, parser ngày và CheckBrief chặn mọi fact_id ảo."
+          }
+        ]
+      },
+      {
+        "id": "analytics",
+        "name": "Analytics",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/internal/analytics/analyze.go",
+            "note": "Kiểm định query, lọc số/ngày/chữ NFC, sắp diễn biến tháng tăng dần, tính bằng math/big.Rat và làm tròn tỷ trọng 100,0% (roundSharesTo100)."
+          }
+        ]
+      },
+      {
+        "id": "provider",
+        "name": "Cloudflare Provider",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/internal/provider/cloudflare.go",
+            "note": "Adapter Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct-fast) cho ClassifyTexts, PlanQuery và WriteBrief với kiểm định JSON và retry."
+          }
+        ]
+      },
+      {
+        "id": "repository",
+        "name": "SQLite Store",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/internal/repository/store.go",
+            "note": "Lưu datasets, analyses và bảng cache nhãn phân loại ai_text_cache (GetTextCache / PutTextCache) trong transaction SQLite."
+          },
+          {
+            "path": "backend/internal/repository/notes.go",
+            "note": "Lưu job Báo cáo điều hành với idempotency request_id và đối chiếu review theo CAS revision."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Ứng dụng tổ chức thành 7 lớp Go + Vue 3 độc lập: phần đọc file CSV/Excel, chuẩn hóa tiếng Việt NFC, ghép bảng và tính toán big.Rat hoàn toàn xác định trong Go; Cloudflare Workers AI chỉ làm 3 nhiệm vụ ngữ nghĩa có kiểm định chặt (gom nhóm cột văn bản tự do, dịch câu hỏi sang Query JSON và viết Báo cáo điều hành gắn fact_id).",
+      "diagram": {
+        "title": "Kiến trúc kỹ thuật · Mây Reports (Repo 08)",
+        "description": "Luồng dữ liệu từ tải lẫn CSV/Excel (.xlsx), chuẩn hóa NFC, tự Union/Left Join, Batch AI Enrichment có SQLite cache, tính chính xác big.Rat (tỷ trọng 100,0%) tới xuất Word (.docx) chuẩn quản trị.",
+        "source": "flowchart TD\n  UI[\"Vue 3 Report-first Workstation\"] --> HTTP[\"Go net/http API & local-workspace\"]\n  HTTP --> WS[\"Workspace Service (ImportFiles / AutoReport / Enrich / Ask)\"]\n  WS --> Ingest[\"Ingest (CSV + pure-Go XLSX + NFC + Union/Left Join)\"]\n  WS --> Analytics[\"Analytics (big.Rat + Month Sort + 100,0% Largest Remainder)\"]\n  WS --> CF[\"Cloudflare Workers AI (Batch Classify / NL-to-Query / Brief)\"]\n  HTTP --> Worker[\"Async Brief Worker (Idempotency + Fact Validator)\"]\n  Worker --> CF\n  Worker --> Store[\"SQLite Store (datasets / analyses / notes / ai_text_cache)\"]\n  WS --> Store\n  HTTP --> Docx[\"Pure-Go OOXML Word (.docx) & Markdown/CSV/JSON Export\"]\n"
+      },
+      "components": [
+        {
+          "name": "Report-first Workstation UI",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Tải nhiều file CSV/Excel, mở thẳng Báo cáo chuẩn, gợi ý AI phân loại cột văn bản tự do, hỏi tiếng Việt, soi dòng gốc và tải Word (.docx) / PDF.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "Go HTTP API & Word OOXML Exporter",
+          "technology": "Go net/http + archive/zip + encoding/xml",
+          "responsibility": "Cung cấp REST API trên local-workspace và xuất trực tiếp file Word (.docx) chuẩn A4 (Times New Roman, 4 thẻ KPI, 6 cột + Tổng cộng 100,0%).",
+          "location": "backend/internal/httpapi"
+        },
+        {
+          "name": "Ingest, Pure-Go XLSX & NFC Engine",
+          "technology": "Go stdlib (encoding/csv, archive/zip, encoding/xml)",
+          "responsibility": "Đọc CSV và Excel (.xlsx), chuẩn hóa Unicode NFC tiếng Việt, tự Union/Left Join nhiều bảng và lập hồ sơ cột (ngày, trùng lặp, IQR, văn bản tự do).",
+          "location": "backend/internal/ingest"
+        },
+        {
+          "name": "Exact Rational Analytics Engine",
+          "technology": "Go math/big.Rat",
+          "responsibility": "Tính tổng, trung bình, min/max, diễn biến theo tháng tăng dần và làm tròn tỷ trọng tổng đúng 100,0% (Largest Remainder) kèm đối soát dòng gốc.",
+          "location": "backend/internal/analytics"
+        },
+        {
+          "name": "Cloudflare Workers AI & SQLite Cache",
+          "technology": "Cloudflare Llama 3.1 + modernc.org/sqlite",
+          "responsibility": "Phân loại cột văn bản tự do theo lô có SQLite cache (ai_text_cache), dịch câu hỏi tiếng Việt (NL-to-Query) và viết Executive Brief gắn fact_id.",
+          "location": "backend/internal/provider"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Go",
+          "description": "Phân lớp sạch theo chuẩn Go: ingest/domain thuần không phụ thuộc HTTP/DB, analytics xác định bằng big.Rat, provider gọi Cloudflare AI và repository quản lý SQLite.",
+          "entries": [
+            {
+              "path": "backend/internal/ingest",
+              "responsibility": "Parse CSV/XLSX thuần Go, tự ghép nhiều bảng (Union/Left Join) và lập hồ sơ cột.",
+              "examplePath": "backend/internal/ingest/xlsx.go"
+            },
+            {
+              "path": "backend/internal/analytics",
+              "responsibility": "Tính toán chính xác bằng math/big.Rat và làm tròn tỷ trọng tổng đúng 100,0%.",
+              "examplePath": "backend/internal/analytics/analyze.go"
+            },
+            {
+              "path": "backend/internal/service",
+              "responsibility": "Workspace (ImportFiles, AutoReport, EnrichColumn, Ask) và Worker chạy nền.",
+              "examplePath": "backend/internal/service/workspace.go"
+            },
+            {
+              "path": "backend/internal/httpapi",
+              "responsibility": "REST API và bộ sinh file Word (.docx) chuẩn quản trị A4 bằng Go thuần.",
+              "examplePath": "backend/internal/httpapi/docx.go"
+            },
+            {
+              "path": "backend/internal/provider",
+              "responsibility": "Adapter Cloudflare Workers AI cho ClassifyTexts, PlanQuery và WriteBrief.",
+              "examplePath": "backend/internal/provider/cloudflare.go"
+            },
+            {
+              "path": "backend/internal/repository",
+              "responsibility": "Lưu trữ SQLite cho datasets, analyses, notes và bảng ai_text_cache.",
+              "examplePath": "backend/internal/repository/store.go"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3",
+          "description": "Giao diện Report-first tinh gọn đặt Báo cáo chuẩn lên đầu trang với menu tải gọn và dialog đối chiếu từng dòng gốc.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useReports điều phối upload, AI enrichment, NL-to-Query, polling và đối chiếu.",
+              "examplePath": "frontend/src/composables/useReports.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "UploadDialog đa file CSV/Excel và DataTable phân trang hiển thị dòng nguồn.",
+              "examplePath": "frontend/src/components/UploadDialog.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Đọc CSV/Excel (.xlsx), Unicode NFC & Ghép bảng",
+          "description": "Chuẩn hóa đầu vào tiếng Việt và tự nhận diện quan hệ nhiều bảng trước khi tính toán.",
+          "units": [
+            {
+              "name": "ParseXLSX",
+              "kind": "Hàm Go",
+              "responsibility": "Giải nén OOXML .xlsx thuần Go, đọc sharedStrings, inlineStr và chuyển đổi ngày serial Excel sang YYYY-MM-DD.",
+              "dependsOn": [
+                "NormalizeNFC",
+                "ProfileRows"
+              ],
+              "file": "backend/internal/ingest/xlsx.go"
+            },
+            {
+              "name": "Combine",
+              "kind": "Hàm Go",
+              "responsibility": "Đọc 1–5 file lẫn CSV và Excel, tự quyết định Union (cùng cột) hoặc Left Join (chung khóa duy nhất).",
+              "dependsOn": [
+                "ParseFile",
+                "ProfileRows"
+              ],
+              "file": "backend/internal/ingest/combine.go"
+            },
+            {
+              "name": "NormalizeNFC",
+              "kind": "Hàm Go",
+              "responsibility": "Gộp dấu tổ hợp NFD (macOS) sang NFC (Windows) để tiếng Việt khớp chính xác khi gom nhóm và ghép bảng.",
+              "dependsOn": [
+                "nfcComposeMap"
+              ],
+              "file": "backend/internal/domain/nfc.go"
+            }
+          ]
+        },
+        {
+          "title": "Tính toán chính xác (big.Rat) & Xuất Word (.docx)",
+          "description": "Mọi con số đều xác định 100%, tỷ trọng cộng đúng 100,0% và xuất Word chuẩn quản trị.",
+          "units": [
+            {
+              "name": "Analyze",
+              "kind": "Hàm Go",
+              "responsibility": "Kiểm query, lọc số/ngày/chữ NFC, sắp diễn biến tháng tăng dần, tính bằng math/big.Rat và tạo danh sách facts.",
+              "dependsOn": [
+                "roundSharesTo100",
+                "NormalizeNFC"
+              ],
+              "file": "backend/internal/analytics/analyze.go"
+            },
+            {
+              "name": "roundSharesTo100",
+              "kind": "Hàm Go",
+              "responsibility": "Làm tròn tỷ trọng % theo thuật toán phần dư lớn nhất (Largest Remainder) để tổng luôn đúng 100,0%.",
+              "dependsOn": [
+                "big.Rat"
+              ],
+              "file": "backend/internal/analytics/analyze.go"
+            },
+            {
+              "name": "renderDocxReport",
+              "kind": "Hàm Go",
+              "responsibility": "Tạo tệp Word (.docx) chuẩn A4 (Times New Roman, 4 thẻ KPI, khung tóm tắt, bảng 6 cột có Tổng cộng 100,0% và chữ ký).",
+              "dependsOn": [
+                "docxDataTable",
+                "docxKPIGrid",
+                "formatVNNumber"
+              ],
+              "file": "backend/internal/httpapi/docx.go"
+            }
+          ]
+        },
+        {
+          "title": "Cloudflare Workers AI & Batch Enrichment Cache",
+          "description": "Tận dụng AI đúng chỗ cho ngữ nghĩa và tiết kiệm token nhờ lọc ô trống + SQLite cache.",
+          "units": [
+            {
+              "name": "EnrichColumn",
+              "kind": "Phương thức Go",
+              "responsibility": "Lọc bỏ ô trống/ngắn, tra cứu ai_text_cache, gom lô 25 văn bản gọi AI phân loại thành cột mới và tự chạy thống kê Go.",
+              "dependsOn": [
+                "ClassifyTexts",
+                "GetTextCache",
+                "PutTextCache"
+              ],
+              "file": "backend/internal/service/workspace.go"
+            },
+            {
+              "name": "ClassifyTexts",
+              "kind": "Phương thức Go",
+              "responsibility": "Gọi Cloudflare Llama 3.1 gom nhóm một lô văn bản tự do thành 3–7 nhãn tiếng Việt ngắn gọn, nhất quán.",
+              "dependsOn": [
+                "callLLM",
+                "NormalizeNFC"
+              ],
+              "file": "backend/internal/provider/cloudflare.go"
+            },
+            {
+              "name": "PlanQuery",
+              "kind": "Phương thức Go",
+              "responsibility": "Dịch câu hỏi tiếng Việt sang Query JSON dựa trên schema và mẫu giá trị (không gửi toàn bộ dữ liệu gốc).",
+              "dependsOn": [
+                "callLLM"
+              ],
+              "file": "backend/internal/provider/cloudflare.go"
+            },
+            {
+              "name": "WriteBrief",
+              "kind": "Phương thức Go",
+              "responsibility": "Viết Báo cáo điều hành tiếng Việt chuẩn quản trị từ facts Go tính và kiểm định mọi fact_id hợp lệ.",
+              "dependsOn": [
+                "callLLM",
+                "CheckBrief"
+              ],
+              "file": "backend/internal/provider/cloudflare.go"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

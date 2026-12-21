@@ -5,7 +5,8 @@ import UploadDialog from "./components/UploadDialog.vue";
 import DataTable from "./components/DataTable.vue";
 import { useReports } from "./composables/useReports";
 import { displayNumber, exportUrl, metricLabels } from "./services/api";
-import type { Group } from "./types";
+import type { AnalysisSummary, Group } from "./types";
+
 const {
   workspace,
   current,
@@ -19,6 +20,10 @@ const {
   form,
   formDirty,
   resetForm,
+  question,
+  lastPlan,
+  askQuestion,
+  enrichColumn,
   queryChanged,
   reviewText,
   reviewStatus,
@@ -47,18 +52,89 @@ const {
   saveReview,
   remove,
 } = useReports();
+
 const uploadOpen = ref(false),
   evidenceDialog = ref<HTMLDialogElement>();
+
 const columns = computed(() => current.value?.dataset.columns ?? []);
 const qualityCells = computed(() =>
   columns.value.reduce((sum, c) => sum + c.missing, 0),
 );
-const noteFacts = computed(
-  () =>
+const totalOutliers = computed(() =>
+  columns.value.reduce((sum, c) => sum + (c.outliers ?? 0), 0),
+);
+const selectedGroupColumn = computed(
+  () => columns.value.find((c) => c.name === form.value.group_by) ?? null,
+);
+const freeTextColumns = computed(() =>
+  columns.value.filter((c) => c.free_text),
+);
+const enrichmentsBySource = computed(() => {
+  const map: Record<string, NonNullable<typeof current.value>["dataset"]["enrichments"] extends (infer U)[] | undefined ? U : never> = {};
+  for (const item of current.value?.dataset.enrichments ?? []) {
+    map[item.source_column] = item;
+  }
+  return map;
+});
+const pendingFreeTextCols = computed(() =>
+  freeTextColumns.value.filter((c) => !enrichmentsBySource.value[c.name]),
+);
+
+const suggestedQuestions = computed(() => {
+  const cols = columns.value;
+  if (!cols.length) return [];
+  const numCol =
+    cols.find((c) => c.name === "amount" && c.numbers > 0) ??
+    cols.find((c) => c.numbers > 0);
+  const dateCol = cols.find((c) => c.kind === "date");
+  const segmentCol = cols.find((c) => c.name === "segment");
+  const regionCol = cols.find((c) => c.name === "region");
+  const textCol =
+    segmentCol ??
+    regionCol ??
+    cols.find((c) => c.name === "category") ??
+    cols.find((c) => c.name === "channel") ??
+    cols.find((c) => c.kind === "text");
+  const statusCol = cols.find((c) => c.name === "status");
+  const list: string[] = [];
+  if (numCol && dateCol) {
+    list.push(
+      statusCol
+        ? `Tổng ${numCol.name} các đơn completed theo từng tháng là bao nhiêu?`
+        : `Tổng ${numCol.name} theo từng tháng là bao nhiêu?`,
+    );
+  }
+  if (numCol && segmentCol) {
+    list.push(`Tổng ${numCol.name} theo phân khúc khách hàng (segment)?`);
+  }
+  if (numCol && textCol && list.length < 3) {
+    list.push(`Giá trị trung bình ${numCol.name} theo từng ${textCol.name}?`);
+  }
+  if (textCol && list.length < 3) {
+    list.push(`Đếm số dòng theo từng ${textCol.name}`);
+  }
+  return list.slice(0, 3);
+});
+
+const noteHighlights = computed(() => {
+  const brief = latestNote.value?.brief;
+  if (brief?.highlights?.length) {
+    return brief.highlights.map((h) => ({
+      fact_id: h.fact_id,
+      text: h.text,
+      group_id: analysis.value?.result.facts.find((f) => f.id === h.fact_id)
+        ?.group_id,
+    }));
+  }
+  return (
     latestNote.value?.selected_fact_ids
       .map((id) => analysis.value?.result.facts.find((f) => f.id === id))
-      .filter((f) => !!f) ?? [],
-);
+      .filter((f) => !!f)
+      .map((f) => ({ fact_id: f!.id, text: f!.text, group_id: f!.group_id })) ??
+    []
+  );
+});
+
 const maxBar = computed(() =>
   Math.max(
     1,
@@ -67,40 +143,91 @@ const maxBar = computed(() =>
     ) ?? []),
   ),
 );
+
 const kinds: Record<string, string> = {
   number: "Dạng số",
+  date: "Ngày tháng",
   mixed: "Số lẫn văn bản",
   text: "Văn bản",
   empty: "Toàn ô trống",
 };
+
 const statuses: Record<string, string> = {
-  queued: "Đang chờ",
-  running: "Đang chọn kết quả",
+  queued: "Đang xếp hàng viết báo cáo…",
+  running: "AI đang viết Báo cáo điều hành…",
   ready: "Hoàn tất",
   failed: "Chưa thành công",
   interrupted: "Bị gián đoạn",
 };
+
 const tabs = [
-  { id: "data" as const, title: "Dữ liệu & chất lượng", icon: "file" },
-  { id: "analysis" as const, title: "Phân tích & báo cáo", icon: "chart" },
-  { id: "history" as const, title: "Snapshot đã lưu", icon: "clock" },
+  { id: "report" as const, title: "Báo cáo chuẩn", icon: "chart" },
+  { id: "explore" as const, title: "Hỏi thêm (AI) & Tùy chỉnh", icon: "spark" },
+  { id: "data" as const, title: "Dữ liệu gốc & Chất lượng", icon: "file" },
 ];
+
+function friendlyCol(name: string): string {
+  const low = name.toLowerCase();
+  if (low.endsWith("_ai_group")) {
+    const base = name.slice(0, -9);
+    return `Nhóm AI (${friendlyCol(base)})`;
+  }
+  const map: Record<string, string> = {
+    amount: "Giá trị / Doanh thu",
+    revenue: "Doanh thu",
+    total: "Tổng tiền",
+    sales: "Doanh số",
+    price: "Đơn giá",
+    category: "Danh mục",
+    segment: "Phân khúc khách hàng",
+    region: "Khu vực",
+    city: "Tỉnh / Thành phố",
+    channel: "Kênh bán hàng",
+    product: "Sản phẩm",
+    status: "Trạng thái",
+    date: "Thời gian",
+    customer_note: "Phản hồi khách hàng",
+    _source_file: "Tệp nguồn",
+  };
+  return map[low] ?? name;
+}
+
 function groupLabel(group: Group) {
   if (!analysis.value?.query.group_by) return "Toàn bộ";
-  return group.missing ? "(nhóm trống)" : group.key;
+  return group.missing ? "(chưa phân loại)" : group.key;
 }
+
+function viewLabel(item: AnalysisSummary): string {
+  const q = item.query;
+  if (q.group_by && q.group_by_period === "month") {
+    return "Diễn biến theo tháng";
+  }
+  if (q.group_by) {
+    const filterTag = q.filters.length ? ` · ${q.filters.length} lọc` : "";
+    return `Theo ${friendlyCol(q.group_by)}${filterTag}`;
+  }
+  return `${metricLabels[q.metric] ?? q.metric} toàn bảng`;
+}
+
+function printReport() {
+  window.print();
+}
+
 function focusContent() {
   if (window.matchMedia("(max-width: 700px)").matches)
     document
       .querySelector("#report-content")
       ?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
 async function chooseDataset(id: string) {
   if (await select(id)) focusContent();
 }
+
 async function chooseSample(id: string) {
   if (await sample(id)) focusContent();
 }
+
 function openUpload() {
   if (formDirty.value || reviewDirty.value) {
     error.value =
@@ -110,11 +237,13 @@ function openUpload() {
   error.value = "";
   uploadOpen.value = true;
 }
+
 function showLibrary() {
   document
     .querySelector("#dataset-library")
     ?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+
 function addFilter() {
   if (form.value.filters.length < 3)
     form.value.filters.push({
@@ -123,6 +252,7 @@ function addFilter() {
       value: "",
     });
 }
+
 watch(
   () => form.value.metric,
   (metric) => {
@@ -134,37 +264,96 @@ watch(
         "";
   },
 );
+
+watch(
+  () => form.value.group_by,
+  (colName) => {
+    const col = columns.value.find((c) => c.name === colName);
+    if (!col || col.kind !== "date") {
+      form.value.group_by_period = "";
+    }
+  },
+);
+
 watch(evidenceOpen, (value) => {
   if (value) evidenceDialog.value?.showModal();
   else evidenceDialog.value?.close();
 });
+
 onMounted(load);
 </script>
+
 <template>
-  <header class="topbar">
-    <a class="brand" href="/"
-      ><span class="brand-mark"><AppIcon name="chart" :size="27" /></span
-      ><span
-        >Mây<span class="brand-light">Reports</span
-        ><small>DỮ LIỆU RÕ, BÁO CÁO ĐÚNG</small></span
-      ></a
-    >
+  <header class="topbar no-print">
+    <a class="brand" href="/">
+      <span class="brand-mark"><AppIcon name="chart" :size="27" /></span>
+      <span>
+        Mây<span class="brand-light">Reports</span>
+        <small>CSV &amp; EXCEL · BÁO CÁO CHUẨN CÓ NGUỒN</small>
+      </span>
+    </a>
     <div class="topbar-actions">
       <button class="mobile-library button compact" @click="showLibrary">
-        <AppIcon name="file" :size="15" />CSV</button
-      ><span class="local-badge"><i />Go tính · Nguồn đối chiếu được</span
-      ><a class="api-link" href="/api" target="_blank" rel="noopener"
-        >API<AppIcon name="external" :size="14"
-      /></a>
+        <AppIcon name="file" :size="15" />CSV
+      </button>
+      <details class="ai-status-menu">
+        <summary
+          class="engine-pill"
+          :class="{ ready: workspace?.ai?.ready }"
+        >
+          <i />
+          <span>{{
+            workspace?.ai?.ready
+              ? "Cloudflare AI sẵn sàng"
+              : "Chưa bật Cloudflare AI"
+          }}</span>
+          <AppIcon name="down" :size="13" />
+        </summary>
+        <div class="ai-status-popover">
+          <p class="eyebrow">TRẠNG THÁI AI &amp; ENGINE ĐANG DÙNG</p>
+          <div class="model-status-list">
+            <div class="model-status-row">
+              <span class="status-dot ready" />
+              <div class="model-status-info">
+                <strong>Ghép bảng &amp; Tính chính xác (Go)</strong>
+                <code>exact-rational-v1 (big.Rat)</code>
+              </div>
+              <span class="model-state ready">Sẵn sàng</span>
+            </div>
+            <div class="model-status-row">
+              <span
+                class="status-dot"
+                :class="{ ready: workspace?.ai?.ready }"
+              />
+              <div class="model-status-info">
+                <strong>Hỏi tiếng Việt &amp; Báo cáo (LLM)</strong>
+                <code :title="workspace?.ai?.model">{{
+                  workspace?.ai?.model || "Chưa cấu hình"
+                }}</code>
+              </div>
+              <span
+                class="model-state"
+                :class="{ ready: workspace?.ai?.ready }"
+              >
+                {{ workspace?.ai?.ready ? "Sẵn sàng" : "Chưa bật" }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </details>
+      <a class="api-link" href="/api" target="_blank" rel="noopener">
+        API<AppIcon name="external" :size="14" />
+      </a>
     </div>
   </header>
+
   <div class="workspace">
-    <aside id="dataset-library" class="library">
+    <aside id="dataset-library" class="library no-print">
       <div class="library-heading">
         <div>
-          <p class="eyebrow">KHÔNG GIAN DỮ LIỆU</p>
+          <p class="eyebrow">KHO BÁO CÁO CSV</p>
           <h2>
-            Thư viện CSV <span>{{ workspace?.datasets.length ?? 0 }}</span>
+            Báo cáo <span>{{ workspace?.datasets.length ?? 0 }}</span>
           </h2>
         </div>
         <button
@@ -176,13 +365,15 @@ onMounted(load);
           <AppIcon name="refresh" :size="17" />
         </button>
       </div>
+
       <button
-        class="button upload-button"
+        class="button primary upload-button"
         :disabled="locked"
         @click="openUpload"
       >
-        <AppIcon name="plus" :size="18" />Thêm bảng dữ liệu
+        <AppIcon name="plus" :size="18" />Tải CSV / Excel (.xlsx)
       </button>
+
       <div class="dataset-list">
         <button
           v-for="dataset in workspace?.datasets ?? []"
@@ -192,22 +383,23 @@ onMounted(load);
           :disabled="locked"
           @click="chooseDataset(dataset.id)"
         >
-          <span class="dataset-icon"><AppIcon name="file" :size="20" /></span
-          ><span
-            ><strong>{{ dataset.title }}</strong
-            ><small>{{ dataset.row_count }} dòng · CSV bất biến</small></span
-          >
+          <span class="dataset-icon"><AppIcon name="file" :size="19" /></span>
+          <span>
+            <strong>{{ dataset.title }}</strong>
+            <small>{{ dataset.row_count }} dòng</small>
+          </span>
         </button>
         <div v-if="!workspace?.datasets.length" class="library-empty">
-          <AppIcon name="layers" :size="30" />
-          <p>Chưa có bảng dữ liệu</p>
-          <span>Thử CSV mẫu để học cả luồng kiểm tra và tính toán.</span>
+          <AppIcon name="layers" :size="28" />
+          <p>Chưa có báo cáo nào</p>
+          <span>Tải 1 hoặc nhiều file CSV lên để tự động tạo báo cáo chuẩn.</span>
         </div>
       </div>
+
       <section class="sample-box">
         <span class="sample-icon"><AppIcon name="spark" :size="18" /></span>
-        <h3>Bắt đầu bằng một ví dụ</h3>
-        <p>Dữ liệu hư cấu, có mẫu sạch và mẫu chứa ô lỗi để đối chiếu.</p>
+        <h3>Thử nhanh bộ mẫu chuẩn</h3>
+        <p>Chọn 1 mẫu để tự ghép bảng (nếu nhiều file) và xuất báo cáo ngay.</p>
         <button
           v-for="item in workspace?.samples ?? []"
           :key="item.id"
@@ -217,85 +409,168 @@ onMounted(load);
           {{ item.title }}<AppIcon name="right" :size="15" />
         </button>
       </section>
-      <div class="capabilities">
-        <p class="eyebrow">CÁCH BÁO CÁO ĐƯỢC TẠO</p>
-        <div><i class="ready" />Go · Số hữu tỷ<span>Xác định</span></div>
-        <div><i class="ready" />Mẫu nhận xét<span>Sẵn sàng</span></div>
-        <div>
-          <i :class="{ ready: workspace?.ollama.ready }" />Ollama<span>{{
-            workspace?.ollama.ready ? "Sẵn sàng" : "Chưa sẵn sàng"
-          }}</span>
-        </div>
-      </div>
+
       <p class="session-note">
-        <AppIcon name="shield" :size="16" />CSV và snapshot lưu trong SQLite
-        trên máy, theo phiên trình duyệt. Chưa có tài khoản đăng nhập.
+        <AppIcon name="shield" :size="15" />Lưu bền vững trong SQLite local
+        (<code>local-workspace</code>).
       </p>
     </aside>
+
     <main id="report-content">
-      <div class="page-intro">
-        <p class="eyebrow">
-          <span class="repo-chip">08</span>ỨNG DỤNG AI · CSV ANALYTICS
-        </p>
-        <h1>Từ bảng dữ liệu.<br /><em>Đến báo cáo có căn cứ.</em></h1>
-        <p>
-          Kiểm tra đầu vào, chọn cách tính và xem lại từng dòng tạo nên kết quả.
-        </p>
-      </div>
-      <div v-if="error && !uploadOpen" class="alert error" role="alert">
-        <AppIcon name="info" :size="18" /><span>{{ error }}</span
-        ><button v-if="analysis" :disabled="locked" @click="reloadReport">
+      <div v-if="error && !uploadOpen" class="alert error no-print" role="alert">
+        <AppIcon name="info" :size="18" /><span>{{ error }}</span>
+        <button v-if="analysis" :disabled="locked" @click="reloadReport">
           Đọc trạng thái mới
         </button>
       </div>
-      <div v-if="notice" class="notice" role="status">
+      <div v-if="notice" class="notice no-print" role="status">
         <AppIcon name="check" :size="16" />{{ notice }}
       </div>
-      <div v-if="busy" class="busy-line" role="status">
+      <div v-if="busy" class="busy-line no-print" role="status">
         <span class="spinner" />{{ busy }}
       </div>
-      <div v-if="pending" class="alert warning">
-        <AppIcon name="info" :size="18" /><span
-          >Chưa biết server đã nhận tác vụ nhận xét chưa. Xác nhận lại dùng cùng
-          mã để tránh chạy trùng.</span
-        ><button :disabled="!!busy" @click="retryNote">Xác nhận lại</button>
+      <div v-if="pending" class="alert warning no-print">
+        <AppIcon name="info" :size="18" />
+        <span>Chưa rõ server đã nhận tác vụ báo cáo chưa. Xác nhận lại dùng cùng mã.</span>
+        <button :disabled="!!busy" @click="retryNote">Xác nhận lại</button>
       </div>
-      <template v-if="current"
-        ><section class="dataset-header card">
+
+      <template v-if="current">
+        <!-- COMPACT REPORT HEADER + EXPORT BAR -->
+        <section class="dataset-header card compact-header">
           <div class="dataset-heading">
-            <span class="dataset-icon large"
-              ><AppIcon name="layers" :size="27"
-            /></span>
+            <span class="dataset-icon large no-print">
+              <AppIcon name="chart" :size="24" />
+            </span>
             <div>
-              <p class="eyebrow">BẢNG NGUỒN ĐƯỢC GIỮ NGUYÊN</p>
               <h2>{{ current.dataset.title }}</h2>
               <p>
-                {{ current.dataset.row_count }} dòng · {{ columns.length }} cột
-                ·
+                {{ current.dataset.row_count }} dòng · {{ columns.length }} cột ·
                 {{
                   new Date(current.dataset.created_at).toLocaleDateString(
                     "vi-VN",
                   )
                 }}
+                <template v-if="current.dataset.duplicate_rows > 0">
+                  · {{ current.dataset.duplicate_rows }} dòng trùng
+                </template>
               </p>
             </div>
+            <div class="export-actions no-print">
+              <details v-if="analysis" class="export-menu">
+                <summary class="button primary compact">
+                  <AppIcon name="download" :size="15" />Tải báo cáo
+                  <AppIcon name="down" :size="13" />
+                </summary>
+                <div class="export-popover">
+                  <a
+                    :href="exportUrl(analysis.id, 'docx')"
+                    download
+                  >
+                    <strong>Word (.docx)</strong>
+                    <span>Báo cáo chuẩn mở trên Word / Docs</span>
+                  </a>
+                  <button type="button" @click="printReport">
+                    <strong>In / Lưu PDF</strong>
+                    <span>In hoặc lưu tệp PDF gọn đẹp</span>
+                  </button>
+                  <a
+                    :href="exportUrl(analysis.id, 'markdown')"
+                    download
+                  >
+                    <strong>Markdown (.md)</strong>
+                    <span>Báo cáo văn bản kèm bảng tỷ trọng</span>
+                  </a>
+                  <a
+                    :href="exportUrl(analysis.id, 'csv')"
+                    download
+                  >
+                    <strong>Bảng tổng hợp (.csv)</strong>
+                    <span>Mở nhanh trong Excel / Sheets</span>
+                  </a>
+                  <a
+                    :href="exportUrl(analysis.id, 'json')"
+                    download
+                  >
+                    <strong>Dữ liệu gốc (.json)</strong>
+                    <span>Giữ phân số chính xác &amp; snapshot</span>
+                  </a>
+                </div>
+              </details>
+              <button
+                class="icon-button danger"
+                aria-label="Xóa báo cáo này"
+                title="Xóa báo cáo này"
+                :disabled="locked || !!activeNote || formDirty || reviewDirty"
+                @click="remove"
+              >
+                <AppIcon name="trash" :size="17" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            v-if="current.dataset.relation && current.dataset.relation.mode !== 'single'"
+            class="relation-banner"
+          >
+            <AppIcon name="layers" :size="15" />
+            <span>{{ current.dataset.relation.summary }}</span>
+          </div>
+
+          <div
+            v-for="col in pendingFreeTextCols"
+            :key="'pending-' + col.name"
+            class="enrich-banner no-print"
+          >
+            <AppIcon name="spark" :size="15" />
+            <span>
+              Phát hiện cột văn bản tự do <code>{{ col.name }}</code> ({{
+                col.distinct
+              }}
+              nội dung khác nhau). Bấm để AI gom nhóm theo lô (có cache) rồi Go
+              thống kê tỷ trọng 100,0%.
+            </span>
             <button
-              class="icon-button danger"
-              aria-label="Xóa CSV"
-              :disabled="locked || !!activeNote || formDirty || reviewDirty"
-              @click="remove"
+              type="button"
+              class="button compact primary"
+              :disabled="locked || !workspace?.ai?.ready || reviewDirty"
+              @click="enrichColumn(col.name)"
             >
-              <AppIcon name="trash" :size="18" />
+              AI phân loại nhóm
             </button>
           </div>
-          <div class="dataset-footer">
-            <span
-              ><AppIcon name="shield" :size="14" />SHA-256
-              <code>{{ current.dataset.hash.slice(0, 16) }}…</code></span
-            ><span>Không tự điền hoặc sửa ô lỗi</span>
+
+          <div
+            v-for="item in current.dataset.enrichments ?? []"
+            :key="'done-' + item.target_column"
+            class="enrich-banner done"
+          >
+            <AppIcon name="check" :size="15" />
+            <span>
+              Đã gom cột <code>{{ item.source_column }}</code> →
+              <code>{{ item.target_column }}</code> thành
+              <strong>{{ item.categories.length }} nhóm</strong> ({{
+                item.processed
+              }}
+              dòng xử lý · {{ item.skipped_empty }} ô bỏ trống ·
+              {{ item.cache_hits }} cache).
+            </span>
+            <button
+              type="button"
+              class="button compact no-print"
+              :disabled="locked || !workspace?.ai?.ready || reviewDirty"
+              @click="enrichColumn(item.source_column)"
+            >
+              Chạy lại
+            </button>
           </div>
         </section>
-        <div class="document-tabs" role="group" aria-label="Nội dung dữ liệu">
+
+        <div
+          class="document-tabs no-print"
+          role="group"
+          aria-label="Chế độ xem"
+        >
           <button
             v-for="item in tabs"
             :key="item.id"
@@ -303,86 +578,422 @@ onMounted(load);
             :aria-pressed="tab === item.id"
             @click="tab = item.id"
           >
-            <AppIcon :name="item.icon" :size="17" />{{ item.title }}</button
-          ><span v-if="formDirty || reviewDirty" class="draft-label"
-            >Có phần chưa lưu</span
-          >
+            <AppIcon :name="item.icon" :size="16" />{{ item.title }}
+          </button>
+          <span v-if="formDirty || reviewDirty" class="draft-label">
+            Có phần chưa lưu
+          </span>
         </div>
-        <section v-if="tab === 'data'" class="card data-panel">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">HIỂU BẢNG TRƯỚC KHI TÍNH</p>
-              <h2>Hồ sơ dữ liệu</h2>
+
+        <!-- TAB 1: STANDARD EXECUTIVE REPORT (DEFAULT) -->
+        <template v-if="tab === 'report'">
+          <template v-if="analysis">
+            <div v-if="lastPlan" class="plan-banner no-print">
+              <AppIcon name="spark" :size="15" />
+              <span>
+                <strong>Câu hỏi “{{ lastPlan.question }}”:</strong>
+                {{ lastPlan.explanation }}
+              </span>
             </div>
-            <button class="button primary" @click="tab = 'analysis'">
-              Đi tới phân tích<AppIcon name="right" :size="15" />
-            </button>
-          </div>
-          <div class="profile-summary">
-            <span
-              ><b>{{ current.dataset.row_count }}</b> dòng dữ liệu</span
-            ><span
-              ><b>{{ columns.length }}</b> cột</span
-            ><span :class="{ warn: qualityCells > 0 }"
-              ><b>{{ qualityCells }}</b> ô trống toàn bảng</span
-            >
-          </div>
-          <div class="column-grid">
-            <article
-              v-for="column in columns"
-              :key="column.name"
-              class="column-card"
-            >
-              <div>
-                <strong>{{ column.name }}</strong><span
-                  class="kind-pill"
-                  :class="column.kind"
-                  >{{ kinds[column.kind] }}</span
-                >
-              </div>
-              <p>
-                {{ column.distinct }} giá trị khác nhau · {{ column.missing }} ô
-                trống
-              </p>
-              <small
-                >{{ column.numbers }} ô đúng dạng số ·
-                {{ column.non_numeric }} ô khác dạng số</small
+
+            <!-- 4 KPI TILES -->
+            <div class="stats-grid">
+              <article class="stat-card featured">
+                <span>
+                  {{ metricLabels[analysis.query.metric] }}
+                  {{ analysis.query.value_column || "" }}
+                </span>
+                <strong>{{
+                  displayNumber(analysis.result.overall.display)
+                }}</strong>
+                <small>{{
+                  analysis.result.overall.rounded
+                    ? "Số chính xác lưu trong JSON"
+                    : "Tính chính xác tuyệt đối (Go big.Rat)"
+                }}</small>
+              </article>
+
+              <button
+                class="stat-card"
+                :disabled="locked"
+                @click="showEvidence('used')"
               >
-            </article>
-          </div>
-          <p class="hint">
-            <AppIcon name="info" :size="16" />“Khác dạng số” là bình thường với
-            cột văn bản. Chỉ coi là lỗi khi bạn chọn cột đó để tính số. Ngày và
-            mã đơn không tự chuyển kiểu.
-          </p>
-          <div class="table-heading">
-            <h3>Xem bảng nguồn</h3>
-            <span
-              >Bản ghi là thứ tự dữ liệu; dòng là vị trí trong file CSV.</span
-            >
-          </div>
-          <DataTable
-            :columns="columns"
-            :rows="current.dataset.rows"
-            :total="current.dataset.row_count"
-            :page="current.page"
-            :disabled="locked"
-            @page="changePage"
-          />
-        </section>
-        <template v-else-if="tab === 'analysis'"
-          ><section class="card query-panel">
+                <span>Dòng được dùng</span>
+                <strong>
+                  {{ analysis.result.used_rows }}
+                  <small>/ {{ analysis.result.total_rows }}</small>
+                </strong>
+                <small>
+                  Mở dòng đóng góp<AppIcon name="right" :size="12" />
+                </small>
+              </button>
+
+              <button
+                class="stat-card"
+                :disabled="locked"
+                @click="
+                  analysis.result.missing_rows + analysis.result.invalid_rows > 0
+                    ? showEvidence('excluded')
+                    : (tab = 'data')
+                "
+              >
+                <span>Chất lượng dữ liệu</span>
+                <strong>{{
+                  analysis.result.missing_rows +
+                  analysis.result.invalid_rows +
+                  current.dataset.duplicate_rows +
+                  totalOutliers
+                }}</strong>
+                <small>
+                  {{ current.dataset.duplicate_rows }} trùng ·
+                  {{ totalOutliers }} ngoại lai ·
+                  {{
+                    analysis.result.missing_rows + analysis.result.invalid_rows
+                  }}
+                  ô lỗi
+                </small>
+              </button>
+
+              <button
+                class="stat-card"
+                :disabled="locked"
+                @click="showEvidence('filtered')"
+              >
+                <span>Ngoài bộ lọc</span>
+                <strong>{{ analysis.result.filtered_rows }}</strong>
+                <small>
+                  {{ analysis.query.filters.length }} điều kiện đang áp dụng
+                </small>
+              </button>
+            </div>
+
+            <!-- EXECUTIVE BRIEF (AUTO-GENERATED) -->
+            <section class="card notes-panel">
+              <div class="panel-heading compact-row">
+                <div>
+                  <p class="eyebrow">BÁO CÁO ĐIỀU HÀNH CÓ DẪN NGUỒN</p>
+                  <h2>Tóm tắt &amp; Điểm nổi bật</h2>
+                </div>
+                <div class="inline-brief-actions no-print">
+                  <select
+                    v-model="provider"
+                    aria-label="Chế độ viết báo cáo"
+                    :disabled="locked || !!activeNote"
+                  >
+                    <option
+                      value="cloudflare"
+                      :disabled="!workspace?.ai?.ready"
+                    >
+                      Cloudflare AI{{
+                        workspace?.ai?.ready ? "" : " (chưa bật)"
+                      }}
+                    </option>
+                    <option value="template">Mẫu xác định</option>
+                  </select>
+                  <button
+                    class="button compact"
+                    :disabled="
+                      locked || !!activeNote || queryChanged || reviewDirty
+                    "
+                    @click="createNote"
+                  >
+                    <AppIcon name="spark" :size="14" />{{
+                      activeNote
+                        ? "Đang viết…"
+                        : latestNote
+                          ? "Viết lại"
+                          : "Tạo báo cáo"
+                    }}
+                  </button>
+                </div>
+              </div>
+
+              <div v-if="activeNote" class="job-banner" role="status">
+                <span class="spinner" />{{ statuses[activeNote.status] }} · Số
+                liệu Go đã tính sẵn sàng bên dưới.
+              </div>
+              <p v-if="report?.notes[0]?.error" class="alert warning">
+                {{ report.notes[0].error }}
+              </p>
+
+              <template v-if="latestNote">
+                <div class="note-meta">
+                  <span>{{
+                    latestNote.provider === "cloudflare"
+                      ? `Cloudflare AI (${latestNote.engine.replace("cloudflare:", "")})`
+                      : "Mẫu xác định"
+                  }}</span>
+                  <span>{{
+                    latestNote.review_status === "reviewed"
+                      ? "Đã đối chiếu"
+                      : latestNote.review_status === "needs_changes"
+                        ? "Cần xem lại"
+                        : "Tự động tạo · sẵn sàng đối chiếu"
+                  }}</span>
+                </div>
+
+                <div v-if="latestNote.brief?.summary" class="brief-summary">
+                  <p>{{ latestNote.brief.summary }}</p>
+                </div>
+
+                <ol class="fact-list">
+                  <li v-for="item in noteHighlights" :key="item.fact_id">
+                    <span>{{ item.text }}</span>
+                    <button
+                      v-if="item.group_id"
+                      class="text-button no-print"
+                      :disabled="locked"
+                      @click="showEvidence('group', item.group_id)"
+                    >
+                      Dòng nguồn<AppIcon name="right" :size="13" />
+                    </button>
+                    <button
+                      v-else
+                      class="text-button no-print"
+                      :disabled="locked"
+                      @click="showEvidence('used')"
+                    >
+                      Nguồn tính<AppIcon name="right" :size="13" />
+                    </button>
+                  </li>
+                </ol>
+
+                <div
+                  v-if="latestNote.brief?.cautions?.length"
+                  class="brief-cautions"
+                >
+                  <p class="eyebrow">LƯU Ý CHẤT LƯỢNG &amp; PHẠM VI</p>
+                  <ul>
+                    <li
+                      v-for="(caution, idx) in latestNote.brief.cautions"
+                      :key="idx"
+                    >
+                      {{ caution }}
+                    </li>
+                  </ul>
+                </div>
+
+                <details class="review-drawer no-print">
+                  <summary>
+                    Đối chiếu &amp; ghi chú kiểm duyệt
+                    <template v-if="latestNote.review_note"> (đã ghi)</template>
+                  </summary>
+                  <form class="review-form" @submit.prevent="saveReview">
+                    <div>
+                      <label>
+                        Trạng thái đối chiếu
+                        <select v-model="reviewStatus" :disabled="locked">
+                          <option value="reviewed">Đã đối chiếu</option>
+                          <option value="needs_changes">Cần xem lại</option>
+                        </select>
+                      </label>
+                      <label>
+                        Ghi chú đối chiếu
+                        <textarea
+                          v-model="reviewText"
+                          rows="2"
+                          minlength="5"
+                          maxlength="600"
+                          required
+                          :disabled="locked"
+                          placeholder="Ví dụ: Đã kiểm tra dòng trùng và 2 đơn giá trị lớn…"
+                        />
+                      </label>
+                    </div>
+                    <button
+                      class="button compact primary"
+                      :disabled="locked || reviewText.trim().length < 5"
+                    >
+                      Lưu đối chiếu<AppIcon name="check" :size="14" />
+                    </button>
+                  </form>
+                </details>
+              </template>
+
+              <div v-else-if="!activeNote" class="empty-note">
+                Chưa có bản tóm tắt cho góc nhìn này. Bấm
+                <strong>Tạo báo cáo</strong> ở góc trên để AI viết tóm tắt điều
+                hành.
+              </div>
+            </section>
+
+            <!-- BREAKDOWN CHART + QUICK VIEW SWITCHER -->
+            <section class="card groups-panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">CHI TIẾT PHÂN BỔ (BẤM NHÓM XEM DÒNG GỐC)</p>
+                  <h2>
+                    {{ metricLabels[analysis.query.metric] }}
+                    {{
+                      analysis.query.value_column
+                        ? friendlyCol(analysis.query.value_column)
+                        : ""
+                    }}
+                    ·
+                    {{
+                      analysis.query.group_by
+                        ? analysis.query.group_by_period === "month"
+                          ? "Diễn biến theo tháng"
+                          : friendlyCol(analysis.query.group_by)
+                        : "Toàn bộ dữ liệu"
+                    }}
+                  </h2>
+                </div>
+                <span class="muted small">
+                  {{ analysis.result.groups.length }} nhóm
+                </span>
+              </div>
+
+              <!-- QUICK SWITCHER ACROSS AUTO-GENERATED VIEWS -->
+              <div
+                v-if="current.analyses.length > 1"
+                class="view-switcher no-print"
+              >
+                <span>Góc nhìn đã tính:</span>
+                <button
+                  v-for="item in current.analyses.slice(0, 5)"
+                  :key="item.id"
+                  type="button"
+                  :class="{ active: item.id === analysis.id }"
+                  :disabled="locked"
+                  @click="openAnalysis(item.id)"
+                >
+                  {{ viewLabel(item) }}
+                </button>
+              </div>
+
+              <button
+                v-for="group in analysis.result.groups"
+                :key="group.id"
+                class="group-row"
+                :disabled="locked"
+                @click="showEvidence('group', group.id)"
+              >
+                <div class="group-label">
+                  <strong>{{ groupLabel(group) }}</strong>
+                  <span>{{ group.count }} dòng</span>
+                </div>
+                <div class="bar-track">
+                  <span
+                    :class="{ negative: Number(group.value.display) < 0 }"
+                    :style="{
+                      width: `${Math.max(0.5, (Math.abs(Number(group.value.display)) / maxBar) * 100)}%`,
+                    }"
+                  />
+                </div>
+                <b class="group-value-col">
+                  <span>
+                    {{ displayNumber(group.value.display)
+                    }}<small v-if="group.value.rounded">≈</small>
+                  </span>
+                  <span v-if="group.share_pct !== undefined" class="share-chip">
+                    {{ group.share_pct.toFixed(1).replace(".", ",") }}%
+                  </span>
+                </b>
+                <AppIcon name="right" :size="15" class="no-print" />
+              </button>
+
+              <div
+                v-if="analysis.query.group_by && analysis.result.groups.length > 1"
+                class="group-row group-total-row"
+              >
+                <div class="group-label">
+                  <strong>Tổng cộng</strong>
+                  <span>{{ analysis.result.used_rows }} dòng</span>
+                </div>
+                <div />
+                <b class="group-value-col">
+                  <span>{{ displayNumber(analysis.result.overall.display) }}</span>
+                  <span
+                    v-if="analysis.result.groups[0]?.share_pct !== undefined"
+                    class="share-chip total"
+                  >
+                    100,0%
+                  </span>
+                </b>
+                <span />
+              </div>
+
+              <details class="exact-details no-print">
+                <summary>Xem phân số chính xác (big.Rat)</summary>
+                <p>
+                  Toàn bộ: <code>{{ analysis.result.overall.exact }}</code>
+                </p>
+                <p v-for="group in analysis.result.groups" :key="group.id">
+                  {{ groupLabel(group) }}: <code>{{ group.value.exact }}</code>
+                </p>
+              </details>
+            </section>
+
+            <div v-if="analysis.result.warnings.length" class="result-warnings">
+              <p v-for="warning in analysis.result.warnings" :key="warning">
+                <AppIcon name="info" :size="14" />{{ warning }}
+              </p>
+            </div>
+          </template>
+
+          <section v-else class="card empty-results">
+            <AppIcon name="chart" :size="36" />
+            <h3>Chưa có góc nhìn báo cáo nào.</h3>
+            <p>
+              Chuyển sang tab <strong>Hỏi thêm (AI) &amp; Tùy chỉnh</strong> để
+              đặt câu hỏi hoặc bấm <strong>Chạy phân tích</strong>.
+            </p>
+          </section>
+        </template>
+
+        <!-- TAB 2: AI COPILOT + ADVANCED MANUAL QUERY + SNAPSHOTS -->
+        <template v-else-if="tab === 'explore'">
+          <section class="card copilot-card">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">BẠN CHỌN PHÉP TÍNH, GO THỰC HIỆN</p>
-                <h2>Đặt câu hỏi cho dữ liệu</h2>
+                <p class="eyebrow">HỎI THÊM BẰNG TIẾNG VIỆT (NL-TO-QUERY)</p>
+                <h2>Đặt câu hỏi bất kỳ cho bộ dữ liệu</h2>
               </div>
-              <span class="step-badge">01 / Cấu hình</span>
+              <span class="step-badge">Cloudflare AI → Go</span>
             </div>
+            <form class="copilot-form" @submit.prevent="askQuestion()">
+              <input
+                v-model="question"
+                type="text"
+                maxlength="400"
+                :disabled="locked || !workspace?.ai?.ready || reviewDirty"
+                placeholder="Ví dụ: Tổng doanh thu các đơn completed theo phân khúc khách hàng?"
+              />
+              <button
+                type="submit"
+                class="button primary"
+                :disabled="
+                  locked ||
+                  !workspace?.ai?.ready ||
+                  reviewDirty ||
+                  question.trim().length < 3
+                "
+              >
+                <AppIcon name="spark" :size="16" />Hỏi &amp; tính ngay
+              </button>
+            </form>
+            <div v-if="suggestedQuestions.length" class="copilot-chips">
+              <span>Gợi ý nhanh:</span>
+              <button
+                v-for="sampleQ in suggestedQuestions"
+                :key="sampleQ"
+                type="button"
+                :disabled="locked || !workspace?.ai?.ready || reviewDirty"
+                @click="askQuestion(sampleQ)"
+              >
+                {{ sampleQ }}
+              </button>
+            </div>
+          </section>
+
+          <details class="card advanced-query" open>
+            <summary>Tùy chỉnh phép tính &amp; bộ lọc thủ công (Go)</summary>
             <form @submit.prevent="analyze">
               <div class="query-fields">
-                <label
-                  >Phép tính<select v-model="form.metric" :disabled="locked">
+                <label>
+                  Phép tính
+                  <select v-model="form.metric" :disabled="locked">
                     <option
                       v-for="(label, key) in metricLabels"
                       :key="key"
@@ -390,9 +1001,11 @@ onMounted(load);
                     >
                       {{ label }}
                     </option>
-                  </select></label
-                ><label
-                  >Cột giá trị<select
+                  </select>
+                </label>
+                <label>
+                  Cột giá trị
+                  <select
                     v-model="form.value_column"
                     :disabled="locked || form.metric === 'count'"
                   >
@@ -404,9 +1017,11 @@ onMounted(load);
                     >
                       {{ column.name }}
                     </option>
-                  </select></label
-                ><label
-                  >Nhóm theo<select v-model="form.group_by" :disabled="locked">
+                  </select>
+                </label>
+                <label>
+                  Nhóm theo
+                  <select v-model="form.group_by" :disabled="locked">
                     <option value="">Toàn bộ dữ liệu</option>
                     <option
                       v-for="column in columns"
@@ -415,19 +1030,27 @@ onMounted(load);
                     >
                       {{ column.name }}
                     </option>
-                  </select></label
-                ><label
-                  >Ô thiếu hoặc sai số<select
+                  </select>
+                </label>
+                <label v-if="selectedGroupColumn?.kind === 'date'">
+                  Chu kỳ nhóm ngày
+                  <select v-model="form.group_by_period" :disabled="locked">
+                    <option value="">Từng ngày gốc</option>
+                    <option value="month">Theo tháng (YYYY-MM)</option>
+                  </select>
+                </label>
+                <label>
+                  Ô thiếu hoặc sai số
+                  <select
                     v-model="form.invalid_policy"
                     :disabled="locked || form.metric === 'count'"
                   >
                     <option value="reject">Dừng và báo lỗi</option>
-                    <option value="exclude">
-                      Loại dòng, ghi rõ số bị loại
-                    </option>
-                  </select></label
-                >
+                    <option value="exclude">Loại dòng, ghi rõ số bị loại</option>
+                  </select>
+                </label>
               </div>
+
               <div class="filter-heading">
                 <h3>
                   Bộ lọc <span>{{ form.filters.length }}/3 · kết hợp AND</span>
@@ -441,6 +1064,7 @@ onMounted(load);
                   <AppIcon name="plus" :size="15" />Thêm điều kiện
                 </button>
               </div>
+
               <div
                 v-for="(filter, index) in form.filters"
                 :key="index"
@@ -457,23 +1081,26 @@ onMounted(load);
                     :value="column.name"
                   >
                     {{ column.name }}
-                  </option></select
-                ><select
+                  </option>
+                </select>
+                <select
                   v-model="filter.operator"
                   :aria-label="`Toán tử lọc ${index + 1}`"
                   :disabled="locked"
                 >
                   <option value="eq">Bằng (văn bản)</option>
                   <option value="contains">Chứa (không phân biệt hoa)</option>
-                  <option value="gte">Số ≥</option>
-                  <option value="lte">Số ≤</option></select
-                ><input
+                  <option value="gte">Số / Ngày ≥</option>
+                  <option value="lte">Số / Ngày ≤</option>
+                </select>
+                <input
                   v-model="filter.value"
                   :aria-label="`Giá trị lọc ${index + 1}`"
                   :disabled="locked"
                   maxlength="2000"
                   placeholder="Nhập giá trị"
-                /><button
+                />
+                <button
                   type="button"
                   class="icon-button"
                   :aria-label="`Bỏ điều kiện ${index + 1}`"
@@ -483,13 +1110,11 @@ onMounted(load);
                   <AppIcon name="close" :size="17" />
                 </button>
               </div>
-              <p v-if="!form.filters.length" class="empty-filter">
-                Chưa có bộ lọc · tính trên tất cả dòng đủ điều kiện.
-              </p>
+
               <div class="query-footer">
                 <p>
-                  <AppIcon name="shield" :size="16" />Giữ số chính xác, chỉ làm
-                  tròn khi hiển thị. Chưa tự suy ra đơn vị.
+                  <AppIcon name="shield" :size="15" />Go tính bằng
+                  <code>big.Rat</code>, không tự suy đoán hay làm tròn sớm.
                 </p>
                 <button
                   v-if="formDirty"
@@ -498,414 +1123,158 @@ onMounted(load);
                   :disabled="locked"
                   @click="resetForm"
                 >
-                  Bỏ thay đổi cấu hình
+                  Bỏ thay đổi
                 </button>
                 <button
                   type="submit"
                   class="button primary"
                   :disabled="locked || reviewDirty"
                 >
-                  <AppIcon name="chart" :size="17" />{{
-                    busy ? "Đang xử lý…" : "Chạy phân tích"
-                  }}
+                  <AppIcon name="chart" :size="16" />Chạy phân tích
                 </button>
               </div>
             </form>
-          </section>
-          <div v-if="queryChanged" class="alert warning">
-            <AppIcon name="info" :size="18" /><span
-              >Cấu hình đã đổi. Kết quả bên dưới vẫn thuộc snapshot đã lưu, chưa
-              áp dụng thay đổi mới.</span
-            >
-          </div>
-          <template v-if="analysis"
-            ><section class="result-heading">
+          </details>
+
+          <section class="card history-panel">
+            <div class="panel-heading">
               <div>
-                <p class="eyebrow">02 / KẾT QUẢ TỪ GO</p>
-                <h2>
-                  {{ metricLabels[analysis.query.metric]
-                  }}{{
-                    analysis.query.value_column
-                      ? ` · ${analysis.query.value_column}`
-                      : ""
-                  }}
-                </h2>
-                <p>
-                  {{
-                    analysis.query.group_by
-                      ? `Nhóm theo ${analysis.query.group_by}`
-                      : "Toàn bộ dữ liệu"
-                  }}
-                  · {{ analysis.query.filters.length }} điều kiện · Snapshot
-                  {{ analysis.id.slice(0, 8) }}
-                </p>
+                <p class="eyebrow">CÁC GÓC NHÌN ĐÃ LƯU</p>
+                <h2>Snapshot báo cáo ({{ current.analyses.length }})</h2>
               </div>
-              <div class="export-actions">
-                <a
-                  class="button compact"
-                  :href="exportUrl(analysis.id, 'csv')"
-                  download
-                  ><AppIcon name="download" :size="15" />CSV</a
-                ><a
-                  class="button compact"
-                  :href="exportUrl(analysis.id, 'json')"
-                  download
-                  >JSON</a
-                >
-              </div>
-            </section>
-            <div class="stats-grid">
-              <article class="stat-card featured">
-                <span>Kết quả toàn bộ dòng được dùng</span
-                ><strong>{{
-                  displayNumber(analysis.result.overall.display)
-                }}</strong
-                ><small>{{
-                  analysis.result.overall.rounded
-                    ? "Hiển thị đã làm tròn · exact giữ trong JSON"
-                    : "Tính chính xác bằng số hữu tỷ"
-                }}</small>
-              </article>
-              <button
-                class="stat-card"
-                :disabled="locked"
-                @click="showEvidence('used')"
-              >
-                <span>Dòng được dùng</span
-                ><strong
-                  >{{ analysis.result.used_rows
-                  }}<small>/ {{ analysis.result.total_rows }}</small></strong
-                ><small
-                  >Xem dòng đóng góp<AppIcon name="right" :size="12"
-                /></small></button
-              ><button
-                class="stat-card"
-                :disabled="locked"
-                @click="showEvidence('excluded')"
-              >
-                <span>Thiếu / sai số bị loại</span
-                ><strong>{{
-                  analysis.result.missing_rows + analysis.result.invalid_rows
-                }}</strong
-                ><small
-                  >{{ analysis.result.missing_rows }} thiếu ·
-                  {{ analysis.result.invalid_rows }} sai</small
-                ></button
-              ><button
-                class="stat-card"
-                :disabled="locked"
-                @click="showEvidence('filtered')"
-              >
-                <span>Ngoài bộ lọc</span
-                ><strong>{{ analysis.result.filtered_rows }}</strong
-                ><small
-                  >Xem dòng không khớp<AppIcon name="right" :size="12"
-                /></small>
-              </button>
             </div>
-            <section class="card groups-panel">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">MỖI NHÓM CÓ DÒNG NGUỒN</p>
-                  <h2>So sánh {{ analysis.result.groups.length }} nhóm</h2>
-                </div>
-                <span class="muted small">Giá trị giảm dần</span>
-              </div>
-              <button
-                v-for="group in analysis.result.groups"
-                :key="group.id"
-                class="group-row"
-                :disabled="locked"
-                @click="showEvidence('group', group.id)"
-              >
-                <div class="group-label">
-                  <strong>{{ groupLabel(group) }}</strong><span
-                    >{{ group.count }} dòng</span
-                  >
-                </div>
-                <div class="bar-track">
-                  <span
-                    :class="{ negative: Number(group.value.display) < 0 }"
-                    :style="{
-                      width: `${Math.max(0.5, (Math.abs(Number(group.value.display)) / maxBar) * 100)}%`,
-                    }"
-                  />
-                </div>
-                <b
-                  >{{ displayNumber(group.value.display)
-                  }}<small v-if="group.value.rounded">≈</small></b
-                ><AppIcon name="right" :size="15" />
-              </button>
-              <p class="hint">
-                Bấm nhóm để đối chiếu. Thanh dùng trị tuyệt đối, số âm màu cam;
-                độ dài chỉ minh họa gần đúng. Giá trị và phép tính chính xác lưu
-                riêng.
-              </p>
-              <details class="exact-details">
-                <summary>Xem giá trị chính xác</summary>
-                <p>
-                  Toàn bộ: <code>{{ analysis.result.overall.exact }}</code>
-                </p>
-                <p v-for="group in analysis.result.groups" :key="group.id">
-                  {{ groupLabel(group) }}: <code>{{ group.value.exact }}</code>
-                </p>
-              </details>
-            </section>
-            <div class="result-warnings">
-              <p v-for="warning in analysis.result.warnings" :key="warning">
-                <AppIcon name="info" :size="15" />{{ warning }}
-              </p>
+            <div v-if="!current.analyses.length" class="empty-note">
+              Chưa có snapshot nào.
             </div>
-            <section class="card notes-panel">
-              <div class="panel-heading">
-                <div>
-                  <p class="eyebrow">03 / NHẬN XÉT DỰA TRÊN KẾT QUẢ</p>
-                  <h2>Từ con số đến điều cần chú ý</h2>
-                </div>
-                <AppIcon name="spark" :size="24" />
+            <button
+              v-for="item in current.analyses"
+              :key="item.id"
+              class="history-row"
+              :disabled="locked"
+              @click="openAnalysis(item.id)"
+            >
+              <span class="dataset-icon"><AppIcon name="chart" :size="18" /></span>
+              <div>
+                <strong>{{ viewLabel(item) }}</strong>
+                <p>
+                  {{ item.used_rows }} dòng dùng ·
+                  {{ new Date(item.created_at).toLocaleString("vi-VN") }}
+                </p>
               </div>
-              <p class="notes-intro">
-                Go dựng câu và số liệu từ kết quả đã tính. Ollama tùy chọn chỉ
-                chọn mã kết quả để làm nổi bật; không nhận toàn bộ CSV và không
-                được tạo số hay kết luận mới.
-              </p>
-              <div class="notes-controls">
-                <label
-                  >Cách chọn kết quả<select
-                    v-model="provider"
-                    :disabled="locked || !!activeNote"
-                  >
-                    <option value="template">Mẫu nhận xét xác định</option>
-                    <option value="ollama" :disabled="!workspace?.ollama.ready">
-                      Ollama{{
-                        workspace?.ollama.ready ? "" : " · chưa sẵn sàng"
-                      }}
-                    </option>
-                  </select></label
-                ><button
-                  class="button primary"
-                  :disabled="
-                    locked || !!activeNote || queryChanged || reviewDirty
-                  "
-                  @click="createNote"
-                >
-                  <AppIcon name="spark" :size="16" />{{
-                    activeNote ? "Đang tạo nhận xét…" : "Tạo nhận xét"
-                  }}</button
-                ><button
-                  class="icon-button"
-                  aria-label="Đọc lại trạng thái nhận xét"
-                  :disabled="locked"
-                  @click="reloadReport"
-                >
-                  <AppIcon name="refresh" :size="17" />
-                </button>
-              </div>
-              <div v-if="activeNote" class="job-banner" role="status">
-                <span class="spinner" />{{ statuses[activeNote.status] }} · Số
-                liệu đã tính vẫn giữ nguyên.
-              </div>
-              <p v-if="report?.notes[0]?.error" class="alert warning">
-                {{ report.notes[0].error }}
-              </p>
-              <template v-if="latestNote"
-                ><div class="note-meta">
-                  <span>{{
-                    latestNote.provider === "ollama"
-                      ? "Ollama chọn fact"
-                      : "Mẫu xác định"
-                  }}</span><span>{{
-                    latestNote.review_status === "reviewed"
-                      ? "Người dùng đã đối chiếu"
-                      : latestNote.review_status === "needs_changes"
-                        ? "Cần xem lại"
-                        : "Bản nháp · chưa đối chiếu"
-                  }}</span>
-                </div>
-                <ol class="fact-list">
-                  <li v-for="fact in noteFacts" :key="fact!.id">
-                    <span>{{ fact!.text }}</span><button
-                      v-if="fact!.group_id"
-                      class="text-button"
-                      :disabled="locked"
-                      @click="showEvidence('group', fact!.group_id)"
-                    >
-                      Dòng nguồn<AppIcon name="right" :size="13" /></button
-                    ><button
-                      v-else
-                      class="text-button"
-                      :disabled="locked"
-                      @click="showEvidence('used')"
-                    >
-                      Nguồn tính<AppIcon name="right" :size="13" />
-                    </button>
-                  </li>
-                </ol>
-                <form class="review-form" @submit.prevent="saveReview">
-                  <h3>Đối chiếu trước khi sử dụng</h3>
-                  <p>
-                    Đây là ghi nhận của người dùng, không phải chứng nhận chất
-                    lượng tự động.
-                  </p>
-                  <div>
-                    <label
-                      >Kết quả đối chiếu<select
-                        v-model="reviewStatus"
-                        :disabled="locked"
-                      >
-                        <option value="reviewed">Đã đối chiếu</option>
-                        <option value="needs_changes">Cần xem lại</option>
-                      </select></label
-                    ><label
-                      >Ghi chú đối chiếu<textarea
-                        v-model="reviewText"
-                        rows="2"
-                        minlength="5"
-                        maxlength="600"
-                        required
-                        :disabled="locked"
-                        placeholder="Bạn đã kiểm những nhóm/dòng nào?"
-                      />
-                    </label>
-                  </div>
-                  <button
-                    class="button"
-                    :disabled="locked || reviewText.trim().length < 5"
-                  >
-                    Lưu đối chiếu<AppIcon name="check" :size="15" />
-                  </button></form
-              ></template>
-              <div v-else class="empty-note">
-                Chưa có nhận xét. Bạn có thể dùng mẫu xác định ngay cả khi chưa
-                cài Ollama.
-              </div>
-              <details v-if="report?.notes.length" class="note-history">
-                <summary>{{ report.notes.length }} lần tạo nhận xét</summary>
-                <div v-for="note in report.notes" :key="note.id">
-                  <span
-                    >{{
-                      note.provider === "template" ? "Mẫu xác định" : "Ollama"
-                    }}
-                    ·
-                    {{
-                      new Date(note.created_at).toLocaleString("vi-VN")
-                    }}</span
-                  ><b>{{ statuses[note.status] }}</b
-                  ><button
-                    v-if="note.status === 'ready'"
-                    class="text-button"
-                    :disabled="locked"
-                    @click="chooseNote(note.id)"
-                  >
-                    {{
-                      latestNote?.id === note.id ? "Đang xem" : "Mở nhận xét"
-                    }}
-                  </button>
-                </div>
-              </details>
-            </section></template
-          >
-          <section v-else class="card empty-results">
-            <AppIcon name="chart" :size="36" />
-            <h3>Một câu hỏi rõ, một kết quả kiểm được.</h3>
-            <p>
-              Chọn phép tính, cột giá trị và nhóm ở trên. Kết quả sẽ lưu cùng
-              cấu hình, hash CSV và các dòng nguồn.
-            </p>
-          </section></template
-        >
-        <section v-else class="card history-panel">
+              <b>{{ displayNumber(item.overall.display) }}</b>
+              <AppIcon name="right" :size="15" />
+            </button>
+          </section>
+        </template>
+
+        <!-- TAB 3: SOURCE DATA & DATA QUALITY -->
+        <section v-else class="card data-panel">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">CẤU HÌNH VÀ NGUỒN KHÔNG BỊ GHI ĐÈ</p>
-              <h2>Snapshot báo cáo</h2>
+              <p class="eyebrow">KIỂM ĐỊNH ĐẦU VÀO &amp; BẢNG NGUỒN</p>
+              <h2>Hồ sơ chất lượng dữ liệu</h2>
             </div>
-            <span class="muted small"
-              >{{ current.analyses.length }} đã lưu</span
+            <button class="button primary compact" @click="tab = 'report'">
+              Về Báo cáo chuẩn<AppIcon name="right" :size="14" />
+            </button>
+          </div>
+          <div class="profile-summary">
+            <span><b>{{ current.dataset.row_count }}</b> dòng dữ liệu</span>
+            <span><b>{{ columns.length }}</b> cột</span>
+            <span :class="{ warn: qualityCells > 0 }">
+              <b>{{ qualityCells }}</b> ô trống
+            </span>
+            <span :class="{ warn: current.dataset.duplicate_rows > 0 }">
+              <b>{{ current.dataset.duplicate_rows }}</b> dòng trùng lặp
+            </span>
+            <span :class="{ warn: totalOutliers > 0 }">
+              <b>{{ totalOutliers }}</b> giá trị ngoại lai (IQR)
+            </span>
+          </div>
+          <div class="column-grid">
+            <article
+              v-for="column in columns"
+              :key="column.name"
+              class="column-card"
             >
-          </div>
-          <p class="hint">
-            Chạy lại cùng cấu hình mở snapshot đã có. CSV nguồn giữ nguyên; thay
-            file tạo bộ dữ liệu mới. Nhận xét luôn thuộc một snapshot cụ thể.
-          </p>
-          <div v-if="!current.analyses.length" class="empty-note">
-            Chưa có phân tích. Mở tab Phân tích & báo cáo để bắt đầu.
-          </div>
-          <button
-            v-for="item in current.analyses"
-            :key="item.id"
-            class="history-row"
-            :disabled="locked"
-            @click="openAnalysis(item.id)"
-          >
-            <span class="dataset-icon"
-              ><AppIcon name="chart" :size="20"
-            /></span>
-            <div>
-              <strong
-                >{{ metricLabels[item.query.metric] }}
-                {{ item.query.value_column }} ·
-                {{ item.query.group_by || "Toàn bộ" }}</strong
-              >
+              <div>
+                <strong>{{ column.name }}</strong>
+                <span class="kind-pill" :class="column.kind">
+                  {{ kinds[column.kind] ?? column.kind }}
+                </span>
+              </div>
               <p>
-                {{ item.used_rows }} dòng dùng ·
-                {{ item.query.filters.length }} bộ lọc ·
-                {{ new Date(item.created_at).toLocaleString("vi-VN") }}
+                {{ column.distinct }} giá trị khác nhau · {{ column.missing }} ô
+                trống
               </p>
-            </div>
-            <b>{{ displayNumber(item.overall.display) }}</b><AppIcon
-              name="right"
-              :size="16"
-            />
-          </button></section
-      ></template>
+              <small v-if="column.kind === 'date'">
+                {{ column.dates }} ô ngày hợp lệ · nhóm được theo tháng
+              </small>
+              <small v-else>
+                {{ column.numbers }} ô số · {{ column.non_numeric }} ô văn bản
+                <template v-if="column.outliers > 0">
+                  · <b>{{ column.outliers }} ngoại lai</b>
+                </template>
+                <template v-if="column.free_text">
+                  · <b>văn bản tự do</b>
+                </template>
+              </small>
+              <button
+                v-if="column.free_text"
+                type="button"
+                class="text-button no-print"
+                :disabled="locked || !workspace?.ai?.ready || reviewDirty"
+                @click="enrichColumn(column.name)"
+              >
+                <AppIcon name="spark" :size="13" />{{
+                  enrichmentsBySource[column.name]
+                    ? "AI phân loại lại cột này"
+                    : "AI gom nhóm cột này"
+                }}
+              </button>
+            </article>
+          </div>
+          <div class="table-heading">
+            <h3>Bảng dữ liệu nguồn</h3>
+            <span>SHA-256: <code>{{ current.dataset.hash.slice(0, 16) }}…</code></span>
+          </div>
+          <DataTable
+            :columns="columns"
+            :rows="current.dataset.rows"
+            :total="current.dataset.row_count"
+            :page="current.page"
+            :disabled="locked"
+            @page="changePage"
+          />
+        </section>
+      </template>
+
       <section v-else class="card welcome-panel">
-        <div class="sheet-art" aria-hidden="true">
-          <span><AppIcon name="chart" :size="43" /></span><i /><i /><i /><b
-            >CSV → KẾT QUẢ CÓ NGUỒN</b
-          >
-        </div>
-        <p class="eyebrow">BÁO CÁO BẮT ĐẦU TỪ DỮ LIỆU ĐÚNG</p>
-        <h2>Hiểu từng cột.<br />Tin từng con số có căn cứ.</h2>
+        <p class="eyebrow">CSV &amp; EXCEL AUTO-REPORT · CHÍNH XÁC TUYỆT ĐỐI</p>
+        <h2>Tải 1 hoặc nhiều file CSV / Excel.<br />Nhận ngay báo cáo chuẩn.</h2>
         <p>
-          Chưa cần AI đọc cả file. Bắt đầu bằng phép tính rõ ràng, rồi kiểm
-          những dòng đã tạo nên kết quả.
+          Hỗ trợ trực tiếp file Excel (.xlsx) và CSV, tự chuẩn hóa tiếng Việt
+          NFC, tự ghép bảng (Left Join) hoặc gộp kỳ (Union), dùng AI gom nhóm
+          cột văn bản tự do theo lô và xuất báo cáo chuẩn có dẫn chứng từng dòng
+          gốc.
         </p>
         <div class="welcome-actions">
           <button
             class="button primary"
             :disabled="locked"
-            @click="chooseSample('sales')"
+            @click="chooseSample('multi-orders-customers')"
           >
-            <AppIcon name="play" :size="16" />Thử dữ liệu doanh số</button
-          ><button class="button" :disabled="locked" @click="openUpload">
-            Tải CSV của bạn
+            <AppIcon name="play" :size="16" />Thử ghép 2 bảng (Đơn hàng + Khách
+            hàng)
+          </button>
+          <button class="button" :disabled="locked" @click="openUpload">
+            Tải CSV / Excel từ máy
           </button>
         </div>
-        <div class="welcome-steps">
-          <article>
-            <b>01</b>
-            <h3>Kiểm dữ liệu</h3>
-            <p>Nhìn ô thiếu, cột dạng số và bản ghi nguồn.</p>
-          </article>
-          <article>
-            <b>02</b>
-            <h3>Tính có quy tắc</h3>
-            <p>Lọc, nhóm, tổng hoặc trung bình bằng Go.</p>
-          </article>
-          <article>
-            <b>03</b>
-            <h3>Đối chiếu kết quả</h3>
-            <p>Mở dòng đóng góp, lưu nhận xét và xuất báo cáo.</p>
-          </article>
-        </div>
       </section>
-      <footer class="page-footer">
-        <span>REPO 08 / AI ENGINEER</span
-        ><span>Go · SQLite · Phân tích xác định · Vue 3</span>
-      </footer>
     </main>
   </div>
+
   <UploadDialog
     :open="uploadOpen"
     :busy="!!busy"
@@ -916,6 +1285,7 @@ onMounted(load);
       error = '';
     "
   />
+
   <dialog
     ref="evidenceDialog"
     class="evidence-dialog"
@@ -945,10 +1315,10 @@ onMounted(load);
         <AppIcon name="close" />
       </button>
     </header>
-    <template v-if="evidence"
-      ><p class="hint">
+    <template v-if="evidence">
+      <p class="hint">
         Hash nguồn {{ evidence.dataset_hash.slice(0, 16) }}… ·
-        {{ evidence.total }} dòng. Xem ô gốc, không tự điền số thiếu.
+        {{ evidence.total }} dòng gốc.
       </p>
       <DataTable
         :columns="evidence.columns"
@@ -957,6 +1327,7 @@ onMounted(load);
         :page="evidence.page"
         :disabled="locked"
         @page="showEvidence(evidenceScope, evidenceGroup, $event)"
-    /></template>
+      />
+    </template>
   </dialog>
 </template>

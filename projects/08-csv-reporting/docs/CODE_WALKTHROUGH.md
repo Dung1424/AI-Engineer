@@ -4,15 +4,19 @@
 
 ## 1. Khởi động và ghép các lớp
 
-`scripts/dev.py` kiểm cổng, cấu hình cache Go trong runtime, build `cmd/server`, đợi health rồi mở Vite. `cmd/server/main.go` bind loopback, tạo Store, provider Ollama, Worker, Workspace và HTTP server. Tắt server sẽ đóng worker trước database theo thứ tự defer.
+`scripts/dev.py` kiểm cổng, nạp biến môi trường `backend/.env`, cấu hình cache Go trong runtime, build `cmd/server`, đợi health rồi mở Vite. `cmd/server/main.go` bind loopback, tạo Store, adapter Cloudflare Workers AI, Worker, Workspace và HTTP server. Tắt server sẽ đóng worker trước database theo thứ tự defer.
 
 Mở [điểm khởi động](../backend/cmd/server/main.go) và [schema](../backend/internal/repository/schema.sql). `repository.Open()` bật foreign keys, một connection, transaction tạo schema v1. Khác Python, các package Go cùng module được compiler kiểm; `go.mod`/`go.sum` là dependency và checksum, không cần venv.
 
-## 2. Upload CSV
+## 2. Upload CSV / Excel (.xlsx) và chuẩn hóa NFC
 
-`UploadDialog.vue` chọn title, delimiter và file → `services/api.ts:upload()` gửi FormData → route POST upload → `Workspace.Import()` → `ingest.Parse()` → `Store.PutDataset()`.
+`UploadDialog.vue` chọn nhiều file `.xlsx`/`.csv`/`.tsv`, tiêu đề và dấu phân cách → `services/api.ts:upload()` gửi FormData → route `POST /api/datasets/upload` → `Workspace.ImportFiles()` → `ingest.Combine()` → `ingest.ParseFile()` (`csv.go` hoặc `xlsx.go`) → `Store.PutDataset()` → `Workspace.AutoReport()`.
 
-Trong [parser](../backend/internal/ingest/csv.go), tìm `FieldsPerRecord` hành vi mặc định của reader, `FieldPos`, kiểm UTF-8/NUL, header trùng và giới hạn row/cell. Parser tạo `Columns` và `Rows`; không tự biến ô lỗi thành 0. Store kiểm hash trùng trong cùng phiên trước khi insert/quota.
+Trong [parser CSV](../backend/internal/ingest/csv.go) và [parser Excel](../backend/internal/ingest/xlsx.go), toàn bộ header và giá trị ô được đi qua [chuẩn hóa Unicode NFC](../backend/internal/domain/nfc.go) để văn bản tiếng Việt từ macOS (NFD) và Windows (NFC) luôn khớp khi gom nhóm/ghép bảng. `ProfileRows()` tự lập hồ sơ cột số, ngày, ngoại lai IQR và cột văn bản tự do (`free_text`).
+
+## 2b. AI phân loại cột văn bản tự do theo lô (Batch Enrichment)
+
+Khi bảng có cột văn bản tự do (`free_text: true`), người dùng bấm **AI phân loại nhóm** → `POST /api/datasets/{id}/enrich` → `Workspace.EnrichColumn()`. Hệ thống lọc bỏ ô trống/ngắn (`isEnrichCandidate`), khử trùng lặp, tra cứu bảng SQLite `ai_text_cache` trước, rồi gửi các văn bản chưa có trong cache theo từng lô 25 mục lên `Cloudflare.ClassifyTexts()`. Nhãn trả về được ghi thành cột `<cột>_ai_group` và Go tự chạy ngay thống kê tỷ trọng tổng đúng `100,0%` (`roundSharesTo100`).
 
 ## 3. Chạy một query
 
@@ -30,7 +34,7 @@ Click group → `showEvidence('group', id)` → GET evidence. Handler tìm analy
 
 ## 5. Tạo nhận xét
 
-`createNote()` tạo request ID, POST provider → `Worker.Start()` kiểm replay/readiness → `ReserveNote()` lưu queued → worker claim. Mẫu chọn fact đầu; Ollama dùng [adapter](../backend/internal/provider/ollama.go) với schema chỉ có `selected_fact_ids`.
+`createNote()` tạo request ID, POST provider (`cloudflare` hoặc `template`) → `Worker.Start()` kiểm replay/readiness → `ReserveNote()` lưu queued → worker claim. Cloudflare AI dùng [adapter](../backend/internal/provider/cloudflare.go) để dịch câu hỏi tiếng Việt (`PlanQuery`) và sinh Báo cáo điều hành gắn `fact_id` (`WriteBrief`).
 
 Sau chọn, worker gọi validator rồi Finish. Bị lỗi thì note failed, không ghi lựa chọn và không sửa analysis. UI resolve IDs về facts của analysis để hiện câu. Không lấy một câu free-text từ model rồi coi đó là kết quả đã xác minh.
 
@@ -50,7 +54,7 @@ Export JSON chứa snapshot và notes. Export CSV chỉ chứa nhóm, metric, ex
 | `internal/analytics/analyze_test.go` | Thập phân, trung bình có trọng số, loại dòng, số âm, filter và quá 50 nhóm |
 | `internal/service/worker_test.go` | Nhiều request cùng key, active guard, replay khi model mất, output sai và startup interrupted |
 | `internal/httpapi/server_test.go` | SQLite/HTTP thật: upload, snapshot, evidence, owner scope, review CAS, export và cascade |
-| `internal/provider/ollama_test.go` | HTTP giả: schema, ID bịa/trùng, JSON dư/dở, model đổi |
+| `internal/provider/cloudflare_test.go` | HTTP giả: NL-to-Query, Executive Brief lọc bỏ fact ID bịa, đọc response dạng object |
 | `frontend/src/composables/useReports.test.ts` | Form độc lập snapshot, retry/poll, giữ bản nháp và chọn note cũ |
 
 Bài tự làm: chạy filter completed, mở nhóm Sách, chỉ ra những record đóng góp và tìm đúng hàm định dạng exact. Sau đó giải thích vì sao thay Ollama bằng provider khác không được làm đổi số liệu đã tính.

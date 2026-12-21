@@ -2956,31 +2956,36 @@
   },
   {
     "id": "08-csv-reporting",
-    "purpose": "Xây công cụ báo cáo từ CSV: tải bảng số liệu, lọc và tính tổng theo nhóm, rồi mở các dòng gốc để biết mỗi con số được tính từ đâu.",
-    "audience": "Người tổng hợp báo cáo cần số liệu kiểm được và biết rõ dòng nào được dùng hoặc bị loại.",
-    "outcome": "Bảng kết quả theo nhóm, dòng nguồn cho từng số, nhận xét dựa trên kết quả đã tính và file xuất CSV/JSON.",
+    "purpose": "Xây công cụ báo cáo CSV & Excel (.xlsx) tự động có dẫn nguồn chuẩn thực tế: tải 1 hoặc nhiều file .xlsx/.csv cùng lúc → Go tự chuẩn hóa Unicode NFC tiếng Việt, tự gộp kỳ (Union) hoặc ghép bảng (Left Join theo khóa chung), kiểm chất lượng dữ liệu, dùng Cloudflare AI gom nhóm cột văn bản tự do theo lô (có lọc bỏ ô trống & cache SQLite), tính tỷ trọng % tổng đúng 100,0% (Largest Remainder), tự viết Báo cáo điều hành gắn mã fact_id và xuất Word (.docx) / In PDF / Markdown / CSV / JSON.",
+    "audience": "Người tổng hợp báo cáo muốn tải 1 hoặc nhiều file CSV/Excel lên là nhận ngay báo cáo chuẩn chính xác 100% và truy vết được từng dòng gốc.",
+    "outcome": "Trạm báo cáo CSV & Excel Report-first kết hợp Go thuần (đọc .xlsx, Unicode NFC, Auto-Union/Join, math/big.Rat, làm tròn % đúng 100,0%, xuất Word .docx có dòng Tổng cộng) với Cloudflare AI (Batch AI phân loại cột văn bản tự do có cache, Auto Executive Brief và NL-to-Query tiếng Việt).",
     "scenario": {
-      "title": "Biết tổng nhóm “Khóa học” và kiểm lại từng đơn",
-      "input": "Bộ CSV mẫu “Doanh số 24 đơn hư cấu”, gồm nhóm sản phẩm và giá trị đơn.",
-      "action": "Chọn tính tổng cột amount và nhóm theo category, chưa lọc trạng thái. Chạy phân tích rồi bấm nhóm “Khóa học” để mở các dòng nguồn.",
-      "output": "Tổng toàn bảng là 3.730.000; nhóm “Khóa học” có 6 dòng, tổng 2.390.000. Có thể tạo nhận xét từ kết quả và xuất bảng.",
-      "verify": "Cộng lại 6 dòng của nhóm. Đây là tổng giá trị đơn ở mọi trạng thái, chưa phải doanh thu hoàn tất. Lọc status = completed và chạy lại để có kết quả cho phạm vi mới."
+      "title": "Tải CSV / Excel (.xlsx) → Tự ghép bảng, AI gom nhóm & xuất Word (.docx) chuẩn",
+      "input": "Bộ mẫu 2 bảng liên kết (multi-orders.csv + multi-customers.csv), mẫu phản hồi tự do (support-feedback.csv) hoặc tải lẫn file .xlsx và .csv từ máy.",
+      "action": "Chọn mẫu hoặc tải lên file CSV/Excel — hệ thống tự chuẩn hóa tiếng Việt NFC, tự ghép bảng theo customer_id, gợi ý AI gom nhóm cột văn bản tự do (nếu có), tự tính 3 góc nhìn và viết Báo cáo điều hành ngay.",
+      "output": "Báo cáo chuẩn hiện ngay với 4 thẻ KPI, tóm tắt điều hành AI có số phân cách dấu chấm, biểu đồ tỷ trọng % tổng đúng 100,0% (diễn biến theo tháng đúng chiều thời gian) và menu Tải báo cáo (Word .docx chuẩn quản trị, In PDF, Markdown, CSV, JSON).",
+      "verify": "Bấm trực tiếp vào từng nhóm hoặc nút Dòng nguồn để đối chiếu dòng gốc, thử AI phân loại cột customer_note và tải file Word (.docx) kiểm tra bảng 6 cột kèm dòng Tổng cộng 100,0%."
     },
     "concepts": [
       {
-        "term": "Deterministic analytics",
-        "meaning": "Cùng dữ liệu và query cho phép tính có thể kiểm lại.",
-        "example": "Go dùng số hữu tỷ để tránh làm tròn sớm khi cộng thập phân."
+        "term": "NL-to-Query (Hỏi tiếng Việt an toàn)",
+        "meaning": "AI chỉ đọc schema cột và vài giá trị mẫu để dịch câu hỏi tự nhiên thành cấu hình JSON (không sinh SQL, không tự cộng số), sau đó Go kiểm định và tính toán chính xác.",
+        "example": "Câu hỏi “Tổng doanh thu đơn hoàn tất theo tháng” → metric=sum, group_by=date, group_by_period=month, filter status=completed."
       },
       {
-        "term": "Snapshot",
-        "meaning": "Bản chụp kết quả gắn nguồn và query tại lúc tính.",
-        "example": "Đổi filter trên form không sửa snapshot phân tích đã lưu."
+        "term": "Deterministic analytics (big.Rat) & Tỷ trọng 100,0%",
+        "meaning": "Go tính tổng/trung bình/nhóm theo tháng bằng số hữu tỷ chính xác tuyệt đối, chuẩn hóa Unicode NFC tiếng Việt trước khi gom/ghép và làm tròn tỷ trọng % theo phần dư lớn nhất (Largest Remainder) để tổng luôn đúng 100,0%.",
+        "example": "Ba nhóm bằng nhau (1/3 mỗi nhóm) vẫn có tổng tỷ trọng đúng 100,0% thay vì 99,9%, và chữ “Đà Nẵng” từ macOS (NFD) khớp chính xác với Windows (NFC)."
       },
       {
-        "term": "Fact selection",
-        "meaning": "Chọn thông tin đã được hệ thống tính sẵn để nhận xét.",
-        "example": "Model trả fact IDs, không tự viết lại số tổng hoặc thêm số mới."
+        "term": "Batch AI Enrichment (Phân loại cột văn bản tự do có cache)",
+        "meaning": "Tự phát hiện cột ghi chú/phản hồi tự do, lọc bỏ ô trống/quá ngắn để tiết kiệm token, tra cứu SQLite cache trước rồi gửi theo lô 25 văn bản cho Cloudflare AI gom nhóm chuẩn để Go thống kê chính xác.",
+        "example": "Cột customer_note (20 phản hồi viết tự do) → bỏ qua 3 ô trống/ngắn → gom thành cột customer_note_ai_group (Giao hàng chậm, Lỗi thanh toán, Sản phẩm lỗi…) để Go tính tỷ trọng % và đưa vào báo cáo Word."
+      },
+      {
+        "term": "Grounded Executive Brief",
+        "meaning": "Báo cáo điều hành tiếng Việt do Cloudflare AI viết từ các fact Go đã tính, bắt buộc mỗi điểm nổi bật phải gắn fact_id hợp lệ để chống bịa số.",
+        "example": "Nếu model trả về fact_id không tồn tại trong snapshot, backend tự loại bỏ hoặc báo lỗi mà không ảnh hưởng bảng số liệu."
       }
     ],
     "flows": [
@@ -2989,14 +2994,18 @@
         "summary": "Phần quyết định số liệu không cần LLM.",
         "steps": [
           {
-            "title": "Đọc CSV có kiểm tra",
+            "title": "Đọc CSV / Excel (.xlsx) & chuẩn hóa NFC",
             "actor": "Ingest parser",
-            "input": "File, delimiter và tiêu đề.",
-            "action": "Kiểm UTF-8, header trùng, cấu trúc dòng; giữ cell và vị trí bản ghi, profile cột.",
-            "output": "Dataset đã parse và hash.",
-            "why": "Sai cấu trúc phải được phát hiện trước khi cộng số.",
-            "file": "projects/08-csv-reporting/backend/internal/ingest/csv.go",
-            "branch": "Header trùng, số cột lệch hoặc file quá giới hạn bị từ chối."
+            "input": "1 hoặc nhiều file .xlsx/.csv/.tsv, delimiter và tiêu đề.",
+            "action": "Đọc CSV hoặc giải nén OOXML .xlsx thuần Go, chuẩn hóa tiếng Việt Unicode NFC, tự gộp kỳ (Union) hoặc ghép bảng (Left Join), lập hồ sơ cột (số, ngày, IQR, văn bản tự do).",
+            "output": "Dataset đã chuẩn hóa, thông tin quan hệ ghép bảng và hash.",
+            "why": "Chống sai cấu trúc và tránh lỗi tách đôi chữ tiếng Việt (NFD Mac vs NFC Windows) trước khi cộng số.",
+            "file": "projects/08-csv-reporting/backend/internal/ingest/xlsx.go",
+            "branch": "Header trùng, số cột lệch hoặc file quá giới hạn bị từ chối.",
+            "narrative": [
+              "Người dùng chọn cùng lúc 1 đến 5 file lẫn định dạng .xlsx, .csv hoặc .tsv. Với file Excel, Go tự giải nén cấu trúc OOXML, đọc bảng sharedStrings và đổi ngày serial Excel sang YYYY-MM-DD mà không cần thư viện ngoài.",
+              "Toàn bộ tên cột và giá trị ô được chuẩn hóa về Unicode NFC ngay tại cửa vào để chữ tiếng Việt từ macOS và Windows không bị tách đôi, sau đó hệ thống tự nhận diện gộp kỳ (Union) hoặc ghép bảng (Left Join)."
+            ]
           },
           {
             "title": "Lưu dữ liệu nguồn",
@@ -3006,7 +3015,11 @@
             "output": "Dataset ID dùng cho các query sau.",
             "why": "Phân tích cần tham chiếu một bản nguồn cố định.",
             "file": "projects/08-csv-reporting/backend/internal/service/workspace.go",
-            "branch": ""
+            "branch": "",
+            "narrative": [
+              "Dữ liệu sau khi chuẩn hóa và lập hồ sơ chất lượng (ô trống, dòng trùng, ngoại lai IQR, cột văn bản tự do) được đóng gói kèm mã hash SHA-256 và lưu vào SQLite theo không gian local-workspace.",
+              "Nếu tải lại đúng cùng tập dữ liệu, hệ thống tự tái dùng bản đã lưu mà không tạo dữ liệu trùng lặp."
+            ]
           },
           {
             "title": "Kiểm query và chọn dòng",
@@ -3016,63 +3029,101 @@
             "output": "Tập record IDs và giá trị hợp lệ.",
             "why": "Quy tắc loại dòng ảnh hưởng ý nghĩa mẫu số và tổng.",
             "file": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
-            "branch": "Chính sách reject dừng khi gặp giá trị lỗi; exclude bỏ có ghi nhận, không thay bằng 0."
+            "branch": "Chính sách reject dừng khi gặp giá trị lỗi; exclude bỏ có ghi nhận, không thay bằng 0.",
+            "narrative": [
+              "Trước khi cộng bất kỳ con số nào, tầng analytics xác minh toàn bộ cột, kiểu dữ liệu, bộ lọc ngày/số/chữ và áp dụng chính sách xử lý ô lỗi (dừng báo lỗi hoặc loại dòng có ghi nhận).",
+              "Mọi dòng bị loại đều được lưu lại mã bản ghi và lý do cụ thể, tuyệt đối không âm thầm biến ô lỗi thành số 0."
+            ]
           },
           {
-            "title": "Tổng hợp và lưu snapshot",
+            "title": "Tổng hợp big.Rat, làm tròn 100,0% và lưu snapshot",
             "actor": "Analytics → Repository",
             "input": "Các giá trị hợp lệ.",
-            "action": "Cộng/đếm/min/max/mean bằng big.Rat, nhóm ổn định; tạo facts và lưu snapshot.",
-            "output": "Số exact/display, nhóm và evidence IDs.",
-            "why": "Mean toàn bộ phải từ tổng/số dòng, không trung bình các mean nhóm.",
+            "action": "Cộng/đếm/min/max/mean bằng big.Rat, sắp tháng đúng chiều thời gian, làm tròn tỷ trọng % theo Largest Remainder (tổng đúng 100,0%), tạo facts và lưu snapshot.",
+            "output": "Số exact/display, nhóm, tỷ trọng 100,0% và evidence IDs.",
+            "why": "Mean toàn bộ phải từ tổng/số dòng, tỷ trọng không bao giờ bị lệch 99,9% hay 100,1%.",
             "file": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
-            "branch": ""
+            "branch": "",
+            "narrative": [
+              "Go thực hiện phép tính tổng, trung bình, min/max bằng số hữu tỷ math/big.Rat để tránh hoàn toàn sai số dấu phẩy động, sắp diễn biến theo tháng đúng chiều thời gian và làm tròn tỷ trọng % theo phần dư lớn nhất để tổng luôn khớp đúng 100,0%.",
+              "Kết quả được đóng băng thành một snapshot bất biến kèm danh sách record IDs đóng góp cho từng nhóm."
+            ]
           },
           {
-            "title": "Mở dòng hoặc export",
+            "title": "Mở dòng gốc hoặc xuất Word (.docx) / PDF",
             "actor": "HTTP API → Vue",
             "input": "Analysis ID, nhóm hoặc phạm vi evidence.",
-            "action": "Đọc record IDs từ snapshot rồi mở dòng nguồn; xuất JSON hoặc CSV kết quả.",
-            "output": "Nguồn đối chiếu và file báo cáo.",
-            "why": "Evidence không chạy lại query từ form đang sửa.",
-            "file": "projects/08-csv-reporting/backend/internal/httpapi/server.go",
-            "branch": ""
+            "action": "Đọc record IDs từ snapshot rồi mở dòng nguồn; xuất Word (.docx) chuẩn quản trị A4 (Times New Roman, 4 thẻ KPI, 6 cột + Tổng cộng 100,0%), Markdown, CSV hoặc JSON.",
+            "output": "Nguồn đối chiếu và tệp báo cáo chuẩn sẵn sàng gửi quản lý.",
+            "why": "Evidence không chạy lại query từ form đang sửa; file Word không lộ mã kỹ thuật.",
+            "file": "projects/08-csv-reporting/backend/internal/httpapi/docx.go",
+            "branch": "",
+            "narrative": [
+              "Từ màn hình Báo cáo chuẩn, người dùng bấm trực tiếp vào từng thanh nhóm hoặc nút Dòng nguồn để đối chiếu nguyên văn các dòng dữ liệu gốc tạo nên con số đó.",
+              "Khi cần gửi quản lý, menu Tải báo cáo xuất thẳng tệp Word (.docx) chuẩn quản trị A4 với 4 thẻ KPI, khung tóm tắt, bảng 6 cột có dòng Tổng cộng 100,0% và khối chữ ký cuối trang."
+            ]
           }
         ]
       },
       {
-        "title": "Nhận xét từ fact đã có",
-        "summary": "Model chỉ đề xuất chọn fact; backend giữ quyền xác nhận và lưu.",
+        "title": "Hỏi tiếng Việt (NL-to-Query) & Báo cáo điều hành có dẫn nguồn",
+        "summary": "Cloudflare AI dịch câu hỏi thành cấu hình và viết tóm tắt điều hành; Go kiểm định, tính số chính xác và chặn mọi fact_id ảo.",
         "steps": [
           {
-            "title": "Nhận yêu cầu nhận xét",
-            "actor": "Worker.Start",
-            "input": "Analysis, provider và request_id.",
-            "action": "Kiểm replay/readiness; reserve note queued rồi đưa vào worker.",
-            "output": "Note ID để poll.",
-            "why": "Retry cùng yêu cầu không tạo thêm note khi ACK bị mất.",
-            "file": "projects/08-csv-reporting/backend/internal/service/worker.go",
-            "branch": ""
+            "title": "Dịch câu hỏi tiếng Việt sang Query JSON",
+            "actor": "Cloudflare AI + Workspace.Ask",
+            "input": "Câu hỏi tiếng Việt và schema cột (tên cột, kiểu dữ liệu, vài giá trị mẫu — không gửi toàn bộ CSV).",
+            "action": "Cloudflare Llama 3.1 dịch thành cấu hình lọc/nhóm/chu kỳ tháng; Go kiểm định schema và tính ngay bằng big.Rat.",
+            "output": "Snapshot phân tích chính xác kèm lời giải thích truy vấn.",
+            "why": "Cho phép người dùng hỏi tự nhiên nhưng tuyệt đối không để AI sinh SQL tùy tiện hay tự cộng trừ số.",
+            "file": "projects/08-csv-reporting/backend/internal/provider/cloudflare.go",
+            "branch": "Nếu câu hỏi mơ hồ hoặc AI trả JSON lỗi, Go từ chối an toàn và người dùng vẫn chỉnh tay được trên form.",
+            "narrative": [
+              "Khi người dùng gõ câu hỏi tiếng Việt (ví dụ: tổng doanh thu đơn hoàn tất theo tháng), hệ thống chỉ gửi tên cột, kiểu dữ liệu và vài giá trị mẫu lên Cloudflare AI — không bao giờ gửi toàn bộ dữ liệu gốc.",
+              "Mô hình trả về cấu hình truy vấn JSON có cấu trúc; Go kiểm định lại toàn bộ cột/toán tử rồi trực tiếp chạy phép tính chính xác bằng big.Rat."
+            ]
           },
           {
-            "title": "Chọn và kiểm fact",
-            "actor": "Provider + domain",
-            "input": "Facts thuộc đúng snapshot.",
-            "action": "Mẫu xác định hoặc Ollama chọn 1–4 IDs; chặn IDs lạ/trùng và JSON sai.",
-            "output": "Danh sách fact hợp lệ.",
-            "why": "Không nhận narrative tự do làm nguồn số liệu đã kiểm.",
+            "title": "Viết Báo cáo điều hành gắn fact_id",
+            "actor": "Worker + Cloudflare AI + domain.CheckBrief",
+            "input": "Danh sách facts (đã có tỷ trọng %) và cảnh báo chất lượng dữ liệu của snapshot.",
+            "action": "Cloudflare AI viết tóm tắt điều hành, 2–4 điểm nổi bật gắn fact_id và lưu ý; Go kiểm mọi fact_id hợp lệ không trùng.",
+            "output": "Báo cáo điều hành sẵn sàng đối chiếu và xuất Markdown / CSV / JSON.",
+            "why": "Gắn chặt từng nhận định với mã fact để bấm mở thẳng dòng CSV nguồn, loại bỏ hoàn toàn nguy cơ AI bịa số.",
             "file": "projects/08-csv-reporting/backend/internal/domain/models.go",
-            "branch": "Output model sai: note failed, analysis không bị đổi."
+            "branch": "Nếu model bịa fact_id hoặc quá giờ, tác vụ báo lỗi độc lập mà bảng số liệu Go tính vẫn nguyên vẹn.",
+            "narrative": [
+              "Ngay khi snapshot hoàn tất, worker nền gửi danh sách các fact đã được Go tính và định dạng dấu chấm hàng nghìn lên Cloudflare AI để viết đoạn tóm tắt điều hành mạch lạc.",
+              "Validator ở backend kiểm tra mọi điểm nổi bật phải gắn mã fact_id có thật và không trùng lặp; nếu model bịa mã, tác vụ báo lỗi độc lập mà bảng số liệu Go tính vẫn nguyên vẹn."
+            ]
           },
           {
-            "title": "Lưu, đối chiếu và export",
-            "actor": "Repository notes",
-            "input": "Fact IDs, fingerprint và note review.",
-            "action": "Lưu lựa chọn gắn analysis; review có revision; UI hiện câu từ fact của snapshot.",
-            "output": "Nhận xét có nguồn, không thay số phân tích.",
-            "why": "Lựa chọn model và dữ liệu tính toán có vòng đời độc lập.",
-            "file": "projects/08-csv-reporting/backend/internal/repository/notes.go",
-            "branch": ""
+            "title": "Phân loại cột văn bản tự do theo lô (Batch AI + Cache)",
+            "actor": "Workspace.EnrichColumn + Cloudflare AI + SQLite cache",
+            "input": "Cột văn bản tự do (như customer_note, ghi_chu) có nhiều câu dài khác nhau.",
+            "action": "Lọc bỏ ô trống/ngắn, khử trùng lặp, tra cứu bảng ai_text_cache trước, rồi gửi lô 25 văn bản cho Cloudflare AI gắn nhãn nhóm chuẩn và ghi cột <cột>_ai_group cho Go thống kê.",
+            "output": "Cột phân loại chuẩn hóa và bảng thống kê tỷ trọng 100,0% ngay lập tức.",
+            "why": "Biến cột ghi chú tự do thành chiều thống kê chuẩn mà vẫn tiết kiệm token nhờ lọc rác và cache.",
+            "file": "projects/08-csv-reporting/backend/internal/service/workspace.go",
+            "branch": "Chạy lại trên cùng văn bản sẽ dùng SQLite cache, không gọi lại AI.",
+            "narrative": [
+              "Với các cột ghi chú hoặc phản hồi khách hàng viết tự do, hệ thống tự lọc bỏ ô trống/quá ngắn để tiết kiệm token, khử trùng lặp và tra cứu bảng SQLite ai_text_cache trước khi gọi AI.",
+              "Các văn bản chưa có trong cache được gom theo lô 25 mục gửi Cloudflare AI phân loại thành 3–7 nhóm tiếng Việt nhất quán, ghi thành cột mới rồi tự động chạy thống kê tỷ trọng 100,0% bằng Go."
+            ]
+          },
+          {
+            "title": "Lưu đối chiếu & xuất báo cáo Word (.docx) / Markdown",
+            "actor": "Repository notes + HTTP export",
+            "input": "Báo cáo điều hành, nhận xét đối chiếu của người dùng (CAS revision) và định dạng xuất.",
+            "action": "Lưu nhận xét đối chiếu theo revision; xuất file Word (.docx) chuẩn quản trị (4 thẻ KPI, khung tóm tắt, bảng 6 cột có Tổng cộng 100,0%, chữ ký) hoặc Markdown / PDF / CSV / JSON.",
+            "output": "Tệp báo cáo hoàn chỉnh sẵn sàng gửi quản lý hoặc lưu trữ.",
+            "why": "Tách vòng đời giữa số liệu gốc, bản tóm tắt AI và xác nhận cuối cùng của con người.",
+            "file": "projects/08-csv-reporting/backend/internal/httpapi/docx.go",
+            "branch": "",
+            "narrative": [
+              "Người dùng có thể ghi nhận xét đối chiếu (đã kiểm duyệt hoặc cần xem lại) với cơ chế bảo vệ phiên bản CAS revision để không ghi đè nhầm.",
+              "Toàn bộ báo cáo điều hành, bảng tỷ trọng đa góc nhìn có dòng Tổng cộng và lưu ý chất lượng được đóng gói thành file Word (.docx), PDF, Markdown, CSV hoặc JSON."
+            ]
           }
         ]
       }
@@ -3084,27 +3135,31 @@
         "files": [
           {
             "path": "projects/08-csv-reporting/frontend/src/composables/useReports.ts",
-            "lookFor": "analyze, queryChanged, showEvidence."
+            "lookFor": "upload, enrichColumn, askQuestion, analyze, showEvidence."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Nhận CSV/query và trả dataset, analysis, note, export.",
+        "name": "Biên HTTP & Xuất Word",
+        "role": "Nhận CSV/Excel, gọi phân tích/enrich/ask và xuất Word (.docx), Markdown, CSV, JSON.",
         "files": [
           {
             "path": "projects/08-csv-reporting/backend/internal/httpapi/server.go",
-            "lookFor": "Handler, analyze, evidence và export."
+            "lookFor": "Handler, upload, enrich, ask, evidence và export."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/httpapi/docx.go",
+            "lookFor": "renderDocxReport (Times New Roman, 4 thẻ KPI, 6 cột + Tổng cộng 100,0%)."
           }
         ]
       },
       {
         "name": "Điều phối",
-        "role": "Workspace điều phối tính toán; worker xử lý note.",
+        "role": "Workspace điều phối ghép bảng, AutoReport, Batch AI Enrichment và NL-to-Query; worker chạy Executive Brief.",
         "files": [
           {
             "path": "projects/08-csv-reporting/backend/internal/service/workspace.go",
-            "lookFor": "Import và Analyze."
+            "lookFor": "ImportFiles, AutoReport, EnrichColumn và Ask."
           },
           {
             "path": "projects/08-csv-reporting/backend/internal/service/worker.go",
@@ -3114,29 +3169,33 @@
       },
       {
         "name": "Parser / phép tính",
-        "role": "Parse cấu trúc, grammar số, tính exact và tạo facts.",
+        "role": "Đọc CSV & pure-Go XLSX, chuẩn hóa Unicode NFC, Auto Union/Left Join, tính big.Rat và làm tròn tỷ trọng 100,0%.",
         "files": [
           {
-            "path": "projects/08-csv-reporting/backend/internal/ingest/csv.go",
-            "lookFor": "Parse."
+            "path": "projects/08-csv-reporting/backend/internal/ingest/xlsx.go",
+            "lookFor": "ParseFile và ParseXLSX (đọc sharedStrings + serial date)."
+          },
+          {
+            "path": "projects/08-csv-reporting/backend/internal/ingest/combine.go",
+            "lookFor": "Combine (tự Union / Left Join nhiều file CSV & Excel)."
           },
           {
             "path": "projects/08-csv-reporting/backend/internal/analytics/analyze.go",
-            "lookFor": "Analyze."
+            "lookFor": "Analyze và roundSharesTo100."
           },
           {
-            "path": "projects/08-csv-reporting/backend/internal/domain/models.go",
-            "lookFor": "Number, Format và CheckSelection."
+            "path": "projects/08-csv-reporting/backend/internal/domain/nfc.go",
+            "lookFor": "NormalizeNFC (chuẩn hóa tiếng Việt NFD -> NFC)."
           }
         ]
       },
       {
         "name": "Lưu trữ",
-        "role": "SQL/transaction, snapshot và review CAS.",
+        "role": "SQL/transaction, snapshot, review CAS và cache nhãn AI.",
         "files": [
           {
             "path": "projects/08-csv-reporting/backend/internal/repository/store.go",
-            "lookFor": "PutDataset và lưu analysis."
+            "lookFor": "PutDataset, UpdateDataset, GetTextCache và PutTextCache."
           },
           {
             "path": "projects/08-csv-reporting/backend/internal/repository/notes.go",
@@ -3148,29 +3207,29 @@
     "storage": [
       {
         "name": "datasets",
-        "content": "Cột, cell, row/profile, hash upload + delimiter.",
-        "lifecycle": "Nguồn parsed bất biến; không giữ raw file riêng."
+        "content": "Cột (kèm cờ free_text), cell đã chuẩn hóa NFC, quan hệ ghép bảng (Union/Join) và lịch sử enrich.",
+        "lifecycle": "Lưu bền vững theo local-workspace; hỗ trợ bổ sung cột phân loại AI mà không sửa cột gốc."
       },
       {
         "name": "analyses",
-        "content": "Query/engine, số nhóm/tổng, record IDs và facts.",
-        "lifecycle": "Cùng dataset/engine/query có thể tái dùng snapshot; sửa form không sửa bản cũ."
+        "content": "Query/engine, số nhóm/tổng (big.Rat), tỷ trọng 100,0%, record IDs và facts.",
+        "lifecycle": "Cùng dataset/engine/query tái dùng snapshot; sửa form không làm đổi bản cũ."
       },
       {
-        "name": "notes / schema_versions",
-        "content": "Job chọn fact, kết quả/review và schema v1.",
-        "lifecycle": "Job dở thành interrupted khi restart; hiện chưa có chuỗi migration nâng cấp schema."
+        "name": "notes & ai_text_cache",
+        "content": "Báo cáo điều hành gắn fact_id, review CAS và cache nhãn phân loại văn bản tự do.",
+        "lifecycle": "Job dở thành interrupted khi restart; ai_text_cache giúp chạy lại không tốn thêm token AI."
       }
     ],
     "ai": {
-      "role": "Chọn fact nổi bật để trình bày; không tính tổng, không chỉnh CSV và không tự sinh số liệu.",
-      "training": "Không train model trong repo. Analytics là Go xác định.",
-      "inference": "Chế độ mẫu chọn fact bằng quy tắc; Ollama nếu dùng nhận facts và trả IDs theo schema.",
-      "available": "Import/tính/evidence/export và note mẫu chạy local. Adapter Ollama có nhưng chưa inference thật ở lần triển khai trước.",
+      "role": "Cloudflare Workers AI (Llama 3.1) đảm nhận đủ 3 vai trò thực chiến: (1) Batch AI Enrichment gom nhóm cột văn bản tự do có lọc ô trống & SQLite cache, (2) NL-to-Query dịch câu hỏi tiếng Việt sang Query JSON và (3) viết Báo cáo điều hành gắn mã fact_id. AI không bao giờ tự tính số hay sinh SQL.",
+      "training": "Không train model trong repo; phần đọc CSV/XLSX, chuẩn hóa Unicode NFC, ghép bảng, tính toán big.Rat và làm tròn tỷ trọng 100,0% hoàn toàn bằng Go xác định.",
+      "inference": "Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct-fast) gọi qua HTTP với kiểm định JSON chặt; vẫn giữ chế độ mẫu xác định khi không bật AI.",
+      "available": "Đã kiểm chứng chạy thật cả luồng: đọc lẫn Excel .xlsx & CSV tự Left Join/Union, chuẩn hóa Unicode NFC, Batch AI phân loại cột văn bản tự do có SQLite cache, Auto-Report 3 góc nhìn bằng Go big.Rat (tỷ trọng 100,0%), Cloudflare Executive Brief, NL-to-Query và xuất Word (.docx) chuẩn quản trị.",
       "limits": [
-        "Bản này đọc CSV, chưa xử lý Excel/PDF hoặc join nhiều file.",
-        "Cộng số đúng chưa chứng minh query/bộ lọc đúng nghiệp vụ.",
-        "SQLite và một worker phù hợp bài học local, chưa phục vụ dữ liệu lớn."
+        "Hỗ trợ tải tối đa 5 file CSV (tự Union hoặc Left Join theo khóa duy nhất 1–nhiều); chưa hỗ trợ file Excel nhiều sheet hoặc join phức tạp nhiều-nhiều.",
+        "Cộng số đúng chưa chứng minh câu hỏi nghiệp vụ đầy đủ; người dùng vẫn nên xem tỷ lệ khớp ghép bảng và đối chiếu dòng nguồn.",
+        "SQLite và một worker phù hợp bài học local, chưa phục vụ bảng dữ liệu hàng triệu dòng."
       ]
     },
     "practice": [
@@ -3208,13 +3267,78 @@
     "intent": {
       "problem": "Bảng dữ liệu có ô thiếu hoặc sai số; một tổng hiển thị trên báo cáo chưa cho biết đã tính những dòng nào và dùng bộ lọc gì. Nếu giao hết cho model, bạn khó kiểm lại phép tính.",
       "manual": "Mở bảng, kiểm từng ô, lọc dòng, tính tổng theo nhóm và tự ghi lại cách tính cùng các dòng đã dùng.",
-      "assisted": "Tải CSV, chọn cột và phép tính. Ứng dụng kiểm dữ liệu, tính bằng code, lưu kết quả cùng cấu hình và cho mở từng dòng đóng góp. Nhận xét chỉ lấy từ các kết quả đã tính.",
-      "aiRole": "Go đọc, kiểm và tính toàn bộ số liệu. Chế độ mẫu chọn vài kết quả để trình bày; Ollama tùy chọn cũng chỉ chọn trong các kết quả có sẵn. Model không tự cộng số hoặc sửa dữ liệu.",
+      "assisted": "Tải CSV lên để tự kiểm tra ô trống, dòng trùng lặp, ngoại lai và cột ngày tháng; gõ câu hỏi tiếng Việt để AI dịch sang truy vấn an toàn, Go tính chính xác tuyệt đối kèm tỷ trọng %, rồi sinh Báo cáo điều hành gắn mã dẫn chứng tới từng dòng CSV gốc.",
+      "aiRole": "Go đọc, kiểm chất lượng và tính toàn bộ số liệu bằng big.Rat. Cloudflare AI dịch câu hỏi tự nhiên sang cấu hình truy vấn JSON và viết báo cáo điều hành gắn fact_id — không tự cộng số, không sinh SQL và không sửa dữ liệu.",
       "learningGoal": "Tự xây đường đi từ file bảng đến báo cáo có thể kiểm lại. Bạn sẽ hiểu phần nào phải tính bằng code và cách giới hạn AI vào dữ liệu đã được xác minh.",
       "comparison": {
         "projectId": "09-prediction-anomaly",
         "difference": "Repo 08 tính điều đã xảy ra, ví dụ tổng giá trị các đơn trong file. Repo 09 học từ dữ liệu quá khứ để ước lượng điều chưa biết, ví dụ số yêu cầu hỗ trợ ở giờ tiếp theo; kết quả dự đoán có sai số."
       }
+    },
+    "purposeStory": {
+      "title": "Từ nhiều file CSV/Excel rời rạc tới báo cáo quản trị chuẩn xác từng con số",
+      "introduction": "Trong công việc vận hành và kinh doanh hằng ngày, dữ liệu thường nằm rải rác ở nhiều file Excel/CSV khác nhau, lẫn dấu tiếng Việt Mac/Windows và chứa các cột ghi chú tự do khó tổng hợp. Mây Reports tách bạch tuyệt đối: Go làm toàn bộ phần đọc, ghép bảng và tính số chính xác; AI chỉ làm việc với ngữ nghĩa và bắt buộc bám số liệu đã kiểm chứng.",
+      "sections": [
+        {
+          "title": "Không bao giờ để AI tự cộng trừ — mọi con số đều truy vết tới dòng gốc",
+          "paragraphs": [
+            "Thay vì gửi cả bảng tính lên LLM rồi hy vọng mô hình cộng đúng, Mây Reports dùng Go thuần đọc trực tiếp file Excel (.xlsx) và CSV, chuẩn hóa tiếng Việt Unicode NFC, tự ghép nhiều bảng theo khóa chung (Left Join) hoặc gộp nhiều kỳ (Union), rồi tính mọi tổng và trung bình bằng số hữu tỷ math/big.Rat.",
+            "Tỷ trọng % được làm tròn bằng thuật toán phần dư lớn nhất (Largest Remainder) để tổng luôn khớp đúng 100,0%, còn diễn biến theo tháng tự sắp đúng chiều thời gian. Bấm vào bất kỳ thanh nhóm nào trên báo cáo là mở ngay danh sách dòng dữ liệu gốc tạo nên con số đó."
+          ]
+        },
+        {
+          "title": "Đủ cả 3 vai trò thực chiến của AI trong phân tích dữ liệu bảng",
+          "paragraphs": [
+            "Ở tầng làm sạch dữ liệu (Batch AI Enrichment), hệ thống tự phát hiện cột phản hồi hoặc lý do hủy viết tự do, lọc bỏ ô trống để tiết kiệm token, tra cứu cache SQLite rồi gom nhóm theo lô 25 văn bản để Go thống kê tỷ trọng chính xác.",
+            "Ở đầu vào và đầu ra, Cloudflare Llama 3.1 giúp người dùng đặt câu hỏi bằng tiếng Việt (NL-to-Query) mà không cần biết SQL, đồng thời tự viết Báo cáo điều hành gắn mã dẫn nguồn và xuất trực tiếp ra tệp Word (.docx) chuẩn quản trị A4 sẵn sàng gửi ban lãnh đạo."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Từ file CSV/Excel thô tới ghép bảng, AI gom nhóm văn bản và báo cáo Word chuẩn A4",
+      "introduction": "Theo dõi hai mạch xử lý chặt chẽ: mạch xác định 100% bằng Go từ đọc file đến tính big.Rat và xuất báo cáo; và mạch thông minh nơi Cloudflare AI hỗ trợ làm giàu dữ liệu, hỏi đáp tiếng Việt và viết tóm tắt điều hành có kiểm định.",
+      "background": "Tách riêng lớp tính toán xác định (Go) khỏi lớp ngôn ngữ (Cloudflare AI) giúp bảng số liệu luôn đúng tuyệt đối ngay cả khi tắt AI hoặc khi model gặp lỗi mạng.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Đọc CSV/Excel (.xlsx), chuẩn hóa NFC, ghép bảng và tính big.Rat 100,0%",
+          "introduction": "Biến 1 hoặc nhiều file CSV/Excel thành snapshot dữ liệu sạch, tự ghép bảng theo khóa hoặc gộp kỳ, tính tổng/tỷ trọng chính xác tuyệt đối và truy vết từng dòng gốc.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Batch AI phân loại cột tự do, hỏi tiếng Việt và xuất Word (.docx) chuẩn quản trị",
+          "introduction": "Dùng Cloudflare AI gom nhóm cột văn bản tự do có SQLite cache, dịch câu hỏi tiếng Việt sang Query JSON, viết Báo cáo điều hành chống bịa số và xuất tệp Word A4 hoàn chỉnh.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới tự nạp biến môi trường từ backend/.env, build binary Go rồi khởi chạy đồng thời API (8017) và giao diện Vue 3 Report-first (5182) của Repo 08. Ứng dụng mở thẳng vào không gian làm việc local-workspace không cần đăng nhập.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/08-csv-reporting\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8017 5182; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8017 -iTCP:5182 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử toàn bộ Backend Go",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/08-csv-reporting\npython3 scripts/check.py"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/08-csv-reporting\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Reports · Trạm báo cáo CSV/Excel (Repo 08)",
+          "url": "http://127.0.0.1:5182"
+        },
+        {
+          "label": "Danh sách API (Go net/http)",
+          "url": "http://127.0.0.1:8017/api"
+        }
+      ]
     }
   },
   {

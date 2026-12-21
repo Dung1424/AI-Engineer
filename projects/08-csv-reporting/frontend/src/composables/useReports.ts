@@ -4,8 +4,10 @@ import type {
   AnalysisDetail,
   DatasetDetail,
   Evidence,
+  NLQueryResponse,
   Note,
   Query,
+  UploadResponse,
   Workspace,
 } from "../types";
 
@@ -17,15 +19,18 @@ export function useReports() {
   const busy = ref(""),
     error = ref(""),
     notice = ref(""),
-    tab = ref<"data" | "analysis" | "history">("data");
+    tab = ref<"report" | "explore" | "data">("report");
   const form = ref<Query>({
       metric: "count",
       value_column: "",
       group_by: "",
+      group_by_period: "",
       invalid_policy: "reject",
       filters: [],
     }),
     baseForm = ref("");
+  const question = ref(""),
+    lastPlan = ref<NLQueryResponse | null>(null);
   const reviewText = ref(""),
     reviewStatus = ref("reviewed"),
     reviewBase = ref<Note | null>(null);
@@ -63,11 +68,18 @@ export function useReports() {
   const formDirty = computed(
     () => !!baseForm.value && JSON.stringify(form.value) !== baseForm.value,
   );
-  const queryChanged = computed(
-    () =>
-      !!analysis.value &&
-      JSON.stringify(form.value) !== JSON.stringify(analysis.value.query),
-  );
+  const queryChanged = computed(() => {
+    if (!analysis.value) return false;
+    const norm = (q: Query) => ({
+      metric: q.metric,
+      value_column: q.value_column,
+      group_by: q.group_by,
+      group_by_period: q.group_by_period || "",
+      invalid_policy: q.invalid_policy,
+      filters: q.filters,
+    });
+    return JSON.stringify(norm(form.value)) !== JSON.stringify(norm(analysis.value.query));
+  });
   const dirty = computed(() => formDirty.value || reviewDirty.value);
   const locked = computed(() => !!busy.value || !!pending.value);
   function stopPolling() {
@@ -148,9 +160,14 @@ export function useReports() {
     evidenceOpen.value = false;
     reviewBase.value = null;
     reviewText.value = "";
+    lastPlan.value = null;
   }
   function setForm(query: Query) {
-    form.value = { ...query, filters: query.filters.map((f) => ({ ...f })) };
+    form.value = {
+      ...query,
+      group_by_period: query.group_by_period || "",
+      filters: query.filters.map((f) => ({ ...f })),
+    };
     baseForm.value = JSON.stringify(form.value);
   }
   function resetForm() {
@@ -169,20 +186,33 @@ export function useReports() {
       metric: number ? "sum" : "count",
       value_column: number?.name ?? "",
       group_by: group?.name ?? "",
+      group_by_period: "",
       invalid_policy: "reject",
       filters: [],
     });
   }
-  async function openDataset(id: string) {
+  async function openDataset(id: string, preferredAnalysisId?: string) {
     clear();
+    question.value = "";
     current.value = await api.dataset(id);
     defaultForm(current.value);
-    tab.value = "data";
+    const targetId =
+      preferredAnalysisId ?? current.value.analyses[0]?.id ?? "";
+    if (targetId) {
+      await fetchReport(targetId);
+      if (analysis.value) {
+        setForm(analysis.value.query);
+      }
+      tab.value = "report";
+    } else {
+      tab.value = "data";
+    }
   }
   async function load() {
     if (!guard() || pending.value) return false;
     return run("Đang tải không gian dữ liệu…", async () => {
       workspace.value = await api.workspace();
+      provider.value = workspace.value.ai?.ready ? "cloudflare" : "template";
       const id = current.value?.dataset.id;
       if (id && workspace.value.datasets.some((d) => d.id === id)) {
         await openDataset(id);
@@ -197,24 +227,34 @@ export function useReports() {
   }
   async function select(id: string) {
     if (locked.value || !guard()) return false;
-    return run("Đang mở CSV…", () => openDataset(id));
+    return run("Đang mở báo cáo…", () => openDataset(id));
   }
-  async function add(
-    action: () => Promise<{ dataset: { id: string }; duplicate: boolean }>,
-  ) {
+  async function add(action: () => Promise<UploadResponse>) {
     if (!guard() || pending.value) return false;
-    return run("Đang kiểm tra và lưu CSV…", async () => {
+    return run("Đang đọc CSV/Excel, chuẩn hóa NFC & tạo báo cáo chuẩn…", async () => {
       const data = await action();
       workspace.value = await api.workspace();
-      await openDataset(data.dataset.id);
-      notice.value = data.duplicate
-        ? "CSV và dấu phân cách này đã có; giữ nguyên các báo cáo đã lưu."
-        : "CSV đã được kiểm cấu trúc. Xem hồ sơ cột trước khi phân tích.";
+      await openDataset(data.dataset.id, data.primary_analysis?.id);
+      const count = data.datasets?.length ?? 1;
+      const rel = data.dataset.relation;
+      if (data.duplicate) {
+        notice.value =
+          "Bộ dữ liệu này đã tồn tại; đã mở lại báo cáo chuẩn đã lưu.";
+      } else if (rel?.mode === "left_join") {
+        notice.value = `${rel.summary} Đã tự chạy phân tích và tạo Báo cáo điều hành.`;
+      } else if (rel?.mode === "union") {
+        notice.value = `${rel.summary} Đã tự chạy phân tích và tạo Báo cáo điều hành.`;
+      } else if (count > 1) {
+        notice.value = `Đã tạo ${count} báo cáo độc lập từ ${count} file không liên quan. Chọn từng mục ở cột trái để xem.`;
+      } else {
+        notice.value =
+          "Đã kiểm chất lượng dữ liệu, chạy phân tích Go và khởi tạo Báo cáo điều hành.";
+      }
     });
   }
   const sample = (id: string) => add(() => api.sample(id));
-  const upload = (title: string, delimiter: string, file: File) =>
-    add(() => api.upload(title, delimiter, file));
+  const upload = (title: string, delimiter: string, files: File | File[]) =>
+    add(() => api.upload(title, delimiter, files));
   async function changePage(page: number) {
     if (!current.value) return false;
     return run("Đang đọc trang dữ liệu…", async () => {
@@ -226,25 +266,59 @@ export function useReports() {
     return run("Go đang tính trên dữ liệu nguồn…", async () => {
       const data = await api.analyze(current.value!.dataset.id, {
         ...form.value,
+        group_by_period: form.value.group_by_period || "",
         filters: form.value.filters.map((f) => ({ ...f })),
       });
       clear();
       await fetchReport(data.analysis.id);
       setForm(data.analysis.query);
       current.value = await api.dataset(current.value!.dataset.id);
-      tab.value = "analysis";
+      tab.value = "report";
       notice.value = data.duplicate
         ? "Mở lại snapshot của cấu hình đã tính, không tạo bản trùng."
         : "Đã tính và lưu snapshot; có thể xem từng dòng đóng góp.";
     });
   }
+  async function askQuestion(custom?: string) {
+    if (!current.value || pending.value || reviewDirty.value) return false;
+    const text = (custom ?? question.value).trim();
+    if (text.length < 3) {
+      error.value = "Nhập câu hỏi ít nhất 3 ký tự để AI dịch thành truy vấn.";
+      return false;
+    }
+    question.value = text;
+    return run("Cloudflare AI đang dịch câu hỏi & Go đang tính…", async () => {
+      const data = await api.ask(current.value!.dataset.id, text);
+      clear();
+      lastPlan.value = data.plan;
+      await fetchReport(data.analysis.id);
+      setForm(data.analysis.query);
+      current.value = await api.dataset(current.value!.dataset.id);
+      tab.value = "report";
+      notice.value =
+        "AI đã dịch câu hỏi sang cấu hình chuẩn và Go đã tính chính xác bằng số hữu tỷ.";
+    });
+  }
+  async function enrichColumn(columnName: string) {
+    if (!current.value || pending.value || reviewDirty.value) return false;
+    return run(
+      `Cloudflare AI đang phân loại cột "${columnName}" theo lô (có cache)…`,
+      async () => {
+        const res = await api.enrich(current.value!.dataset.id, columnName);
+        workspace.value = await api.workspace();
+        await openDataset(res.dataset.id, res.analysis?.id);
+        const e = res.enrichment;
+        notice.value = `Đã gom ${e.processed} dòng của cột "${e.source_column}" thành ${e.categories.length} nhóm (${e.target_column}) · bỏ qua ${e.skipped_empty} ô trống/ngắn · dùng cache ${e.cache_hits} mục.`;
+      },
+    );
+  }
   async function openAnalysis(id: string) {
     if (locked.value || !guard()) return false;
-    return run("Đang mở snapshot báo cáo…", async () => {
+    return run("Đang mở góc nhìn báo cáo…", async () => {
       clear();
       await fetchReport(id);
       setForm(analysis.value!.query);
-      tab.value = "analysis";
+      tab.value = "report";
     });
   }
   async function showEvidence(scope = "used", groupId = "", page = 1) {
@@ -373,6 +447,10 @@ export function useReports() {
     form,
     formDirty,
     resetForm,
+    question,
+    lastPlan,
+    askQuestion,
+    enrichColumn,
     queryChanged,
     reviewText,
     reviewStatus,

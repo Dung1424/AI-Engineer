@@ -26,6 +26,17 @@ def main():
     if not (ROOT / 'frontend/node_modules').is_dir():
         raise SystemExit('Chạy npm --prefix frontend ci trước.')
     environment = dict(os.environ)
+    env_file = ROOT / 'backend/.env'
+    if env_file.is_file():
+        for raw_line in env_file.read_text(encoding='utf-8').splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, val = line.split('=', 1)
+            key = key.strip()
+            val = val.strip().strip('"').strip("'")
+            if key and not environment.get(key):
+                environment[key] = val
     runtime = ROOT / 'backend/runtime'
     runtime.mkdir(parents=True, exist_ok=True)
     environment.update(GOPATH=str(runtime/'go-path'), GOCACHE=str(runtime/'go-cache'), GOMODCACHE=str(runtime/'go-mod'))

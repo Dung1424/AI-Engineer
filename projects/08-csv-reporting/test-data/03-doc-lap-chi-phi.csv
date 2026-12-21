@@ -1,0 +1,7 @@
+expense_id;date;department;cost_type;cost;approved
+CP01;2026-11-01;Kinh doanh;Quảng cáo;12500000;yes
+CP02;2026-11-04;Kỹ thuật;Hạ tầng Cloud;8400000;yes
+CP03;2026-11-08;Vận hành;Văn phòng;4200000;yes
+CP04;2026-11-12;Kinh doanh;Sự kiện;9600000;yes
+CP05;2026-11-18;Kỹ thuật;Bản quyền phần mềm;6100000;yes
+CP06;2026-11-24;Nhân sự;Đào tạo;3800000;yes

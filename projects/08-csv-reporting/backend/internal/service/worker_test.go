@@ -20,20 +20,40 @@ type blocking struct {
 }
 
 func (b *blocking) Status(context.Context) provider.Status {
-	return provider.Status{Ready: b.ready.Load(), Model: "fake", Digest: "test"}
+	return provider.Status{Ready: b.ready.Load(), Provider: "cloudflare", Model: "fake", Message: "test"}
 }
-func (b *blocking) Select(ctx context.Context, _ []domain.Fact) ([]string, string, string, error) {
+func (b *blocking) PlanQuery(_ context.Context, _ domain.Dataset, question string) (domain.NLQueryResponse, error) {
+	return domain.NLQueryResponse{
+		Question:    question,
+		Explanation: "Mock query",
+		Query:       domain.Query{Metric: "sum", ValueColumn: "amount", InvalidPolicy: "reject", Filters: []domain.Filter{}},
+		Model:       "fake",
+	}, nil
+}
+func (b *blocking) WriteBrief(ctx context.Context, _ domain.Analysis) (*domain.ExecutiveBrief, string, string, error) {
 	b.calls.Add(1)
 	select {
 	case <-b.gate:
 	case <-ctx.Done():
 		return nil, "", "", ctx.Err()
 	}
-	ids := []string{"coverage"}
+	id := "coverage"
 	if b.bad {
-		ids = []string{"invented"}
+		id = "invented"
 	}
-	return ids, "fake", "test-only", nil
+	brief := &domain.ExecutiveBrief{
+		Summary:    "Tóm tắt điều hành kiểm thử từ nguồn đã tính.",
+		Highlights: []domain.BriefHighlight{{FactID: id, Text: "Điểm nổi bật gắn mã kết quả."}},
+		Cautions:   []string{},
+	}
+	return brief, "cloudflare:fake", "test-only", nil
+}
+func (b *blocking) ClassifyTexts(_ context.Context, _ string, items []domain.TextItem, _ []string) (map[string]string, []string, string, error) {
+	out := make(map[string]string, len(items))
+	for _, it := range items {
+		out[it.ID] = "Nhóm kiểm thử"
+	}
+	return out, []string{"Nhóm kiểm thử"}, "fake", nil
 }
 func fixture(t *testing.T) (*repository.Store, string, string) {
 	t.Helper()
@@ -85,7 +105,7 @@ func TestConcurrentIdempotencyActiveGuardAndReplayWithoutModel(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			n, _, e := worker.Start(context.Background(), "owner", id, key, "ollama")
+			n, _, e := worker.Start(context.Background(), "owner", id, key, "cloudflare")
 			if e != nil {
 				t.Error(e)
 			}
@@ -115,7 +135,7 @@ func TestConcurrentIdempotencyActiveGuardAndReplayWithoutModel(t *testing.T) {
 		t.Fatal("Model không chạy đúng một lần")
 	}
 	selector.ready.Store(false)
-	replay, duplicate, err := worker.Start(context.Background(), "owner", id, key, "ollama")
+	replay, duplicate, err := worker.Start(context.Background(), "owner", id, key, "cloudflare")
 	if err != nil || !duplicate || replay.ID != first {
 		t.Fatal("Mất replay khi model không sẵn sàng")
 	}
@@ -130,7 +150,7 @@ func TestInvalidSelectionFailsWithoutChangingAnalysis(t *testing.T) {
 	close(selector.gate)
 	worker, _ := NewWorker(store, selector)
 	defer worker.Close()
-	worker.Start(context.Background(), "owner", id, domain.ID(), "ollama")
+	worker.Start(context.Background(), "owner", id, domain.ID(), "cloudflare")
 	n := wait(t, store, id)
 	if n.Status != "failed" || len(n.SelectedFactIDs) != 0 {
 		t.Fatal("Lưu lựa chọn sai")

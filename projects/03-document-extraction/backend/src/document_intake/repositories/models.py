@@ -4,25 +4,6 @@ from sqlalchemy.orm import declarative_base
 Base = declarative_base()
 
 
-class User(Base):
-    __tablename__ = "users"
-    id = Column(String(32), primary_key=True)
-    email = Column(String(254), nullable=False, unique=True)
-    name = Column(String(80), nullable=False)
-    password_hash = Column(Text, nullable=False)
-    role = Column(String(20), nullable=False, default="admin")
-    workspace_id = Column(String(64), nullable=False, index=True)
-    created_at = Column(String(40), nullable=False)
-
-
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
-    token_hash = Column(String(64), primary_key=True)
-    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
-    csrf_token = Column(String(64), nullable=False)
-    expires_at = Column(String(40), nullable=False)
-
-
 class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (UniqueConstraint("owner_id", "fingerprint", "kind"),)

@@ -1,20 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { request, setCsrfToken } from "./api";
+import { request } from "./api";
 
 afterEach(() => {
-  setCsrfToken("");
   vi.unstubAllGlobals();
 });
 
 describe("API client", () => {
-  it("gửi cookie theo cùng origin, kèm X-CSRF-Token và giữ mã yêu cầu trong JSON", async () => {
-    setCsrfToken("csrf-reco-123");
+  it("gửi JSON theo cùng origin và giữ mã yêu cầu trong body", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response("{}"));
     vi.stubGlobal("fetch", fetcher);
     await request("/feedback", { request_id: "same-key", action: "view" });
     const options = fetcher.mock.calls[0]![1];
     expect(options.credentials).toBe("same-origin");
-    expect(options.headers["X-CSRF-Token"]).toBe("csrf-reco-123");
+    expect(options.headers["Content-Type"]).toBe("application/json");
     expect(JSON.parse(options.body).request_id).toBe("same-key");
   });
 

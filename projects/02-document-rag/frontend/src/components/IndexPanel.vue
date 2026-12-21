@@ -232,7 +232,7 @@ function duration(value: number) {
     </div>
     <footer>
       <AppIcon name="shield" :size="14" /><span
-        >Kho riêng theo tài khoản. Đoạn liên quan được gửi đến Workers AI.</span
+        >Kho tài liệu local. Đoạn liên quan được gửi đến Workers AI.</span
       >
     </footer>
   </aside>

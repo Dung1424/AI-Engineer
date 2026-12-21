@@ -163,12 +163,6 @@ class ImageService:
         return self.upload(owner, path.name, path.read_bytes(), actor=actor)
 
     def review(self, owner, image_id, request, actor=None):
-        if actor and actor["role"] not in {"moderator", "admin"}:
-            raise AppError(
-                "forbidden",
-                "Chỉ kiểm duyệt viên (moderator) hoặc quản trị (admin) mới được lưu quyết định duyệt.",
-                403,
-            )
         if not request.inspected:
             raise AppError(
                 "inspection_required",
@@ -180,12 +174,6 @@ class ImageService:
         return self.repository.review(owner, image_id, request, actor=actor)
 
     def reanalyze(self, owner, image_id, revision, actor=None):
-        if actor and actor["role"] not in {"moderator", "admin"}:
-            raise AppError(
-                "forbidden",
-                "Chỉ kiểm duyệt viên (moderator) hoặc quản trị (admin) mới được phân tích lại ảnh.",
-                403,
-            )
         detail, job_id = self.repository.enqueue_existing_job(
             owner,
             image_id,
@@ -204,12 +192,6 @@ class ImageService:
         return detail
 
     def escalate_vision(self, owner, image_id, revision, actor=None):
-        if actor and actor["role"] not in {"moderator", "admin"}:
-            raise AppError(
-                "forbidden",
-                "Chỉ kiểm duyệt viên (moderator) hoặc quản trị (admin) mới được gọi Vision AI thủ công.",
-                403,
-            )
         if self.vision_client is None or not self.vision_client.is_configured():
             raise AppError(
                 "vision_not_configured",
@@ -234,12 +216,6 @@ class ImageService:
         return detail
 
     def retry_job(self, owner, image_id, actor=None):
-        if actor and actor["role"] not in {"moderator", "admin"}:
-            raise AppError(
-                "forbidden",
-                "Chỉ kiểm duyệt viên (moderator) hoặc quản trị (admin) mới được thử phân tích lại.",
-                403,
-            )
         current = self.repository.get(owner, image_id)
         if current.processing_state != "failed":
             raise AppError("not_failed", "Ảnh này không ở trạng thái lỗi phân tích.", 409)
@@ -266,11 +242,7 @@ class ImageService:
     def get_policy(self, owner):
         return self.repository.get_policy(owner)
 
-    def update_policy(self, owner, body, actor):
-        if actor["role"] != "admin":
-            raise AppError(
-                "forbidden", "Chỉ quản trị viên (admin) mới được chỉnh ngưỡng Policy.", 403
-            )
+    def update_policy(self, owner, body, actor=None):
         if body.dark_brightness >= body.bright_brightness:
             raise AppError(
                 "invalid_policy",
@@ -285,7 +257,7 @@ class ImageService:
         return {
             "schema_version": 3,
             "image": image.model_dump(),
-            "note": "Quyết định kiểm duyệt có lịch sử actor và Pipeline Trace; chưa phải chứng nhận pháp lý hay bản quyền.",
+            "note": "Quyết định kiểm duyệt có lịch sử thay đổi và Pipeline Trace; chưa phải chứng nhận pháp lý hay bản quyền.",
         }
 
     def export_csv(self, items: list) -> str:

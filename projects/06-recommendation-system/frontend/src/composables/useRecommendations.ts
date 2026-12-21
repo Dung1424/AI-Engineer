@@ -29,7 +29,6 @@ export function useRecommendations() {
   const profile = computed(() => workspace.value?.profile);
   const policy = computed(() => workspace.value?.policy);
   const analytics = computed(() => workspace.value?.analytics ?? null);
-  const isAdmin = computed(() => workspace.value?.user?.role === "admin");
   const preferredCategories = computed(
     () => profile.value?.preferred_categories ?? [],
   );
@@ -41,15 +40,6 @@ export function useRecommendations() {
   const byId = computed(
     () => new Map(catalog.value.map((item) => [item.id, item])),
   );
-
-  function resetSession() {
-    workspace.value = null;
-    response.value = null;
-    pending.value = null;
-    error.value = "";
-    notice.value = "";
-    tab.value = "recommendations";
-  }
 
   function stateFor(id: string): ItemState {
     return (
@@ -201,11 +191,9 @@ export function useRecommendations() {
     profile,
     policy,
     analytics,
-    isAdmin,
     preferredCategories,
     categories,
     byId,
-    resetSession,
     stateFor,
     load,
     refresh,

@@ -15,27 +15,6 @@ class Base(DeclarativeBase):
     pass
 
 
-class User(Base):
-    __tablename__ = "users"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), default="member")
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
-
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
-    )
-    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
-    expires_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
-
 class Profile(Base):
     __tablename__ = "profiles"
     owner_id: Mapped[str] = mapped_column(String(64), primary_key=True)

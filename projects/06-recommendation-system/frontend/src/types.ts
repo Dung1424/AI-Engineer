@@ -1,19 +1,5 @@
 export type Mode = "popular" | "content" | "collaborative" | "hybrid";
 export type Tab = "recommendations" | "catalog" | "activity" | "studio";
-export type UserRole = "admin" | "member";
-
-export interface UserAccount {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  created_at?: string;
-}
-
-export interface AuthState {
-  user: UserAccount | null;
-  csrf_token: string;
-}
 
 export interface Item {
   id: string;
@@ -91,7 +77,6 @@ export interface OnlineAnalytics {
 }
 
 export interface Workspace {
-  user?: UserAccount;
   catalog: Item[];
   profile: Profile;
   policy?: Policy;
@@ -176,8 +161,3 @@ export interface CatalogItemInput {
   minutes: number;
   level: string;
 }
-
-export const roleLabels: Record<UserRole, string> = {
-  admin: "Quản trị",
-  member: "Thành viên",
-};

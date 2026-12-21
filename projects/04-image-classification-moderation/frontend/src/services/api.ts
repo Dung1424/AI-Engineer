@@ -1,12 +1,9 @@
 import type {
   Analysis,
-  AuthState,
   ImageDetail,
   PolicyConfig,
   ReviewDraft,
   SortMode,
-  UserAccount,
-  UserRole,
   Workspace,
 } from "../types";
 
@@ -17,12 +14,6 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
-}
-
-let csrfToken = "";
-
-export function setCsrfToken(token: string) {
-  csrfToken = token;
 }
 
 async function request<T>(
@@ -36,9 +27,6 @@ async function request<T>(
     const headers: Record<string, string> = {};
     if (payload !== undefined && !multipart) {
       headers["Content-Type"] = "application/json";
-    }
-    if (method !== "GET" && csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
     }
     response = await fetch("/api/v1" + path, {
       method,
@@ -68,46 +56,6 @@ async function request<T>(
 }
 
 export const api = {
-  async authMe() {
-    const state = await request<AuthState>("/auth/me");
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async register(email: string, name: string, password: string) {
-    const state = await request<AuthState>("/auth/register", "POST", {
-      email,
-      name,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async login(email: string, password: string) {
-    const state = await request<AuthState>("/auth/login", "POST", {
-      email,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async logout() {
-    const state = await request<AuthState>("/auth/logout", "POST", {});
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  listUsers: () => request<{ items: UserAccount[] }>("/admin/users"),
-  createUser: (
-    email: string,
-    name: string,
-    password: string,
-    role: UserRole,
-  ) =>
-    request<{ user: UserAccount }>("/admin/users", "POST", {
-      email,
-      name,
-      password,
-      role,
-    }),
   workspace: (sort: SortMode = "priority") =>
     request<Workspace>(`/workspace?sort=${sort}`),
   getPolicy: () => request<PolicyConfig>("/policy"),

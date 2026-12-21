@@ -18,28 +18,6 @@ class Base(DeclarativeBase):
     pass
 
 
-class User(Base):
-    __tablename__ = "users"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    email: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
-    name: Mapped[str] = mapped_column(String(120), nullable=False)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    role: Mapped[str] = mapped_column(String(20), default="agent")
-    workspace_id: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
-
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    user_id: Mapped[str] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
-    )
-    csrf_token: Mapped[str] = mapped_column(String(64), nullable=False)
-    expires_at: Mapped[str] = mapped_column(String(40), nullable=False)
-    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
-
-
 class CallRecord(Base):
     __tablename__ = "calls"
     __table_args__ = (UniqueConstraint("owner_id", "audio_hash"),)

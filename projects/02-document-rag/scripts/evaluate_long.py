@@ -111,17 +111,6 @@ def evaluate(layout="structured", only=None):
             app.state.cloudflare.complete = capture_complete
             with TestClient(app, base_url="http://localhost") as client:
                 client.headers["Origin"] = "http://localhost:5175"
-                client.headers["X-CSRF-Token"] = client.get("/api/v1/auth/me").json()["csrf_token"]
-                auth = client.post(
-                    "/api/v1/auth/register",
-                    json={
-                        "email": "long-eval@example.test",
-                        "name": "Đánh giá dài",
-                        "password": "LongEvalPass123",
-                    },
-                )
-                auth.raise_for_status()
-                client.headers["X-CSRF-Token"] = auth.json()["csrf_token"]
                 upload = client.post(
                     "/api/v1/documents/upload",
                     files={"file": (fixture.name, fixture.read_bytes(), "text/markdown")},

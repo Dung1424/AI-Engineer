@@ -9,9 +9,7 @@ import DocumentReader from "./components/DocumentReader.vue";
 import { useLibrary } from "./composables/useLibrary";
 import { useQuestions } from "./composables/useQuestions";
 import { api } from "./services/api";
-import type { Evidence, User } from "./types";
-defineProps<{ user: User }>();
-defineEmits<{ logout: [] }>();
+import type { Evidence } from "./types";
 const replaceId = ref<string | null>(null);
 const library = useLibrary(),
   questions = useQuestions();
@@ -227,13 +225,7 @@ async function retry() {
             aria-label="Mở bảng chỉ mục"
             @click="indexOpen = true"
           >
-            <AppIcon name="layers" /></button
-          ><span class="account-name">{{ user.name }}</span
-          ><span class="workspace-avatar">{{
-            user.name.slice(0, 1).toUpperCase()
-          }}</span>
-          <button class="logout-button" @click="$emit('logout')">
-            Đăng xuất
+            <AppIcon name="layers" />
           </button>
         </div>
       </header>
@@ -385,8 +377,7 @@ async function retry() {
             <span
               ><AppIcon name="file" :size="14" />TXT, Markdown, PDF có chữ</span
             ><span
-              ><AppIcon name="shield" :size="14" />Kho riêng theo tài
-              khoản</span
+              ><AppIcon name="shield" :size="14" />Kho tài liệu local</span
             >
           </div>
         </div>

@@ -31,7 +31,7 @@ def app(settings):
 @pytest.fixture
 def client(app):
     with TestClient(app, base_url="http://localhost") as client:
-        authenticate(client)
+        client.headers["Origin"] = "http://localhost:5175"
         yield client
 
 
@@ -69,20 +69,3 @@ def indexed(client):
     assert response.status_code == 201, response.text
     build(client)
     return response.json()["document"]
-
-
-def authenticate(client, email="reader@example.test"):
-    client.headers["Origin"] = "http://localhost:5175"
-    value = client.get("/api/v1/auth/me").json()
-    client.headers["X-CSRF-Token"] = value["csrf_token"]
-    response = client.post(
-        "/api/v1/auth/register",
-        json={
-            "email": email,
-            "name": "Người đọc",
-            "password": "ReaderPass1234",
-        },
-    )
-    assert response.status_code == 201, response.text
-    client.headers["X-CSRF-Token"] = response.json()["csrf_token"]
-    return response.json()

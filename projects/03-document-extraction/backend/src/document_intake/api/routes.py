@@ -1,12 +1,11 @@
-"""Route HTTP của Mây Documents; mọi truy vấn dữ liệu kiểm danh tính và phân quyền RBAC."""
+"""Route HTTP của Mây Documents trên một workspace local dùng chung toàn quyền."""
 
 import json
 from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile
 
-from document_intake.api.dependencies import current_actor, require_reviewer
 from document_intake.domain.schemas import (
     DocumentDetail,
     RejectRequest,
@@ -18,6 +17,13 @@ from document_intake.providers.cloudflare_extractor import PROMPT_VERSION
 from document_intake.services.parsing import MAX_UPLOAD
 
 router = APIRouter(prefix="/api/v1")
+
+LOCAL_WORKSPACE = "local-workspace"
+LOCAL_ACTOR = {"email": "local", "role": "reviewer"}
+
+
+def _owner_id(request: Request) -> str:
+    return getattr(request.state, "owner_id", LOCAL_WORKSPACE)
 
 
 @router.get("/system")
@@ -32,21 +38,20 @@ def system(request: Request):
         "ocr_enabled": settings.ocr_enabled,
         "supported_formats": ["pdf", "docx", "txt", "md", "png", "jpg", "jpeg"],
         "limits": {"max_file_mib": 4, "max_pdf_pages": 10, "max_documents": settings.max_documents},
-        "scope": "authenticated_workspace_rbac",
+        "scope": "local_workspace",
     }
 
 
 @router.get("/workspace")
-def workspace(request: Request, actor=Depends(current_actor)):
+def workspace(request: Request):
     settings = request.app.state.settings
     return {
-        "user": actor,
-        "documents": request.app.state.repository.list(actor["workspace_id"]),
+        "documents": request.app.state.repository.list(_owner_id(request)),
         "ocr_enabled": settings.ocr_enabled,
         "extraction_mode": settings.extraction_mode,
         "ai": request.app.state.cloudflare.status(),
         "limits": {"max_file_mib": 4, "max_pdf_pages": 10},
-        "scope": "authenticated_workspace_rbac",
+        "scope": "local_workspace",
     }
 
 
@@ -56,7 +61,6 @@ async def upload(
     response: Response,
     file: UploadFile = File(...),
     kind: UploadKind = Form("auto"),
-    actor=Depends(current_actor),
 ):
     data = await file.read(MAX_UPLOAD + 1)
     name = file.filename
@@ -66,11 +70,11 @@ async def upload(
 
     document, created = await run_in_threadpool(
         request.app.state.documents.upload,
-        actor["workspace_id"],
+        _owner_id(request),
         name,
         kind,
         data,
-        actor,
+        LOCAL_ACTOR,
     )
     response.status_code = 201 if created else 200
     return document
@@ -81,10 +85,9 @@ def sample(
     request: Request,
     response: Response,
     sample_id: Literal["invoice", "invoice-error", "contract"],
-    actor=Depends(current_actor),
 ):
     document, created = request.app.state.documents.sample(
-        actor["workspace_id"], sample_id, actor=actor
+        _owner_id(request), sample_id, actor=LOCAL_ACTOR
     )
     response.status_code = 201 if created else 200
     return document
@@ -94,9 +97,8 @@ def sample(
 def export_batch(
     request: Request,
     format: Literal["csv", "json"] = Query("csv"),
-    actor=Depends(current_actor),
 ):
-    result = request.app.state.documents.export_batch(actor["workspace_id"], format)
+    result = request.app.state.documents.export_batch(_owner_id(request), format)
     if format == "json":
         return Response(
             json.dumps(result, ensure_ascii=False, indent=2),
@@ -111,8 +113,8 @@ def export_batch(
 
 
 @router.get("/documents/{document_id}", response_model=DocumentDetail)
-def get_document(request: Request, document_id: str, actor=Depends(current_actor)):
-    return request.app.state.repository.get(actor["workspace_id"], document_id)
+def get_document(request: Request, document_id: str):
+    return request.app.state.repository.get(_owner_id(request), document_id)
 
 
 @router.put("/documents/{document_id}/review", response_model=DocumentDetail)
@@ -120,9 +122,10 @@ def review(
     request: Request,
     document_id: str,
     body: ReviewRequest,
-    actor=Depends(current_actor),
 ):
-    return request.app.state.documents.review(actor["workspace_id"], document_id, body, actor=actor)
+    return request.app.state.documents.review(
+        _owner_id(request), document_id, body, actor=LOCAL_ACTOR
+    )
 
 
 @router.post("/documents/{document_id}/approve", response_model=DocumentDetail)
@@ -130,10 +133,9 @@ def approve(
     request: Request,
     document_id: str,
     body: RevisionRequest,
-    actor=Depends(require_reviewer),
 ):
     return request.app.state.documents.approve(
-        actor["workspace_id"], document_id, body.revision, actor=actor
+        _owner_id(request), document_id, body.revision, actor=LOCAL_ACTOR
     )
 
 
@@ -142,10 +144,9 @@ def reject(
     request: Request,
     document_id: str,
     body: RejectRequest,
-    actor=Depends(require_reviewer),
 ):
     return request.app.state.documents.reject(
-        actor["workspace_id"], document_id, body.revision, body.reason, actor=actor
+        _owner_id(request), document_id, body.revision, body.reason, actor=LOCAL_ACTOR
     )
 
 
@@ -154,16 +155,15 @@ def export(
     request: Request,
     document_id: str,
     format: Literal["json", "csv"] = Query("json"),
-    actor=Depends(current_actor),
 ):
     if format == "csv":
-        data = request.app.state.documents.export_csv(actor["workspace_id"], document_id)
+        data = request.app.state.documents.export_csv(_owner_id(request), document_id)
         return Response(
             data.encode("utf-8"),
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": f'attachment; filename="document-{document_id}.csv"'},
         )
-    data = request.app.state.documents.export(actor["workspace_id"], document_id)
+    data = request.app.state.documents.export(_owner_id(request), document_id)
     return Response(
         json.dumps(data, ensure_ascii=False, indent=2),
         media_type="application/json",
@@ -172,8 +172,8 @@ def export(
 
 
 @router.get("/documents/{document_id}/original")
-def original(request: Request, document_id: str, actor=Depends(current_actor)):
-    name, data = request.app.state.repository.original(actor["workspace_id"], document_id)
+def original(request: Request, document_id: str):
+    name, data = request.app.state.repository.original(_owner_id(request), document_id)
     return Response(
         data,
         media_type="application/octet-stream",
@@ -182,14 +182,14 @@ def original(request: Request, document_id: str, actor=Depends(current_actor)):
 
 
 @router.get("/documents/{document_id}/preview/{page}")
-def preview_page(request: Request, document_id: str, page: int, actor=Depends(current_actor)):
+def preview_page(request: Request, document_id: str, page: int):
     media_type, content = request.app.state.repository.preview_image(
-        actor["workspace_id"], document_id, page
+        _owner_id(request), document_id, page
     )
     return Response(content, media_type=media_type)
 
 
 @router.delete("/documents/{document_id}", status_code=204)
-def delete(request: Request, document_id: str, revision: int, actor=Depends(current_actor)):
-    request.app.state.repository.delete(actor["workspace_id"], document_id, revision, actor=actor)
+def delete(request: Request, document_id: str, revision: int):
+    request.app.state.repository.delete(_owner_id(request), document_id, revision)
     return Response(status_code=204)

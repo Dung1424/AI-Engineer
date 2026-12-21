@@ -1,6 +1,6 @@
 # Repo 05 — Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)
 
-**Mục tiêu:** xây dựng công cụ **Tìm kiếm ngữ nghĩa & Đa phương thức (Hybrid Semantic & Visual Search Workstation)** gần chuẩn thực tế: tìm hợp nhất văn bản và ảnh trong một ô tìm kiếm (`Tất cả`), kết hợp **Hybrid BM25 + Vector RRF**, **dịch truy vấn tiếng Việt → tiếng Anh cho CLIP** qua Cloudflare AI (có fallback ngoại tuyến), **tìm bằng kéo-thả ảnh trực tiếp** không làm rác thư viện, **Warm Persistent Model Worker** phản hồi ~16–45 ms, **Tự động lập chỉ mục tăng dần (Incremental Auto-Indexing)** và **Phân quyền tài khoản RBAC 3 vai trò** (`admin`, `editor`, `viewer`).
+**Mục tiêu:** xây dựng công cụ **Tìm kiếm ngữ nghĩa & Đa phương thức (Hybrid Semantic & Visual Search Workstation)** gần chuẩn thực tế, mở ứng dụng là vào thẳng kho làm việc cục bộ toàn quyền (`local-workspace`): tìm hợp nhất văn bản và ảnh trong một ô tìm kiếm (`Tất cả`), kết hợp **Hybrid BM25 + Vector RRF**, **Adaptive Relevance Cutoff**, **dịch truy vấn tiếng Việt → tiếng Anh cho CLIP** qua Cloudflare AI (có fallback ngoại tuyến), **tìm bằng kéo-thả ảnh trực tiếp** không làm rác thư viện, **Warm Persistent Model Worker** phản hồi ~16–45 ms và **Tự động lập chỉ mục tăng dần (Incremental Auto-Indexing)**.
 
 Ví dụ:
 - Gõ **“Mua rồi có trả lại được không?”** hoặc **`python3 -m venv .venv`** → Hybrid BM25 + MiniLM xếp hạng top-1 trong **~16 ms**, có đánh dấu từ khóa an toàn và mở được đoạn nguồn gốc.
@@ -11,9 +11,9 @@ Ví dụ:
 
 | Bạn thực hiện | Điều cần hiểu |
 | --- | --- |
-| Đăng nhập theo vai trò | Tài khoản Argon2id, cookie `HttpOnly`/`SameSite=Strict`, CSRF constant-time và phân quyền `admin` / `editor` / `viewer` |
-| Thêm ghi chú hoặc ảnh có thẻ (Tags) | **Incremental Auto-Indexing**: thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không khóa tìm kiếm của người khác |
-| Gõ câu tìm tiếng Việt hoặc mã kỹ thuật | **Hybrid Search (BM25 + Dense RRF)**: kết hợp hiểu ngữ nghĩa (MiniLM 384d) và khớp từ khóa/mã chính xác |
+| Mở app và quản lý thư viện | Kho làm việc cục bộ `local-workspace` dùng chung toàn quyền, kiểm `Origin`, giới hạn body (64 KiB JSON / 5 MiB ảnh) và chuẩn hóa ảnh xóa EXIF |
+| Thêm ghi chú hoặc ảnh có thẻ (Tags) | **Incremental Auto-Indexing**: thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không làm gián đoạn tìm kiếm |
+| Gõ câu tìm tiếng Việt hoặc mã kỹ thuật | **Hybrid Search (BM25 + Dense RRF)**: kết hợp hiểu ngữ nghĩa (MiniLM 384d) và khớp từ khóa/mã chính xác, kèm lọc độ liên quan tự động (`Adaptive Relevance Cutoff`) |
 | Tìm ảnh bằng tiếng Việt | **Query Translation**: cầu nối tiếng Việt → tiếng Anh (Cloudflare LLM + LRU cache + từ điển dự phòng) cho không gian OpenCLIP 512d |
 | Kéo thả ảnh để tìm (Visual Search) | Encode ảnh truy vấn tức thì trong bộ nhớ (`POST /api/search/by-image`), không làm rác thư viện |
 | Kiểm tra độ trễ trong Chi tiết kỹ thuật | **Warm Persistent Worker**: giữ model nóng trong tiến trình riêng giúp độ trễ giảm từ ~8–12 giây xuống **~16 ms (văn bản)** và **~30–45 ms (ảnh)** |
@@ -39,7 +39,7 @@ semantic-search prepare-models
 
 Hai bộ model chiếm khoảng **1 GiB** (MiniLM ~470 MB + OpenCLIP ~605 MB). Chỉ lệnh `prepare-models` cần tải mạng; lúc tìm kiếm văn bản/ảnh chạy hoàn toàn local. Xem thêm [Cách tải, xác minh và khắc phục lỗi model](docs/MODEL_SETUP.md).
 
-Nếu muốn bật dịch truy vấn tiếng Việt → tiếng Anh bằng Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`), sao chép `backend/.env.example` sang `backend/.env` và điền `CLOUDFLARE_ACCOUNT_ID` cùng `CLOUDFLARE_API_TOKEN`. Nếu bỏ trống, hệ thống tự dùng từ điển dịch dự phòng ngoại tuyến.
+Nếu muốn bật dịch truy vấn tiếng Việt → tiếng Anh bằng Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`), sao chép `backend/.env.example` sang `backend/.env` và điền `SEARCH_CLOUDFLARE_ACCOUNT_ID` cùng `SEARCH_CLOUDFLARE_API_TOKEN`. Nếu bỏ trống, hệ thống tự dùng từ điển dịch dự phòng ngoại tuyến.
 
 ### Bước B — Frontend
 
@@ -65,24 +65,10 @@ Script tự áp dụng migration (có sao lưu SQLite tự động) trước khi
 python3 scripts/dev.py --api-port 8114 --web-port 5279
 ```
 
-### Tài khoản RBAC mẫu (dùng chung một kho)
-
-| Vai trò | Email | Mật khẩu | Quyền chính |
-| --- | --- | --- | --- |
-| Quản trị (`admin`) | `admin@may.vn` | `MaySearch1234!` | Toàn quyền: tìm kiếm, thêm/xóa tài nguyên, lập lại chỉ mục, quản lý thành viên |
-| Biên tập (`editor`) | `editor@may.vn` | `MaySearch1234!` | Tìm kiếm, nạp dữ liệu mẫu, thêm/xóa tài nguyên (có tự động lập chỉ mục) |
-| Người xem (`viewer`) | `viewer@may.vn` | `MaySearch1234!` | Chỉ tìm kiếm (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) và xem nguồn đối chiếu |
-
-Bạn cũng có thể tạo thêm tài khoản qua CLI:
-
-```bash
-backend/.venv/bin/semantic-search create-user --email ten@may.vn --name "Tên" --role editor --workspace-owner admin@may.vn
-```
-
 ## 3. Thử một vòng trong 5 phút
 
-1. Mở **http://127.0.0.1:5179/** và đăng nhập bằng `admin@may.vn` / `MaySearch1234!`.
-2. Nếu kho chưa có dữ liệu, bấm **Nạp dữ liệu mẫu** (8 ghi chú tiếng Việt có thẻ Tags + 4 ảnh mẫu) — hệ thống **tự động lập chỉ mục tăng dần ngay lập tức**, sẵn sàng tìm kiếm mà không cần bấm nút lập chỉ mục thủ công.
+1. Mở **http://127.0.0.1:5179/** — ứng dụng vào thẳng không gian làm việc toàn quyền (`local-workspace`).
+2. Nếu kho chưa có dữ liệu, bấm **Nạp bộ dữ liệu mẫu** (8 ghi chú tiếng Việt có thẻ Tags + 4 ảnh mẫu) — hệ thống **tự động lập chỉ mục tăng dần ngay lập tức**, sẵn sàng tìm kiếm mà không cần bấm nút lập chỉ mục thủ công.
 3. Ở chế độ **Tất cả** hoặc **Văn bản**, gõ **`Mua rồi có trả lại được không?`** hoặc **`python3 -m venv .venv`** → xem kết quả top-1 trả về trong **~16 ms**, có từ khóa khớp được đánh dấu và mở được toàn văn nguồn.
 4. Chọn **Tìm ảnh**, gõ tiếng Việt **`bông hoa màu hồng trong vườn`** hoặc **`phi hành gia mặc đồ màu cam`** → xem hệ thống tự dịch sang câu mô tả CLIP và trả đúng ảnh top-1.
 5. Chọn **Tìm bằng ảnh**, kéo thả một ảnh từ máy (hoặc bấm **Tìm ảnh tương tự** trong chi tiết ảnh) → đối chiếu trực tiếp không làm rác kho.
@@ -97,9 +83,9 @@ backend/.venv/bin/semantic-search create-user --email ten@may.vn --name "Tên" -
 | Ảnh & mô tả ảnh | OpenCLIP ViT-B/32 OpenAI (QuickGELU), 512 chiều |
 | Cầu nối tiếng Việt → CLIP | Cloudflare `@cf/meta/llama-3.1-8b-instruct-fast` + LRU cache + từ điển dự phòng ngoại tuyến |
 | Model Runtime | **Warm Persistent Worker** (tiến trình riêng giao tiếp JSONL, timeout, auto-respawn) + vectorized NumPy `matrix @ q_vec` |
-| Backend | FastAPI → service → provider/repository; Pydantic, SQLAlchemy, Alembic (`0002_auth_rbac_and_tags`), Argon2id |
-| Frontend | Vue 3, TypeScript, Vite; Search Workstation tối giản, AuthPanel, quản lý thành viên RBAC |
-| Lưu trữ | SQLite WAL: `users`, `auth_sessions`, `collections`, `assets` (`tags_json`), `embeddings` |
+| Backend | FastAPI → service → provider/repository; Pydantic, SQLAlchemy, Alembic (`0002`), workspace cục bộ `local-workspace` |
+| Frontend | Vue 3, TypeScript, Vite; Search Workstation tối giản vào thẳng kho làm việc toàn quyền |
+| Lưu trữ | SQLite WAL: `collections`, `assets` (`tags_json`), `embeddings` |
 
 ## 5. Kiểm tra và đánh giá
 
@@ -107,8 +93,8 @@ Từ thư mục repo:
 
 ```bash
 backend/.venv/bin/pytest backend/tests -q
-backend/.venv/bin/ruff check backend scripts
-backend/.venv/bin/ruff format --check backend scripts
+backend/.venv/bin/ruff check backend/src backend/tests backend/migrations scripts
+backend/.venv/bin/ruff format --check backend/src backend/tests backend/migrations scripts
 cd frontend && npm test -- --run && npm run build
 ```
 
@@ -124,7 +110,7 @@ Kiểm tra giữ nguyên phần cuối văn bản dài khi chia đoạn:
 backend/.venv/bin/python scripts/check_chunking.py
 ```
 
-Xem chi tiết kết quả đo thực tế (`Recall@1`, `Recall@3`, `MRR@5`, `nDCG@5`, độ trễ trung bình `15.8 ms`) tại [Đánh giá và giới hạn](docs/EVALUATION.md).
+Xem chi tiết kết quả đo thực tế (`Recall@1`, `Recall@3`, `MRR@5`, `nDCG@5`, độ trễ trung bình `15.9 ms`) tại [Đánh giá và giới hạn](docs/EVALUATION.md).
 
 ## 6. Giới hạn của bản local
 

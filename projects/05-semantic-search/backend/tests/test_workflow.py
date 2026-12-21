@@ -1,4 +1,3 @@
-from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from semantic_search.repositories.models import Embedding
@@ -95,35 +94,6 @@ def test_image_description_and_similar_excludes_source(system, jpeg):
     assert result["candidate_vectors"] == result["candidate_assets"] == 1
 
 
-def test_owner_isolation_all_read_write_paths(system, jpeg):
-    client, app, _ = system
-    text = add_text(client)
-    image = client.post(
-        "/api/images/upload", data={"title": "Ảnh"}, files={"file": ("x.jpg", jpeg)}
-    ).json()["asset"]
-    index(client)
-    index(client, "image")
-    from conftest import authenticate
-
-    with TestClient(app, base_url="http://localhost") as outsider:
-        authenticate(outsider, email="outsider@may.vn", name="Outsider")
-        assert outsider.get("/api/workspace").json()["assets"] == []
-        assert outsider.get(f"/api/assets/{image['id']}/image").status_code == 404
-        assert (
-            outsider.request(
-                "DELETE", f"/api/assets/{text['id']}", json={"revision": 1}
-            ).status_code
-            == 404
-        )
-        assert search(outsider).status_code == 422
-        own_image = outsider.post(
-            "/api/images/upload", data={"title": "Của tôi"}, files={"file": ("y.jpg", jpeg)}
-        ).json()["asset"]
-        assert own_image["id"] != image["id"]
-        index(outsider, "image")
-        assert search(outsider, mode="similar", asset_id=image["id"]).status_code == 404
-
-
 def test_index_concurrent_change_rolls_back(system):
     client, _, encoder = system
     add_text(client)
@@ -212,13 +182,21 @@ def test_body_origin_and_unknown_fields(system):
     assert search(client, top_k=0).status_code == 422
 
 
-def test_cookie_and_metadata_headers(system):
+def test_metadata_headers_and_health_ready(system):
     client, _, _ = system
-    assert "semantic_search_session" in client.cookies
     response = client.get("/api/workspace")
+    assert response.status_code == 200
+    assert "semantic_search_session" not in client.cookies
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-content-type-options"] == "nosniff"
     assert len(response.headers["x-request-id"]) == 32
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200
+    assert ready.json() == {
+        "status": "ready",
+        "database": "connected",
+        "scope": "local_workspace",
+    }
 
 
 def test_capacity_and_upload_service_boundary(system):

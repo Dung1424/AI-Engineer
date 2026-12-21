@@ -1,4 +1,4 @@
-"""Composition root: lắp auth, parser, extractor hybrid, repository và HTTP; đóng tài nguyên khi dừng."""
+"""Composition root: lắp parser, extractor hybrid, repository và HTTP; đóng tài nguyên khi dừng."""
 
 import logging
 from contextlib import asynccontextmanager
@@ -9,7 +9,6 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from document_intake.api.auth_routes import router as auth_router
 from document_intake.api.middleware import RequestMiddleware
 from document_intake.api.routes import router
 from document_intake.cli import migration_head
@@ -18,9 +17,7 @@ from document_intake.database import create_database
 from document_intake.domain.errors import AppError
 from document_intake.providers.cloudflare_client import CloudflareClient
 from document_intake.providers.cloudflare_extractor import CloudflareExtractor
-from document_intake.repositories.auth import AuthRepository
 from document_intake.repositories.documents import DocumentRepository
-from document_intake.services.auth import AuthService
 from document_intake.services.documents import DocumentService
 from document_intake.services.parsing import ParsingService
 
@@ -30,7 +27,6 @@ def create_app(settings=None, parser=None, extractor=None):
     logging.basicConfig(level=settings.log_level)
     engine, session_factory = create_database(settings.database_path)
     repository = DocumentRepository(session_factory, settings.max_documents)
-    auth_repository = AuthRepository(session_factory, settings)
     cloudflare = CloudflareClient(settings)
     active_extractor = extractor if extractor is not None else CloudflareExtractor(cloudflare)
 
@@ -58,7 +54,6 @@ def create_app(settings=None, parser=None, extractor=None):
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.repository = repository
-    app.state.auth = AuthService(auth_repository, settings)
     app.state.cloudflare = cloudflare
     app.state.documents = DocumentService(
         repository,
@@ -68,7 +63,6 @@ def create_app(settings=None, parser=None, extractor=None):
     )
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-    app.include_router(auth_router)
     app.include_router(router)
 
     def error_response(request, code, message, status):
@@ -106,6 +100,7 @@ def create_app(settings=None, parser=None, extractor=None):
         return {
             "status": "ready",
             "database": "connected",
+            "scope": "local_workspace",
             "ocr_enabled": settings.ocr_enabled,
             "extraction_mode": settings.extraction_mode,
             "ai": cloudflare.status(),

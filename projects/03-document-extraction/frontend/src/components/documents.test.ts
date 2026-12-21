@@ -64,7 +64,7 @@ const workspace: Workspace = {
   documents: [fixture],
   ocr_enabled: false,
   limits: { max_file_mib: 4, max_pdf_pages: 10 },
-  scope: "anonymous_local_session",
+  scope: "local_workspace",
 };
 const wrappers: ReturnType<typeof mount>[] = [];
 afterEach(() => {
@@ -214,30 +214,20 @@ describe("Đối chiếu dữ liệu với nguồn", () => {
     expect(wrapper.find(".bbox-svg").attributes("viewBox")).toBe("0 0 800 1000");
     expect(wrapper.find(".bbox-active").exists()).toBe(true);
   });
-  it("chặn quyền phê duyệt với vai trò clerk và cho phép từ chối với reviewer", async () => {
+  it("cho phép phê duyệt và từ chối kèm lý do trực tiếp trong không gian local", async () => {
     const store = setupStore();
-    const clerkWorkspace: Workspace = {
-      ...structuredClone(workspace),
-      user: {
-        id: "u1",
-        email: "clerk@may.vn",
-        name: "Clerk",
-        role: "clerk",
-        workspace_id: "w1",
-      },
-    };
     const readyDoc = structuredClone(fixture);
     readyDoc.fields[0]!.reviewed = true;
-    vi.mocked(api.workspace).mockResolvedValue(clerkWorkspace);
+    vi.mocked(api.workspace).mockResolvedValue(structuredClone(workspace));
     vi.mocked(api.document).mockResolvedValue(readyDoc);
     await store.refresh();
-    expect(store.canReviewDecision.value).toBe(false);
-    expect(store.canApprove.value).toBe(false);
-
-    store.workspace.value!.user!.role = "reviewer";
-    expect(store.canReviewDecision.value).toBe(true);
     expect(store.canApprove.value).toBe(true);
-    const rejected = { ...readyDoc, status: "rejected" as const, revision: 2, rejection_reason: "Mờ ảnh" };
+    const rejected = {
+      ...readyDoc,
+      status: "rejected" as const,
+      revision: 2,
+      rejection_reason: "Mờ ảnh",
+    };
     vi.mocked(api.reject).mockResolvedValue(rejected);
     await store.reject("Mờ ảnh");
     expect(store.current.value!.status).toBe("rejected");

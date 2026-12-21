@@ -135,10 +135,8 @@ class QuestionRepository:
             )
             question.used_documents_json = json.dumps(sorted(set(document_ids)))
 
-    def complete(self, owner_id, reservation, snapshot, result, session_guard=None):
+    def complete(self, owner_id, reservation, snapshot, result):
         with write_transaction(self.session_factory) as session:
-            if session_guard:
-                session_guard(session)
             question = self._current(session, owner_id, reservation)
             assert_fresh(
                 session.get(Workspace, owner_id), snapshot.index_id, snapshot.corpus_revision

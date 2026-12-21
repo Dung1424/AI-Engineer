@@ -84,38 +84,6 @@ class FakePipeline:
         }
 
 
-def attach_csrf(client: TestClient) -> str:
-    me = client.get("/api/auth/me")
-    assert me.status_code == 200, me.text
-    token = me.json()["csrf_token"]
-    client.headers["X-CSRF-Token"] = token
-    return token
-
-
-def authenticate(
-    client: TestClient,
-    email: str = "admin@may.vn",
-    name: str = "Quản trị viên",
-    password: str = "MayNotes1234!",
-    register: bool = True,
-) -> dict:
-    attach_csrf(client)
-    if register:
-        res = client.post(
-            "/api/auth/register",
-            json={"email": email, "name": name, "password": password},
-        )
-    else:
-        res = client.post(
-            "/api/auth/login",
-            json={"email": email, "password": password},
-        )
-    assert res.status_code in {200, 201}, res.text
-    payload = res.json()
-    client.headers["X-CSRF-Token"] = payload["csrf_token"]
-    return payload["user"]
-
-
 @pytest.fixture
 def setup(tmp_path):
     settings = Settings(
@@ -128,7 +96,6 @@ def setup(tmp_path):
     pipeline = FakePipeline()
     app = create_app(settings, pipeline)
     with TestClient(app, base_url="http://localhost") as client:
-        authenticate(client)
         yield client, app, pipeline
         pipeline.gate.set()
 
@@ -145,7 +112,6 @@ def auto_setup(tmp_path):
     pipeline = FakePipeline()
     app = create_app(settings, pipeline)
     with TestClient(app, base_url="http://localhost") as client:
-        authenticate(client)
         yield client, app, pipeline
         pipeline.gate.set()
 

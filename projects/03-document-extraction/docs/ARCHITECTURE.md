@@ -1,27 +1,25 @@
 # Kiến trúc và luồng xử lý — Repo 03 (Mây Documents)
 
-Hệ thống tách bạch ba tầng: **đọc chữ & bố cục (Parsing/OCR)**, **trích xuất hybrid có bằng chứng (`line_id`)**, và **kiểm tra nghiệp vụ xác định + phê duyệt RBAC (Human-in-the-Loop)**.
+Hệ thống tách bạch ba tầng: **đọc chữ & bố cục (Parsing/OCR)**, **trích xuất hybrid có bằng chứng (`line_id`)**, và **kiểm tra nghiệp vụ xác định + phê duyệt chứng từ (Human-in-the-Loop)** trên một không gian làm việc local cố định (`local-workspace`).
 
 ## Sơ đồ các lớp
 
 ```mermaid
 flowchart TD
-    UI["Vue 3: Auth, Source/BBox Overlay, Review & RBAC"] --> API["FastAPI: Auth/CSRF, RBAC & Routes"]
-    API --> AUTH["AuthService & AuthRepository"]
+    UI["Vue 3: Source/BBox Overlay, Review & Export"] --> API["FastAPI: Origin/Limit Middleware & Routes"]
     API --> DOC["DocumentService"]
     DOC --> PARSER["ParsingService: subprocess PDF/DOCX/OCR"]
     DOC --> EXT["Extraction: Rules + CloudflareExtractor (line_id)"]
     DOC --> VAL["Validation: Decimal, ngày VN, MST, line items"]
     DOC --> REPO["DocumentRepository: revision, duplicate check, audit"]
-    AUTH --> DB[("SQLite + Alembic")]
-    REPO --> DB
+    REPO --> DB[("SQLite + Alembic")]
 ```
 
-`main.py` là composition root lắp ghép database, `AuthService`, `CloudflareClient`/`CloudflareExtractor`, `ParsingService`, `DocumentRepository` và `DocumentService`, đồng thời kiểm tra revision động qua `migration_head()` và đóng HTTP client khi tắt.
+`main.py` là composition root lắp ghép database, `CloudflareClient`/`CloudflareExtractor`, `ParsingService`, `DocumentRepository` và `DocumentService`, đồng thời kiểm tra revision động qua `migration_head()` và đóng HTTP client khi tắt.
 
 ## Luồng 1: tiếp nhận, đọc file và trích xuất hybrid
 
-1. Người dùng đăng nhập (Argon2id + cookie `HttpOnly`/`SameSite=Strict` + CSRF xoay theo phiên). Mọi truy vấn gắn với `workspace_id` lấy từ phiên ở backend.
+1. Mở ứng dụng vào thẳng `local-workspace`: `RequestMiddleware` gắn `request.state.owner_id = "local-workspace"`, kiểm `Origin` hợp lệ với các request ghi, giới hạn dung lượng body và gắn các header bảo mật (`X-Request-ID`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`).
 2. Upload nhận **PDF, DOCX, TXT, MD, PNG, JPEG** (tối đa 4 MiB) cùng `kind` (`auto`, `invoice`, `contract`).
 3. `ParsingService` kiểm chữ ký bytes và chạy `parser_worker.py` trong subprocess cô lập (tối đa 2 tác vụ đồng thời, timeout 90s):
    - TXT/MD: đọc UTF-8 chuẩn hóa NFC.
@@ -39,19 +37,19 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> needs_review: Đọc và trích xuất
-    needs_review --> needs_review: Lưu bản đối chiếu (mọi vai trò)
-    needs_review --> approved: Phê duyệt (reviewer/admin, đủ điều kiện)
-    needs_review --> rejected: Từ chối kèm lý do (reviewer/admin)
+    needs_review --> needs_review: Lưu bản đối chiếu
+    needs_review --> approved: Phê duyệt (đủ điều kiện kiểm tra)
+    needs_review --> rejected: Từ chối kèm lý do
     rejected --> needs_review: Chỉnh sửa và lưu lại
     approved --> needs_review: Chỉnh sửa và lưu lại
     approved --> approved: Xuất JSON / CSV / Hàng loạt
 ```
 
-- **Phân quyền RBAC:** `clerk` tải file, chỉnh sửa trường/dòng hàng và lưu bản nháp (`needs_review`); chỉ `reviewer` và `admin` mới gọi được `/approve` và `/reject`; `clerk` không được xóa bản đã `approved`; chỉ `admin` quản lý thành viên kho (`/admin/users`).
+- **Quy trình duyệt trên workspace local:** Mở app có toàn quyền đối chiếu, lưu bản nháp (`needs_review`), phê duyệt (`/approve`), từ chối kèm lý do (`/reject`), xuất dữ liệu và xóa chứng từ (có kiểm `revision` tránh ghi đè). Audit log ghi `actor_email="local"`, `actor_role="reviewer"` cùng `note` và `changes`.
 - **Tách 3 lớp dữ liệu bất biến vs khả biến:** `pages[].text` + `evidence` luôn bất biến; `suggested_value` giữ nguyên gợi ý ban đầu; `value`, `reviewed`, `normalized`, `line_items` cập nhật theo mỗi revision cùng audit log (`actor_email`, `actor_role`, `note`, `changes`).
 - **Chuẩn hóa & kiểm tra bằng `Decimal`:** Ngày VN (`Ngày 15 tháng 03 năm 2026`, `15.03.2026`, `dd/mm/yyyy`), đa tiền tệ (`VND`, `USD`, `EUR`), MST Việt Nam (`10` hoặc `10-3` chữ số), VAT chuẩn (`0/5/8/10%`), kiểm `SL × đơn giá = thành tiền`, `Σ dòng hàng = subtotal`, `subtotal + tax = total` và cảnh báo trùng hóa đơn nghiệp vụ.
 - **Hiển thị nguồn trực quan:** `SourcePanel` cho chuyển đổi giữa văn bản tô sáng theo code-point Unicode và ảnh gốc kèm lớp phủ SVG bounding box từ tọa độ OCR.
 
 ## Giới hạn bản local
 
-SQLite một process, giới hạn đồng thời 2 tác vụ parse/AI trong bộ nhớ, chưa có hàng đợi nền phân tán, chưa có chữ ký số/xác minh hóa đơn điện tử với cổng Tổng cục Thuế, và tập đánh giá holdout OCR thực tế (M6) vẫn đang mở.
+SQLite một process dùng chung một workspace `local-workspace` (không có hệ thống đa tài khoản), giới hạn đồng thời 2 tác vụ parse/AI trong bộ nhớ, chưa có hàng đợi nền phân tán, chưa có chữ ký số/xác minh hóa đơn điện tử với cổng Tổng cục Thuế, và tập đánh giá holdout OCR thực tế (M6) vẫn đang mở.

@@ -149,7 +149,7 @@ it("repo 02 mô tả đúng kiến trúc dùng thật và giữ M6 chưa hoàn t
   expect(rag.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(rag.revision).toBe(4);
+  expect(rag.revision).toBe(5);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = rag.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -161,7 +161,6 @@ it("repo 02 mô tả đúng kiến trúc dùng thật và giữ M6 chưa hoàn t
   const units = rag.architecture!.groups.flatMap((group) => group.units);
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
-      "AuthService",
       "LibraryService",
       "IndexingService",
       "AnswerService",
@@ -186,7 +185,7 @@ it("repo 03 mô tả đúng kiến trúc IDP dùng thật và giữ M6 chưa ho�
   expect(intake.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(intake.revision).toBe(1);
+  expect(intake.revision).toBe(2);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = intake.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -198,7 +197,6 @@ it("repo 03 mô tả đúng kiến trúc IDP dùng thật và giữ M6 chưa ho�
   const units = intake.architecture!.groups.flatMap((group) => group.units);
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
-      "AuthService",
       "DocumentService",
       "ParsingService",
       "extract_document",
@@ -223,7 +221,7 @@ it("repo 04 mô tả đúng kiến trúc Moderation dùng thật và giữ M6 ch
   expect(lens.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(lens.revision).toBe(1);
+  expect(lens.revision).toBe(2);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = lens.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -235,7 +233,6 @@ it("repo 04 mô tả đúng kiến trúc Moderation dùng thật và giữ M6 ch
   const units = lens.architecture!.groups.flatMap((group) => group.units);
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
-      "AuthService",
       "ImageService",
       "AnalysisService",
       "detect_qr_codes",
@@ -261,7 +258,7 @@ it("repo 05 mô tả đúng kiến trúc Search Workstation dùng thật và gi�
   expect(search.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(search.revision).toBe(1);
+  expect(search.revision).toBe(2);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = search.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -274,8 +271,6 @@ it("repo 05 mô tả đúng kiến trúc Search Workstation dùng thật và gi�
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
       "create_app",
-      "AuthService",
-      "AuthRepository",
       "LocalEncoder",
       "QueryTranslator",
       "rank_hybrid",
@@ -299,7 +294,7 @@ it("repo 06 mô tả đúng kiến trúc Recommender System 2 tầng và giữ M
   expect(recsys.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(recsys.revision).toBe(1);
+  expect(recsys.revision).toBe(2);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = recsys.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -312,8 +307,6 @@ it("repo 06 mô tả đúng kiến trúc Recommender System 2 tầng và giữ M
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
       "create_app",
-      "AuthService",
-      "AuthRepository",
       "fit_model",
       "recommend",
       "similar_items",
@@ -337,7 +330,7 @@ it("repo 07 mô tả đúng kiến trúc Call QA & Sentiment và giữ M6 chưa 
   expect(callQa.sourceHash).toBe(
     createHash("sha256").update(source).digest("hex"),
   );
-  expect(callQa.revision).toBe(1);
+  expect(callQa.revision).toBe(2);
   for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
     const phase = callQa.phases.find((item) => item.id === id)!;
     expect(phase.status).toBe("completed");
@@ -350,8 +343,6 @@ it("repo 07 mô tả đúng kiến trúc Call QA & Sentiment và giữ M6 chưa 
   expect(units.map((unit) => unit.name)).toEqual(
     expect.arrayContaining([
       "create_app",
-      "AuthService",
-      "AuthRepository",
       "transcribe_cloudflare",
       "summarize_cloudflare",
       "validate_report",

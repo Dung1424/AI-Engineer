@@ -1,7 +1,7 @@
-"""Kiểm thử nâng cấp Repo 05: Auth/RBAC, Incremental Auto-Index, Hybrid BM25+RRF, Tags, Visual Search, Dịch CLIP và Unified Search."""
+"""Kiểm thử nâng cấp Repo 05: Incremental Auto-Index, Hybrid BM25+RRF, Tags, Visual Search, Dịch CLIP và Unified Search."""
 
 import httpx
-from conftest import FakeEncoder, authenticate, vector
+from conftest import FakeEncoder, vector
 from fastapi.testclient import TestClient
 
 from semantic_search.cli import initialize_database
@@ -11,48 +11,18 @@ from semantic_search.main import create_app
 from semantic_search.providers.translator import QueryTranslator, offline_translate_vi_to_en
 
 
-def test_rbac_admin_editor_viewer_and_csrf(tmp_path):
+def test_incremental_auto_indexing_and_tag_filter(tmp_path):
     settings = Settings(
         _env_file=None,
-        database_path=tmp_path / "rbac.sqlite3",
+        database_path=tmp_path / "auto_index.sqlite3",
         model_directory=tmp_path / "m",
         auto_index_on_write=True,
         translator_enabled=False,
     )
     initialize_database(settings)
     app = create_app(settings, encoder=FakeEncoder())
-    with TestClient(app, base_url="http://localhost") as admin:
-        authenticate(admin, email="admin@may.vn")
-        assert (
-            admin.post(
-                "/api/admin/users",
-                json={
-                    "email": "editor@may.vn",
-                    "name": "Editor",
-                    "password": "Password123!",
-                    "role": "editor",
-                },
-            ).status_code
-            == 201
-        )
-        assert (
-            admin.post(
-                "/api/admin/users",
-                json={
-                    "email": "viewer@may.vn",
-                    "name": "Viewer",
-                    "password": "Password123!",
-                    "role": "viewer",
-                },
-            ).status_code
-            == 201
-        )
-        assert len(admin.get("/api/admin/users").json()["items"]) == 3
-
-    # Editor thêm văn bản -> Incremental Auto-Indexing tự cập nhật vector ngay, tìm được luôn!
-    with TestClient(app, base_url="http://localhost") as editor:
-        authenticate(editor, email="editor@may.vn")
-        created = editor.post(
+    with TestClient(app, base_url="http://localhost") as client:
+        created = client.post(
             "/api/assets/text",
             json={
                 "title": "Chính sách vận chuyển",
@@ -63,32 +33,24 @@ def test_rbac_admin_editor_viewer_and_csrf(tmp_path):
         assert created.status_code == 201
         assert created.json()["auto_indexed"] is True
         # Không cần bấm /api/index/text, tìm kiếm chạy ngay 200!
-        res = editor.post(
+        res = client.post(
             "/api/search",
             json={"mode": "text", "strategy": "hybrid", "query": "giao hàng mấy ngày"},
         )
         assert res.status_code == 200
         assert res.json()["results"][0]["title"] == "Chính sách vận chuyển"
-        assert editor.get("/api/admin/users").status_code == 403
-
-    # Viewer tìm được, xem được, nhưng bị chặn thêm/xóa/tạo chỉ mục (403) và thiếu CSRF bị chặn 403.
-    with TestClient(app, base_url="http://localhost") as viewer:
-        authenticate(viewer, email="viewer@may.vn")
-        assert (
-            viewer.post(
-                "/api/search",
-                json={"mode": "text", "query": "giao hàng", "tags": ["giao hàng"]},
-            ).status_code
-            == 200
+        tagged = client.post(
+            "/api/search",
+            json={"mode": "text", "query": "giao hàng", "tags": ["giao hàng"]},
         )
-        assert viewer.post("/api/assets/text", json={"title": "A", "body": "B"}).status_code == 403
-        assert viewer.post("/api/seed", json={}).status_code == 403
-        saved = viewer.headers.pop("X-CSRF-Token")
-        assert (
-            viewer.post("/api/search", json={"mode": "text", "query": "giao hàng"}).status_code
-            == 403
+        assert tagged.status_code == 200
+        assert len(tagged.json()["results"]) == 1
+        unmatched = client.post(
+            "/api/search",
+            json={"mode": "text", "query": "giao hàng", "tags": ["khác"]},
         )
-        viewer.headers["X-CSRF-Token"] = saved
+        assert unmatched.status_code == 200
+        assert unmatched.json()["results"] == []
 
 
 def test_hybrid_bm25_rrf_rescues_exact_keyword_over_dense():
@@ -169,7 +131,6 @@ def test_visual_search_by_image_unified_mode_and_vietnamese_translation(tmp_path
 
     app = create_app(settings, encoder=DistinctEncoder(), translator=translator)
     with TestClient(app, base_url="http://localhost") as client:
-        authenticate(client)
         assert (
             client.post(
                 "/api/assets/text",

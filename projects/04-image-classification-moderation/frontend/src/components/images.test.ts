@@ -285,8 +285,6 @@ describe("Xem model và đưa ra quyết định duyệt ảnh", () => {
         disabled: false,
         dirty: false,
         canSave: false,
-        canModerate: true,
-        canDelete: true,
       },
     });
     wrappers.push(wrapper);
@@ -299,25 +297,6 @@ describe("Xem model và đưa ra quyết định duyệt ảnh", () => {
     expect(wrapper.get(".inspector-image img").classes()).not.toContain(
       "is-blurred",
     );
-  });
-  it("chặn quyền duyệt và chỉnh Policy với vai trò uploader, mở lại với admin", async () => {
-    const store = await setupStore();
-    store.workspace.value!.user = {
-      id: "u1",
-      email: "up@may.vn",
-      name: "Uploader",
-      role: "uploader",
-      workspace_id: "w1",
-    };
-    expect(store.canModerate.value).toBe(false);
-    expect(store.canEditPolicy.value).toBe(false);
-    expect(store.canDelete({ status: "pending" })).toBe(true);
-    expect(store.canDelete({ status: "approved" })).toBe(false);
-
-    store.workspace.value!.user.role = "admin";
-    expect(store.canModerate.value).toBe(true);
-    expect(store.canEditPolicy.value).toBe(true);
-    expect(store.canDelete({ status: "approved" })).toBe(true);
   });
   it("xóa ảnh từ danh sách giữ nguyên ảnh đang mở", async () => {
     const store = await setupStore();
@@ -365,7 +344,6 @@ describe("Xem model và đưa ra quyết định duyệt ảnh", () => {
     const wrapper = mount(AnalysisPanel, {
       props: {
         analysis: rich,
-        canModerate: true,
         visionConfigured: true,
         disabled: false,
       },

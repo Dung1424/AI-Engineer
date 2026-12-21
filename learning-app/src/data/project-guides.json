@@ -784,14 +784,14 @@
         "summary": "Tài khoản quyết định kho được sử dụng; file được đọc và chia đoạn trước khi tạo vector.",
         "steps": [
           {
-            "title": "Đăng nhập để xác định kho",
+            "title": "Mở không gian làm việc cục bộ",
             "actor": "AuthService + AuthRepository",
             "technicalActor": "AuthService + AuthRepository",
             "input": "Bạn tạo tài khoản hoặc đăng nhập bằng email và mật khẩu. Backend xác minh mật khẩu Argon2id, xoay cookie phiên và token CSRF.",
-            "action": "Cookie là mã phiên; backend chỉ lưu hash của mã đó. Từ phiên hợp lệ, backend xác định tài khoản và workspace, tức kho riêng của người dùng. Client không tự chọn chủ kho.",
+            "action": "Truy cập trực tiếp giao diện cục bộ (local-workspace) với đầy đủ quyền thao tác.",
             "output": "Sau đăng xuất, phiên bị thu hồi. Đăng nhập lại vẫn mở đúng kho đã có; tài khoản khác không đọc được tài liệu và lịch sử của bạn.",
             "why": "Giữ câu trả lời gắn với đúng người, đúng dữ liệu và đúng thời điểm.",
-            "file": "projects/02-document-rag/backend/src/document_rag/services/auth.py",
+            "file": "projects/02-document-rag/backend/src/document_rag/api/routes.py",
             "branch": "Chưa đăng nhập: 401. Origin hoặc CSRF sai: 403.",
             "narrative": [
               "Bạn tạo tài khoản hoặc đăng nhập bằng email và mật khẩu. Backend xác minh mật khẩu Argon2id, xoay cookie phiên và token CSRF.",
@@ -975,14 +975,6 @@
           {
             "path": "projects/02-document-rag/backend/src/document_rag/main.py",
             "lookFor": "create_app: Tạo và nối service, repository, provider; đóng tài nguyên khi dừng."
-          },
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/services/auth.py",
-            "lookFor": "AuthService: Xác minh mật khẩu, giới hạn thử, kiểm CSRF và phiên khi finalize."
-          },
-          {
-            "path": "projects/02-document-rag/backend/src/document_rag/repositories/auth.py",
-            "lookFor": "AuthRepository: Tạo tài khoản/kho, lưu hash token, xoay và thu hồi phiên."
           }
         ]
       },
@@ -1050,11 +1042,6 @@
       }
     ],
     "storage": [
-      {
-        "name": "users / auth_sessions / workspaces",
-        "content": "Tài khoản, hash mật khẩu, hash token phiên, CSRF và chủ kho.",
-        "lifecycle": "Phiên hết hạn hoặc bị thu hồi thì không còn quyền đọc kho; dữ liệu tài khoản vẫn giữ."
-      },
       {
         "name": "documents / chunks",
         "content": "Văn bản theo trang, hash, vị trí, family_id và version.",
@@ -1211,17 +1198,7 @@
           "label": "API và schema",
           "url": "http://127.0.0.1:8011/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Tài khoản đã tạo cho bạn trong database local, có kho tài liệu riêng. Đây là thông tin đăng nhập của tài khoản hiện có; chạy dự án trên database mới không tự tạo lại tài khoản này.",
-        "entries": [
-          {
-            "role": "Người dùng kho tài liệu",
-            "email": "dung@may.vn",
-            "password": "May-45FHucX-WmBryrKG!"
-          }
-        ]
-      }
+      ]
     }
   },
   {
@@ -1389,16 +1366,8 @@
         "role": "Route chứng từ, auth/CSRF, kiểm vai trò RBAC và preview ảnh trang.",
         "files": [
           {
-            "path": "projects/03-document-extraction/backend/src/document_intake/api/auth_routes.py",
-            "lookFor": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên kho."
-          },
-          {
             "path": "projects/03-document-extraction/backend/src/document_intake/api/routes.py",
             "lookFor": "upload, review, approve, reject, preview và export JSON/CSV."
-          },
-          {
-            "path": "projects/03-document-extraction/backend/src/document_intake/services/auth.py",
-            "lookFor": "Argon2id, CSRF constant-time và giới hạn thử đăng nhập."
           }
         ]
       },
@@ -1450,11 +1419,6 @@
       }
     ],
     "storage": [
-      {
-        "name": "users / auth_sessions",
-        "content": "Tài khoản Argon2id, vai trò RBAC (clerk/reviewer/admin), workspace_id và hash phiên + CSRF.",
-        "lifecycle": "Xoay phiên khi đăng nhập/đăng xuất; cách ly tuyệt đối giữa các kho."
-      },
       {
         "name": "documents",
         "content": "Raw file, pages (kèm kích thước ảnh), fields, line_items, phân loại, status (needs_review/approved/rejected), approved_by, rejection_reason và revision.",
@@ -1595,27 +1559,7 @@
           "label": "API và Swagger",
           "url": "http://127.0.0.1:8012/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho chứng từ ở database local để bạn thử đủ 3 vai trò RBAC (nhập liệu, duyệt và quản trị). Cả ba dùng chung mật khẩu bên dưới; khi thử nhiều vai trò song song, hãy mở trình duyệt ẩn danh hoặc hồ sơ riêng để không ghi đè phiên đăng nhập.",
-        "entries": [
-          {
-            "role": "Quản trị viên (admin)",
-            "email": "admin@may.vn",
-            "password": "MayDocs1234!"
-          },
-          {
-            "role": "Kế toán duyệt (reviewer)",
-            "email": "reviewer@may.vn",
-            "password": "MayDocs1234!"
-          },
-          {
-            "role": "Nhân viên nhập liệu (clerk)",
-            "email": "clerk@may.vn",
-            "password": "MayDocs1234!"
-          }
-        ]
-      }
+      ]
     }
   },
   {
@@ -1766,15 +1710,11 @@
       },
       {
         "name": "Biên HTTP & Xác thực",
-        "role": "Auth/CSRF, kiểm vai trò RBAC, route Policy động và xuất hàng loạt CSV/JSON.",
+        "role": "Origin, kiểm vai trò RBAC, route Policy động và xuất hàng loạt CSV/JSON.",
         "files": [
           {
             "path": "projects/04-image-classification-moderation/backend/src/image_review/api/routes.py",
             "lookFor": "policy, review, reanalyze và export/batch."
-          },
-          {
-            "path": "projects/04-image-classification-moderation/backend/src/image_review/api/auth_routes.py",
-            "lookFor": "register, login, logout và admin/users."
           }
         ]
       },
@@ -1831,11 +1771,6 @@
     ],
     "storage": [
       {
-        "name": "users / auth_sessions / workspace_policies",
-        "content": "Tài khoản Argon2id, vai trò RBAC, phiên hash CSRF và ngưỡng Policy động của từng kho.",
-        "lifecycle": "Chỉnh ngưỡng Policy áp dụng ngay cho ảnh mới và các lần Phân tích lại."
-      },
-      {
         "name": "images / analyses / analysis_jobs / review_events",
         "content": "JPEG canonical, SHA-256, perceptual_hash (dHash), hàng đợi job nền (lease/retry/crash recovery), Pipeline Trace 4 tầng, kết quả QR/Vision và audit có actor.",
         "lifecycle": "Transactional Outbox đảm bảo ảnh lưu cùng job; khởi động lại server tự thu hồi job quá hạn lease; xóa ảnh cascade toàn bộ dữ liệu liên quan."
@@ -1889,7 +1824,7 @@
       "manual": "Mở từng ảnh, tự nhận biết chủ thể, kiểm ảnh mờ/tối/trùng/mã QR rồi ghi nhãn và lý do chấp nhận hoặc từ chối.",
       "assisted": "Ứng dụng tiếp nhận nhanh (202) qua hàng đợi nền bền vững, chạy dHash Blocklist và quét QR tức thì, gọi Cloudflare Llama 4 Scout Vision qua Safety-Aware Gating, phân 3 làn rủi ro và gom vào giao diện tối giản cho kiểm duyệt viên.",
       "aiRole": "Cloudflare Llama 4 Scout Vision mô tả tiếng Việt, phân nhóm nội dung và gắn cờ rủi ro ngữ nghĩa; còn chuẩn hóa ảnh, dHash Blocklist, quét QR (OpenCV), hàng đợi nền và Policy 3 làn do code Python xử lý xác định.",
-      "learningGoal": "Tự xây hệ thống kiểm duyệt ảnh đa tầng chuẩn thực tế với Transactional Outbox Job Queue, Perceptual Hash Blocklist, OpenCV QR Detector, Safety-Aware Vision Gating, Blur Guard và phân quyền RBAC.",
+      "learningGoal": "Tự xây hệ thống kiểm duyệt ảnh đa tầng chuẩn thực tế với Transactional Outbox Job Queue, Perceptual Hash Blocklist, OpenCV QR Detector, Safety-Aware Vision Gating, Blur Guard và chế độ phiên cục bộ toàn quyền.",
       "comparison": {
         "projectId": "05-semantic-search",
         "difference": "Repo 04 phân loại, quét QR/dHash và kiểm duyệt từng ảnh theo hàng đợi ưu tiên. Repo 05 tìm kiếm ảnh và văn bản tương tự về ngữ nghĩa trên toàn kho bằng vector embedding (OpenCLIP & MiniLM)."
@@ -1965,33 +1900,13 @@
           "label": "API và Swagger",
           "url": "http://127.0.0.1:8013/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho ảnh ở database local để bạn thử đủ 3 vai trò RBAC (tải ảnh, kiểm duyệt và quản trị). Cả ba dùng chung mật khẩu bên dưới; khi thử song song nhiều vai trò, hãy mở cửa sổ ẩn danh hoặc hồ sơ trình duyệt riêng.",
-        "entries": [
-          {
-            "role": "Quản trị viên (admin)",
-            "email": "admin@may.vn",
-            "password": "MayLens1234!"
-          },
-          {
-            "role": "Kiểm duyệt viên (moderator)",
-            "email": "mod@may.vn",
-            "password": "MayLens1234!"
-          },
-          {
-            "role": "Nhân viên tải ảnh (uploader)",
-            "email": "uploader@may.vn",
-            "password": "MayLens1234!"
-          }
-        ]
-      }
+      ]
     }
   },
   {
     "id": "05-semantic-search",
     "purpose": "Xây Search Workstation đa phương thức cho kho ghi chú và ảnh: tìm hợp nhất văn bản + ảnh (Hybrid BM25 + Vector RRF), tìm ảnh bằng tiếng Việt qua cầu nối dịch CLIP, hoặc kéo thả ảnh trực tiếp để tìm ảnh tương tự trong ~16–45 ms.",
-    "audience": "Đội ngũ vận hành kho tri thức, thương mại điện tử hoặc thư viện tài sản số cần tra cứu nhanh theo cả ý nghĩa, mã kỹ thuật và hình ảnh với phân quyền RBAC.",
+    "audience": "Đội ngũ vận hành kho tri thức, thương mại điện tử hoặc thư viện tài sản số cần tra cứu nhanh theo cả ý nghĩa, mã kỹ thuật và hình ảnh với chế độ phiên cục bộ toàn quyền.",
     "outcome": "Danh sách văn bản và ảnh xếp hạng rõ ràng theo Hybrid RRF, có lọc thẻ Tags, đánh dấu từ khóa an toàn, độ trễ ~16–45 ms nhờ Warm Persistent Worker và nguồn gốc mở đối chiếu trực tiếp.",
     "scenario": {
       "title": "Tìm tài liệu theo ý nghĩa, tìm ảnh bằng tiếng Việt và kéo thả ảnh đối chiếu",
@@ -2040,7 +1955,7 @@
             "output": "Tài nguyên mới trong kho dùng chung với revision mới.",
             "why": "Bảo vệ kho bằng phân quyền rõ ràng và đảm bảo ảnh hiển thị chính là ảnh đưa vào model.",
             "narrative": [
-              "Khi biên tập viên hoặc quản trị viên thêm một ghi chú hay tải ảnh mới kèm thẻ phân loại, hệ thống kiểm tra quyền RBAC và CSRF trước khi chuẩn hóa nội dung và ghi gọn vào SQLite."
+              "Khi biên tập viên hoặc quản trị viên thêm một ghi chú hay tải ảnh mới kèm thẻ phân loại, hệ thống kiểm tra quyền RBAC  trước khi chuẩn hóa nội dung và ghi gọn vào SQLite."
             ],
             "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
             "branch": "Tài khoản viewer hoặc thiếu CSRF bị chặn 403 ngay tại biên API."
@@ -2135,7 +2050,7 @@
     "layers": [
       {
         "name": "Giao diện Vue 3",
-        "role": "Search Workstation tối giản, 4 chế độ tìm, kéo-thả ảnh, lọc thẻ, AuthPanel và quản lý thành viên.",
+        "role": "Search Workstation tối giản, 4 chế độ tìm, kéo-thả ảnh, lọc thẻ và quản lý thành viên.",
         "files": [
           {
             "path": "projects/05-semantic-search/frontend/src/composables/useSearch.ts",
@@ -2148,16 +2063,12 @@
         ]
       },
       {
-        "name": "Biên HTTP & Auth/RBAC",
-        "role": "Xác thực cookie, kiểm CSRF constant-time, phân quyền admin/editor/viewer và giới hạn body.",
+        "name": "Biên HTTP & local-workspace",
+        "role": "Xác thực cookie, kiểm Origin, phân quyền admin/editor/viewer và giới hạn body.",
         "files": [
           {
             "path": "projects/05-semantic-search/backend/src/semantic_search/api/routes.py",
             "lookFor": "search, search_by_image và phân quyền require_roles."
-          },
-          {
-            "path": "projects/05-semantic-search/backend/src/semantic_search/services/auth.py",
-            "lookFor": "AuthService và xác minh Argon2id/CSRF."
           }
         ]
       },
@@ -2206,11 +2117,6 @@
     ],
     "storage": [
       {
-        "name": "users / auth_sessions",
-        "content": "Tài khoản Argon2id, vai trò RBAC (admin/editor/viewer), workspace_id và hash token phiên + CSRF.",
-        "lifecycle": "Mọi thành viên cùng workspace_id chia sẻ chung một kho tìm kiếm nhưng khác quyền ghi/xóa."
-      },
-      {
         "name": "collections",
         "content": "Revision nguồn/chỉ mục, loại dữ liệu (text/image) và model fingerprint theo từng kho.",
         "lifecycle": "Tự đồng bộ khi bật auto_index_on_write; vẫn hỗ trợ full rebuild khi đổi model."
@@ -2249,7 +2155,7 @@
         "title": "Kiểm chứng Incremental Auto-Indexing và RBAC",
         "action": "Đăng nhập editor thêm 1 ghi chú kèm thẻ mới rồi tìm ngay; sau đó mở cửa sổ ẩn danh đăng nhập viewer@may.vn.",
         "observe": "Ghi chú mới tìm được ngay không cần bấm lập lại chỉ mục; tài khoản viewer chỉ thấy giao diện tra cứu và không có nút thêm/xóa.",
-        "explanation": "Chỉ mục tăng dần kết hợp phân quyền RBAC là nền tảng của công cụ tìm kiếm đội nhóm thực tế."
+        "explanation": "Chỉ mục tăng dần kết hợp chế độ phiên cục bộ toàn quyền là nền tảng của công cụ tìm kiếm đội nhóm thực tế."
       }
     ],
     "troubleshooting": [
@@ -2269,7 +2175,7 @@
       "manual": "Phải đoán nhiều từ khóa khác nhau, mở từng tài liệu đọc lướt và cuộn từng thư mục ảnh bằng mắt thường.",
       "assisted": "Một thanh tìm kiếm duy nhất kết hợp hiểu ngữ nghĩa, khớp từ khóa chính xác, dịch tự động câu mô tả ảnh tiếng Việt và cho phép kéo thả ảnh trực tiếp để đối chiếu trong vài chục mili-giây.",
       "aiRole": "MiniLM và OpenCLIP biến văn bản và ảnh thành vector số trong hai không gian riêng biệt, còn bộ dịch nhẹ bắc cầu tiếng Việt sang tiếng Anh cho OpenCLIP. Thuật toán Hybrid RRF xếp hạng minh bạch và luôn dẫn về nguồn gốc để đối chiếu.",
-      "learningGoal": "Nắm trọn vẹn kiến trúc một hệ thống tìm kiếm thực tế: Warm Persistent Worker giảm độ trễ ~500 lần, tự động lập chỉ mục tăng dần, Hybrid BM25 + RRF, cầu nối đa ngôn ngữ cho CLIP, phân quyền RBAC và cách đo chất lượng bằng Recall/MRR/nDCG.",
+      "learningGoal": "Nắm trọn vẹn kiến trúc một hệ thống tìm kiếm thực tế: Warm Persistent Worker giảm độ trễ ~500 lần, tự động lập chỉ mục tăng dần, Hybrid BM25 + RRF, cầu nối đa ngôn ngữ cho CLIP, chế độ phiên cục bộ toàn quyền và cách đo chất lượng bằng Recall/MRR/nDCG.",
       "comparison": {
         "projectId": "06-recommendation-system",
         "difference": "Repo 05 cần một truy vấn chủ động ở hiện tại (câu hỏi, từ khóa hoặc ảnh mẫu). Repo 06 chủ động gợi ý từ lịch sử hành vi xem/thích mà không cần người dùng gõ truy vấn."
@@ -2313,7 +2219,7 @@
       ]
     },
     "runGuide": {
-      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi chạy đồng thời backend (8014) và frontend (5179) của Repo 05. Ba tài khoản RBAC mẫu và bộ dữ liệu mẫu tự động lập chỉ mục đã sẵn sàng trong database local.",
+      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi chạy đồng thời backend (8014) và frontend (5179) của Repo 05. Ứng dụng mở thẳng vào không gian làm việc toàn quyền không cần đăng nhập.",
       "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/05-semantic-search\npython3 scripts/dev.py",
       "portReset": {
         "stopCommand": "for port in 8014 5179; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
@@ -2338,27 +2244,7 @@
           "label": "API và Swagger",
           "url": "http://127.0.0.1:8014/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Ba tài khoản đã tạo sẵn trong cùng một kho Mây Search ở database local để bạn thử đủ 3 vai trò RBAC (quản trị, biên tập và người xem chỉ đọc). Cả ba dùng chung mật khẩu bên dưới; mở cửa sổ ẩn danh khi muốn thử song song hai vai trò.",
-        "entries": [
-          {
-            "role": "Quản trị viên (admin)",
-            "email": "admin@may.vn",
-            "password": "MaySearch1234!"
-          },
-          {
-            "role": "Biên tập viên (editor)",
-            "email": "editor@may.vn",
-            "password": "MaySearch1234!"
-          },
-          {
-            "role": "Người xem (viewer)",
-            "email": "viewer@may.vn",
-            "password": "MaySearch1234!"
-          }
-        ]
-      }
+      ]
     }
   },
   {
@@ -2490,7 +2376,7 @@
     "layers": [
       {
         "name": "Giao diện Vue 3",
-        "role": "AuthPanel, Onboarding, For You feed gọn, Item-to-Item reader và Admin Studio.",
+        "role": "Onboarding, For You feed gọn, Item-to-Item reader và Admin Studio.",
         "files": [
           {
             "path": "projects/06-recommendation-system/frontend/src/composables/useRecommendations.ts",
@@ -2503,16 +2389,12 @@
         ]
       },
       {
-        "name": "Biên HTTP & Auth/RBAC",
-        "role": "Xác thực Argon2id, CSRF constant-time, phân quyền admin/member và tuyến API gợi ý/quản trị.",
+        "name": "Biên HTTP & local-workspace",
+        "role": "Xác thực Argon2id, kiểm Origin, phân quyền admin/member và tuyến API gợi ý/quản trị.",
         "files": [
           {
             "path": "projects/06-recommendation-system/backend/src/recommendation/api/routes.py",
             "lookFor": "recommendations, similar_items_route và các route /api/admin/*."
-          },
-          {
-            "path": "projects/06-recommendation-system/backend/src/recommendation/services/auth.py",
-            "lookFor": "AuthService."
           }
         ]
       },
@@ -2564,11 +2446,6 @@
         "name": "Model Artifact JSON (SHA-256)",
         "content": "Ma trận TF-IDF content, Item-Item collaborative, cooccurrence và counts theo thứ tự ID chuẩn.",
         "lifecycle": "Nạp chỉ đọc khi khởi động và hỗ trợ hoán đổi nóng nguyên tử khi Admin thêm bài mới hoặc bấm Retrain."
-      },
-      {
-        "name": "users / auth_sessions / profiles / item_states",
-        "content": "Tài khoản Argon2id, phiên cookie, chủ đề Onboarding, trạng thái xem/thích/ẩn có updated_at và sổ cái request_id.",
-        "lifecycle": "Mỗi tài khoản sở hữu hồ sơ bền vững xuyên thiết bị; giữ nguyên ledger kể cả sau khi đặt lại hồ sơ."
       },
       {
         "name": "recommendation_impressions / policies / custom_catalog_items",
@@ -2668,7 +2545,7 @@
       ]
     },
     "runGuide": {
-      "introduction": "Lệnh bên dưới áp dụng migration 0002, build model offline rồi chạy đồng thời backend (8015) và frontend (5180) của Repo 06. Hai tài khoản RBAC mẫu (admin và member) đã được tạo sẵn trong database local.",
+      "introduction": "Lệnh bên dưới áp dụng migration 0002, build model offline rồi chạy đồng thời backend (8015) và frontend (5180) của Repo 06. Ứng dụng mở thẳng vào không gian làm việc toàn quyền không cần đăng nhập.",
       "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/06-recommendation-system\npython3 scripts/dev.py",
       "portReset": {
         "stopCommand": "for port in 8015 5180; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
@@ -2693,29 +2570,14 @@
           "label": "API và Swagger",
           "url": "http://127.0.0.1:8015/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Hai tài khoản đã tạo sẵn trong database local để bạn thử đầy đủ trải nghiệm người đọc (hồ sơ sở thích riêng) và quản trị vận hành (Admin Studio xem CTR, chỉnh Policy, thêm bài mới và Retrain Hot-swap).",
-        "entries": [
-          {
-            "role": "Quản trị viên (admin)",
-            "email": "admin@may.vn",
-            "password": "MayPicks1234!"
-          },
-          {
-            "role": "Thành viên (member)",
-            "email": "member@may.vn",
-            "password": "MayPicks1234!"
-          }
-        ]
-      }
+      ]
     }
   },
   {
     "id": "07-call-processing",
     "purpose": "Xây dựng trạm kiểm soát chất lượng cuộc gọi tổng đài có dẫn nguồn (Call Center Intelligence & Grounded QA): từ tải file hoặc ghi âm micro → chép lời Cloudflare ASR → tóm tắt, trích việc cần làm, chấm điểm nhân viên 5 tiêu chí (100 điểm) và phân tích diễn biến cảm xúc khách hàng 3 chặng → QA Reviewer đối chiếu chốt điểm có Audit Trail và che PII khi xuất báo cáo.",
     "audience": "Nhân viên hoặc người rà soát cần biết một cuộc gọi đã nói gì mà không phải nghe lại toàn bộ mỗi lần.",
-    "outcome": "Làm chủ toàn bộ pipeline xử lý giọng nói và kiểm soát chất lượng cuộc gọi chuẩn thực tế: chuẩn hóa audio FFmpeg, so sánh WER giữa Whisper và Cloudflare Whisper v3, thiết kế bộ kiểm định chống bịa trích dẫn (Quote Grounding), phân quyền 3 vai trò RBAC, che thông tin nhạy cảm PII và kiểm thử tự động từ API đến giao diện.",
+    "outcome": "Làm chủ toàn bộ pipeline xử lý giọng nói và kiểm soát chất lượng cuộc gọi chuẩn thực tế: chuẩn hóa audio FFmpeg, so sánh WER giữa Whisper và Cloudflare Whisper v3, thiết kế bộ kiểm định chống bịa trích dẫn (Quote Grounding), chế độ phiên cục bộ toàn quyền, che thông tin nhạy cảm PII và kiểm thử tự động từ API đến giao diện.",
     "scenario": {
       "title": "Hạ hỏa khách bức xúc giao trễ & chốt điểm QA có dẫn nguồn",
       "input": "Bản ghi cuộc gọi 81 giây giữa khách hàng bức xúc vì đơn hàng #8821 giao trễ 4 ngày (có đọc SĐT 0912345678 và email) và nhân viên CSKH Nguyễn Thị Lan.",
@@ -2740,8 +2602,8 @@
         "example": "Báo cáo cũ vẫn giữ nguyên bản chép v1 trong Lịch sử & Audit, còn bản hiện hành tự cập nhật điểm QA cho v2."
       },
       {
-        "term": "Che PII & Audit Trail RBAC",
-        "meaning": "Tự che số điện thoại, email, CCCD trên màn hình và file xuất Markdown/JSON/CSV; phân tách quyền Nhân viên (chỉ xem) với QA Reviewer/Admin (chốt điểm có nhật ký audit).",
+        "term": "Che PII & Audit Trail đối chiếu QA",
+        "meaning": "Tự che số điện thoại, email, CCCD trên màn hình và file xuất Markdown/JSON/CSV; ghi nhận mọi lượt chốt điểm QA vào bảng lịch sử đối chiếu review_events.",
         "example": "Bật Che PII sẽ ẩn 0912345678 thành [SĐT ĐÃ CHE] trước khi tải báo cáo CSV/Markdown."
       }
     ],
@@ -2850,7 +2712,7 @@
             "file": "projects/07-call-processing/backend/src/call_notes/api/routes.py",
             "branch": "Tài khoản vai trò Nhân viên bị chặn 403 nếu cố tự duyệt điểm hoặc xóa cuộc gọi.",
             "narrative": [
-              "Hệ thống phân tách chặt 3 vai trò: Nhân viên chỉ được xem điểm và góp ý coaching, trong khi QA Reviewer và Quản trị viên mới có quyền chốt điểm hoặc xóa bản ghi.",
+              "Hệ thống phân tách chặt toàn quyền: Nhân viên chỉ được xem điểm và góp ý coaching, trong khi QA Reviewer và Quản trị viên mới có quyền chốt điểm hoặc xóa bản ghi.",
               "Mỗi lượt phê duyệt đều ghi thêm một bản ghi bất biến vào bảng nhật ký đối chiếu để phục vụ kiểm tra chất lượng định kỳ."
             ]
           },
@@ -2941,11 +2803,6 @@
     ],
     "storage": [
       {
-        "name": "users & auth_sessions",
-        "content": "Tài khoản Argon2id, vai trò admin/reviewer/agent, workspace_id dùng chung và phiên cookie kèm CSRF token.",
-        "lifecycle": "Khởi tạo qua đăng ký, trang Quản trị Đội ngũ hoặc CLI create-user; xóa phiên khi đăng xuất hoặc hết hạn."
-      },
-      {
         "name": "calls & transcripts",
         "content": "Âm thanh WAV mono 16 kHz, tên nhân viên, mã băm SHA-256 và các phiên bản bản chép bất biến kèm vai trò người nói.",
         "lifecycle": "Mỗi lần chép lại hoặc hiệu chỉnh tạo phiên bản mới; xóa cuộc gọi sẽ cascade toàn bộ dữ liệu liên quan."
@@ -2986,10 +2843,10 @@
         "explanation": "Phiên bản bản chép là quan hệ dữ liệu bất biến giúp truy vết chính xác báo cáo nào sinh ra từ lời chép nào."
       },
       {
-        "title": "Kiểm chứng trích dẫn, che PII & phân quyền QA Reviewer",
-        "action": "Bấm một câu trích dẫn trên thẻ QA để nghe đúng giây audio, bật công tắc Che PII rồi xuất Markdown/CSV; thử chốt điểm QA bằng qa@may.vn rồi đăng nhập lại bằng agent@may.vn.",
-        "observe": "SĐT/email/CCCD bị ẩn hoàn toàn trong file xuất; lịch sử Audit ghi rõ ai chốt điểm; tài khoản agent chỉ xem được góp ý coaching mà không tự sửa điểm hay xóa cuộc gọi.",
-        "explanation": "Kiểm nguồn audio + phân quyền RBAC + che PII là 3 hàng rào bắt buộc của một hệ thống Call QA thực tế."
+        "title": "Kiểm chứng trích dẫn, che PII & chốt điểm QA có Audit Trail",
+        "action": "Bấm một câu trích dẫn trên thẻ QA để nghe đúng giây audio, bật công tắc Che PII rồi xuất Markdown/CSV; nhập điểm QA chốt và nhận xét rồi bấm Lưu kết quả QA.",
+        "observe": "SĐT/email/CCCD bị ẩn hoàn toàn trong file xuất; tab Lịch sử & Audit ghi đầy đủ mốc thời gian, điểm chốt và nhận xét đối chiếu.",
+        "explanation": "Kiểm nguồn audio + che PII + lưu vết đối chiếu là 3 hàng rào quan trọng của hệ thống Call QA thực tế."
       }
     ],
     "troubleshooting": [
@@ -3014,7 +2871,7 @@
       "manual": "Nghe toàn bộ ghi âm, tự chép ý chính, tự chấm điểm vào bảng Excel và tua đi tua lại khi cần đối chiếu với nhân viên.",
       "assisted": "Tải file ghi âm hoặc ghi trực tiếp bằng micro: hệ thống tự chuẩn hóa 16 kHz, tự chép lời bằng Cloudflare Whisper v3 và tự chấm điểm QA 5 tiêu chí, cảm xúc 3 chặng, việc cần làm có trích dẫn nhảy thẳng tới đúng giây âm thanh.",
       "aiRole": "Cloudflare Whisper Large v3 Turbo nhận dạng lời nói kèm mốc thời gian; Cloudflare Llama 3.1 tóm tắt, trích việc cần làm, chấm điểm QA 5 tiêu chí và phân tích cảm xúc 3 chặng có dẫn nguồn. Luật chuỗi hội thoại hỗ trợ gán vai trò Nhân viên/Khách; code kiểm định trích dẫn, che PII và lưu Audit Trail.",
-      "learningGoal": "Thiết kế hệ thống Call Center QA có kiểm chứng: nối chuẩn hóa audio, job chạy nền tự động nối chuỗi, kiểm định trích dẫn chống bịa, phân quyền 3 vai trò RBAC và che thông tin nhạy cảm PII.",
+      "learningGoal": "Thiết kế hệ thống Call Center QA có kiểm chứng: nối chuẩn hóa audio, job chạy nền tự động nối chuỗi, kiểm định trích dẫn chống bịa, chế độ phiên cục bộ toàn quyền và che thông tin nhạy cảm PII.",
       "comparison": {
         "projectId": "03-document-extraction",
         "difference": "Repo 03 đọc tài liệu/hóa đơn để trích các trường cố định theo tọa độ dòng. Repo 07 xử lý âm thanh theo thời gian, tự chép lời, gán vai trò Nhân viên/Khách theo ngữ cảnh, chấm điểm QA 5 tiêu chí và theo dõi diễn biến cảm xúc 3 chặng gắn với từng giây audio."
@@ -3058,7 +2915,7 @@
       ]
     },
     "runGuide": {
-      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi khởi chạy đồng thời API (8016) và giao diện Vue 3 Call QA Workstation (5181) của Repo 07. Ba tài khoản phân quyền mẫu (Admin, QA Reviewer, Nhân viên) và 3 cuộc gọi mẫu đã được chuẩn bị sẵn.",
+      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi khởi chạy đồng thời API (8016) và giao diện Vue 3 Call QA Workstation (5181) của Repo 07. Ứng dụng mở thẳng vào không gian làm việc toàn quyền không cần đăng nhập.",
       "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/07-call-processing\npython3 scripts/dev.py",
       "portReset": {
         "stopCommand": "for port in 8016 5181; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
@@ -3083,27 +2940,7 @@
           "label": "API và Swagger",
           "url": "http://127.0.0.1:8016/api/docs"
         }
-      ],
-      "accounts": {
-        "description": "Ba tài khoản RBAC dùng chung kho cuộc gọi đã tạo sẵn trong database để bạn trải nghiệm đầy đủ góc nhìn Quản trị, Chuyên viên QA và Nhân viên tổng đài.",
-        "entries": [
-          {
-            "role": "Quản trị viên (admin)",
-            "email": "admin@may.vn",
-            "password": "MayNotes1234!"
-          },
-          {
-            "role": "QA Reviewer (reviewer)",
-            "email": "qa@may.vn",
-            "password": "MayNotes1234!"
-          },
-          {
-            "role": "Nhân viên CSKH (agent)",
-            "email": "agent@may.vn",
-            "password": "MayNotes1234!"
-          }
-        ]
-      }
+      ]
     }
   },
   {

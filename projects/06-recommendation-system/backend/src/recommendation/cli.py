@@ -1,7 +1,6 @@
-"""CLI khởi tạo database (kèm sao lưu tự động), build model offline và tạo tài khoản RBAC."""
+"""CLI khởi tạo database (kèm sao lưu tự động) và build model gợi ý offline."""
 
 import argparse
-import getpass
 import sqlite3
 from datetime import datetime, timezone
 
@@ -85,45 +84,16 @@ def build_model(settings):
     return model
 
 
-def create_user_cli(settings, email, name, role):
-    from recommendation.repositories.auth import AuthRepository
-    from recommendation.services.passwords import hash_password
-
-    password = getpass.getpass("Nhập mật khẩu (tối thiểu 8 ký tự): ")
-    if len(password) < 8:
-        raise SystemExit("Mật khẩu cần ít nhất 8 ký tự.")
-    engine, session_factory = create_database(settings.database_path)
-    try:
-        repo = AuthRepository(session_factory, settings)
-        user = repo.create_user(
-            email=email,
-            name=name,
-            password_hash=hash_password(password),
-            role=role,
-        )
-        print(f"Đã tạo tài khoản {user['email']} ({user['role']}).")
-    finally:
-        engine.dispose()
-
-
 def main():
-    parser = argparse.ArgumentParser(
-        description="Khởi tạo database, build model gợi ý offline hoặc tạo tài khoản RBAC."
-    )
+    parser = argparse.ArgumentParser(description="Khởi tạo database và build model gợi ý offline.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db")
     sub.add_parser("build-model")
-    user_cmd = sub.add_parser("create-user")
-    user_cmd.add_argument("--email", required=True)
-    user_cmd.add_argument("--name", required=True)
-    user_cmd.add_argument("--role", choices=["admin", "member"], default="member")
     args = parser.parse_args()
     settings = Settings()
     if args.command == "init-db":
         initialize_database(settings)
         print("Đã áp dụng migration:", settings.database_path)
-    elif args.command == "create-user":
-        create_user_cli(settings, args.email, args.name, args.role)
     else:
         model = build_model(settings)
         print(

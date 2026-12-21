@@ -28,10 +28,10 @@ Môi trường: macOS arm64, Python 3.9.6, `pandas 2.2.3`, `scikit-learn 1.6.1`,
 
 ## 3. Online Exposure & CTR Telemetry
 
-Song song với đo offline, hệ thống ghi nhận toàn bộ lượt hiển thị thật vào `recommendation_impressions` và quy chiếu hành vi `view` / `like` / `hide` để hiển thị trực tiếp trên **Admin Studio**:
+Song song với đo offline, hệ thống ghi nhận toàn bộ lượt hiển thị thật vào `recommendation_impressions` và quy chiếu hành vi `view` / `like` / `hide` để hiển thị trực tiếp trên **Studio vận hành**:
 - **Impressions, Clicks, CTR, Like Rate, Hide Rate, Cold-item CTR, Avg Click Rank** và phân tách theo từng chế độ gợi ý.
 
 ## 4. Bộ kiểm thử tự động
 
-- **Backend (`pytest`):** **33/33 test đạt** (`ruff check` & `ruff format --check` sạch 36/36 file). Bao phủ: Auth/RBAC (`401`/`403`, CSRF), Calibrated Hybrid + Cold-item, Negative Affinity Penalty, Recency Time-Decay, Onboarding, MMR Diversity, Item-to-Item `similar_items`, Exposure CTR Attribution, Policy động, Catalog CRUD + Live Retrain Hot-swap, idempotency, revision conflict và anti-leakage.
-- **Frontend (`vitest` + `vue-tsc` + `vite build`):** **11/11 test đạt**, build production sạch. Bao phủ: gửi cookie + `X-CSRF-Token`, retry giữ nguyên `request_id`, khóa thao tác đồng thời, nhãn Cold-item, chống XSS và tách riêng tín hiệu đọc/thích.
+- **Backend (`pytest`):** **32/32 test đạt** (`ruff check` & `ruff format --check` sạch 32/32 file). Bao phủ: phiên cục bộ `local_workspace` & biên HTTP (Origin, giới hạn body), Calibrated Hybrid + Cold-item, Negative Affinity Penalty, Recency Time-Decay, Onboarding, MMR Diversity, Item-to-Item `similar_items`, Exposure CTR Attribution, Policy động, Catalog CRUD + Live Retrain Hot-swap, idempotency, revision conflict và anti-leakage.
+- **Frontend (`vitest` + `vue-tsc` + `vite build`):** **11/11 test đạt**, build production sạch. Bao phủ: gửi JSON cùng origin, retry giữ nguyên `request_id`, khóa thao tác đồng thời, nhãn Cold-item, chống XSS và tách riêng tín hiệu đọc/thích.

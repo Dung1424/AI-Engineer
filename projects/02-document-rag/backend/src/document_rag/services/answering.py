@@ -30,7 +30,7 @@ class AnswerService:
         self.indexes, self.questions = indexes, questions
         self.retrieval, self.generators = retrieval, generators
 
-    def ask(self, owner_id, request, session_guard=None):
+    def ask(self, owner_id, request):
         started = time.perf_counter()
         snapshot = self.indexes.query_snapshot(owner_id, request.document_ids)
         reservation = self.questions.reserve(owner_id, request, snapshot)
@@ -140,9 +140,7 @@ class AnswerService:
                 },
                 "duration_ms": round((time.perf_counter() - started) * 1000, 2),
             }
-            return self.questions.complete(
-                owner_id, reservation, snapshot, result, session_guard=session_guard
-            )
+            return self.questions.complete(owner_id, reservation, snapshot, result)
         except AppError as error:
             self.questions.fail(owner_id, reservation, error)
             raise

@@ -1,17 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
-import { api } from "./services/api";
 import { useDocuments } from "./composables/useDocuments";
 import type {
   Evidence,
   FieldEdit,
   LineItemEdit,
   UploadKind,
-  UserAccount,
-  UserRole,
 } from "./types";
 import AppIcon from "./components/AppIcon.vue";
-import AuthPanel from "./components/AuthPanel.vue";
 import SourcePanel from "./components/SourcePanel.vue";
 import ReviewPanel from "./components/ReviewPanel.vue";
 import EmptyWorkspace from "./components/EmptyWorkspace.vue";
@@ -30,21 +26,10 @@ const {
   notice,
   dirty,
   canApprove,
-  canReviewDecision,
   conflict,
 } = store;
 
-const user = ref<UserAccount | null>(null);
-const authChecked = ref(false);
 const uploadOpen = ref(false);
-const teamOpen = ref(false);
-const teamMembers = ref<UserAccount[]>([]);
-const teamEmail = ref("");
-const teamName = ref("");
-const teamPassword = ref("");
-const teamRole = ref<UserRole>("clerk");
-const teamError = ref("");
-const teamBusy = ref(false);
 const evidence = ref<Evidence>();
 
 const approved = computed(
@@ -57,12 +42,6 @@ const rejectedCount = computed(
     workspace.value?.documents.filter((item) => item.status === "rejected")
       .length ?? 0,
 );
-
-const roleLabels: Record<UserRole, string> = {
-  admin: "Quản trị",
-  reviewer: "Người duyệt",
-  clerk: "Nhập liệu",
-};
 
 watch(
   () => current.value?.id,
@@ -107,71 +86,12 @@ async function upload(file: File, kind: UploadKind) {
   if (await store.upload(file, kind)) uploadOpen.value = false;
 }
 
-async function onAuthenticated(account: UserAccount) {
-  user.value = account;
-  await store.refresh();
-}
-
-async function logout() {
-  try {
-    await api.logout();
-  } finally {
-    user.value = null;
-    teamOpen.value = false;
-    store.reset();
-  }
-}
-
-async function openTeam() {
-  teamOpen.value = true;
-  teamError.value = "";
-  try {
-    const res = await api.listUsers();
-    teamMembers.value = res.items;
-  } catch (cause) {
-    teamError.value =
-      cause instanceof Error ? cause.message : "Không tải được danh sách nhóm.";
-  }
-}
-
-async function createTeamMember() {
-  teamBusy.value = true;
-  teamError.value = "";
-  try {
-    const res = await api.createUser(
-      teamEmail.value.trim(),
-      teamName.value.trim(),
-      teamPassword.value,
-      teamRole.value,
-    );
-    teamMembers.value = [...teamMembers.value, res.user];
-    teamEmail.value = "";
-    teamName.value = "";
-    teamPassword.value = "";
-  } catch (cause) {
-    teamError.value =
-      cause instanceof Error ? cause.message : "Không tạo được thành viên.";
-  } finally {
-    teamBusy.value = false;
-  }
-}
-
-onMounted(async () => {
-  try {
-    const auth = await api.authMe();
-    user.value = auth.user;
-    if (auth.user) await store.refresh();
-  } finally {
-    authChecked.value = true;
-  }
+onMounted(() => {
+  void store.refresh();
 });
 </script>
 <template>
-  <div v-if="!authChecked" class="auth-stage">
-    <p class="muted">Đang kiểm tra phiên đăng nhập…</p>
-  </div>
-  <AuthPanel v-else-if="!user" @authenticated="onAuthenticated" />
-  <div v-else class="app-shell">
+  <div class="app-shell">
     <header class="app-header">
       <a class="brand" href="/"
         ><span class="brand-symbol"><AppIcon name="file" :size="23" /></span
@@ -187,17 +107,7 @@ onMounted(async () => {
         >
       </div>
       <div class="header-right">
-        <span class="role-pill" :class="user.role">{{
-          roleLabels[user.role]
-        }}</span>
-        <button
-          v-if="user.role === 'admin'"
-          type="button"
-          class="text-link"
-          @click="openTeam"
-        >
-          Nhóm
-        </button>
+        <span class="local-status">Không gian local</span>
         <a
           href="http://127.0.0.1:8012/api/docs"
           target="_blank"
@@ -205,19 +115,12 @@ onMounted(async () => {
           class="api-link"
           >API<AppIcon name="external" :size="13" /></a
         >
-        <button type="button" class="text-link" @click="logout">
-          Đăng xuất
-        </button>
-        <span class="avatar" :title="`${user.name} (${user.email})`">{{
-          user.name.slice(0, 1).toUpperCase()
-        }}</span>
       </div>
     </header>
     <div class="workspace-layout">
       <DocumentLibrary
         :workspace="workspace"
         :selected-id="current?.id"
-        :user-role="user.role"
         :busy="busy"
         :loading="loading"
         @upload="uploadOpen = true"
@@ -230,8 +133,8 @@ onMounted(async () => {
             <div class="eyebrow"><span></span>DOCUMENT INTELLIGENCE · IDP</div>
             <h1>Để tài liệu trở thành dữ liệu<span>.</span></h1>
             <p>
-              Từ hóa đơn đến hợp đồng — đọc, đối chiếu nguồn và phê duyệt theo
-              vai trò.
+              Từ hóa đơn đến hợp đồng — đọc, đối chiếu nguồn và phê duyệt dữ
+              liệu ngay trên máy.
             </p>
           </div>
           <div class="workspace-heading-actions">
@@ -346,16 +249,8 @@ onMounted(async () => {
               ><button
                 class="delete-action-button"
                 aria-label="Xóa tài liệu"
-                :title="
-                  user.role === 'clerk' && current.status === 'approved'
-                    ? 'Nhập liệu (clerk) không được xóa tài liệu đã phê duyệt'
-                    : 'Xóa tài liệu này khỏi kho'
-                "
-                :disabled="
-                  busy ||
-                  loading ||
-                  (user.role === 'clerk' && current.status === 'approved')
-                "
+                title="Xóa tài liệu này khỏi kho"
+                :disabled="busy || loading"
                 @click="store.remove()"
               >
                 <AppIcon name="trash" :size="15" /><span>Xóa</span></button
@@ -391,7 +286,6 @@ onMounted(async () => {
               :loading="loading"
               :dirty="dirty"
               :can-approve="canApprove"
-              :can-review-decision="canReviewDecision"
               @edit="edit"
               @edit-line-item="editLineItem"
               @add-line-item="addLineItem"
@@ -442,52 +336,5 @@ onMounted(async () => {
       @close="uploadOpen = false"
       @upload="upload"
     />
-    <div v-if="teamOpen" class="team-backdrop" @click.self="teamOpen = false">
-      <section class="team-modal" aria-label="Quản lý thành viên kho">
-        <div class="dialog-heading">
-          <div>
-            <span class="eyebrow">PHÂN QUYỀN RBAC</span>
-            <h2>Thành viên trong kho</h2>
-          </div>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label="Đóng"
-            @click="teamOpen = false"
-          >
-            <AppIcon name="close" />
-          </button>
-        </div>
-        <ul class="team-list">
-          <li v-for="member in teamMembers" :key="member.id">
-            <span>{{ member.name }} ({{ member.email }})</span>
-            <span class="role-pill" :class="member.role">{{
-              roleLabels[member.role]
-            }}</span>
-          </li>
-        </ul>
-        <form class="team-form" @submit.prevent="createTeamMember">
-          <h3>Thêm thành viên mới</h3>
-          <input v-model="teamName" placeholder="Họ tên" required />
-          <input v-model="teamEmail" type="email" placeholder="Email" required />
-          <input
-            v-model="teamPassword"
-            type="password"
-            minlength="8"
-            placeholder="Mật khẩu (>= 8 ký tự)"
-            required
-          />
-          <select v-model="teamRole">
-            <option value="clerk">Nhập liệu (clerk — không được duyệt)</option>
-            <option value="reviewer">Người duyệt (reviewer)</option>
-            <option value="admin">Quản trị viên (admin)</option>
-          </select>
-          <p v-if="teamError" class="form-error">{{ teamError }}</p>
-          <button class="primary-button" type="submit" :disabled="teamBusy">
-            {{ teamBusy ? "Đang tạo…" : "Thêm vào kho" }}
-          </button>
-        </form>
-      </section>
-    </div>
   </div>
 </template>

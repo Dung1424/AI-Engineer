@@ -42,7 +42,7 @@ const presetLabels: Record<string, string> = {
       <div>
         <h2>Sở thích &amp; hoạt động của bạn</h2>
         <p class="muted small">
-          Mọi lượt thích, ẩn hoặc đọc bài đều được lưu vào tài khoản của bạn (v{{
+          Mọi lượt thích, ẩn hoặc đọc bài đều được lưu vào hồ sơ cục bộ (v{{
             profile.revision
           }}).
         </p>

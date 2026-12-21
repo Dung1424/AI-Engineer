@@ -1,11 +1,8 @@
 import type {
-  AuthState,
   DocumentDetail,
   FieldEdit,
   LineItemEdit,
   UploadKind,
-  UserAccount,
-  UserRole,
   Workspace,
 } from "../types";
 
@@ -17,12 +14,6 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
-}
-
-let csrfToken = "";
-
-export function setCsrfToken(token: string) {
-  csrfToken = token;
 }
 
 async function request<T>(
@@ -37,12 +28,8 @@ async function request<T>(
     if (payload !== undefined && !form) {
       headers["Content-Type"] = "application/json";
     }
-    if (method !== "GET" && csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
     response = await fetch("/api/v1" + path, {
       method,
-      credentials: "same-origin",
       headers,
       body:
         payload === undefined
@@ -69,46 +56,6 @@ async function request<T>(
 }
 
 export const api = {
-  authMe: async () => {
-    const state = await request<AuthState>("/auth/me");
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  register: async (email: string, name: string, password: string) => {
-    const state = await request<AuthState>("/auth/register", "POST", {
-      email,
-      name,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  login: async (email: string, password: string) => {
-    const state = await request<AuthState>("/auth/login", "POST", {
-      email,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  logout: async () => {
-    const state = await request<AuthState>("/auth/logout", "POST", {});
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  listUsers: () => request<{ items: UserAccount[] }>("/admin/users"),
-  createUser: (
-    email: string,
-    name: string,
-    password: string,
-    role: UserRole,
-  ) =>
-    request<{ user: UserAccount }>("/admin/users", "POST", {
-      email,
-      name,
-      password,
-      role,
-    }),
   workspace: () => request<Workspace>("/workspace"),
   document: (id: string) => request<DocumentDetail>(`/documents/${id}`),
   sample: (id: string) => request<DocumentDetail>(`/samples/${id}`, "POST", {}),

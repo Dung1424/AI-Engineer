@@ -725,23 +725,12 @@
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/document_rag/api/routes.py",
             "note": "HTTP và kiểm danh tính."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1–M5",
-        "files": [
-          {
-            "path": "backend/src/document_rag/services/auth.py",
-            "note": "Phiên, mật khẩu và giới hạn thử."
           }
         ]
       },
@@ -828,7 +817,7 @@
       "diagram": {
         "title": "Các thành phần đang chạy",
         "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API, không gọi trực tiếp Cloudflare hay database.",
-        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue và TypeScript\"] -->|HTTP cùng origin| API[\"FastAPI: xác thực và RAG\"]\n  API --> DB[\"SQLite: tài khoản, text, vector, câu hỏi\"]\n  API -->|Văn bản và câu hỏi| CF[\"Cloudflare Workers AI\"]\n  CF --> E[\"BGE-M3: embedding\"]\n  CF --> R[\"bge-reranker-base: rerank tùy chọn\"]\n  CF --> G[\"Qwen 3.8 27B: trả lời có nguồn\"]\n"
+        "source": "flowchart TD\n  UI[\"Vue và composables\"] --> API[\"API và middleware\"]\n  API --> Library[\"LibraryService\"]\n  API --> Index[\"IndexingService\"]\n  API --> Answer[\"AnswerService\"]\n  Library --> Repo[\"Repositories\"]\n  Index --> Repo\n  Answer --> Repo\n  Answer --> Retrieval[\"RetrievalService\"]\n  Retrieval --> Provider[\"Embedding, reranker và generation\"]\n  Index --> Provider\n  Answer --> Provider\n  Repo --> DB[\"SQLite\"]\n"
       },
       "components": [
         {
@@ -951,27 +940,6 @@
                 "Providers"
               ],
               "file": "backend/src/document_rag/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Class",
-              "responsibility": "Xác minh mật khẩu, giới hạn thử, kiểm CSRF và phiên khi finalize.",
-              "dependsOn": [
-                "AuthRepository",
-                "Argon2id"
-              ],
-              "file": "backend/src/document_rag/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Class",
-              "responsibility": "Tạo tài khoản/kho, lưu hash token, xoay và thu hồi phiên.",
-              "dependsOn": [
-                "User",
-                "AuthSession",
-                "Workspace"
-              ],
-              "file": "backend/src/document_rag/repositories/auth.py"
             }
           ]
         },
@@ -1160,27 +1128,12 @@
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/document_intake/api/routes.py",
             "note": "Route chứng từ, duyệt/từ chối, preview ảnh và xuất JSON/CSV."
-          },
-          {
-            "path": "backend/src/document_intake/api/auth_routes.py",
-            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1–M5",
-        "files": [
-          {
-            "path": "backend/src/document_intake/services/auth.py",
-            "note": "Argon2id, CSRF constant-time, rate limit và phân quyền RBAC."
           }
         ]
       },
@@ -1259,10 +1212,6 @@
           {
             "path": "backend/src/document_intake/repositories/documents.py",
             "note": "Lưu chứng từ, revision, phát hiện trùng hóa đơn nghiệp vụ và audit."
-          },
-          {
-            "path": "backend/src/document_intake/repositories/auth.py",
-            "note": "Lưu tài khoản, vai trò RBAC và phiên hash."
           }
         ]
       },
@@ -1282,8 +1231,8 @@
       "introduction": "Ứng dụng gồm web Vue 3, API FastAPI, SQLite/Alembic, subprocess đọc PDF/DOCX/PaddleOCR và Cloudflare Workers AI cho trích xuất hybrid theo line_id.",
       "diagram": {
         "title": "Các thành phần đang chạy của Mây Documents",
-        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API cùng origin kèm cookie phiên và CSRF.",
-        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue 3 + BBox Overlay\"] -->|HTTP + CSRF| API[\"FastAPI: Auth/RBAC & IDP\"]\n  API --> DB[\"SQLite: tài khoản, chứng từ, dòng hàng, audit\"]\n  API -->|Subprocess cô lập| Worker[\"pypdf / DOCX XML / PP-OCRv5 + VietOCR 2D\"]\n  API -->|Dòng đánh số L1..Ln| CF[\"Cloudflare Workers AI (Hybrid)\"]\n"
+        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API cùng origin kèm cookie phiên .",
+        "source": "flowchart TD\n  UI[\"Vue và composables\"] --> API[\"FastAPI Middleware & Routes\"]\n  API --> Doc[\"DocumentService\"]\n  Doc --> Parse[\"ParsingService\"]\n  Doc --> Extract[\"Extraction\"]\n  Doc --> Valid[\"Validation\"]\n  Doc --> Repo[\"DocumentRepository\"]\n  Extract --> Provider[\"CloudflareExtractor\"]\n  Repo --> DB[\"SQLite\"]\n"
       },
       "components": [
         {
@@ -1323,7 +1272,7 @@
             },
             {
               "path": "src/components/",
-              "responsibility": "AuthPanel, SourcePanel (BBox), ReviewPanel (dòng hàng/từ chối), FieldEditor, UploadDialog.",
+              "responsibility": "SourcePanel (BBox), ReviewPanel (dòng hàng/từ chối), FieldEditor, UploadDialog.",
               "examplePath": "frontend/src/components/SourcePanel.vue"
             },
             {
@@ -1381,30 +1330,9 @@
               "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
               "dependsOn": [
                 "Settings",
-                "AuthService",
                 "DocumentService"
               ],
               "file": "backend/src/document_intake/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Class",
-              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý nhóm.",
-              "dependsOn": [
-                "AuthRepository",
-                "RateLimiter"
-              ],
-              "file": "backend/src/document_intake/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Class",
-              "responsibility": "Lưu user/vai trò, xoay phiên cookie và lưu hash token.",
-              "dependsOn": [
-                "User",
-                "AuthSession"
-              ],
-              "file": "backend/src/document_intake/repositories/auth.py"
             }
           ]
         },
@@ -1522,27 +1450,12 @@
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1–M5",
         "files": [
           {
             "path": "backend/src/image_review/api/routes.py",
             "note": "Route ảnh, Policy động, duyệt/phân tích lại và xuất JSON/CSV đơn lẻ + hàng loạt."
-          },
-          {
-            "path": "backend/src/image_review/api/auth_routes.py",
-            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên RBAC."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1–M5",
-        "files": [
-          {
-            "path": "backend/src/image_review/services/auth.py",
-            "note": "Argon2id, CSRF constant-time, rate limit và phân quyền 3 vai trò."
           }
         ]
       },
@@ -1621,10 +1534,6 @@
           {
             "path": "backend/src/image_review/repositories/images.py",
             "note": "Lưu ảnh canonical, perceptual_hash, workspace_policies, snapshot bất biến và audit actor."
-          },
-          {
-            "path": "backend/src/image_review/repositories/auth.py",
-            "note": "Lưu user/vai trò RBAC và phiên cookie hash."
           }
         ]
       },
@@ -1641,11 +1550,11 @@
       }
     ],
     "architecture": {
-      "introduction": "Ứng dụng gồm Moderator Workstation Vue 3 tối giản, API FastAPI có Auth/RBAC, SQLite Persistent Job Queue (Alembic 0003), sàng lọc nhanh không cần PyTorch (Pillow + dHash + OpenCV QR Detector), Cloudflare Llama 4 Scout Vision AI và Policy 3 làn cấu hình động.",
+      "introduction": "Ứng dụng gồm Moderator Workstation Vue 3 tối giản, API FastAPI có local-workspace, SQLite Persistent Job Queue (Alembic 0003), sàng lọc nhanh không cần PyTorch (Pillow + dHash + OpenCV QR Detector), Cloudflare Llama 4 Scout Vision AI và Policy 3 làn cấu hình động.",
       "diagram": {
         "title": "Các thành phần đang chạy của Mây Lens",
-        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt gọi API cùng origin kèm cookie phiên và CSRF.",
-        "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue 3 Moderator + Blur Guard\"] -->|HTTP + CSRF| API[\"FastAPI: Auth/RBAC & 202 Queue\"]\n  API --> DB[\"SQLite: ảnh, analysis_jobs, dHash, policy, audit\"]\n  API -->|Worker nền| Worker[\"Pillow / dHash / OpenCV QR / NSFW tùy chọn\"]\n  Worker -->|Safety-Aware Gating| Vision[\"Cloudflare Llama 4 Scout Vision\"]\n"
+        "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt gọi API cùng origin kèm cookie phiên .",
+        "source": "flowchart TD\n  UI[\"Vue Moderator Workstation\"] --> API[\"FastAPI (Origin & 202 Upload)\"]\n  API --> Img[\"ImageService (Sync Ingest 202)\"]\n  Img --> Repo[\"ImageRepository (Outbox)\"]\n  Worker[\"AnalysisJobWorker (Lease/Retry)\"] --> Repo\n  Worker --> Analyze[\"AnalysisService (<30ms)\"]\n  Analyze --> Local[\"Pillow + dHash + OpenCV QR + Safety\"]\n  Worker --> Vision[\"Cloudflare Llama 4 Scout Vision\"]\n  Worker --> Policy[\"PolicyEngine (Gating + 3 Làn)\"]\n  Repo --> DB[\"SQLite WAL\"]\n"
       },
       "components": [
         {
@@ -1657,7 +1566,7 @@
         {
           "name": "Backend Moderation API",
           "technology": "FastAPI + Pydantic + Argon2id",
-          "responsibility": "Xác thực RBAC 3 vai trò, chống CSRF, Sync Ingest 202, Policy 3 làn cấu hình động, dHash blocklist và xuất JSON/CSV.",
+          "responsibility": "Xác thực RBAC toàn quyền, chống CSRF, Sync Ingest 202, Policy 3 làn cấu hình động, dHash blocklist và xuất JSON/CSV.",
           "location": "backend/src/image_review"
         },
         {
@@ -1716,7 +1625,7 @@
             },
             {
               "path": "frontend/src/components",
-              "responsibility": "AuthPanel, ImageGallery, ImageInspector (Blur Guard), AnalysisPanel, ReviewForm, HistoryPanel.",
+              "responsibility": "ImageGallery, ImageInspector (Blur Guard), AnalysisPanel, ReviewForm, HistoryPanel.",
               "examplePath": "frontend/src/components/ImageInspector.vue"
             }
           ]
@@ -1733,30 +1642,9 @@
               "responsibility": "Lắp ghép toàn bộ service, kiểm migration_head động và đóng tài nguyên.",
               "dependsOn": [
                 "Settings",
-                "AuthService",
                 "ImageService"
               ],
               "file": "backend/src/image_review/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Class",
-              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time, rate limit và quản lý thành viên kho.",
-              "dependsOn": [
-                "AuthRepository",
-                "RateLimiter"
-              ],
-              "file": "backend/src/image_review/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Class",
-              "responsibility": "Lưu tài khoản/vai trò RBAC, xoay phiên cookie và lưu hash token.",
-              "dependsOn": [
-                "User",
-                "AuthSession"
-              ],
-              "file": "backend/src/image_review/repositories/auth.py"
             }
           ]
         },
@@ -1867,16 +1755,12 @@
           {
             "path": "frontend/src/components/ResultList.vue",
             "note": "Hiển thị kết quả, highlight <mark> an toàn chống XSS và bảng Chi tiết kỹ thuật."
-          },
-          {
-            "path": "frontend/src/components/AuthPanel.vue",
-            "note": "Đăng nhập/đăng ký theo vai trò RBAC và lưu CSRF token."
           }
         ]
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1 & M3",
         "files": [
           {
@@ -1884,31 +1768,8 @@
             "note": "Endpoints workspace, seed, assets, index, search và search/by-image có phân quyền."
           },
           {
-            "path": "backend/src/semantic_search/api/auth_routes.py",
-            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý thành viên kho (/api/admin/users)."
-          },
-          {
-            "path": "backend/src/semantic_search/api/dependencies.py",
-            "note": "Dependency lấy ActorContext và kiểm vai trò admin/editor/viewer."
-          },
-          {
             "path": "backend/src/semantic_search/api/middleware.py",
-            "note": "Kiểm Origin, CSRF constant-time và giới hạn body (64 KiB JSON / 5 MiB ảnh)."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1",
-        "files": [
-          {
-            "path": "backend/src/semantic_search/services/auth.py",
-            "note": "Nghiệp vụ tài khoản Argon2id, phiên cookie và quản lý thành viên."
-          },
-          {
-            "path": "backend/src/semantic_search/services/passwords.py",
-            "note": "Băm và kiểm mật khẩu bằng argon2-cffi."
+            "note": "Kiểm Origin, kiểm Origin và giới hạn body (64 KiB JSON / 5 MiB ảnh)."
           }
         ]
       },
@@ -1974,10 +1835,6 @@
             "note": "Workspace scope, tags_json, upsert_asset_vectors tăng dần và replace_index nguyên tử."
           },
           {
-            "path": "backend/src/semantic_search/repositories/auth.py",
-            "note": "Lưu users, auth_sessions và xoay vòng cookie an toàn."
-          },
-          {
             "path": "backend/src/semantic_search/repositories/models.py",
             "note": "SQLAlchemy models: User, AuthSession, Collection, Asset, Embedding."
           }
@@ -2000,11 +1857,11 @@
       }
     ],
     "architecture": {
-      "introduction": "Ứng dụng gồm Search Workstation Vue 3 tối giản (4 chế độ tìm kiếm + Auth/RBAC), API FastAPI bảo vệ bằng Argon2id & CSRF, Warm Persistent Worker giữ MiniLM 384d & OpenCLIP 512d nóng trong RAM (~16–45 ms), bộ dịch tiếng Việt → CLIP (Cloudflare + fallback ngoại tuyến), xếp hạng Hybrid BM25+RRF bằng NumPy và SQLite WAL có Incremental Auto-Indexing.",
+      "introduction": "Ứng dụng gồm Search Workstation Vue 3 tối giản (4 chế độ tìm kiếm + local-workspace), API FastAPI bảo vệ bằng Origin & local-workspace, Warm Persistent Worker giữ MiniLM 384d & OpenCLIP 512d nóng trong RAM (~16–45 ms), bộ dịch tiếng Việt → CLIP (Cloudflare + fallback ngoại tuyến), xếp hạng Hybrid BM25+RRF bằng NumPy và SQLite WAL có Incremental Auto-Indexing.",
       "diagram": {
         "title": "Kiến trúc kỹ thuật · Mây Search (Repo 05)",
         "description": "Phân tách rõ biên xác thực RBAC, điều phối đa phương thức, Warm Persistent Worker giữ model nóng trong RAM, cầu nối dịch tiếng Việt → CLIP, thuật toán xếp hạng Hybrid RRF thuần và lưu trữ SQLite tăng dần.",
-        "source": "flowchart TD\nUI[\"Vue 3 Search Workstation\"] --> API[\"FastAPI Routes & Middleware\"]\nAPI --> Auth[\"AuthService\"]\nAPI --> Search[\"SearchService\"]\nSearch --> Trans[\"QueryTranslator (Cloudflare/Offline)\"]\nSearch --> Enc[\"LocalEncoder (Warm Worker JSONL)\"]\nSearch --> Rank[\"Domain Ranking (NumPy + BM25 + RRF)\"]\nSearch --> Repo[\"CatalogRepository\"]\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> DB[\"SQLite WAL\"]\nAuthRepo --> DB\n"
+        "source": "flowchart TD\n  UI[\"Vue Search Workstation\"] --> API[\"API & RequestMiddleware (local-workspace)\"]\n  API --> Search[\"SearchService (Auto-Index + Multimodal)\"]\n  Search --> Trans[\"QueryTranslator (Cloudflare + Fallback)\"]\n  Search --> Enc[\"LocalEncoder (Warm Worker JSONL)\"]\n  Search --> Rank[\"Domain Ranking (BM25 + NumPy Dense + RRF)\"]\n  Search --> Repo[\"CatalogRepository (Incremental Index)\"]\n  Enc --> Models[\"MiniLM 384d & OpenCLIP 512d\"]\n  Repo --> DB[\"SQLite WAL\"]\n"
       },
       "components": [
         {
@@ -2016,7 +1873,7 @@
         {
           "name": "Backend Search & Auth API",
           "technology": "FastAPI + Pydantic + Argon2id",
-          "responsibility": "Xác thực RBAC 3 vai trò, chống CSRF constant-time, Incremental Auto-Indexing, tìm hợp nhất và endpoint tìm bằng ảnh upload không lưu rác.",
+          "responsibility": "Xác thực RBAC toàn quyền, chống kiểm Origin, Incremental Auto-Indexing, tìm hợp nhất và endpoint tìm bằng ảnh upload không lưu rác.",
           "location": "backend/src/semantic_search"
         },
         {
@@ -2039,7 +1896,7 @@
           "entries": [
             {
               "path": "backend/src/semantic_search/api",
-              "responsibility": "Routes tìm kiếm, upload ảnh truy vấn, Auth/RBAC và Middleware kiểm Origin/CSRF.",
+              "responsibility": "Routes tìm kiếm, upload ảnh truy vấn, local-workspace và Middleware kiểm Origin/CSRF.",
               "examplePath": "backend/src/semantic_search/api/routes.py"
             },
             {
@@ -2075,7 +1932,7 @@
             },
             {
               "path": "frontend/src/components",
-              "responsibility": "AuthPanel, ResultList (highlight an toàn + Chi tiết kỹ thuật), AssetDialog.",
+              "responsibility": "ResultList (highlight an toàn + Chi tiết kỹ thuật), AssetDialog.",
               "examplePath": "frontend/src/components/ResultList.vue"
             }
           ]
@@ -2092,29 +1949,9 @@
               "responsibility": "Lắp ghép dependency, kiểm migration_head() động và đóng Warm Worker khi shutdown.",
               "dependsOn": [
                 "Settings",
-                "AuthService",
                 "SearchService"
               ],
               "file": "backend/src/semantic_search/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Class",
-              "responsibility": "Xác minh Argon2id, kiểm CSRF constant-time và quản lý thành viên trong kho.",
-              "dependsOn": [
-                "AuthRepository"
-              ],
-              "file": "backend/src/semantic_search/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Class",
-              "responsibility": "Lưu tài khoản/vai trò RBAC và bảng auth_sessions theo hash SHA-256.",
-              "dependsOn": [
-                "User",
-                "AuthSession"
-              ],
-              "file": "backend/src/semantic_search/repositories/auth.py"
             }
           ]
         },
@@ -2213,7 +2050,7 @@
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1 & M3",
         "files": [
           {
@@ -2221,31 +2058,8 @@
             "note": "Routes workspace, feedback, recommendations, /items/{id}/similar và /admin/* có RBAC."
           },
           {
-            "path": "backend/src/recommendation/api/auth_routes.py",
-            "note": "Đăng ký, đăng nhập, đăng xuất và quản lý tài khoản /api/admin/users."
-          },
-          {
-            "path": "backend/src/recommendation/api/dependencies.py",
-            "note": "Dependency lấy danh tính đăng nhập và kiểm vai trò admin/member."
-          },
-          {
             "path": "backend/src/recommendation/api/middleware.py",
-            "note": "Xác thực cookie, kiểm Origin và CSRF constant-time."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1",
-        "files": [
-          {
-            "path": "backend/src/recommendation/services/auth.py",
-            "note": "Nghiệp vụ tài khoản Argon2id, phiên cookie và tạo thành viên."
-          },
-          {
-            "path": "backend/src/recommendation/services/passwords.py",
-            "note": "Băm và xác minh mật khẩu bằng argon2-cffi."
+            "note": "Xác thực cookie, kiểm Origin và kiểm Origin."
           }
         ]
       },
@@ -2304,10 +2118,6 @@
             "note": "Idempotency ledger, Onboarding, Policy động, Exposure CTR attribution và Custom Catalog."
           },
           {
-            "path": "backend/src/recommendation/repositories/auth.py",
-            "note": "Lưu users và auth_sessions theo hash SHA-256."
-          },
-          {
             "path": "backend/src/recommendation/repositories/models.py",
             "note": "SQLAlchemy models: User, Profile, ItemState, RecommendationPolicy, RecommendationImpression, CustomCatalogItem."
           }
@@ -2330,11 +2140,11 @@
       }
     ],
     "architecture": {
-      "introduction": "Ứng dụng gồm giao diện Vue 3 (For You feed, Onboarding, Item-to-Item, Admin Studio), API FastAPI bảo vệ bằng Argon2id & CSRF, lõi xếp hạng 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), artifact NumPy chỉ đọc kiểm SHA-256 hỗ trợ Hot-swap Retrain và SQLite WAL lưu hồ sơ + Exposure CTR.",
+      "introduction": "Ứng dụng gồm giao diện Vue 3 (For You feed, Onboarding, Item-to-Item, Admin Studio), API FastAPI bảo vệ bằng Origin & local-workspace, lõi xếp hạng 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), artifact NumPy chỉ đọc kiểm SHA-256 hỗ trợ Hot-swap Retrain và SQLite WAL lưu hồ sơ + Exposure CTR.",
       "diagram": {
         "title": "Kiến trúc kỹ thuật · Mây Picks (Repo 06)",
         "description": "Tách biệt tuyến Offline Build/Retrain với tuyến Online Serving 2 tầng siêu nhanh (<5 ms), khép kín vòng lặp dữ liệu qua Exposure CTR và Hot-swap Retrain.",
-        "source": "flowchart TD\nUI[\"Vue 3 For You + Admin Studio\"] --> API[\"FastAPI Auth/RBAC & CSRF\"]\nAPI --> Auth[\"AuthService\"]\nAPI --> Svc[\"RecommendationService (Hot-Swap)\"]\nSvc --> Rank[\"Domain Ranking (Calibrated Hybrid + MMR)\"]\nSvc --> Model[\"Artifact JSON (SHA-256 Read-Only NumPy)\"]\nSvc --> Repo[\"ProfileRepository (State, Policy, CTR, Catalog)\"]\nRepo -->|Retrain| Fit[\"Offline Fit (TF-IDF + Item-Item CF)\"]\nFit --> Model\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> DB[\"SQLite WAL\"]\nAuthRepo --> DB\n"
+        "source": "flowchart TD\n  UI[\"Vue For You + Onboarding + Studio vận hành\"] --> API[\"FastAPI Middleware & Routes\"]\n  API --> Service[\"RecommendationService (Hot-Swap)\"]\n  Service --> Rank[\"Domain Ranking (Calibrated Hybrid + MMR)\"]\n  Service --> Repo[\"ProfileRepository (Local Workspace, Policy, CTR, Catalog)\"]\n  Service --> Model[\"Artifact JSON/NPZ (SHA-256 + Read-Only NumPy)\"]\n  Repo -->|Retrain| Fit[\"Offline Fit (TF-IDF + Item-Item CF)\"]\n  Fit --> Model\n  Repo --> DB[\"SQLite WAL\"]\n"
       },
       "components": [
         {
@@ -2369,7 +2179,7 @@
           "entries": [
             {
               "path": "backend/src/recommendation/api",
-              "responsibility": "Routes gợi ý, Item-to-Item, Auth/RBAC, Admin Studio và Middleware CSRF.",
+              "responsibility": "Routes gợi ý, Item-to-Item, local-workspace, Admin Studio và Middleware CSRF.",
               "examplePath": "backend/src/recommendation/api/routes.py"
             },
             {
@@ -2405,7 +2215,7 @@
             },
             {
               "path": "frontend/src/components",
-              "responsibility": "AuthPanel, ResourceCard, ResourceDialog (Item-to-Item), AdminStudio.",
+              "responsibility": "ResourceCard, ResourceDialog (Item-to-Item), AdminStudio.",
               "examplePath": "frontend/src/components/AdminStudio.vue"
             }
           ]
@@ -2422,29 +2232,9 @@
               "responsibility": "Lắp ghép dependency, kiểm migration_head() động và thiết lập readiness.",
               "dependsOn": [
                 "Settings",
-                "AuthService",
                 "RecommendationService"
               ],
               "file": "backend/src/recommendation/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Class",
-              "responsibility": "Xác minh Argon2id, tạo phiên cookie/CSRF và quản lý thành viên.",
-              "dependsOn": [
-                "AuthRepository"
-              ],
-              "file": "backend/src/recommendation/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Class",
-              "responsibility": "Lưu users và auth_sessions theo hash SHA-256.",
-              "dependsOn": [
-                "User",
-                "AuthSession"
-              ],
-              "file": "backend/src/recommendation/repositories/auth.py"
             }
           ]
         },
@@ -2542,16 +2332,12 @@
           {
             "path": "frontend/src/components/UploadDialog.vue",
             "note": "Tải file audio và ghi âm trực tiếp bằng Micro trình duyệt (MediaRecorder)."
-          },
-          {
-            "path": "frontend/src/components/AuthPanel.vue",
-            "note": "Màn hình đăng nhập / tạo workspace và chọn nhanh vai trò RBAC."
           }
         ]
       },
       {
         "id": "api",
-        "name": "API/dependencies",
+        "name": "API/middleware",
         "phase": "M1",
         "files": [
           {
@@ -2559,35 +2345,8 @@
             "note": "REST API cuộc gọi, job bất đồng bộ, phê duyệt QA và xuất Markdown/JSON/CSV che PII."
           },
           {
-            "path": "backend/src/call_notes/api/auth_routes.py",
-            "note": "Đăng ký, đăng nhập, đăng xuất và quản trị danh sách thành viên workspace."
-          },
-          {
             "path": "backend/src/call_notes/api/middleware.py",
-            "note": "Xác thực cookie phiên, kiểm CSRF constant-time, Origin và trần dung lượng body."
-          },
-          {
-            "path": "backend/src/call_notes/api/dependencies.py",
-            "note": "Dependency lấy danh tính đăng nhập và kiểm phân quyền RBAC 3 vai trò."
-          }
-        ]
-      },
-      {
-        "id": "auth",
-        "name": "AuthService",
-        "phase": "M1",
-        "files": [
-          {
-            "path": "backend/src/call_notes/services/auth.py",
-            "note": "Nghiệp vụ đăng ký, đăng nhập Argon2id và tạo thành viên chung kho cuộc gọi."
-          },
-          {
-            "path": "backend/src/call_notes/services/passwords.py",
-            "note": "Hash và xác minh mật khẩu bằng Argon2id."
-          },
-          {
-            "path": "backend/src/call_notes/repositories/auth.py",
-            "note": "Lưu bảng users, auth_sessions và truy vấn danh sách thành viên."
+            "note": "Xác thực cookie phiên, kiểm Origin, Origin và trần dung lượng body."
           }
         ]
       },
@@ -2659,7 +2418,7 @@
           },
           {
             "path": "backend/src/call_notes/repositories/models.py",
-            "note": "Mô hình SQLAlchemy 7 bảng: users, auth_sessions, calls, transcripts, reports, review_events, jobs."
+            "note": "Mô hình SQLAlchemy 5 bảng: calls, transcripts, reports, review_events, jobs."
           }
         ]
       },
@@ -2680,11 +2439,11 @@
       }
     ],
     "architecture": {
-      "introduction": "Ứng dụng tổ chức theo kiến trúc phân lớp rõ trách nhiệm: giao diện Vue 3 Call QA Workstation 3 cột, lớp HTTP bảo vệ bằng Argon2id + CSRF + RBAC 3 vai trò, hàng đợi JobManager tự chạy chuỗi chép lời (Cloudflare Whisper v3) rồi phân tích LLM có bộ kiểm chứng trích dẫn chống bịa và SQLite WAL lưu 7 bảng kèm Audit Trail.",
+      "introduction": "Ứng dụng tổ chức theo kiến trúc phân lớp rõ trách nhiệm: giao diện Vue 3 Call QA Workstation 3 cột, lớp HTTP bảo vệ bằng Origin & giới hạn body (local-workspace), hàng đợi JobManager tự chạy chuỗi chép lời (Cloudflare Whisper v3) rồi phân tích LLM có bộ kiểm chứng trích dẫn chống bịa và SQLite WAL lưu 5 bảng kèm Audit Trail.",
       "diagram": {
         "title": "Kiến trúc kỹ thuật · Mây Notes (Repo 07)",
         "description": "Toàn bộ luồng từ chuẩn hóa âm thanh 16 kHz, Cloudflare ASR/LLM, Quote Grounding Validator đến lưu trữ Audit Trail và che PII.",
-        "source": "flowchart TD\nUI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Auth + CSRF + RBAC\"]\nMW --> Auth[\"AuthService\"]\nMW --> Svc[\"CallService\"]\nSvc --> FF[\"FFmpeg 16 kHz\"]\nSvc --> JM[\"JobManager\"]\nJM --> Pipe[\"CloudflarePipeline\"]\nPipe --> CF[\"Cloudflare Whisper v3 & Llama 3.1\"]\nCF --> Val[\"validate_report (Quote Grounding)\"]\nVal --> Repo[\"CallRepository (SQLite WAL + Audit)\"]\nAuth --> AuthRepo[\"AuthRepository\"]\nRepo --> PII[\"redact_pii & Export MD/CSV\"]\n"
+        "source": "flowchart TD\n  UI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Middleware (Origin + Body Limit + local-workspace)\"]\n  MW --> Service[\"CallService\"]\n  Service --> FF[\"FFmpeg Mono 16 kHz\"]\n  FF --> Repo[\"CallRepository (SQLite WAL)\"]\n  Service --> JM[\"JobManager (CAS + Idempotency)\"]\n  JM --> Pipe[\"CloudflarePipeline\"]\n  Pipe --> CF[\"Cloudflare Workers AI (Whisper v3 + Llama 3.1)\"]\n  CF --> Val[\"Quote Grounding & QA Validator\"]\n  Val --> Repo\n  Repo --> PII[\"PII Redaction & Markdown/CSV Export\"]\n"
       },
       "components": [
         {
@@ -2696,7 +2455,7 @@
         {
           "name": "FastAPI & RBAC Middleware",
           "technology": "FastAPI + Argon2id + CSRF",
-          "responsibility": "Bảo vệ toàn bộ API bằng phiên cookie, kiểm CSRF constant-time và phân quyền 3 vai trò admin/reviewer/agent.",
+          "responsibility": "Bảo vệ toàn bộ API bằng phiên cookie, chế độ phiên cục bộ toàn quyền.",
           "location": "backend/src/call_notes/api"
         },
         {
@@ -2714,7 +2473,7 @@
         {
           "name": "SQLite WAL & Audit Storage",
           "technology": "SQLAlchemy + Alembic 0002",
-          "responsibility": "Lưu 7 bảng có transaction ngắn, phiên bản bất biến, idempotency job và nhật ký phê duyệt QA.",
+          "responsibility": "Lưu 5 bảng có transaction ngắn, phiên bản bất biến, idempotency job và nhật ký phê duyệt QA.",
           "location": "backend/src/call_notes/repositories"
         }
       ],
@@ -2761,7 +2520,7 @@
             },
             {
               "path": "frontend/src/components",
-              "responsibility": "AuthPanel, TranscriptPanel, NotesPanel (QA & Cảm xúc) và UploadDialog (Micro).",
+              "responsibility": "TranscriptPanel, NotesPanel (QA & Cảm xúc) và UploadDialog (Micro).",
               "examplePath": "frontend/src/components/NotesPanel.vue"
             }
           ]
@@ -2770,7 +2529,7 @@
       "groups": [
         {
           "title": "Khởi động và xác thực RBAC",
-          "description": "Kiểm migration động, xác thực Argon2id, bảo vệ CSRF và phân quyền 3 vai trò.",
+          "description": "Kiểm migration động, bảo vệ CSRF và phân quyền toàn quyền.",
           "units": [
             {
               "name": "create_app",
@@ -2778,29 +2537,9 @@
               "responsibility": "Lắp ghép dependency, kiểm migration_head() động và thiết lập readiness.",
               "dependsOn": [
                 "Settings",
-                "AuthService",
                 "CallService"
               ],
               "file": "backend/src/call_notes/main.py"
-            },
-            {
-              "name": "AuthService",
-              "kind": "Lớp",
-              "responsibility": "Đăng ký, đăng nhập Argon2id, tạo/thu hồi phiên và quản lý thành viên workspace.",
-              "dependsOn": [
-                "AuthRepository"
-              ],
-              "file": "backend/src/call_notes/services/auth.py"
-            },
-            {
-              "name": "AuthRepository",
-              "kind": "Lớp",
-              "responsibility": "Lưu trữ người dùng và phiên đăng nhập trong SQLite WAL.",
-              "dependsOn": [
-                "User",
-                "AuthSession"
-              ],
-              "file": "backend/src/call_notes/repositories/auth.py"
             }
           ]
         },

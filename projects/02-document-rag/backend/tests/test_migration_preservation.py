@@ -51,5 +51,9 @@ def test_legacy_migration_backs_up_and_preserves_sources(settings):
             "SELECT owner_id, family_id, version, is_active FROM documents"
         ).fetchone() == ("old-browser", "old-doc", 1, 1)
         assert db.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] == 1
-        assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
+        tables = {
+            row[0]
+            for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
+        assert "users" not in tables and "auth_sessions" not in tables
         assert db.execute("PRAGMA foreign_key_check").fetchall() == []

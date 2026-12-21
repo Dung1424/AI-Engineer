@@ -1,12 +1,11 @@
-"""Kiểm thử toàn diện M1–M3: Auth/RBAC, Hybrid LLM, DOCX, line items, luật VN và export."""
+"""Kiểm thử toàn diện M1–M3: quy trình duyệt local, Hybrid LLM, DOCX, line items, luật VN và export."""
 
 import io
 import zipfile
 
 import httpx
 import pytest
-from conftest import login_client, review_payload, sample
-from fastapi.testclient import TestClient
+from conftest import review_payload, sample
 from pydantic import SecretStr
 
 from document_intake.cli import migration_head
@@ -48,76 +47,31 @@ def make_docx_bytes(paragraphs, table_rows=None):
     return buf.getvalue()
 
 
-def test_unauthenticated_and_csrf_blocked(app):
-    with TestClient(app, base_url="http://localhost") as anon:
-        assert anon.get("/api/v1/workspace").status_code == 401
-        assert (
-            anon.post(
-                "/api/v1/samples/invoice",
-                json={},
-                headers={"Origin": "http://localhost:5177"},
-            ).status_code
-            == 403
-        )
+def test_reject_resave_approve_and_delete_approved_in_local_workspace(client):
+    doc = sample(client, "invoice")
+    path = f"/api/v1/documents/{doc['id']}"
+    saved = client.put(path + "/review", json=review_payload(doc))
+    assert saved.status_code == 200
 
-
-def test_rbac_clerk_cannot_approve_or_reject_but_reviewer_can(client, app):
-    # Admin tạo tài khoản clerk trong cùng kho.
-    created = client.post(
-        "/api/v1/admin/users",
-        json={
-            "email": "clerk@example.test",
-            "name": "Nhân viên nhập liệu",
-            "password": "Password123!",
-            "role": "clerk",
-        },
+    rejected = client.post(
+        path + "/reject", json={"revision": 2, "reason": "Cần kiểm lại mã số thuế"}
     )
-    assert created.status_code == 201, created.text
-    assert len(client.get("/api/v1/admin/users").json()["items"]) == 2
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
+    assert rejected.json()["rejection_reason"] == "Cần kiểm lại mã số thuế"
+    assert rejected.json()["events"][0]["actor_email"] == "local"
+    assert rejected.json()["events"][0]["actor_role"] == "reviewer"
 
-    with TestClient(app, base_url="http://localhost") as clerk:
-        login_client(clerk, "clerk@example.test")
-        # Clerk không được tạo thêm thành viên.
-        assert (
-            clerk.post(
-                "/api/v1/admin/users",
-                json={
-                    "email": "x@example.test",
-                    "name": "X",
-                    "password": "Password123!",
-                    "role": "clerk",
-                },
-            ).status_code
-            == 403
-        )
-        doc = sample(clerk, "invoice")
-        path = f"/api/v1/documents/{doc['id']}"
-        saved = clerk.put(path + "/review", json=review_payload(doc))
-        assert saved.status_code == 200
-        # Clerk bị chặn duyệt và từ chối.
-        assert clerk.post(path + "/approve", json={"revision": 2}).status_code == 403
-        assert (
-            clerk.post(path + "/reject", json={"revision": 2, "reason": "Thiếu chữ ký"}).status_code
-            == 403
-        )
+    resaved = client.put(path + "/review", json=review_payload(rejected.json())).json()
+    assert resaved["status"] == "needs_review"
 
-        # Admin/reviewer trong cùng kho có thể từ chối kèm lý do, sau đó duyệt khi đã sửa.
-        rejected = client.post(
-            path + "/reject", json={"revision": 2, "reason": "Cần kiểm lại mã số thuế"}
-        )
-        assert rejected.status_code == 200
-        assert rejected.json()["status"] == "rejected"
-        assert rejected.json()["rejection_reason"] == "Cần kiểm lại mã số thuế"
-        assert rejected.json()["events"][0]["actor_email"] == "reviewer@example.test"
+    approved = client.post(path + "/approve", json={"revision": resaved["revision"]}).json()
+    assert approved["status"] == "approved"
+    assert approved["approved_by"] == "local"
 
-        # Clerk sửa lại → quay về needs_review → Admin phê duyệt.
-        resaved = clerk.put(path + "/review", json=review_payload(rejected.json())).json()
-        assert resaved["status"] == "needs_review"
-        approved = client.post(path + "/approve", json={"revision": resaved["revision"]}).json()
-        assert approved["status"] == "approved"
-        assert approved["approved_by"] == "reviewer@example.test"
-        # Clerk không được xóa tài liệu đã phê duyệt.
-        assert clerk.delete(f"{path}?revision={approved['revision']}").status_code == 403
+    deleted = client.delete(f"{path}?revision={approved['revision']}")
+    assert deleted.status_code == 204
+    assert client.get(path).status_code == 404
 
 
 def test_docx_parser_extracts_paragraphs_and_tables(settings):

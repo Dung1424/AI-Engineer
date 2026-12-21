@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import review_payload, sample
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from image_review.database import create_database
@@ -107,20 +106,17 @@ def test_reanalysis_does_not_replace_a_review_made_during_inference(client, app)
     assert len(client.get(path).json()["history"]) == 2
 
 
-def test_owner_isolation_including_bytes_and_old_results(client, app):
-    from conftest import authenticate
-
-    image = sample(client)
-    path = "/api/v1/images/" + image["id"]
-    other = TestClient(app, base_url="http://localhost")
-    authenticate(other, email="other@may.vn", name="Other Admin")
-    assert other.get("/api/v1/workspace").json()["images"] == []
-    for suffix in ["", "/preview", "/export", f"/analyses/{image['history'][0]['analysis_id']}"]:
-        assert other.get(path + suffix).status_code == 404
-    assert other.put(path + "/review", json=review_payload(image)).status_code == 404
-    assert other.post(path + "/reanalyze", json={"revision": 1}).status_code == 404
-    assert other.delete(path + "?revision=1").status_code == 404
-    other.close()
+def test_direct_local_workspace_access_and_ready_scope(client):
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200
+    assert ready.json()["scope"] == "local_workspace"
+    system = client.get("/api/v1/system")
+    assert system.status_code == 200
+    assert system.json()["scope"] == "local_workspace"
+    ws = client.get("/api/v1/workspace")
+    assert ws.status_code == 200
+    assert "user" not in ws.json()
+    assert ws.json()["images"] == []
 
 
 def test_delete_cascades_every_result(client, settings):

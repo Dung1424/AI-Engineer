@@ -2285,119 +2285,6 @@ main {
 
 
 /* === Call QA & Sentiment Workstation v2 Styles === */
-.auth-screen {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: linear-gradient(160deg, #f5f7fa 0%, #eaf0f8 100%);
-}
-.auth-card {
-  width: min(440px, 100%);
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 32px;
-  box-shadow: 0 12px 36px rgba(30, 50, 80, 0.07);
-}
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-.auth-brand strong {
-  display: block;
-  font-size: 20px;
-  letter-spacing: -0.5px;
-}
-.auth-brand small {
-  display: block;
-  font-size: 9px;
-  letter-spacing: 1.4px;
-  color: var(--muted);
-  font-weight: 700;
-}
-.auth-card h1 {
-  font-size: 22px;
-  letter-spacing: -0.4px;
-  margin-bottom: 6px;
-}
-.auth-sub {
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 18px;
-}
-.auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  background: #f1f5f9;
-  padding: 4px;
-  border-radius: 10px;
-  margin-bottom: 16px;
-}
-.auth-tabs button {
-  border: 0;
-  background: transparent;
-  padding: 8px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.auth-tabs button.active {
-  background: #fff;
-  color: #1e293b;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-.auth-form {
-  display: grid;
-  gap: 12px;
-}
-.auth-form label {
-  display: grid;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #334155;
-}
-.auth-form input {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: #fff;
-}
-.auth-submit {
-  width: 100%;
-  justify-content: center;
-  margin-top: 4px;
-  padding: 11px;
-}
-.auth-roles {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-.role-chips {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.role-chips button {
-  border: 1px solid var(--border);
-  background: #f8fafc;
-  border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #334155;
-}
-.role-chips button:hover {
-  border-color: var(--blue);
-  color: var(--blue);
-}
-
 .qa-topbar {
   height: 54px;
   padding: 0 20px;
@@ -2433,25 +2320,6 @@ main {
 }
 .engine-pill.ready i {
   background: #10b981;
-}
-.user-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: #f8fafc;
-  border: 1px solid var(--border);
-  font-size: 12px;
-}
-.user-chip em {
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--blue);
-  background: #edf2f9;
-  padding: 2px 7px;
-  border-radius: 999px;
 }
 .subtle-btn {
   padding: 6px 11px;
@@ -3077,8 +2945,7 @@ main {
   margin-top: 4px;
 }
 .pill-tone,
-.status-pill,
-.role-pill {
+.status-pill {
   display: inline-flex;
   align-items: center;
   font-size: 11px;
@@ -3105,10 +2972,6 @@ main {
 .status-pill.needs_changes {
   background: #fff1f2;
   color: #be123c;
-}
-.role-pill {
-  background: #edf2f9;
-  color: var(--dark);
 }
 .sentiment-summary {
   font-size: 13px;
@@ -3175,55 +3038,6 @@ main {
 .mic-preview {
   width: 100%;
   height: 36px;
-}
-
-/* Admin Team Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  z-index: 40;
-}
-.team-modal {
-  width: min(560px, 100%);
-  max-height: 85dvh;
-  overflow: auto;
-  background: #fff;
-  border-radius: 16px;
-  padding: 22px 24px;
-  display: grid;
-  gap: 14px;
-}
-.team-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.team-form input,
-.team-form select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-size: 13px;
-}
-.team-form button {
-  grid-column: 1 / -1;
-  justify-content: center;
-}
-.team-list {
-  display: grid;
-  gap: 8px;
-}
-.team-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
 }
 
 @media (max-width: 1200px) {

@@ -2,8 +2,7 @@ import json
 
 import httpx
 import pytest
-from conftest import authenticate, edit_input, job_input, run_job, sample
-from fastapi.testclient import TestClient
+from conftest import edit_input, job_input, run_job, sample
 
 from call_notes.config import Settings
 from call_notes.domain.errors import AppError
@@ -12,70 +11,21 @@ from call_notes.domain.validation import validate_report
 from call_notes.providers import cloudflare
 
 
-def test_rbac_three_roles_and_csrf_protection(setup):
-    admin_client, app, _ = setup
+def test_local_workspace_full_access_and_review_audit_trail(setup):
+    client, _, _ = setup
 
-    # Tạo reviewer & agent trong cùng workspace bởi admin
-    for email, name, role in [
-        ("qa@may.vn", "QA Reviewer", "reviewer"),
-        ("agent@may.vn", "Nhân viên Lan", "agent"),
-    ]:
-        res = admin_client.post(
-            "/api/admin/users",
-            json={
-                "email": email,
-                "name": name,
-                "password": "MayNotes1234!",
-                "role": role,
-            },
-        )
-        assert res.status_code == 201, res.text
+    # Không còn endpoint auth/RBAC; mở thẳng workspace với toàn quyền local.
+    assert client.get("/api/auth/me").status_code == 404
+    assert client.get("/api/admin/users").status_code == 404
+    ws = client.get("/api/workspace")
+    assert ws.status_code == 200
+    assert "user" not in ws.json()
 
-    assert len(admin_client.get("/api/admin/users").json()["items"]) == 3
-
-    # Unauthenticated client không xem được workspace
-    anon = TestClient(app, base_url="http://localhost")
-    assert anon.get("/api/workspace").status_code == 401
-    # Mutation thiếu CSRF bị chặn 403
-    assert anon.post("/api/samples/vietnamese").status_code == 403
-    anon.close()
-
-    # Đăng nhập với vai trò agent
-    agent = TestClient(app, base_url="http://localhost")
-    authenticate(agent, email="agent@may.vn", password="MayNotes1234!", register=False)
-    # Agent không được quản trị user
-    assert agent.get("/api/admin/users").status_code == 403
-    # Agent được nạp mẫu, phân tích & chỉnh sửa transcript
-    detail = run_job(agent, sample(agent, "vietnamese_escalation"))
+    detail = run_job(client, sample(client, "vietnamese_escalation"))
     assert detail["agent_name"] == "Nguyễn Thị Lan"
-    # Agent KHÔNG được duyệt QA hoặc xóa cuộc gọi
-    assert (
-        agent.put(
-            f"/api/calls/{detail['id']}/reports/{detail['report']['id']}/review",
-            json={
-                "revision": detail["revision"],
-                "status": "reviewed",
-                "note": "Tự duyệt",
-                "final_qa_score": 100,
-            },
-        ).status_code
-        == 403
-    )
-    assert (
-        agent.request(
-            "DELETE",
-            f"/api/calls/{detail['id']}",
-            json={"revision": detail["revision"]},
-        ).status_code
-        == 403
-    )
-    agent.close()
 
-    # Đăng nhập với vai trò reviewer: được chốt điểm QA + audit trail, không được xem admin/users
-    reviewer = TestClient(app, base_url="http://localhost")
-    authenticate(reviewer, email="qa@may.vn", password="MayNotes1234!", register=False)
-    assert reviewer.get("/api/admin/users").status_code == 403
-    reviewed = reviewer.put(
+    # Phê duyệt & chốt điểm QA trực tiếp, ghi nhận vào nhật ký review_events.
+    reviewed = client.put(
         f"/api/calls/{detail['id']}/reports/{detail['report']['id']}/review",
         json={
             "revision": detail["revision"],
@@ -89,10 +39,17 @@ def test_rbac_three_roles_and_csrf_protection(setup):
     assert body["report"]["final_qa_score"] == 91
     assert body["qa_score"] == 91
     assert len(body["review_events"]) == 1
-    assert body["review_events"][0]["actor_email"] == "qa@may.vn"
+    assert body["review_events"][0]["actor_email"] == "local@may.vn"
     assert body["review_events"][0]["actor_role"] == "reviewer"
     assert body["review_events"][0]["final_qa_score"] == 91
-    reviewer.close()
+
+    # Cho phép xóa cuộc gọi trực tiếp khi truyền đúng revision.
+    deleted = client.request(
+        "DELETE",
+        f"/api/calls/{detail['id']}",
+        json={"revision": body["revision"]},
+    )
+    assert deleted.status_code == 204
 
 
 def test_escalation_sample_qa_scorecard_sentiment_pii_and_exports(setup):

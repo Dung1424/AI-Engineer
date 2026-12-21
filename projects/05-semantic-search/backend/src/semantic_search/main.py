@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from semantic_search.api.auth_routes import router as auth_router
 from semantic_search.api.middleware import RequestMiddleware
 from semantic_search.api.routes import router
 from semantic_search.cli import migration_head
@@ -15,9 +14,7 @@ from semantic_search.database import create_database
 from semantic_search.domain.errors import AppError
 from semantic_search.providers.encoder import LocalEncoder
 from semantic_search.providers.translator import QueryTranslator
-from semantic_search.repositories.auth import AuthRepository
 from semantic_search.repositories.catalog import CatalogRepository
-from semantic_search.services.auth import AuthService
 from semantic_search.services.search import SearchService
 
 
@@ -25,8 +22,6 @@ def create_app(settings=None, encoder=None, translator=None):
     settings = settings or Settings()
     engine, session_factory = create_database(settings.database_path)
     repository = CatalogRepository(session_factory)
-    auth_repository = AuthRepository(session_factory, settings)
-    auth_service = AuthService(auth_repository, settings)
     active_encoder = encoder or LocalEncoder(settings)
     active_translator = translator or QueryTranslator(settings)
     expected_head = migration_head()
@@ -57,7 +52,6 @@ def create_app(settings=None, encoder=None, translator=None):
     )
     app.state.settings = settings
     app.state.repository = repository
-    app.state.auth = auth_service
     app.state.encoder = active_encoder
     app.state.translator = active_translator
     app.state.search = SearchService(
@@ -68,7 +62,6 @@ def create_app(settings=None, encoder=None, translator=None):
     )
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-    app.include_router(auth_router)
     app.include_router(router)
 
     @app.exception_handler(AppError)
@@ -104,7 +97,7 @@ def create_app(settings=None, encoder=None, translator=None):
         return {
             "status": "ready",
             "database": "connected",
-            "scope": "authenticated_workspace_rbac",
+            "scope": "local_workspace",
         }
 
     return app

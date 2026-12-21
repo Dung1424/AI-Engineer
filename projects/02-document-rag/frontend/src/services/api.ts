@@ -1,5 +1,4 @@
 import type {
-  AuthState,
   AnswerResult,
   AskParameters,
   DocumentDetail,
@@ -19,7 +18,6 @@ export class ApiError extends Error {
     super(message);
   }
 }
-let csrfToken = "";
 async function request<T>(
   path: string,
   method = "GET",
@@ -30,13 +28,10 @@ async function request<T>(
   try {
     response = await fetch(`/api/v1${path}`, {
       method,
-      credentials: "same-origin",
-      headers: {
-        ...(payload === undefined || multipart
+      headers:
+        payload === undefined || multipart
           ? {}
-          : { "Content-Type": "application/json" }),
-        ...(method === "GET" ? {} : { "X-CSRF-Token": csrfToken }),
-      },
+          : { "Content-Type": "application/json" },
       body:
         payload === undefined
           ? undefined
@@ -52,8 +47,6 @@ async function request<T>(
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    if (response.status === 401 && !path.startsWith("/auth/"))
-      window.dispatchEvent(new Event("rag-session-expired"));
     throw new ApiError(
       data?.error?.message ?? "Yêu cầu chưa thực hiện được.",
       data?.error?.code ?? "http_error",
@@ -61,18 +54,9 @@ async function request<T>(
     );
   }
   if (response.status === 204) return undefined as T;
-  const value = await response.json();
-  if (path.startsWith("/auth/") && typeof value.csrf_token === "string")
-    csrfToken = value.csrf_token;
-  return value;
+  return await response.json();
 }
 export const api = {
-  me: () => request<AuthState>("/auth/me"),
-  login: (email: string, password: string) =>
-    request<AuthState>("/auth/login", "POST", { email, password }),
-  register: (email: string, password: string, name: string) =>
-    request<AuthState>("/auth/register", "POST", { email, password, name }),
-  logout: () => request<AuthState>("/auth/logout", "POST", {}),
   replace: (id: string, file: File) => {
     const form = new FormData();
     form.append("file", file);

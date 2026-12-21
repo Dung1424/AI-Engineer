@@ -1,7 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import authenticate, review_payload, sample
+from conftest import review_payload, sample
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -80,22 +80,14 @@ def test_revision_conflict_does_not_overwrite(client):
     assert client.get(path).json()["revision"] == 2
 
 
-def test_owner_isolation_across_all_document_routes(client, app):
-    document = sample(client)
-    stranger = TestClient(app, base_url="http://localhost")
-    authenticate(stranger, email="stranger@example.test", name="Người lạ")
-    path = "/api/v1/documents/" + document["id"]
-    assert stranger.get("/api/v1/workspace").json()["documents"] == []
-    for suffix in ["", "/original", "/export"]:
-        assert stranger.get(path + suffix).status_code == 404
-    assert stranger.put(path + "/review", json=review_payload(document)).status_code == 404
-    assert stranger.post(path + "/approve", json={"revision": 1}).status_code == 404
-    assert (
-        stranger.post(path + "/reject", json={"revision": 1, "reason": "Từ chối"}).status_code
-        == 404
-    )
-    assert stranger.delete(path + "?revision=1").status_code == 404
-    stranger.close()
+def test_workspace_and_ready_open_directly_without_login(client):
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200
+    assert ready.json()["scope"] == "local_workspace"
+    ws = client.get("/api/v1/workspace")
+    assert ws.status_code == 200
+    assert ws.json()["scope"] == "local_workspace"
+    assert "user" not in ws.json()
 
 
 def test_delete_removes_original_and_events(client, settings):
@@ -177,7 +169,5 @@ def test_contract_date_checks_and_database_survives_new_app(client, settings):
     assert "date_order" in {check["code"] for check in updated["checks"]}
     from document_intake.main import create_app
 
-    with TestClient(
-        create_app(settings), base_url="http://localhost", cookies=client.cookies
-    ) as restarted:
+    with TestClient(create_app(settings), base_url="http://localhost") as restarted:
         assert restarted.get("/api/v1/documents/" + document["id"]).json()["revision"] == 2

@@ -1,4 +1,4 @@
-"""Bổ sung tài khoản RBAC, phiên CSRF, policy động theo kho, perceptual hash và mức ưu tiên."""
+"""Bổ sung policy động theo kho, perceptual hash, điểm rủi ro và mức ưu tiên."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -9,33 +9,6 @@ branch_labels = depends_on = None
 
 
 def upgrade():
-    op.create_table(
-        "users",
-        sa.Column("id", sa.String(32), primary_key=True),
-        sa.Column("email", sa.String(254), nullable=False, unique=True),
-        sa.Column("name", sa.String(80), nullable=False),
-        sa.Column("password_hash", sa.Text, nullable=False),
-        sa.Column("role", sa.String(24), nullable=False, server_default="admin"),
-        sa.Column("workspace_id", sa.String(64), nullable=False),
-        sa.Column("created_at", sa.String(40), nullable=False),
-    )
-    op.create_index("ix_users_email", "users", ["email"], unique=True)
-    op.create_index("ix_users_workspace_id", "users", ["workspace_id"])
-
-    op.create_table(
-        "auth_sessions",
-        sa.Column("token_hash", sa.String(64), primary_key=True),
-        sa.Column(
-            "user_id",
-            sa.String(32),
-            sa.ForeignKey("users.id", ondelete="CASCADE"),
-            nullable=True,
-        ),
-        sa.Column("csrf_token", sa.String(64), nullable=False),
-        sa.Column("expires_at", sa.String(40), nullable=False),
-    )
-    op.create_index("ix_auth_sessions_expires_at", "auth_sessions", ["expires_at"])
-
     op.create_table(
         "workspace_policies",
         sa.Column("workspace_id", sa.String(64), primary_key=True),
@@ -74,8 +47,3 @@ def downgrade():
     op.drop_index("ix_images_perceptual_hash", table_name="images")
     op.drop_column("images", "perceptual_hash")
     op.drop_table("workspace_policies")
-    op.drop_index("ix_auth_sessions_expires_at", table_name="auth_sessions")
-    op.drop_table("auth_sessions")
-    op.drop_index("ix_users_workspace_id", table_name="users")
-    op.drop_index("ix_users_email", table_name="users")
-    op.drop_table("users")

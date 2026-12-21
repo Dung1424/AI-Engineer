@@ -7,11 +7,10 @@ import AppIcon from "./AppIcon.vue";
 const props = withDefaults(
   defineProps<{
     analysis: Analysis;
-    canModerate?: boolean;
     visionConfigured?: boolean;
     disabled?: boolean;
   }>(),
-  { canModerate: false, visionConfigured: false, disabled: false },
+  { visionConfigured: false, disabled: false },
 );
 
 const emit = defineEmits<{ escalateVision: [] }>();
@@ -95,7 +94,6 @@ const topSignals = computed(() =>
 
       <button
         v-if="
-          canModerate &&
           visionConfigured &&
           analysis.vision &&
           (analysis.vision.status === 'skipped' ||

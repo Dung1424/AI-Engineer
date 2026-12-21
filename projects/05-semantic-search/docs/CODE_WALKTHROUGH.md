@@ -6,7 +6,7 @@ Mở giao diện và thử một lượt trước. Sau đó đọc từng điể
 
 Trong `frontend/src/App.vue`, form gọi `search()` từ `useSearch`. `frontend/src/composables/useSearch.ts` quản lý câu tìm, cách tìm, ngưỡng, kết quả và trạng thái đang chạy. Hàm `run()` khóa thao tác đồng thời và chuyển lỗi thành thông báo.
 
-`frontend/src/services/api.ts` gửi JSON đến `POST /api/search`. Client không gửi owner hay vector tự tính. Trình duyệt gửi cookie phiên; backend xác định owner. Nếu server trả lỗi, client đọc `error.message` thay vì hiển thị traceback/nội dung lỗi nội bộ.
+`frontend/src/services/api.ts` gửi JSON đến `POST /api/search`. Client không gửi `owner_id` hay vector tự tính; backend dùng kho cố định `local-workspace`. Nếu server trả lỗi, client đọc `error.message` thay vì hiển thị traceback/nội dung lỗi nội bộ.
 
 **Dừng để kiểm:** tìm request trong DevTools Network. Payload có `mode`, `query`, `asset_id`, `top_k`, `min_score`; không có khóa `owner_id`.
 
@@ -14,7 +14,7 @@ Trong `frontend/src/App.vue`, form gọi `search()` từ `useSearch`. `frontend/
 
 Đọc `backend/src/semantic_search/main.py`: `create_app()` ghép settings, engine/session, repository, provider và service. Đây là composition root; test thay encoder ngay ở đây.
 
-Đọc `api/middleware.py`: lấy/tạo cookie, xác định owner, kiểm Origin và dung lượng body, gắn request ID. Tiếp đến `api/routes.py`: schema `SearchInput` được kiểm rồi chuyển cho `SearchService.search()`.
+Đọc `api/middleware.py`: gắn `owner_id = "local-workspace"`, kiểm Origin và dung lượng body, gắn `X-Request-ID` và header bảo mật. Tiếp đến `api/routes.py`: schema `SearchInput` được kiểm rồi chuyển cho `SearchService.search()`.
 
 **Dừng để kiểm:** thử gọi một trường không được khai báo, ví dụ `owner_id`, API trả 422. Đây là kiểm hợp đồng input, còn việc chống truy cập chéo nằm ở repository.
 
@@ -63,7 +63,7 @@ Trong `repositories/catalog.py`:
 
 `ResultList.vue` nhận dữ liệu đã xếp hạng; không tự đoán score hoặc đổi cosine thành %. `AssetDialog.vue` hiển thị nguồn, đoạn khớp, bản nháp và lỗi ngay tại thao tác.
 
-Nội dung nguồn dùng nội suy Vue để escape HTML. Không dùng `v-html` cho ghi chú người dùng nhập. Ảnh mở qua endpoint kiểm owner; không có thư mục upload public để đoán URL của phiên khác.
+Nội dung nguồn dùng nội suy Vue để escape HTML. Không dùng `v-html` cho ghi chú người dùng nhập. Ảnh mở qua endpoint `/api/assets/{id}/image` từ SQLite; không có thư mục upload public tùy tiện.
 
 ## 8. Bài tự thay đổi
 

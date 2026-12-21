@@ -2,7 +2,7 @@
 
 > **Lưu ý:** Whisper local và Ollama đã được gỡ khỏi repo; ứng dụng chỉ dùng Cloudflare Workers AI. Cột/bảng so sánh với Whisper local bên dưới là số đo trước khi gỡ, giữ lại để tham khảo.
 
-Lần kiểm mới nhất sau nâng cấp Call Center Intelligence & Grounded QA trên macOS Apple Silicon, Python 3.9.6, FFmpeg/ffprobe, Local Whisper `base` (CPU) và Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo` & `@cf/meta/llama-3.1-8b-instruct-fast`). Script `scripts/evaluate.py` chạy trực tiếp qua FastAPI `TestClient` có xác thực Argon2id + CSRF, migration `0002` và inference thật.
+Lần kiểm mới nhất sau nâng cấp Call Center Intelligence & Grounded QA trên macOS Apple Silicon, Python 3.9.6, FFmpeg/ffprobe và Cloudflare Workers AI (`@cf/openai/whisper-large-v3-turbo` & `@cf/meta/llama-3.1-8b-instruct-fast`). Script `scripts/evaluate.py` chạy trực tiếp qua FastAPI `TestClient` trên `local-workspace`, migration `0002` và inference thật.
 
 ## So sánh Dual ASR & Phân tích QA/Cảm xúc trên 3 mẫu
 
@@ -22,9 +22,9 @@ Lần kiểm mới nhất sau nâng cấp Call Center Intelligence & Grounded QA
 
 ## Kiểm thử tự động & kiểm chứng vận hành
 
-- **Backend pytest (`30/30 passed`, `ruff check` sạch 0 lỗi):** kiểm tra toàn bộ Auth Argon2id, CSRF constant-time, RBAC 3 vai trò (`admin`, `reviewer`, `agent`), cách ly workspace, CAS revision, idempotency `request_id`, FFmpeg chuẩn hóa thật, Cloudflare ASR/LLM qua `MockTransport`, validator điểm QA & cảm xúc, che PII (SĐT VN, Email, CCCD), xuất Markdown/JSON/CSV và Audit Trail `review_events`.
-- **Frontend Vitest (`13/13 passed`) & Vite production build (`vue-tsc --noEmit && vite build`):** kiểm tra reactive state `useCalls`, giữ bản nháp khi 409, polling & retry giữ `request_id`, hiển thị QA Scorecard 5 tiêu chí, cảm xúc 3 chặng, citation nhảy đoạn, chống XSS và ẩn form chốt điểm với vai trò `agent`.
-- **Kiểm thử trực tiếp trên server thật (`127.0.0.1:5181` & `8016`):** xác nhận đăng nhập `qa@may.vn`, nạp 3 mẫu cuộc gọi, chạy Cloudflare LLM tạo QA Scorecard + Sentiment thật, xuất Markdown đã xóa sạch `0912345678` và xuất CSV tổng hợp toàn workspace.
+- **Backend pytest (`26/26 passed`, `ruff check` sạch 0 lỗi):** kiểm tra truy cập trực tiếp `local-workspace`, CAS revision, idempotency `request_id`, FFmpeg chuẩn hóa thật, Cloudflare ASR/LLM qua `MockTransport`, tự chép lời/phân tích sau upload & sau khi hiệu chỉnh bản chép, suy luận vai trò người nói, validator điểm QA & cảm xúc, che PII (SĐT VN, Email, CCCD), xuất Markdown/JSON/CSV, Audit Trail `review_events` và xóa dây chuyền cascade.
+- **Frontend Vitest (`15/15 passed`) & Vite production build (`vue-tsc --noEmit && vite build`):** kiểm tra reactive state `useCalls`, giữ bản nháp khi 409, polling & retry giữ `request_id`, tự động poll sau upload/hiệu chỉnh bản chép, hiển thị QA Scorecard 5 tiêu chí, cảm xúc 3 chặng, citation nhảy đoạn, chống XSS và mở form chốt điểm QA trực tiếp trên bản hiện hành.
+- **Kiểm thử trực tiếp trên server thật (`127.0.0.1:5181` & `8016`):** xác nhận mở thẳng workspace `local-workspace`, nạp 3 mẫu cuộc gọi, chạy Cloudflare LLM tạo QA Scorecard + Sentiment thật, xuất Markdown đã xóa sạch `0912345678` và xuất CSV tổng hợp toàn workspace.
 
 ## Giới hạn cần lưu ý trước khi đưa vào tổng đài sản xuất
 

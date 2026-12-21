@@ -39,16 +39,13 @@ class CallService:
             )
         return samples
 
-    def workspace(self, owner, user=None):
-        payload = {
+    def workspace(self, owner):
+        return {
             "calls": self.repository.list(owner),
             "capabilities": self.pipeline.status(),
             "qa_summary": self.repository.qa_summary(owner),
             "samples": self._sample_catalog(),
         }
-        if user is not None:
-            payload["user"] = user
-        return payload
 
     def upload(self, owner, title, data, agent_name=""):
         title = title.strip()

@@ -2,7 +2,7 @@
 
 ## 1. Phân biệt hai tầng kiểm chứng
 
-- **Kiểm luồng ứng dụng (Deterministic tests):** dùng fake encoder và fake translator có đầu ra xác định để kiểm tra RBAC (`admin`/`editor`/`viewer`), CSRF, cách ly kho, Incremental Auto-Indexing, rollback khi xung đột revision, tìm bằng ảnh upload và chống XSS trên giao diện. Không cần tải model thật.
+- **Kiểm luồng ứng dụng (Deterministic tests):** dùng fake encoder và fake translator có đầu ra xác định để kiểm tra Incremental Auto-Indexing, rollback khi xung đột revision, lọc thẻ Tags, Adaptive Relevance Cutoff, tìm bằng ảnh upload, kiểm Origin/giới hạn body và chống XSS trên giao diện. Không cần tải model thật.
 - **Đo chất lượng truy xuất (IR Benchmark trên model thật):** chạy `scripts/evaluate.py` với **MiniLM L12 v2** + **OpenCLIP ViT-B/32** thật qua **Warm Persistent Worker** để đo **Recall@1, Recall@3, MRR@5, nDCG@5** và độ trễ trung bình thực tế.
 
 ## 2. Kết quả đo thực tế trên model thật
@@ -53,7 +53,7 @@ Từ thư mục repo:
 backend/.venv/bin/python scripts/evaluate.py
 ```
 
-Script tạo database SQLite tạm, đăng ký phiên kiểm thử, nạp mẫu (tự động lập chỉ mục tăng dần), chạy toàn bộ 14 ca đo (8 văn bản Dense + Hybrid, 5 mô tả ảnh Anh/Việt, 1 Visual Upload) và xuất báo cáo JSON tại `backend/runtime/evaluation_report.json`. Dữ liệu UI đang dùng không bị ảnh hưởng.
+Script tạo database SQLite tạm, nạp mẫu vào kho `local-workspace` (tự động lập chỉ mục tăng dần), chạy toàn bộ các ca đo (8 văn bản Dense + Hybrid, 5 mô tả ảnh Anh/Việt, 1 Visual Upload, 5 ca từ chối lạc đề) và xuất báo cáo JSON tại `backend/runtime/evaluation_report.json`. Dữ liệu UI đang dùng không bị ảnh hưởng.
 
 Kiểm tra riêng việc chia đoạn văn bản dài không mất phần cuối:
 
@@ -63,8 +63,8 @@ backend/.venv/bin/python scripts/check_chunking.py
 
 ## 4. Bộ kiểm thử tự động
 
-- **Backend (`pytest`):** **34/34 test đạt** (trong ~2.4 giây) và `ruff check` / `ruff format --check` sạch **39/39 file**. Bao phủ: ranking/BM25/RRF/tag filter, Auth/RBAC (`401`/`403` cho `viewer`, CSRF), cách ly kho theo `workspace_id`, Incremental Auto-Indexing, full rebuild rollback khi xung đột revision, Warm Persistent Worker timeout/respawn, dịch truy vấn tiếng Việt và Visual Upload không lưu rác.
-- **Frontend (`vitest` + `vue-tsc` + `vite build`):** **13/13 test đạt** và build production sạch. Bao phủ: gửi multipart kèm `tags` & `X-CSRF-Token`, `/api/search/by-image`, phân quyền `canEdit` theo vai trò, bật/tắt lọc thẻ, giữ bản nháp khi lỗi, đánh dấu `<mark>` an toàn chống XSS và hiển thị thông báo dịch CLIP.
+- **Backend (`pytest`):** **34/34 test đạt** (trong ~1 giây) và `ruff check` / `ruff format --check` sạch **34/34 file**. Bao phủ: ranking/BM25/RRF/tag filter/Adaptive Relevance Cutoff, Incremental Auto-Indexing, full rebuild rollback khi xung đột revision, Warm Persistent Worker timeout/respawn, dịch truy vấn tiếng Việt, Visual Upload không lưu rác và kiểm Origin/body/headers.
+- **Frontend (`vitest` + `vue-tsc` + `vite build`):** **12/12 test đạt** và build production sạch. Bao phủ: gửi multipart kèm `tags`, `/api/search/by-image`, bật/tắt lọc thẻ, giữ bản nháp khi lỗi, đánh dấu `<mark>` an toàn chống XSS và hiển thị thông báo dịch CLIP.
 
 ## 5. Đánh giá nghiêm túc hơn trong sản phẩm thực tế (M6)
 

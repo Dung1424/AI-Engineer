@@ -6,17 +6,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from image_review.api.auth_routes import router as auth_router
 from image_review.api.middleware import RequestMiddleware
 from image_review.api.routes import router
 from image_review.cli import migration_head
 from image_review.config import Settings
 from image_review.database import create_database
 from image_review.domain.errors import AppError
-from image_review.repositories.auth import AuthRepository
 from image_review.repositories.images import ImageRepository
 from image_review.services.analysis import AnalysisService
-from image_review.services.auth import AuthService
 from image_review.services.images import ImageService
 from image_review.services.jobs import AnalysisJobWorker
 
@@ -27,8 +24,6 @@ def create_app(settings=None, analyzer=None, vision_client=None):
     settings = settings or Settings()
     engine, session_factory = create_database(settings.database_path)
     repository = ImageRepository(session_factory, settings.max_images)
-    auth_repository = AuthRepository(session_factory, settings)
-    auth_service = AuthService(auth_repository, settings)
     vision = vision_client or CloudflareVisionClient(settings)
     active_analyzer = analyzer or AnalysisService(settings)
     worker = AnalysisJobWorker(repository, active_analyzer, vision, settings)
@@ -60,7 +55,6 @@ def create_app(settings=None, analyzer=None, vision_client=None):
     )
     app.state.settings = settings
     app.state.repository = repository
-    app.state.auth = auth_service
     app.state.vision = vision
     app.state.worker = worker
     app.state.images = ImageService(
@@ -72,7 +66,6 @@ def create_app(settings=None, analyzer=None, vision_client=None):
     )
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
-    app.include_router(auth_router)
     app.include_router(router)
 
     @app.exception_handler(AppError)
@@ -108,7 +101,7 @@ def create_app(settings=None, analyzer=None, vision_client=None):
         return {
             "status": "ready",
             "database": "connected",
-            "scope": "authenticated_workspace_rbac",
+            "scope": "local_workspace",
         }
 
     return app

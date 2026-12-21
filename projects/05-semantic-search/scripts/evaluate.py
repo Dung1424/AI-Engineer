@@ -47,22 +47,6 @@ def require(response):
     return response.json()
 
 
-def authenticate(client):
-    me = require(client.get("/api/auth/me"))
-    client.headers["X-CSRF-Token"] = me["csrf_token"]
-    reg = require(
-        client.post(
-            "/api/auth/register",
-            json={
-                "email": "eval@may.vn",
-                "name": "Evaluator",
-                "password": "EvalPassword123!",
-            },
-        )
-    )
-    client.headers["X-CSRF-Token"] = reg["csrf_token"]
-
-
 def ir_metrics(rows):
     total = max(1, len(rows))
     r1 = sum(1 for r in rows if r["rank"] == 1) / total
@@ -101,7 +85,6 @@ def main():
         )
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
-            authenticate(client)
             seed_res = require(client.post("/api/seed", json={}))
             workspace = require(client.get("/api/workspace"))
 

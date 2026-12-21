@@ -1,20 +1,15 @@
 <script setup lang="ts">
 import { previewUrl } from "../services/api";
 import { decisionLabels } from "../types";
-import type { ImageSummary, UserRole } from "../types";
+import type { ImageSummary } from "../types";
 import AppIcon from "./AppIcon.vue";
 
-const props = defineProps<{
+defineProps<{
   images: ImageSummary[];
   selectedId?: string;
-  userRole?: UserRole;
   disabled: boolean;
 }>();
 const emit = defineEmits<{ select: [string]; remove: [ImageSummary] }>();
-
-function canDelete(image: ImageSummary) {
-  return !(props.userRole === "uploader" && image.status !== "pending");
-}
 </script>
 <template>
   <div class="image-grid">
@@ -82,7 +77,6 @@ function canDelete(image: ImageSummary) {
         >
       </button>
       <button
-        v-if="canDelete(image)"
         type="button"
         class="card-delete-btn"
         :aria-label="`Xóa ${image.name}`"

@@ -58,7 +58,7 @@ class ImageRepository:
                 return Policy()
             return Policy.model_validate_json(record.policy_json)
 
-    def save_policy(self, owner: str, policy: Policy, actor: dict) -> Policy:
+    def save_policy(self, owner: str, policy: Policy, actor: dict = None) -> Policy:
         with write_transaction(self.session_factory) as session:
             record = session.get(WorkspacePolicy, owner)
             serialized = policy.model_dump_json()
@@ -886,15 +886,9 @@ class ImageRepository:
             session.flush()
             return self.detail(session, row)
 
-    def delete(self, owner, image_id, revision, actor=None):
+    def delete(self, owner, image_id, revision):
         with write_transaction(self.session_factory) as session:
             row = self.row(session, owner, image_id)
-            if actor and actor["role"] == "uploader" and row.status != "pending":
-                raise AppError(
-                    "forbidden",
-                    "Vai trò tải ảnh (uploader) không được xóa ảnh đã kiểm duyệt.",
-                    403,
-                )
             if row.revision != revision:
                 raise AppError(
                     "revision_conflict", "Ảnh đã có bản mới; tải lại trước khi xóa.", 409

@@ -1,6 +1,6 @@
 # Repo 06 — Mây Picks (Hệ thống gợi ý cá nhân hóa chuẩn RecSys)
 
-**Mục tiêu:** xây dựng một **Hệ thống gợi ý có giải thích 2 tầng (2-Stage Explainable Recommender System)** gần chuẩn thực tế: tách biệt Offline Training & Online Serving, **Hiệu chỉnh điểm theo kênh (Per-channel Calibration)** + **Cold-Item Adaptive Weighting** (kéo Hybrid từ `Recall@5 = 0.306` lên **`0.694`** và `Cold-item Recall@5` từ `0.000` lên **`0.667`**), **Negative Affinity Penalty** từ mục đã ẩn, **Recency Time-Decay**, **MMR Diversity Re-ranking (`λ`)**, **Cold-Start Onboarding**, rail **"Tài nguyên tương tự (Item-to-Item)"**, **Exposure/CTR Analytics thật**, **Catalog CRUD + Live Retrain Hot-swap**, và **Auth/RBAC** (`admin` / `member`).
+**Mục tiêu:** xây dựng một **Hệ thống gợi ý có giải thích 2 tầng (2-Stage Explainable Recommender System)** gần chuẩn thực tế chạy trực tiếp trên máy cá nhân (mở ứng dụng là vào thẳng giao diện làm việc `local-workspace` cùng **Studio vận hành**, không cần bước đăng nhập): tách biệt Offline Training & Online Serving, **Hiệu chỉnh điểm theo kênh (Per-channel Calibration)** + **Cold-Item Adaptive Weighting** (kéo Hybrid từ `Recall@5 = 0.306` lên **`0.694`** và `Cold-item Recall@5` từ `0.000` lên **`0.667`**), **Negative Affinity Penalty** từ mục đã ẩn, **Recency Time-Decay**, **MMR Diversity Re-ranking (`λ`)**, **Cold-Start Onboarding**, rail **"Tài nguyên tương tự (Item-to-Item)"**, **Exposure/CTR Analytics thật**, **Policy động**, và **Catalog CRUD + Live Retrain Hot-swap**.
 
 ## 1. Học được gì từ repo này?
 
@@ -11,7 +11,7 @@
 | Negative Affinity & Recency Decay | Học từ thao tác **Ẩn** để giảm điểm bài tương tự; tương tác mới nặng hơn tương tác cũ |
 | MMR Diversity Re-ranking (`λ`) | Chống "bong bóng lọc" (Filter Bubble), cân bằng liên quan + đa dạng và đo bằng **ILD** |
 | Onboarding & Item-to-Item | Cá nhân hóa ngay phiên đầu cho người mới và giữ chân người đọc bằng bài tương tự |
-| Exposure Telemetry, Policy động & Hot-Swap Retrain | Ghi lượt hiển thị (`impressions`) đo **CTR / Like Rate / Hide Rate** thật; Admin chỉnh Policy, thêm bài mới và Retrain không cần restart server |
+| Exposure Telemetry, Policy động & Hot-Swap Retrain | Ghi lượt hiển thị (`impressions`) đo **CTR / Like Rate / Hide Rate** thật; chỉnh Policy, thêm bài mới và Retrain ngay trong **Studio vận hành** không cần restart server |
 | Temporal Split Evaluation | Đánh giá chống rò rỉ tương lai bằng **Hit@5, Recall@5, MRR@5, nDCG@5, Cold@5, Coverage, ILD** |
 
 ## 2. Chạy trên máy
@@ -41,30 +41,17 @@ cd ..
 python3 scripts/dev.py
 ```
 
-- **Giao diện:** http://127.0.0.1:5180/
+- **Giao diện:** http://127.0.0.1:5180/ (vào thẳng không gian làm việc cục bộ `local-workspace`, mở sẵn toàn bộ tab **Dành cho bạn**, **Kho bài**, **Hồ sơ & Lịch sử**, và **Studio vận hành**)
 - **API & Swagger:** http://127.0.0.1:8015/api/docs
 - Dừng: `Ctrl+C`.
 
-### Tài khoản RBAC mẫu (đã tạo sẵn trong database local)
-
-| Vai trò | Email | Mật khẩu | Quyền chính |
-| --- | --- | --- | --- |
-| Quản trị (`admin`) | `admin@may.vn` | `MayPicks1234!` | Đầy đủ tính năng + tab **Admin Studio** (CTR Analytics, Policy, Thêm bài mới, Retrain Hot-swap, Quản lý tài khoản) |
-| Thành viên (`member`) | `member@may.vn` | `MayPicks1234!` | Hồ sơ sở thích riêng: Onboarding, Dành cho bạn, Đọc thử + Bài tương tự, Thích/Ẩn (bị chặn `403` ở `/api/admin/*`) |
-
-Tạo thêm tài khoản qua CLI:
-
-```bash
-backend/.venv/bin/recommendation create-user --email ten@may.vn --name "Tên" --role member
-```
-
 ## 3. Thử một vòng trong 5 phút
 
-1. Đăng nhập `admin@may.vn` / `MayPicks1234!` tại http://127.0.0.1:5180/.
-2. Ở màn hình trống (Cold-Start), chọn 1–2 chủ đề trong **Onboarding** (ví dụ *Thị giác máy tính*) rồi bấm **Áp dụng chủ đề** — danh sách gợi ý cá nhân hóa ngay tức thì.
-3. Bấm **Đọc thử** một bài → xem mục **Tài nguyên tương tự bài này (Item-to-Item)** ngay trong cửa sổ đọc; bấm **Yêu thích** hoặc **Ẩn** một bài để thấy **Negative Affinity** đẩy các bài gần mục bị ẩn xuống.
-4. Đổi bộ chọn **Đa dạng MMR** giữa `λ=1.0`, `λ=0.78`, `λ=0.58` và mở **Chi tiết kỹ thuật** cuối trang để theo dõi chỉ số **ILD (Intra-List Diversity)**.
-5. Mở tab **Admin Studio**: xem chỉ số **CTR / Like Rate / Hide Rate** thật vừa ghi nhận từ chính thao tác của bạn, chỉnh trọng số Policy, thêm 1 tài nguyên mới (Cold-item) rồi kiểm tra nó lập tức xuất hiện trong gợi ý **không cần restart server**, hoặc bấm **Retrain Model & Hot-swap**.
+1. Mở trực tiếp http://127.0.0.1:5180/ — giao diện 2 cột tải thẳng bảng gợi ý và hồ sơ gu cục bộ.
+2. Ở màn hình trống (Cold-Start), chọn 1–3 chủ đề trong mục **Chủ đề bạn quan tâm** (ví dụ *Thị giác máy tính*) rồi bấm **Áp dụng sở thích** — danh sách gợi ý cá nhân hóa ngay tức thì.
+3. Bấm **Đọc bài** một bài → xem mục **Tài nguyên tương tự bài này (Item-to-Item)** ngay trong cửa sổ đọc; bấm **Thích** hoặc **× Ẩn** một bài để thấy **Negative Affinity** đẩy các bài gần mục bị ẩn xuống.
+4. Mở ngăn **Tùy chỉnh thuật toán & so sánh chế độ**, đổi mức **Đa dạng MMR** giữa `λ=1.0`, `λ=0.78`, `λ=0.58` và theo dõi chỉ số **ILD (Intra-List Diversity)**.
+5. Mở tab **Studio vận hành**: xem chỉ số **CTR / Like Rate / Hide Rate** thật vừa ghi nhận từ chính thao tác của bạn, chỉnh trọng số Policy, thêm 1 tài nguyên mới (Cold-item) rồi kiểm tra nó lập tức xuất hiện trong gợi ý **không cần restart server**, hoặc bấm **Retrain Model & Hot-swap**.
 
 ## 4. Kết quả đánh giá Offline (Temporal Split, Top-5)
 
@@ -84,8 +71,8 @@ Xem chi tiết tại [Đánh giá](docs/EVALUATION.md), [Kiến trúc](docs/ARCH
 
 ```bash
 backend/.venv/bin/pytest backend/tests -q
-backend/.venv/bin/ruff check backend scripts
-backend/.venv/bin/ruff format --check backend scripts
+backend/.venv/bin/ruff check backend/src backend/tests backend/migrations scripts
+backend/.venv/bin/ruff format --check backend/src backend/tests backend/migrations scripts
 backend/.venv/bin/python scripts/evaluate.py
 cd frontend && npm test -- --run && npm run build
 ```

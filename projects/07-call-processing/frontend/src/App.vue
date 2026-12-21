@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import AppIcon from "./components/AppIcon.vue";
-import AuthPanel from "./components/AuthPanel.vue";
 import TranscriptPanel from "./components/TranscriptPanel.vue";
 import NotesPanel from "./components/NotesPanel.vue";
 import UploadDialog from "./components/UploadDialog.vue";
 import { useCalls } from "./composables/useCalls";
 import {
-  api,
   audioUrl,
   csvExportUrl,
   exportUrl,
   formatTime,
 } from "./services/api";
-import type { AuthUser, CallRecord, UserRole } from "./types";
+import type { CallRecord } from "./types";
 
 const {
   workspace,
@@ -55,20 +53,6 @@ const {
   remove,
 } = useCalls();
 
-// Auth & Team modal state
-const authReady = ref(false);
-const user = ref<AuthUser | null>(null);
-const teamOpen = ref(false);
-const teamUsers = ref<AuthUser[]>([]);
-const teamBusy = ref(false);
-const teamError = ref("");
-const newMember = ref({
-  email: "",
-  name: "",
-  password: "",
-  role: "reviewer" as UserRole,
-});
-
 // UI & QA priority filter state
 const uploadOpen = ref(false),
   audio = ref<HTMLAudioElement>(),
@@ -82,10 +66,6 @@ const callSearch = ref("");
 const calls = computed(() => workspace.value?.calls ?? []);
 const caps = computed(() => workspace.value?.capabilities);
 const qaSummary = computed(() => workspace.value?.qa_summary);
-const isReviewerRole = computed(
-  () => user.value?.role === "admin" || user.value?.role === "reviewer",
-);
-const isAdminRole = computed(() => user.value?.role === "admin");
 
 const filteredCalls = computed(() => {
   const q = callSearch.value.trim().toLowerCase();
@@ -118,12 +98,6 @@ const filteredCalls = computed(() => {
     );
   });
 });
-
-const roleLabels: Record<UserRole, string> = {
-  admin: "Quản trị",
-  reviewer: "QA Reviewer",
-  agent: "Nhân viên",
-};
 
 const sourceLabels: Record<string, string> = {
   reference: "Tham chiếu · giọng máy",
@@ -235,72 +209,6 @@ async function seek(id: number) {
     ?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-async function initAuth() {
-  try {
-    const me = await api.authMe();
-    user.value = me.user;
-    if (me.user) {
-      await load();
-    }
-  } catch {
-    user.value = null;
-  } finally {
-    authReady.value = true;
-  }
-}
-
-async function onAuthenticated(authed: AuthUser) {
-  user.value = authed;
-  await load();
-}
-
-async function logout() {
-  try {
-    await api.logout();
-  } finally {
-    user.value = null;
-    workspace.value = null;
-    current.value = null;
-    selectedId.value = null;
-  }
-}
-
-async function openTeamModal() {
-  teamOpen.value = true;
-  teamError.value = "";
-  teamBusy.value = true;
-  try {
-    const res = await api.listUsers();
-    teamUsers.value = res.items;
-  } catch (caught) {
-    teamError.value =
-      caught instanceof Error ? caught.message : "Chưa tải được danh sách.";
-  } finally {
-    teamBusy.value = false;
-  }
-}
-
-async function addTeamMember() {
-  teamBusy.value = true;
-  teamError.value = "";
-  try {
-    await api.createUser({
-      email: newMember.value.email.trim(),
-      name: newMember.value.name.trim(),
-      password: newMember.value.password,
-      role: newMember.value.role,
-    });
-    newMember.value = { email: "", name: "", password: "", role: "reviewer" };
-    const res = await api.listUsers();
-    teamUsers.value = res.items;
-  } catch (caught) {
-    teamError.value =
-      caught instanceof Error ? caught.message : "Chưa tạo được tài khoản.";
-  } finally {
-    teamBusy.value = false;
-  }
-}
-
 watch(selectedId, () => {
   highlight.value = null;
   playback.value = 0;
@@ -316,18 +224,11 @@ watch(tab, (val) => {
   else if (val === "notes") rightTab.value = "qa";
 });
 
-onMounted(initAuth);
+onMounted(load);
 </script>
 
 <template>
-  <div v-if="!authReady" class="auth-screen">
-    <div class="loading-banner"><span class="spinner" />Đang khởi tạo Mây Notes…</div>
-  </div>
-
-  <AuthPanel v-else-if="!user" @authenticated="onAuthenticated" />
-
-  <template v-else>
-    <header class="topbar qa-topbar">
+  <header class="topbar qa-topbar">
       <a class="brand" href="/">
         <span class="brand-mark"><AppIcon name="audio" :size="24" /></span>
         <span>
@@ -395,21 +296,6 @@ onMounted(initAuth);
           </div>
         </details>
 
-        <button
-          v-if="isAdminRole"
-          class="button subtle-btn"
-          @click="openTeamModal"
-        >
-          <AppIcon name="users" :size="15" />Đội ngũ
-        </button>
-
-        <span class="user-chip">
-          <AppIcon name="user" :size="14" />
-          <strong>{{ user.name }}</strong>
-          <em>{{ roleLabels[user.role] }}</em>
-        </span>
-
-        <button class="button subtle-btn" @click="logout">Đăng xuất</button>
         <a href="/api/docs" target="_blank" rel="noopener" class="api-link">
           API<AppIcon name="external" :size="13" />
         </a>
@@ -650,7 +536,6 @@ onMounted(initAuth);
                   <AppIcon name="spark" :size="14" />Phân tích lại
                 </button>
                 <button
-                  v-if="isReviewerRole"
                   class="icon-button danger btn-compact-icon"
                   :disabled="locked || editing || dirty"
                   aria-label="Xóa cuộc gọi"
@@ -756,8 +641,7 @@ onMounted(initAuth);
                 :review-note="reviewNote"
                 :review-status="reviewStatus"
                 :review-score="reviewScore"
-                :can-review="!locked && !editing && isReviewerRole"
-                :is-reviewer-role="isReviewerRole"
+                :can-review="!locked && !editing"
                 :export-link="
                   report ? exportUrl(current.id, report.id, 'json', maskPii) : ''
                 "
@@ -795,7 +679,11 @@ onMounted(initAuth);
                   <span class="history-symbol"><AppIcon name="shield" :size="16" /></span>
                   <div>
                     <strong>
-                      {{ ev.actor_email }} ({{ roleLabels[ev.actor_role] }})
+                      {{
+                        ev.actor_email === "local@may.vn" || !ev.actor_email
+                          ? "QA Reviewer"
+                          : ev.actor_email
+                      }}
                       <span v-if="ev.final_qa_score !== null">
                         · Chốt {{ ev.final_qa_score }}/100
                       </span>
@@ -921,65 +809,4 @@ onMounted(initAuth);
         error = '';
       "
     />
-
-    <!-- ADMIN TEAM RBAC MODAL -->
-    <div v-if="teamOpen" class="modal-backdrop" @click.self="teamOpen = false">
-      <div class="team-modal" role="dialog" aria-labelledby="team-title">
-        <header class="panel-heading">
-          <div>
-            <p class="eyebrow">QUẢN TRỊ PHÂN QUYỀN WORKSPACE</p>
-            <h2 id="team-title">Đội ngũ QA &amp; Nhân viên</h2>
-          </div>
-          <button class="icon-button" @click="teamOpen = false">
-            <AppIcon name="close" :size="16" />
-          </button>
-        </header>
-
-        <div v-if="teamError" class="alert error">{{ teamError }}</div>
-
-        <form class="team-form" @submit.prevent="addTeamMember">
-          <input
-            v-model="newMember.name"
-            type="text"
-            required
-            placeholder="Họ tên"
-            :disabled="teamBusy"
-          />
-          <input
-            v-model="newMember.email"
-            type="email"
-            required
-            placeholder="Email"
-            :disabled="teamBusy"
-          />
-          <input
-            v-model="newMember.password"
-            type="password"
-            required
-            minlength="8"
-            placeholder="Mật khẩu (>=8 ký tự)"
-            :disabled="teamBusy"
-          />
-          <select v-model="newMember.role" :disabled="teamBusy">
-            <option value="reviewer">QA Reviewer</option>
-            <option value="agent">Nhân viên</option>
-            <option value="admin">Admin</option>
-          </select>
-          <button type="submit" class="button primary" :disabled="teamBusy">
-            Thêm thành viên
-          </button>
-        </form>
-
-        <div class="team-list">
-          <div v-for="member in teamUsers" :key="member.id" class="team-row">
-            <div>
-              <strong>{{ member.name }}</strong>
-              <p class="muted small">{{ member.email }}</p>
-            </div>
-            <span class="role-pill">{{ roleLabels[member.role] }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </template>
 </template>

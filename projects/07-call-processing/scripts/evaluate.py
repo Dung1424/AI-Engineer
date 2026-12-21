@@ -35,22 +35,6 @@ def require(response):
     return response.json()
 
 
-def authenticate(client):
-    me = require(client.get("/api/auth/me"))
-    client.headers["X-CSRF-Token"] = me["csrf_token"]
-    reg = require(
-        client.post(
-            "/api/auth/register",
-            json={
-                "email": "eval@may.vn",
-                "name": "Evaluation Runner",
-                "password": "EvalPassword123!",
-            },
-        )
-    )
-    client.headers["X-CSRF-Token"] = reg["csrf_token"]
-
-
 def run_job(client, call_id, kind, provider, language):
     detail = require(client.get(f"/api/calls/{call_id}"))
     result = require(
@@ -85,7 +69,6 @@ def main():
         )
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
-            authenticate(client)
             capabilities = require(client.get("/api/workspace"))["capabilities"]
             if not capabilities.get("cloudflare", {}).get("ready"):
                 raise SystemExit("Cần cấu hình CALL_CLOUDFLARE_* trong backend/.env để đánh giá.")

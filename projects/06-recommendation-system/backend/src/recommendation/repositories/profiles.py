@@ -369,7 +369,7 @@ class ProfileRepository:
             return True
 
     def export_live_interactions(self) -> list:
-        """Xuất tương tác thực (xem/thích không bị ẩn) từ mọi tài khoản để Admin retrain vòng lặp."""
+        """Xuất tương tác thực (xem/thích không bị ẩn) từ phiên cục bộ để retrain vòng lặp."""
         with self.session_factory() as session:
             rows = session.scalars(select(ItemState)).all()
             exported = []

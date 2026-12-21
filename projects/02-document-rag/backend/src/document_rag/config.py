@@ -7,6 +7,7 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
+LOCAL_WORKSPACE_ID = "local-workspace"
 
 
 class Settings(BaseSettings):
@@ -27,8 +28,6 @@ class Settings(BaseSettings):
     default_retrieval: Literal["cloudflare", "tfidf", "sentence_transformers"] = "cloudflare"
     default_generation: Literal["cloudflare", "extractive", "ollama"] = "cloudflare"
     allow_offline_modes: bool = False
-    cookie_secure: bool = False
-    session_hours: int = Field(default=24, ge=1, le=168)
     database_path: Path = BACKEND_ROOT / "runtime" / "rag.sqlite3"
     model_directory: Path = BACKEND_ROOT / "runtime" / "embedding-model"
     embedding_model: str = "intfloat/multilingual-e5-small"

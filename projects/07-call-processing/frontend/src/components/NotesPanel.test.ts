@@ -13,7 +13,6 @@ it("Hiển thị QA Scorecard, cảm xúc 3 chặng, citation nhảy đoạn và
       reviewStatus: "reviewed",
       reviewScore: null,
       canReview: false,
-      isReviewerRole: true,
       exportLink: "/api/export",
       markdownExportLink: "/api/export?format=markdown",
       maskPii: false,
@@ -37,21 +36,21 @@ it("Hiển thị QA Scorecard, cảm xúc 3 chặng, citation nhảy đoạn và
   wrapper.unmount();
 });
 
-it("Vai trò nhân viên không thấy form chỉnh điểm QA", () => {
+it("Bản hiện hành luôn mở form phê duyệt & hiệu chỉnh điểm QA", async () => {
   const wrapper = mount(NotesPanel, {
     props: {
       report: report(),
       historical: false,
       disabled: false,
-      reviewNote: "",
+      reviewNote: "Đã nghe lại đoạn 1, chốt điểm QA.",
       reviewStatus: "reviewed",
-      reviewScore: 88,
-      canReview: false,
-      isReviewerRole: false,
+      reviewScore: 90,
+      canReview: true,
       exportLink: "/api/export",
     },
   });
-  expect(wrapper.find("form").exists()).toBe(false);
-  expect(wrapper.text()).toContain("Nhân viên");
+  expect(wrapper.find("form.review-form").exists()).toBe(true);
+  await wrapper.find("form.review-form").trigger("submit");
+  expect(wrapper.emitted("review")).toHaveLength(1);
   wrapper.unmount();
 });

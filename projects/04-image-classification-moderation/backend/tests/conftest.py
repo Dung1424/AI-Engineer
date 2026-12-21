@@ -60,28 +60,6 @@ class FakeAnalyzer:
             return output.getvalue(), fixture_analysis(perceptual_hash=compute_dhash(img))
 
 
-def authenticate(client, email="admin@may.vn", name="Admin Mây", password="Password123!"):
-    me = client.get("/api/v1/auth/me")
-    assert me.status_code == 200
-    csrf = me.json()["csrf_token"]
-    client.headers["X-CSRF-Token"] = csrf
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "name": name, "password": password},
-    )
-    if reg.status_code == 409:
-        login = client.post(
-            "/api/v1/auth/login",
-            json={"email": email, "password": password},
-        )
-        assert login.status_code == 200, login.text
-        client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-        return login.json()["user"]
-    assert reg.status_code == 201, reg.text
-    client.headers["X-CSRF-Token"] = reg.json()["csrf_token"]
-    return reg.json()["user"]
-
-
 @pytest.fixture
 def settings(tmp_path):
     value = Settings(
@@ -104,7 +82,6 @@ def app(settings):
 @pytest.fixture
 def client(app):
     with TestClient(app, base_url="http://localhost") as value:
-        authenticate(value)
         yield value
 
 

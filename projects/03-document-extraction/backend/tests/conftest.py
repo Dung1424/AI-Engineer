@@ -24,37 +24,10 @@ def app(settings):
     return create_app(settings)
 
 
-def authenticate(
-    client, email="reviewer@example.test", name="Người duyệt", password="Password123!"
-):
-    client.headers["Origin"] = "http://localhost:5177"
-    bootstrap = client.get("/api/v1/auth/me").json()
-    client.headers["X-CSRF-Token"] = bootstrap["csrf_token"]
-    response = client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "name": name, "password": password},
-    )
-    assert response.status_code == 201, response.text
-    payload = response.json()
-    client.headers["X-CSRF-Token"] = payload["csrf_token"]
-    return payload["user"]
-
-
-def login_client(client, email, password="Password123!"):
-    client.headers["Origin"] = "http://localhost:5177"
-    bootstrap = client.get("/api/v1/auth/me").json()
-    client.headers["X-CSRF-Token"] = bootstrap["csrf_token"]
-    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
-    assert response.status_code == 200, response.text
-    payload = response.json()
-    client.headers["X-CSRF-Token"] = payload["csrf_token"]
-    return payload["user"]
-
-
 @pytest.fixture
 def client(app):
     with TestClient(app, base_url="http://localhost") as value:
-        authenticate(value)
+        value.headers["Origin"] = "http://localhost:5177"
         yield value
 
 

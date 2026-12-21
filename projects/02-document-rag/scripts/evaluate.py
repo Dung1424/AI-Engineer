@@ -48,17 +48,6 @@ def evaluate(split, engine="baseline", only=None):
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
             client.headers["Origin"] = "http://localhost:5175"
-            client.headers["X-CSRF-Token"] = client.get("/api/v1/auth/me").json()["csrf_token"]
-            auth = client.post(
-                "/api/v1/auth/register",
-                json={
-                    "email": "evaluation@example.test",
-                    "name": "Đánh giá",
-                    "password": "EvaluationPass123",
-                },
-            )
-            auth.raise_for_status()
-            client.headers["X-CSRF-Token"] = auth.json()["csrf_token"]
             for file in source_files:
                 client.post(
                     "/api/v1/documents/upload",

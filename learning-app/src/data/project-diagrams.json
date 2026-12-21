@@ -66,7 +66,7 @@
     "architecture": {
       "title": "Các thành phần đang chạy",
       "description": "Mũi tên thể hiện thành phần sử dụng thành phần khác; trình duyệt chỉ gọi API, không gọi trực tiếp Cloudflare hay database.",
-      "source": "flowchart TD\n  Browser[\"Trình duyệt: Vue và TypeScript\"] -->|HTTP cùng origin| API[\"FastAPI: xác thực và RAG\"]\n  API --> DB[\"SQLite: tài khoản, text, vector, câu hỏi\"]\n  API -->|Văn bản và câu hỏi| CF[\"Cloudflare Workers AI\"]\n  CF --> E[\"BGE-M3: embedding\"]\n  CF --> R[\"bge-reranker-base: rerank tùy chọn\"]\n  CF --> G[\"Qwen 3.8 27B: trả lời có nguồn\"]\n"
+      "source": "flowchart TD\n  UI[\"Vue và composables\"] --> API[\"API và middleware\"]\n  API --> Library[\"LibraryService\"]\n  API --> Index[\"IndexingService\"]\n  API --> Answer[\"AnswerService\"]\n  Library --> Repo[\"Repositories\"]\n  Index --> Repo\n  Answer --> Repo\n  Answer --> Retrieval[\"RetrievalService\"]\n  Retrieval --> Provider[\"Embedding, reranker và generation\"]\n  Index --> Provider\n  Answer --> Provider\n  Repo --> DB[\"SQLite\"]\n"
     },
     "flows": [
       {
@@ -94,14 +94,14 @@
   "03-document-extraction": {
     "architecture": {
       "title": "Sơ đồ kiến trúc · Đọc hóa đơn và hợp đồng (IDP)",
-      "description": "Tách bạch Auth/RBAC, subprocess đọc PDF/DOCX/OCR, trích xuất hybrid theo line_id và kiểm tra nghiệp vụ xác định trước khi phê duyệt.",
-      "source": "flowchart TD\nUI[\"Vue: Auth, BBox Overlay, Review & RBAC\"] --> API[\"FastAPI: Auth/CSRF & Routes\"]\nAPI --> AUTH[\"AuthService: Argon2id & RBAC\"]\nAPI --> S[\"DocumentService: điều phối IDP\"]\nS --> P[\"ParsingService: subprocess PDF/DOCX/OCR\"]\nS --> E[\"Extraction: Rules + CloudflareExtractor\"]\nS --> V[\"Validation: Decimal, MST, ngày VN, line items\"]\nS --> R[\"DocumentRepository: revision & duplicate check\"]\nAUTH --> DB[(\"SQLite + Alembic\")]\nR --> DB\n"
+      "description": "Tách bạch local-workspace, subprocess đọc PDF/DOCX/OCR, trích xuất hybrid theo line_id và kiểm tra nghiệp vụ xác định trước khi phê duyệt.",
+      "source": "flowchart TD\n  UI[\"Vue và composables\"] --> API[\"FastAPI Middleware & Routes\"]\n  API --> Doc[\"DocumentService\"]\n  Doc --> Parse[\"ParsingService\"]\n  Doc --> Extract[\"Extraction\"]\n  Doc --> Valid[\"Validation\"]\n  Doc --> Repo[\"DocumentRepository\"]\n  Extract --> Provider[\"CloudflareExtractor\"]\n  Repo --> DB[\"SQLite\"]\n"
     },
     "flows": [
       {
         "title": "Từ tài liệu đến bản gợi ý",
         "description": "Hỗ trợ tự nhận diện hóa đơn/hợp đồng, đọc PDF/DOCX/OCR và trích xuất kết hợp Quy tắc + LLM theo line_id.",
-        "source": "flowchart TD\nA[\"Đăng nhập, chọn file và kind auto/invoice/contract\"] --> B[\"Kiểm CSRF, bytes, hash trùng và giới hạn\"]\nB --> C{\"PDF/DOCX/TXT có chữ?\"}\nC -->|Có| D[\"Đọc text/bảng và chuẩn hóa NFC\"]\nC -->|Không| O[\"PP-OCRv5 det + VietOCR + gom bảng 2D\"]\nO --> D\nD --> E[\"Đánh số L1..Ln, phân loại và trích xuất Hybrid\"]\nE --> F[\"Kiểm Decimal, ngày VN, MST, dòng hàng và trùng hóa đơn\"]\nF --> G[\"Lưu needs_review, revision 1 và audit\"]\nO -->|OCR chưa sẵn sàng| X[\"Báo lỗi rõ, không bỏ trang\"]\n"
+        "source": "flowchart TD\nB --> C{\"PDF/DOCX/TXT có chữ?\"}\nC -->|Có| D[\"Đọc text/bảng và chuẩn hóa NFC\"]\nC -->|Không| O[\"PP-OCRv5 det + VietOCR + gom bảng 2D\"]\nO --> D\nD --> E[\"Đánh số L1..Ln, phân loại và trích xuất Hybrid\"]\nE --> F[\"Kiểm Decimal, ngày VN, MST, dòng hàng và trùng hóa đơn\"]\nF --> G[\"Lưu needs_review, revision 1 và audit\"]\nO -->|OCR chưa sẵn sàng| X[\"Báo lỗi rõ, không bỏ trang\"]\n"
       },
       {
         "title": "Đối chiếu rồi xuất dữ liệu",
@@ -114,7 +114,7 @@
     "architecture": {
       "title": "Sơ đồ kiến trúc · Phân loại và duyệt ảnh (Moderation)",
       "description": "Upload Sync <100ms trả 202 vào SQLite Persistent Job Queue (Transactional Outbox + Crash Recovery), chạy phễu 4 tầng gọn nhẹ không cần PyTorch: Tầng 0 dHash Blocklist → Tầng 1 Chất lượng + OpenCV QR → Tầng 2 Safety-Aware Vision Gating (Llama 4 Scout) → Tầng 3 Policy 3 làn Đỏ/Vàng/Xanh.",
-      "source": "flowchart TD\nUI[\"Vue: Moderator Workstation gọn nhẹ & Blur Guard\"] --> API[\"FastAPI: Auth/CSRF, RBAC & 202 Upload\"]\nAPI --> AUTH[\"AuthService: Argon2id & 3 vai trò\"]\nAPI --> S[\"ImageService: Sync Ingest + Outbox + Escalate\"]\nS --> R[\"ImageRepository: images, analysis_jobs, policy & audit\"]\nW[\"AnalysisJobWorker: Lease, Retry & Crash Recovery\"] --> R\nW --> A[\"AnalysisService: subprocess Tầng 1 (<30ms)\"]\nA --> P[\"Pillow + dHash + OpenCV QR Detector\"]\nA --> N[\"Safety NSFW: tùy chọn\"]\nW --> V[\"CloudflareVision: Llama 4 Scout (Safety-Aware Gated)\"]\nW --> Q[\"PolicyEngine: 3 làn Đỏ/Vàng/Xanh & risk_score\"]\nAUTH --> DB[(\"SQLite WAL + Alembic 0003\")]\nR --> DB\n"
+      "source": "flowchart TD\n  UI[\"Vue Moderator Workstation\"] --> API[\"FastAPI (Origin & 202 Upload)\"]\n  API --> Img[\"ImageService (Sync Ingest 202)\"]\n  Img --> Repo[\"ImageRepository (Outbox)\"]\n  Worker[\"AnalysisJobWorker (Lease/Retry)\"] --> Repo\n  Worker --> Analyze[\"AnalysisService (<30ms)\"]\n  Analyze --> Local[\"Pillow + dHash + OpenCV QR + Safety\"]\n  Worker --> Vision[\"Cloudflare Llama 4 Scout Vision\"]\n  Worker --> Policy[\"PolicyEngine (Gating + 3 Làn)\"]\n  Repo --> DB[\"SQLite WAL\"]\n"
     },
     "flows": [
       {
@@ -132,14 +132,14 @@
   "05-semantic-search": {
     "architecture": {
       "title": "Sơ đồ kiến trúc · Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)",
-      "description": "Hai không gian vector độc lập (MiniLM 384d cho văn bản và OpenCLIP 512d cho ảnh) chạy trong Warm Persistent Worker phản hồi ~16–45 ms, kết hợp Hybrid BM25+RRF, cầu nối dịch tiếng Việt → CLIP, Incremental Auto-Indexing và phân quyền RBAC 3 vai trò.",
-      "source": "flowchart TD\nUI[\"Vue Search Workstation (4 chế độ + Auth/RBAC)\"] --> API[\"FastAPI: Auth, CSRF, Routes\"]\nAPI --> A[\"AuthService (Argon2id + RBAC)\"]\nAPI --> S[\"SearchService (Auto-Index + Multimodal)\"]\nS --> TR[\"QueryTranslator (Cloudflare LLM + Fallback)\"]\nS --> E[\"LocalEncoder (Warm Persistent Worker JSONL)\"]\nE --> T[\"MiniLM 384d: văn bản\"]\nE --> V[\"OpenCLIP 512d: ảnh và mô tả\"]\nS --> K[\"Domain Ranking: NumPy Dense + BM25 + RRF\"]\nS --> R[\"CatalogRepository: Incremental Index & Tags\"]\nA --> AR[\"AuthRepository\"]\nR --> DB[(\"SQLite WAL: users, sessions, assets, embeddings\")]\nAR --> DB\n"
+      "description": "Hai không gian vector độc lập (MiniLM 384d cho văn bản và OpenCLIP 512d cho ảnh) chạy trong Warm Persistent Worker phản hồi ~16–45 ms, kết hợp Hybrid BM25+RRF, cầu nối dịch tiếng Việt → CLIP, Incremental Auto-Indexing và chế độ phiên cục bộ toàn quyền.",
+      "source": "flowchart TD\n  UI[\"Vue Search Workstation\"] --> API[\"API & RequestMiddleware (local-workspace)\"]\n  API --> Search[\"SearchService (Auto-Index + Multimodal)\"]\n  Search --> Trans[\"QueryTranslator (Cloudflare + Fallback)\"]\n  Search --> Enc[\"LocalEncoder (Warm Worker JSONL)\"]\n  Search --> Rank[\"Domain Ranking (BM25 + NumPy Dense + RRF)\"]\n  Search --> Repo[\"CatalogRepository (Incremental Index)\"]\n  Enc --> Models[\"MiniLM 384d & OpenCLIP 512d\"]\n  Repo --> DB[\"SQLite WAL\"]\n"
     },
     "flows": [
       {
         "title": "Nạp tài nguyên & Tự động lập chỉ mục tăng dần",
         "description": "Thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không khóa tìm kiếm (409 index_stale) của thành viên khác.",
-        "source": "flowchart TD\nA[\"Editor/Admin nhập văn bản hoặc ảnh kèm Tags\"] --> B{\"Quyền RBAC + CSRF hợp lệ?\"}\nB -->|Không| X[\"401 hoặc 403\"]\nB -->|Có| C[\"Lưu tài nguyên (chuẩn hóa JPEG/EXIF) và tăng revision\"]\nC --> D[\"Warm Persistent Worker mã hóa riêng tài nguyên mới\"]\nD --> E{\"Loại nguồn?\"}\nE -->|Văn bản| T[\"Chia token + MiniLM 384d\"]\nE -->|Ảnh| V[\"OpenCLIP nhánh ảnh 512d\"]\nT --> F[\"upsert_asset_vectors nguyên tử & đồng bộ indexed_revision\"]\nV --> F\nF --> G[\"Sẵn sàng tìm kiếm ngay lập tức\"]\n"
+        "source": "flowchart TD\nB -->|Không| X[\"401 hoặc 403\"]\nB -->|Có| C[\"Lưu tài nguyên (chuẩn hóa JPEG/EXIF) và tăng revision\"]\nC --> D[\"Warm Persistent Worker mã hóa riêng tài nguyên mới\"]\nD --> E{\"Loại nguồn?\"}\nE -->|Văn bản| T[\"Chia token + MiniLM 384d\"]\nE -->|Ảnh| V[\"OpenCLIP nhánh ảnh 512d\"]\nT --> F[\"upsert_asset_vectors nguyên tử & đồng bộ indexed_revision\"]\nV --> F\nF --> G[\"Sẵn sàng tìm kiếm ngay lập tức\"]\n"
       },
       {
         "title": "Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
@@ -151,8 +151,8 @@
   "06-recommendation-system": {
     "architecture": {
       "title": "Sơ đồ kiến trúc · Mây Picks (Hệ thống gợi ý 2 tầng)",
-      "description": "Tách biệt Offline Build/Retrain (SHA-256 artifact) và Online Serving 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), kèm Auth/RBAC, Exposure CTR Analytics và Hot-Swap không cần restart.",
-      "source": "flowchart TD\nUI[\"Vue For You + Onboarding + Admin Studio\"] --> API[\"FastAPI: Auth/RBAC, CSRF, Routes\"]\nAPI --> A[\"AuthService (Argon2id + RBAC)\"]\nAPI --> S[\"RecommendationService (Hot-Swap Lock)\"]\nS --> Rank[\"Domain Ranking: Calibrated Hybrid + Negative + MMR\"]\nS --> Model[\"Artifact JSON: SHA-256 Verified Read-Only NumPy\"]\nS --> R[\"ProfileRepository: State, Policy, CTR, Catalog\"]\nR -->|Retrain Live + Custom Items| Fit[\"Offline Fit: TF-IDF + Item-Item CF\"]\nFit -->|Atomic os.replace + Hot-Swap| Model\nA --> AR[\"AuthRepository\"]\nR --> DB[(\"SQLite WAL\")]\nAR --> DB\n"
+      "description": "Tách biệt Offline Build/Retrain (SHA-256 artifact) và Online Serving 2 tầng (Calibrated Hybrid + Cold-Item Adaptive + Negative Affinity + MMR Diversity), kèm local-workspace, Exposure CTR Analytics và Hot-Swap không cần restart.",
+      "source": "flowchart TD\n  UI[\"Vue For You + Onboarding + Studio vận hành\"] --> API[\"FastAPI Middleware & Routes\"]\n  API --> Service[\"RecommendationService (Hot-Swap)\"]\n  Service --> Rank[\"Domain Ranking (Calibrated Hybrid + MMR)\"]\n  Service --> Repo[\"ProfileRepository (Local Workspace, Policy, CTR, Catalog)\"]\n  Service --> Model[\"Artifact JSON/NPZ (SHA-256 + Read-Only NumPy)\"]\n  Repo -->|Retrain| Fit[\"Offline Fit (TF-IDF + Item-Item CF)\"]\n  Fit --> Model\n  Repo --> DB[\"SQLite WAL\"]\n"
     },
     "flows": [
       {
@@ -163,7 +163,7 @@
       {
         "title": "Hồ sơ cá nhân, Xếp hạng 2 tầng MMR & Exposure CTR",
         "description": "Cá nhân hóa qua Onboarding hoặc hành vi Xem/Thích/Ẩn, tái xếp hạng MMR chống bong bóng lọc và ghi nhận CTR thật.",
-        "source": "flowchart TD\nA[\"Onboarding chủ đề hoặc Xem / Thích / Ẩn (request_id)\"] --> B[\"Kiểm CSRF, idempotency, revision & quy chiếu CTR\"]\nB --> C[\"Tầng 1: Hiệu chỉnh 3 kênh + Cold-Item + Negative Penalty\"]\nC --> D[\"Tầng 2: MMR Diversity Re-ranking (λ) & tính ILD\"]\nD --> E[\"Ghi recommendation_impressions phục vụ Admin CTR\"]\nE --> F[\"Vue hiển thị For You + Lý do + Item-to-Item khi đọc\"]\n"
+        "source": "flowchart TD\nB --> C[\"Tầng 1: Hiệu chỉnh 3 kênh + Cold-Item + Negative Penalty\"]\nC --> D[\"Tầng 2: MMR Diversity Re-ranking (λ) & tính ILD\"]\nD --> E[\"Ghi recommendation_impressions phục vụ Admin CTR\"]\nE --> F[\"Vue hiển thị For You + Lý do + Item-to-Item khi đọc\"]\n"
       }
     ]
   },
@@ -171,7 +171,7 @@
     "architecture": {
       "title": "Sơ đồ kiến trúc · Mây Notes Call QA & Sentiment",
       "description": "Phân lớp tách bạch xác thực RBAC, chuẩn hóa âm thanh 16 kHz, Cloudflare ASR (Whisper v3), phân tích LLM có kiểm chứng trích dẫn (QA Scorecard + Cảm xúc 3 chặng) và che PII khi xuất báo cáo.",
-      "source": "flowchart TD\nUI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Middleware (Auth + CSRF)\"]\nMW --> Auth[\"AuthService (Argon2id + RBAC)\"]\nMW --> S[\"CallService\"]\nS --> F[\"FFmpeg Mono 16 kHz\"]\nF --> R[\"CallRepository (SQLite WAL)\"]\nS --> J[\"JobManager (CAS + Idempotency)\"]\nJ --> P[\"CloudflarePipeline\"]\nP --> CF[\"Cloudflare Workers AI (Whisper v3 + Llama 3.1)\"]\nCF --> Val[\"Quote Grounding & QA Validator\"]\nVal --> R\nR --> PII[\"PII Redaction & Markdown/CSV Export\"]\n"
+      "source": "flowchart TD\n  UI[\"Vue 3 Call QA Workstation\"] --> MW[\"FastAPI Middleware (Origin + Body Limit + local-workspace)\"]\n  MW --> Service[\"CallService\"]\n  Service --> FF[\"FFmpeg Mono 16 kHz\"]\n  FF --> Repo[\"CallRepository (SQLite WAL)\"]\n  Service --> JM[\"JobManager (CAS + Idempotency)\"]\n  JM --> Pipe[\"CloudflarePipeline\"]\n  Pipe --> CF[\"Cloudflare Workers AI (Whisper v3 + Llama 3.1)\"]\n  CF --> Val[\"Quote Grounding & QA Validator\"]\n  Val --> Repo\n  Repo --> PII[\"PII Redaction & Markdown/CSV Export\"]\n"
     },
     "flows": [
       {

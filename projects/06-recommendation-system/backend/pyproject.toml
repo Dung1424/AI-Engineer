@@ -8,7 +8,7 @@ description = "Hệ thống gợi ý nội dung có giải thích và đánh gi�
 requires-python = ">=3.9,<3.14"
 dependencies = [
  "fastapi>=0.128,<0.129", "uvicorn>=0.30,<1", "pydantic-settings>=2.5,<3",
- "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2", "argon2-cffi>=23,<26",
+ "SQLAlchemy>=2.0,<2.1", "alembic>=1.13,<2",
  "numpy==2.0.2", "pandas==2.2.3", "scikit-learn==1.6.1",
 ]
 [project.optional-dependencies]

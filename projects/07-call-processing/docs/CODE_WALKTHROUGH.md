@@ -46,9 +46,9 @@ Tìm `transcript` và `report` computed trong `useCalls.ts`: snapshot có report
 
 | File | Điều cần chú ý |
 | --- | --- |
-| `backend/tests/test_workflow.py` | Sửa nguồn, replay cùng key, active job, lỗi giữ kết quả cũ, owner isolation, review CAS, cascade |
+| `backend/tests/test_workflow.py` | Sửa nguồn, replay cùng key, active job, lỗi giữ kết quả cũ, dùng chung `local-workspace`, review CAS, cascade |
 | `backend/tests/test_audio_and_grounding.py` | FFmpeg thật, range, quá duration, quote/assignee/due và timestamp sai |
-| `backend/tests/test_call_qa_upgrades.py` | RBAC 3 vai trò, Cloudflare ASR/LLM qua HTTP giả, QA Scorecard, cảm xúc, che PII, gán vai trò, tự xử lý sau upload |
+| `backend/tests/test_call_qa_upgrades.py` | Truy cập trực tiếp `local-workspace` + audit trail `review_events`, Cloudflare ASR/LLM qua HTTP giả, QA Scorecard, cảm xúc, che PII, gán vai trò, tự xử lý sau upload & sau khi sửa bản chép |
 | `frontend/src/composables/useCalls.test.ts` | Bản nháp, lịch sử, stale poll, ACK/retry |
 | `frontend/src/components/NotesPanel.test.ts` | Escape văn bản và click citation |
 | `scripts/evaluate.py` | Model thật trên mẫu giọng máy, khác với test fake pipeline |

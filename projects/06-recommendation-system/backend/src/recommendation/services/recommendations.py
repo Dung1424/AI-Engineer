@@ -49,20 +49,16 @@ class RecommendationService:
                 "total_items": len(self.items),
             }
 
-    def workspace(self, owner, actor=None):
+    def workspace(self, owner):
         with self._lock:
             catalog = list(self.items)
-        payload = {
+        return {
             "catalog": catalog,
             "profile": self.repository.snapshot(owner),
             "model": self.model_status(),
             "policy": self.repository.get_policy(),
+            "analytics": self.repository.analytics_summary(),
         }
-        if actor is not None:
-            payload["user"] = {k: v for k, v in actor.items() if k != "csrf_token"}
-            if actor.get("role") == "admin":
-                payload["analytics"] = self.repository.analytics_summary()
-        return payload
 
     def feedback(self, owner, data):
         with self._lock:
@@ -90,7 +86,7 @@ class RecommendationService:
         if model is None:
             raise AppError(
                 "model_unavailable",
-                "Chạy recommendation build-model hoặc Retrain trong Admin Studio.",
+                "Chạy recommendation build-model hoặc Retrain trong Studio vận hành.",
                 503,
             )
         if data.category and data.category not in {item["category"] for item in items}:
@@ -138,8 +134,8 @@ class RecommendationService:
     def analytics(self):
         return self.repository.analytics_summary()
 
-    def update_policy(self, data, actor_email: str):
-        return self.repository.update_policy(data.model_dump(), updated_by=actor_email)
+    def update_policy(self, data, updated_by: str = "local-workspace"):
+        return self.repository.update_policy(data.model_dump(), updated_by=updated_by)
 
     def _extra_seed_events(self) -> list:
         seed_csv = self.model_path.parent / "seeded_community_events.csv"
@@ -187,13 +183,13 @@ class RecommendationService:
             "duration_ms": round((time.perf_counter() - started) * 1000, 2),
         }
 
-    def create_catalog_item(self, data, actor_email: str):
+    def create_catalog_item(self, data, created_by: str = "local-workspace"):
         with self._lock:
             if data.id in self.by_id:
                 raise AppError("item_exists", "Mã tài nguyên đã tồn tại trong catalog.", 409)
             if len(self.items) >= 2000:
                 raise AppError("catalog_limit", "Bản local giới hạn tối đa 2.000 tài nguyên.", 409)
-        created = self.repository.add_custom_item(data.model_dump(), created_by=actor_email)
+        created = self.repository.add_custom_item(data.model_dump(), created_by=created_by)
         retrained = self.retrain(include_live_interactions=True)
         return {"item": created, "model": retrained["model"]}
 

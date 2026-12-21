@@ -364,15 +364,9 @@ class DocumentRepository:
             session.flush()
             return self.detail(session, row)
 
-    def delete(self, owner, document_id, revision, actor=None):
+    def delete(self, owner, document_id, revision):
         with write_transaction(self.session_factory) as session:
             row = self.row(session, owner, document_id)
-            if actor and actor["role"] == "clerk" and row.status == "approved":
-                raise AppError(
-                    "forbidden",
-                    "Vai trò nhập liệu (clerk) không được xóa tài liệu đã phê duyệt.",
-                    403,
-                )
             if row.revision != revision:
                 raise AppError(
                     "revision_conflict",

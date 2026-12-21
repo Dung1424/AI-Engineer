@@ -1,12 +1,4 @@
-import type {
-  AuthState,
-  Kind,
-  SearchInput,
-  SearchResponse,
-  UserAccount,
-  UserRole,
-  Workspace,
-} from "../types";
+import type { Kind, SearchInput, SearchResponse, Workspace } from "../types";
 
 export class ApiError extends Error {
   constructor(
@@ -15,12 +7,6 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
-}
-
-let csrfToken = "";
-
-export function setCsrfToken(token: string) {
-  csrfToken = token;
 }
 
 export async function request<T>(
@@ -35,9 +21,6 @@ export async function request<T>(
     if (payload !== undefined && !multipart) {
       headers["Content-Type"] = "application/json";
     }
-    if (method !== "GET" && csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
     response = await fetch("/api" + path, {
       method,
       credentials: "same-origin",
@@ -51,7 +34,7 @@ export async function request<T>(
     });
   } catch {
     throw new ApiError(
-      "Chưa kết nối được backend. Kiểm tra server API của phiên đang chạy.",
+      "Chưa kết nối được backend. Kiểm tra server API đang chạy.",
       "network_error",
     );
   }
@@ -66,46 +49,6 @@ export async function request<T>(
 }
 
 export const api = {
-  async authMe() {
-    const state = await request<AuthState>("/auth/me");
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async register(email: string, name: string, password: string) {
-    const state = await request<AuthState>("/auth/register", "POST", {
-      email,
-      name,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async login(email: string, password: string) {
-    const state = await request<AuthState>("/auth/login", "POST", {
-      email,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async logout() {
-    const state = await request<AuthState>("/auth/logout", "POST", {});
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  listUsers: () => request<{ items: UserAccount[] }>("/admin/users"),
-  createUser: (
-    email: string,
-    name: string,
-    password: string,
-    role: UserRole,
-  ) =>
-    request<{ user: UserAccount }>("/admin/users", "POST", {
-      email,
-      name,
-      password,
-      role,
-    }),
   workspace: () => request<Workspace>("/workspace"),
   seed: () =>
     request<{ added: number; auto_indexed?: Record<string, unknown> }>(

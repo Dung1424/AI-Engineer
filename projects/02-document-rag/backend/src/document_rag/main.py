@@ -9,11 +9,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from document_rag.api.auth_routes import router as auth_router
 from document_rag.api.middleware import RequestMiddleware
 from document_rag.api.routes import router
 from document_rag.cli import migration_head
-from document_rag.config import Settings
+from document_rag.config import LOCAL_WORKSPACE_ID, Settings
 from document_rag.database import create_database
 from document_rag.domain.errors import AppError
 from document_rag.providers.cloudflare import (
@@ -25,12 +24,10 @@ from document_rag.providers.cloudflare_client import CloudflareClient
 from document_rag.providers.generation import ExtractiveGenerator, OllamaGenerator
 from document_rag.providers.lexical import TfidfEmbedder
 from document_rag.providers.semantic import SemanticEmbedder
-from document_rag.repositories.auth import AuthRepository
 from document_rag.repositories.indexes import IndexRepository
 from document_rag.repositories.library import LibraryRepository
 from document_rag.repositories.questions import QuestionRepository
 from document_rag.services.answering import AnswerService
-from document_rag.services.auth import AuthService
 from document_rag.services.indexing import IndexingService
 from document_rag.services.library import LibraryService
 from document_rag.services.retrieval import RetrievalService
@@ -66,6 +63,7 @@ def create_app(settings=None, generators=None, embedders=None, reranker=None):
                     != migration_head()
                 ):
                     raise RuntimeError("Cần chạy rag-workspace init-db trước khi mở server.")
+            library_repository.ensure_workspace(LOCAL_WORKSPACE_ID)
             yield
         finally:
             cloudflare.close()
@@ -85,7 +83,6 @@ def create_app(settings=None, generators=None, embedders=None, reranker=None):
         indexes,
         questions,
     )
-    app.state.auth = AuthService(AuthRepository(session_factory, settings))
     app.state.cloudflare = cloudflare
     app.state.ollama, app.state.semantic = ollama, semantic
     app.state.library = LibraryService(library_repository, settings)
@@ -105,7 +102,6 @@ def create_app(settings=None, generators=None, embedders=None, reranker=None):
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts)
     app.include_router(router)
-    app.include_router(auth_router)
 
     @app.exception_handler(AppError)
     async def app_error(request: Request, error: AppError):
@@ -152,7 +148,7 @@ def create_app(settings=None, generators=None, embedders=None, reranker=None):
         return {
             "status": "ready",
             "database": "connected",
-            "scope": "private_account_workspace",
+            "scope": "local_workspace",
             "provider": cloudflare.status(),
             "model_connectivity": "verified_only_on_inference",
         }

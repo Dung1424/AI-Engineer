@@ -12,7 +12,6 @@ const props = defineProps<{
   reviewStatus: "reviewed" | "needs_changes";
   reviewScore?: number | null;
   canReview: boolean;
-  isReviewerRole?: boolean;
   exportLink: string;
   markdownExportLink?: string;
   maskPii?: boolean;
@@ -346,7 +345,7 @@ function clean(text: string): string {
 
         <!-- QA REVIEWER CALIBRATION FORM -->
         <form
-          v-if="!historical && isReviewerRole !== false"
+          v-if="!historical"
           class="review-form"
           @submit.prevent="$emit('review')"
         >
@@ -419,16 +418,6 @@ function clean(text: string): string {
             <AppIcon name="check" :size="15" />Lưu kết quả QA
           </button>
         </form>
-
-        <div
-          v-else-if="!historical && isReviewerRole === false"
-          class="historical-note"
-        >
-          Bạn đang đăng nhập với vai trò <strong>Nhân viên</strong> (chỉ xem điểm QA và góp ý huấn luyện; chỉ QA Reviewer / Admin mới chốt điểm).
-          <p v-if="report.review_note" style="margin-top: 6px">
-            <strong>Nhận xét từ QA:</strong> {{ report.review_note }}
-          </p>
-        </div>
 
         <div v-else class="historical-note">
           Đang xem bản lịch sử cùng phiên bản bản chép nguồn của nó. Quay về bản hiện hành để phê duyệt QA.

@@ -15,11 +15,9 @@ const props = withDefaults(
     disabled: boolean;
     dirty: boolean;
     canSave: boolean;
-    canModerate?: boolean;
-    canDelete?: boolean;
     visionConfigured?: boolean;
   }>(),
-  { canModerate: true, canDelete: true, visionConfigured: false },
+  { visionConfigured: false },
 );
 const emit = defineEmits<{
   close: [];
@@ -123,7 +121,6 @@ watch(
     >
       <span>Lỗi phân tích: {{ image.processing_error || "Chưa rõ" }}</span>
       <button
-        v-if="canModerate !== false"
         type="button"
         class="text-button"
         :disabled="disabled"
@@ -166,7 +163,6 @@ watch(
       <AnalysisPanel
         v-if="tab === 'analysis'"
         :analysis="image.analysis"
-        :can-moderate="canModerate ?? true"
         :vision-configured="visionConfigured"
         :disabled="disabled"
         @escalate-vision="emit('escalateVision')"
@@ -175,7 +171,6 @@ watch(
         :draft="draft"
         :disabled="disabled"
         :can-save="canSave"
-        :can-moderate="canModerate ?? true"
         :dirty="dirty"
         :safety-assessed="image.analysis.safety.status === 'ready'"
         @edit="emit('edit', $event)"
@@ -194,7 +189,6 @@ watch(
         >
           <AppIcon name="refresh" :size="15" /></button
         ><button
-          v-if="canModerate !== false"
           class="icon-button"
           aria-label="Phân tích lại"
           title="Phân tích lại ảnh"
@@ -211,12 +205,8 @@ watch(
         ><button
           class="delete-label-btn"
           aria-label="Xóa ảnh"
-          :title="
-            canDelete === false
-              ? 'Vai trò tải ảnh không được xóa ảnh đã kiểm duyệt'
-              : 'Xóa ảnh'
-          "
-          :disabled="disabled || canDelete === false"
+          title="Xóa ảnh"
+          :disabled="disabled"
           @click="emit('remove')"
         >
           <AppIcon name="trash" :size="14" />Xóa

@@ -1,7 +1,6 @@
-"""CLI khởi tạo database (có sao lưu), chuẩn bị OCR và tạo tài khoản theo vai trò."""
+"""CLI khởi tạo database (có sao lưu) và chuẩn bị OCR."""
 
 import argparse
-import getpass
 import json
 import sqlite3
 from datetime import datetime, timezone
@@ -54,55 +53,16 @@ def initialize_database(settings):
         engine.dispose()
 
 
-def create_user_cli(settings, email, name, role, workspace_email=None):
-    from document_intake.repositories.auth import AuthRepository
-    from document_intake.services.passwords import hash_password
-
-    password = getpass.getpass("Nhập mật khẩu (tối thiểu 8 ký tự): ")
-    if len(password) < 8:
-        raise SystemExit("Mật khẩu cần ít nhất 8 ký tự.")
-    engine, session_factory = create_database(settings.database_path)
-    try:
-        repo = AuthRepository(session_factory, settings)
-        workspace_id = None
-        if workspace_email:
-            owner = repo.find_by_email(workspace_email)
-            if owner is None:
-                raise SystemExit(f"Không tìm thấy tài khoản chủ kho: {workspace_email}")
-            workspace_id = owner.workspace_id
-        user = repo.create_user(
-            email=email,
-            name=name,
-            password_hash=hash_password(password),
-            role=role,
-            workspace_id=workspace_id,
-        )
-        print(
-            f"Đã tạo tài khoản {user['email']} ({user['role']}) trong kho {user['workspace_id']}."
-        )
-    finally:
-        engine.dispose()
-
-
 def main():
-    parser = argparse.ArgumentParser(
-        description="Khởi tạo database, chuẩn bị model OCR hoặc tạo tài khoản."
-    )
+    parser = argparse.ArgumentParser(description="Khởi tạo database hoặc chuẩn bị model OCR.")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init-db")
     sub.add_parser("prepare-ocr")
-    user_cmd = sub.add_parser("create-user")
-    user_cmd.add_argument("--email", required=True)
-    user_cmd.add_argument("--name", required=True)
-    user_cmd.add_argument("--role", choices=["clerk", "reviewer", "admin"], default="reviewer")
-    user_cmd.add_argument("--workspace-owner", default=None)
     args = parser.parse_args()
     settings = Settings()
     if args.command == "init-db":
         initialize_database(settings)
         print("Đã áp dụng migration:", settings.database_path)
-    elif args.command == "create-user":
-        create_user_cli(settings, args.email, args.name, args.role, args.workspace_owner)
     else:
         from document_intake.providers.paddle import PaddleVietOCREngine, create_ocr
 

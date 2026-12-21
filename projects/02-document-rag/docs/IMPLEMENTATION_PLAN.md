@@ -1,39 +1,38 @@
 # Kế hoạch Mây Knowledge
-Bản chỉnh sau review: 4
-Trạng thái: **Bản dùng thật local đã triển khai và nâng cấp lõi RAG; M6 đánh giá độc lập còn mở**
+Bản chỉnh sau review: 5
+Trạng thái: **Bản dùng thật local (single-workspace) đã triển khai và nâng cấp lõi RAG; M6 đánh giá độc lập còn mở**
 
 ## 1. Đích đến của bản đầu tiên
-Mây Knowledge giúp người dùng tải tài liệu của mình, tìm thông tin và nhận câu trả lời tiếng Việt kèm đoạn nguồn có thể mở để đối chiếu. Mỗi tài khoản có kho riêng; hệ thống dùng model thật, không nạp tài liệu mẫu vào luồng sử dụng.
+Mây Knowledge giúp người dùng tải tài liệu của mình, tìm thông tin và nhận câu trả lời tiếng Việt kèm đoạn nguồn có thể mở để đối chiếu. Ứng dụng mở thẳng vào một kho làm việc cục bộ dùng chung (`local-workspace`); hệ thống dùng model thật, không nạp tài liệu mẫu vào luồng sử dụng.
 
 ### Giới hạn phạm vi
 | Thực hiện | Để sau |
 | --- | --- |
-| Tài khoản và kho riêng | Kho dùng chung và SSO |
+| Kho làm việc local dùng chung (`local-workspace`) | Đa người dùng, SSO và chia sẻ liên máy |
 | TXT, Markdown, PDF có chữ | OCR và hình ảnh |
-| Embedding và trả lời bằng Workers AI | Chuyển provider tự động |
+| Embedding, rerank tùy chọn và trả lời bằng Workers AI | Chuyển provider tự động |
 | Nguồn, phiên bản, lịch sử | Tự động bảo đảm đúng mọi nhận định |
 
 ### Hai điểm dừng để tránh làm quá nhiều trước khi dùng thử
 | Điểm dừng | Bắt buộc | Để sau |
 | --- | --- | --- |
-| Kho dùng thật | Đăng nhập, tải tài liệu, lập chỉ mục | Phân nhóm doanh nghiệp |
+| Kho dùng thật | Mở thẳng workspace, tải tài liệu, lập chỉ mục | Phân nhóm doanh nghiệp |
 | Hỏi đáp có nguồn | Model thật, trích dẫn, kiểm hồi quy | Kiểm tải production |
 
 ### Một hành trình để nghiệm thu
-1. Tạo tài khoản, đăng nhập và mở kho riêng.
+1. Mở ứng dụng và vào thẳng kho tài liệu `local-workspace`.
 2. Tải tài liệu, xem nội dung trích xuất và lập chỉ mục.
 3. Hỏi bằng lời của mình và nhận câu trả lời có nguồn.
 4. Mở nguồn đúng trang, xem các đoạn đã dùng.
-5. Cập nhật tài liệu và lập lại chỉ mục.
+5. Cập nhật tài liệu và lập lại chỉ mục tăng dần.
 6. Mở lịch sử, phân biệt câu trả lời theo phiên bản cũ.
-7. Đăng xuất; tài khoản khác không đọc được dữ liệu.
+7. Xóa tài liệu và kiểm tra lịch sử/chỉ mục cập nhật tương ứng.
 8. Chạy kiểm thử và đọc giới hạn của bản local.
 
 ## 2. Kiến trúc
 ```mermaid
 flowchart TD
-  UI["Vue và composables"] --> API["API và dependency"]
-  API --> Auth["AuthService"]
+  UI["Vue và composables"] --> API["API và middleware"]
   API --> Library["LibraryService"]
   API --> Index["IndexingService"]
   API --> Answer["AnswerService"]
@@ -41,10 +40,9 @@ flowchart TD
   Index --> Repo
   Answer --> Repo
   Answer --> Retrieval["RetrievalService"]
-  Retrieval --> Provider["Embedding và generation"]
+  Retrieval --> Provider["Embedding, reranker và generation"]
   Index --> Provider
   Answer --> Provider
-  Auth --> Repo
   Repo --> DB["SQLite"]
 ```
 
@@ -52,32 +50,31 @@ flowchart TD
 | Lớp | Trách nhiệm | Ranh giới |
 | --- | --- | --- |
 | Vue/composables | Giao diện và trạng thái yêu cầu | Không chứa khóa model |
-| API/dependencies | Hợp đồng HTTP và danh tính | Không quyết định nguồn bằng client |
-| AuthService | Tài khoản, phiên, CSRF | Không tin workspace từ request |
+| API/middleware | Hợp đồng HTTP, kiểm Origin, gắn `local-workspace` | Không quyết định nguồn bằng client |
 | LibraryService | Đọc file và chia đoạn | Không gọi model trong transaction |
-| IndexingService | Xây snapshot vector | Chỉ công bố khi revision còn khớp |
+| IndexingService | Xây snapshot vector tăng dần | Chỉ công bố khi revision còn khớp |
 | AnswerService | Điều phối hỏi đáp và kiểm nguồn | Model không tự chọn tài liệu ngoài context |
-| RetrievalService | Xếp hạng và chọn ngữ cảnh | Lọc quyền trước khi tìm |
-| Providers | Gọi embedding và model | Không ghi cơ sở dữ liệu |
+| RetrievalService | Xếp hạng hybrid, rerank và chọn ngữ cảnh | Lọc tài liệu trước khi tìm |
+| Providers | Gọi embedding, rerank và model | Không ghi cơ sở dữ liệu |
 | Repositories | Lưu và kiểm bất biến | Transaction ngắn |
-| create_app | Lắp ghép các lớp | Không chứa nghiệp vụ |
+| create_app | Khởi tạo `local-workspace` và lắp ghép các lớp | Không chứa nghiệp vụ |
 
 ## 3. Các mốc
 ### M0 — Rà soát nền hiện có
-**Trạng thái:** completed — 40 test backend hiện có đã qua.
+**Trạng thái:** completed — 40 test backend nền tảng đã qua.
 
 - Giữ snapshot, lease, idempotency và phân tách lớp.
 
 **Qua mốc:** Baseline chạy được. Commit dự kiến: `feat(rag): complete m0`.
 
-### M1 — Tài khoản và kho riêng
-**Trạng thái:** completed — Tài khoản, kho riêng, CSRF và phiên đã được kiểm hồi quy.
+### M1 — Không gian làm việc cục bộ (`local-workspace`)
+**Trạng thái:** completed — Đã chuẩn hóa một kho local cố định (`local-workspace`), kiểm Origin/body/headers ở middleware và tự khởi tạo workspace khi mở server.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
-- Đăng ký, đăng nhập, CSRF, phiên và giới hạn thử mật khẩu.
+- Vào thẳng giao diện làm việc toàn quyền; giữ kiểm Origin, giới hạn kích thước body và `X-Request-ID`.
 
-**Qua mốc:** Không đọc chéo tài khoản. Commit dự kiến: `feat(rag): complete m1`.
+**Qua mốc:** Mọi API và UI hoạt động trực tiếp trên `local-workspace`. Commit dự kiến: `feat(rag): complete m1`.
 
 ### M2 — Model và truy xuất thật
 **Trạng thái:** completed — Đã có hybrid retrieval (BM25 unigram/bigram tổng quát + cứu khớp mã mạnh), reranker Cloudflare tùy chọn, lập chỉ mục tăng dần, đoạn liền kề và ID bằng chứng.
@@ -98,7 +95,7 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 **Qua mốc:** Nguồn cũ không bị thay nội dung. Commit dự kiến: `feat(rag): complete m3`.
 
 ### M4 — Giao diện dùng thật
-**Trạng thái:** completed — UI xác thực/workspace desktop và mobile; không có luồng nạp mẫu.
+**Trạng thái:** completed — UI workspace desktop và mobile mở thẳng vào kho tài liệu; không có luồng nạp mẫu.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
@@ -107,11 +104,11 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 **Qua mốc:** Luồng chính dùng tài liệu người dùng. Commit dự kiến: `feat(rag): complete m4`.
 
 ### M5 — Kiểm thử hồi quy
-**Trạng thái:** completed — 83 test backend, 20 test frontend; build và kiểm model thật (embedding, reranker, generation) đã chạy.
+**Trạng thái:** completed — 79 test backend, 16 test frontend; lint ruff, build frontend và kiểm model thật (embedding, reranker, generation) đã chạy.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
-- Kiểm quyền, CSRF, nguồn, revision, lỗi model và build.
+- Kiểm nguồn, phiên bản, revision, Origin/giới hạn body, lỗi model và build.
 
 **Qua mốc:** Các kiểm tra bắt buộc qua. Commit dự kiến: `feat(rag): complete m5`.
 
@@ -125,21 +122,21 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 **Qua mốc:** Báo cáo kết quả và giới hạn trung thực. Commit dự kiến: `feat(rag): complete m6`.
 
 ### M7 — Tài liệu và app học
-**Trạng thái:** completed — Đồng bộ mục đích, luồng liên tục, kiến trúc, kế hoạch và lệnh chạy trên app học.
+**Trạng thái:** completed — Đồng bộ mục đích, luồng liên tục, kiến trúc, kế hoạch và lệnh chạy.
 
 Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 
 - Giải thích toàn bộ luồng trong một trang.
 
-**Qua mốc:** App học khớp code thực tế. Commit dự kiến: `feat(rag): complete m7`.
+**Qua mốc:** Tài liệu khớp code thực tế. Commit dự kiến: `feat(rag): complete m7`.
 
 ## Cải tiến tài liệu dài ngày 14/12/2026
 
 - File mới được chia theo mục/đoạn/câu; file và trích dẫn cũ giữ nguyên.
-- Cosine + BM25, gộp RRF tại backend; tối đa hai đoạn liền kề trong cùng phạm vi đã lọc quyền.
+- Cosine + BM25, gộp RRF tại backend; tối đa hai đoạn liền kề trong cùng tập tài liệu đã lọc.
 - Model chọn ID bằng chứng, backend lấy quote nguyên văn; từ chối thì bỏ mọi ý kèm theo.
 - Cache query vector 5 phút, số đo embedding/xếp hạng/headers/body/token và thời gian chờ trên UI.
-- Qwen 3.8 27B với reasoning_effort=low được chọn theo đối chứng ca khó. Độ trễ và chi phí vẫn cần theo dõi.
+- Qwen 3.8 27B với `reasoning_effort=low` được chọn theo đối chứng ca khó. Độ trễ và chi phí vẫn cần theo dõi.
 - Kết quả và các lần không đạt nằm trong [Báo cáo tài liệu dài](LONG_DOCUMENT_REPORT.md). M6 tiếp tục mở.
 
 ## Nâng cấp lõi RAG ngày 15/12/2026
@@ -150,3 +147,4 @@ Báo cáo triển khai: [Báo cáo hiện tại](IMPLEMENTATION_REPORT.md)
 - Triển khai lập chỉ mục tăng dần (`section_path_and_text_v2`): tái sử dụng vector từ snapshot gần nhất cho các chunk không đổi khi cùng model/recipe.
 - Thêm Cloudflare Neural Reranker tùy chọn (`@cf/baai/bge-reranker-base`, tắt mặc định `RAG_RERANKER_ENABLED=false`), hỗ trợ cả thang xác suất `[0, 1]` và logit, tự fallback về RRF khi gặp lỗi tạm thời.
 - Chuẩn hóa `migration_head()` động theo Alembic, `RAG_ALLOWED_HOSTS`, header `Retry-After` cho 429/503 và nạp CA bundle môi trường (`SSL_CERT_FILE` / `REQUESTS_CA_BUNDLE`) khi kết nối qua HTTPS proxy.
+- Gỡ lớp đăng nhập/tài khoản để chạy trực tiếp trên kho local `local-workspace`, giữ nguyên 100% pipeline RAG, phiên bản tài liệu và các cơ chế kiểm nguồn.

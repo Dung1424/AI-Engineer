@@ -1,5 +1,4 @@
 import type {
-  AuthState,
   CatalogItemInput,
   Feedback,
   Mode,
@@ -7,8 +6,6 @@ import type {
   Policy,
   RecommendationResponse,
   SimilarItem,
-  UserAccount,
-  UserRole,
   Workspace,
 } from "../types";
 
@@ -22,12 +19,6 @@ export class ApiError extends Error {
   }
 }
 
-let csrfToken = "";
-
-export function setCsrfToken(token: string) {
-  csrfToken = token;
-}
-
 export async function request<T>(
   path: string,
   payload?: unknown,
@@ -38,9 +29,6 @@ export async function request<T>(
   try {
     const headers: Record<string, string> = {};
     if (payload !== undefined) headers["Content-Type"] = "application/json";
-    if (resolvedMethod !== "GET" && csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
     response = await fetch("/api" + path, {
       method: resolvedMethod,
       credentials: "same-origin",
@@ -65,30 +53,6 @@ export async function request<T>(
 }
 
 export const api = {
-  async authMe() {
-    const state = await request<AuthState>("/auth/me");
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async register(email: string, name: string, password: string) {
-    const state = await request<AuthState>("/auth/register", {
-      email,
-      name,
-      password,
-    });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async login(email: string, password: string) {
-    const state = await request<AuthState>("/auth/login", { email, password });
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
-  async logout() {
-    const state = await request<AuthState>("/auth/logout", {});
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
   workspace: () => request<Workspace>("/workspace"),
   feedback: (payload: Feedback) =>
     request<{ revision: number; duplicate: boolean }>("/feedback", payload),
@@ -132,12 +96,4 @@ export const api = {
       undefined,
       "DELETE",
     ),
-  listUsers: () => request<{ items: UserAccount[] }>("/admin/users"),
-  createUser: (email: string, name: string, password: string, role: UserRole) =>
-    request<{ user: UserAccount }>("/admin/users", {
-      email,
-      name,
-      password,
-      role,
-    }),
 };

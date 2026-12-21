@@ -60,13 +60,6 @@ export function useImages() {
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let pollingBusy = false;
 
-  const canModerate = computed(() => {
-    const role = workspace.value?.user?.role;
-    return !role || role === "moderator" || role === "admin";
-  });
-  const canEditPolicy = computed(
-    () => workspace.value?.user?.role === "admin",
-  );
   const hasActiveJobs = computed(() => {
     const stats = workspace.value?.queue_stats;
     if (stats && (stats.queued > 0 || stats.running > 0)) return true;
@@ -87,17 +80,11 @@ export function useImages() {
   const canSave = computed(
     () =>
       !!current.value &&
-      canModerate.value &&
       draft.value.reason.trim().length >= 5 &&
       draft.value.inspected &&
       !busy.value &&
       !loading.value,
   );
-
-  function canDelete(item: Pick<ImageSummary, "status">) {
-    const role = workspace.value?.user?.role;
-    return !(role === "uploader" && item.status !== "pending");
-  }
 
   function stopPolling() {
     if (pollTimer !== null) {
@@ -350,7 +337,6 @@ export function useImages() {
   async function reanalyze() {
     if (
       !current.value ||
-      !canModerate.value ||
       !mayLeave() ||
       !window.confirm(
         "Phân tích lại sẽ xếp hàng chạy lại toàn bộ Tầng 0 → 3 theo Policy hiện tại và chuyển ảnh về chờ duyệt. Tiếp tục?",
@@ -365,7 +351,7 @@ export function useImages() {
   }
 
   async function escalateVision() {
-    if (!current.value || !canModerate.value || !mayLeave()) return;
+    if (!current.value || !mayLeave()) return;
     const { id, revision } = current.value;
     await run(
       () => api.escalateVision(id, revision),
@@ -374,7 +360,7 @@ export function useImages() {
   }
 
   async function retryJob() {
-    if (!current.value || !canModerate.value) return;
+    if (!current.value) return;
     const { id } = current.value;
     await run(
       () => api.retryJob(id),
@@ -383,7 +369,7 @@ export function useImages() {
   }
 
   async function updatePolicy(policy: Omit<PolicyConfig, "version">) {
-    if (!canEditPolicy.value || busy.value) return false;
+    if (busy.value) return false;
     busy.value = true;
     error.value = "";
     notice.value = "";
@@ -470,9 +456,6 @@ export function useImages() {
     conflict,
     dirty,
     canSave,
-    canModerate,
-    canEditPolicy,
-    canDelete,
     hasActiveJobs,
     setSortMode,
     reset,

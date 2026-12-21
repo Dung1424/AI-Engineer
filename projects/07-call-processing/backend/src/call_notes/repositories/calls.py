@@ -576,7 +576,7 @@ class CallRepository:
                 ReviewEvent(
                     call_id=call_id,
                     report_id=report_id,
-                    actor_email=actor["email"] if actor else "",
+                    actor_email=actor["email"] if actor else "local@may.vn",
                     actor_role=actor["role"] if actor else "reviewer",
                     status=data.status,
                     note=data.note,

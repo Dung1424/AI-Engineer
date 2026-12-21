@@ -1,22 +1,7 @@
 export type DocumentKind = "invoice" | "contract";
 export type UploadKind = "auto" | DocumentKind;
 export type DocumentStatus = "needs_review" | "approved" | "rejected";
-export type UserRole = "clerk" | "reviewer" | "admin";
 export type FieldSource = "rules" | "llm" | "hybrid_agreed" | "manual" | "none";
-
-export interface UserAccount {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  workspace_id: string;
-  created_at?: string;
-}
-
-export interface AuthState {
-  user: UserAccount | null;
-  csrf_token: string;
-}
 
 export interface Evidence {
   page: number;
@@ -131,7 +116,6 @@ export interface FieldEdit {
 }
 
 export interface Workspace {
-  user?: UserAccount;
   documents: DocumentSummary[];
   ocr_enabled: boolean;
   extraction_mode?: string;

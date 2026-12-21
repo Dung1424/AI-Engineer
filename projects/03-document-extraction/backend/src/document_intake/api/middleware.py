@@ -1,4 +1,4 @@
-"""Origin, CSRF, giới hạn body và log metadata; không log nội dung tài liệu/cookie."""
+"""Kiểm Origin, giới hạn body và log metadata; gán workspace local cố định."""
 
 import json
 import logging
@@ -8,9 +8,9 @@ import uuid
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
-from document_intake.domain.errors import AppError
-
 logger = logging.getLogger("document_intake.http")
+
+LOCAL_WORKSPACE_ID = "local-workspace"
 
 
 class RequestMiddleware(BaseHTTPMiddleware):
@@ -22,16 +22,13 @@ class RequestMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
         request_id = uuid.uuid4().hex
         request.state.request_id = request_id
+        request.state.owner_id = LOCAL_WORKSPACE_ID
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
             if origin not in self.allowed_origins:
                 return self.error(
                     request_id, "origin_not_allowed", "Nguồn gửi yêu cầu không được cho phép.", 403
                 )
-            try:
-                request.app.state.auth.validate_write(request)
-            except AppError as error:
-                return self.error(request_id, error.code, error.message, error.status)
             chunks = []
             size = 0
             max_body = (

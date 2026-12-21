@@ -1,4 +1,4 @@
-from conftest import authenticate, edit_input, job_input, run_job, sample, wait_job
+from conftest import edit_input, job_input, run_job, sample, wait_job
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -92,40 +92,29 @@ def test_transcription_creates_version_and_invalidates_current_report(setup):
     assert len(final["reports"]) == 1
 
 
-def test_owner_isolation_for_read_write_audio_snapshots_exports(setup):
+def test_shared_local_workspace_without_auth_or_csrf(setup):
     client, app, _ = setup
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200
+    assert ready.json()["scope"] == "local_workspace"
+
     detail = run_job(client, sample(client))
     call_id, report_id = detail["id"], detail["report"]["id"]
-    # Không mở lifespan thứ hai vì startup sẽ phục hồi các job còn dở.
-    stranger = TestClient(app, base_url="http://localhost")
-    authenticate(stranger, email="other@may.vn", name="Đội khác", password="OtherUser1234!")
-    for path in [
-        "",
-        "/audio",
-        "/transcripts/1",
-        f"/reports/{report_id}",
-        f"/reports/{report_id}/export",
-    ]:
-        assert stranger.get(f"/api/calls/{call_id}{path}").status_code == 404
-    assert stranger.get("/api/workspace").json()["calls"] == []
-    assert stranger.post(f"/api/calls/{call_id}/jobs", json=job_input(detail)).status_code == 404
-    assert (
-        stranger.put(f"/api/calls/{call_id}/transcript", json=edit_input(detail)).status_code == 404
-    )
-    assert (
-        stranger.put(
-            f"/api/calls/{call_id}/reports/{report_id}/review",
-            json={"revision": detail["revision"], "status": "reviewed", "note": "Kiểm tra nguồn."},
-        ).status_code
-        == 404
-    )
-    assert (
-        stranger.request(
-            "DELETE", f"/api/calls/{call_id}", json={"revision": detail["revision"]}
-        ).status_code
-        == 404
-    )
-    stranger.close()
+    # Một trình duyệt khác mở app cũng thấy chung kho local-workspace, không cần đăng nhập hay CSRF.
+    peer = TestClient(app, base_url="http://localhost")
+    try:
+        assert [c["id"] for c in peer.get("/api/workspace").json()["calls"]] == [call_id]
+        for path in [
+            "",
+            "/audio",
+            "/transcripts/1",
+            f"/reports/{report_id}",
+            f"/reports/{report_id}/export",
+        ]:
+            assert peer.get(f"/api/calls/{call_id}{path}").status_code == 200
+        assert peer.get("/api/calls/nonexistent").status_code == 404
+    finally:
+        peer.close()
 
 
 def test_review_revision_and_cascade_delete(setup):

@@ -1,46 +1,6 @@
-"""Kiểm thử nâng cấp RecSys: RBAC, CSRF, Onboarding, Item-to-Item, Exposure CTR, Policy động, Catalog CRUD & Retrain hot-swap."""
+"""Kiểm thử nâng cấp RecSys: Onboarding, Item-to-Item, Exposure CTR, Policy động, Catalog CRUD & Retrain hot-swap."""
 
 import uuid
-
-from conftest import authenticate
-from fastapi.testclient import TestClient
-
-
-def test_rbac_csrf_and_admin_boundaries(system):
-    admin_client, app, _ = system
-    # Chưa đăng nhập bị chặn 401.
-    with TestClient(app, base_url="http://localhost") as anon:
-        assert anon.get("/api/workspace").status_code == 401
-        assert (
-            anon.post(
-                "/api/auth/login", json={"email": "x@y.vn", "password": "Password123!"}
-            ).status_code
-            == 403
-        )
-
-    # Tài khoản thứ 2 đăng ký mặc định là member -> bị chặn 403 ở tất cả route /api/admin/*.
-    with TestClient(app, base_url="http://localhost") as member:
-        user = authenticate(member, email="member@may.vn", name="Thành viên")
-        assert user["role"] == "member"
-        assert member.get("/api/admin/analytics").status_code == 403
-        assert (
-            member.post("/api/admin/retrain", json={"include_live_interactions": True}).status_code
-            == 403
-        )
-        assert member.get("/api/admin/users").status_code == 403
-
-    # Admin tạo thêm thành viên và xem danh sách thành viên thành công.
-    created = admin_client.post(
-        "/api/admin/users",
-        json={
-            "email": "analyst@may.vn",
-            "name": "Chuyên viên",
-            "password": "Password123!",
-            "role": "member",
-        },
-    )
-    assert created.status_code == 201
-    assert len(admin_client.get("/api/admin/users").json()["items"]) == 3
 
 
 def test_onboarding_similar_exposure_ctr_and_policy_update(system):
@@ -100,7 +60,7 @@ def test_onboarding_similar_exposure_ctr_and_policy_update(system):
     assert analytics["likes"] == 1
     assert analytics["ctr"] == 0.25
 
-    # 4. Admin cập nhật Policy động (đổi trọng số & diversity_lambda).
+    # 4. Studio vận hành cập nhật Policy động (đổi trọng số & diversity_lambda).
     pol = client.put(
         "/api/admin/policy",
         json={
@@ -115,7 +75,7 @@ def test_onboarding_similar_exposure_ctr_and_policy_update(system):
     )
     assert pol.status_code == 200
     assert pol.json()["policy"]["diversity_lambda"] == 0.65
-    assert pol.json()["policy"]["updated_by"] == "admin@may.vn"
+    assert pol.json()["policy"]["updated_by"] == "local-workspace"
 
 
 def test_admin_catalog_crud_and_live_retrain_hot_swap(system):
@@ -123,7 +83,7 @@ def test_admin_catalog_crud_and_live_retrain_hot_swap(system):
     before = client.get("/api/workspace").json()["model"]
     assert before["total_items"] == 24
 
-    # Admin thêm tài nguyên mới -> tự động retrain & hot-swap không cần restart server!
+    # Thêm tài nguyên mới -> tự động retrain & hot-swap không cần restart server!
     added = client.post(
         "/api/admin/catalog",
         json={
@@ -159,12 +119,12 @@ def test_admin_catalog_crud_and_live_retrain_hot_swap(system):
     rec_ids = [r["item_id"] for r in rec["results"]]
     assert "vision-segmentation-lab" in rec_ids
 
-    # Admin bấm Retrain gộp tương tác thực -> live_events_included tăng > 0!
+    # Bấm Retrain gộp tương tác thực -> live_events_included tăng > 0!
     retrained = client.post("/api/admin/retrain", json={"include_live_interactions": True})
     assert retrained.status_code == 200
     assert retrained.json()["model"]["live_events_included"] >= 1
 
-    # Admin xóa bài tùy chỉnh -> catalog trở về 24; xóa bài gốc bị chặn 400.
+    # Xóa bài tùy chỉnh -> catalog trở về 24; xóa bài gốc bị chặn 400.
     assert client.delete("/api/admin/catalog/python-basics").status_code == 400
     assert client.delete("/api/admin/catalog/vision-segmentation-lab").status_code == 200
     assert client.get("/api/workspace").json()["model"]["total_items"] == 24

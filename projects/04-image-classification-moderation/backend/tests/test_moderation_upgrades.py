@@ -1,10 +1,10 @@
-"""Kiểm thử nâng cấp M1–M3: Auth/RBAC, dHash blocklist, OOD, Policy động, Vision Hybrid và CSV."""
+"""Kiểm thử nâng cấp M1–M3: dHash blocklist, QR Detector, Policy động, Vision Hybrid, Async Queue và CSV."""
 
 import io
 import json
 
 import httpx
-from conftest import FakeAnalyzer, authenticate, review_payload, sample
+from conftest import FakeAnalyzer, review_payload, sample
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
@@ -28,67 +28,6 @@ def _patterned_image_bytes(size=(360, 260), quality=92, fmt="JPEG"):
     else:
         img.save(buf, format=fmt)
     return buf.getvalue()
-
-
-def test_rbac_uploader_moderator_admin_and_csrf(app, client):
-    # Admin tạo thêm uploader và moderator trong cùng kho.
-    res_up = client.post(
-        "/api/v1/admin/users",
-        json={
-            "email": "up@may.vn",
-            "name": "Uploader",
-            "password": "Password123!",
-            "role": "uploader",
-        },
-    )
-    assert res_up.status_code == 201
-    res_mod = client.post(
-        "/api/v1/admin/users",
-        json={
-            "email": "mod@may.vn",
-            "name": "Moderator",
-            "password": "Password123!",
-            "role": "moderator",
-        },
-    )
-    assert res_mod.status_code == 201
-    assert len(client.get("/api/v1/admin/users").json()["items"]) == 3
-
-    # Uploader tải ảnh được, nhưng bị chặn duyệt, phân tích lại, chỉnh policy và xuất hàng loạt.
-    with TestClient(app, base_url="http://localhost") as uploader:
-        authenticate(uploader, email="up@may.vn", password="Password123!")
-        img = sample(uploader, "flower")
-        path = "/api/v1/images/" + img["id"]
-        assert uploader.put(path + "/review", json=review_payload(img)).status_code == 403
-        assert uploader.post(path + "/reanalyze", json={"revision": 1}).status_code == 403
-        assert uploader.put("/api/v1/policy", json={"blur_threshold": 60}).status_code == 403
-        assert uploader.get("/api/v1/images/export/batch?format=csv").status_code == 403
-        # Thiếu CSRF token bị chặn 403.
-        saved_csrf = uploader.headers.pop("X-CSRF-Token")
-        assert uploader.post("/api/v1/samples/dark", json={}).status_code == 403
-        uploader.headers["X-CSRF-Token"] = saved_csrf
-
-    # Moderator duyệt được và ghi actor_email/actor_role, nhưng không chỉnh được policy hay admin/users.
-    with TestClient(app, base_url="http://localhost") as moderator:
-        authenticate(moderator, email="mod@may.vn", password="Password123!")
-        reviewed = moderator.put(
-            "/api/v1/images/" + img["id"] + "/review", json=review_payload(img)
-        )
-        assert reviewed.status_code == 200
-        body = reviewed.json()
-        assert body["reviewed_by"] == "mod@may.vn"
-        assert body["history"][0]["actor_email"] == "mod@may.vn"
-        assert body["history"][0]["actor_role"] == "moderator"
-        assert moderator.put("/api/v1/policy", json={"blur_threshold": 60}).status_code == 403
-        assert moderator.get("/api/v1/admin/users").status_code == 403
-
-    # Uploader không được xóa ảnh đã được duyệt.
-    with TestClient(app, base_url="http://localhost") as uploader:
-        authenticate(uploader, email="up@may.vn", password="Password123!")
-        assert (
-            uploader.delete(f"/api/v1/images/{img['id']}?revision={body['revision']}").status_code
-            == 403
-        )
 
 
 def test_perceptual_dhash_detects_resized_blocklist_match(client):
@@ -204,7 +143,6 @@ def test_vision_hybrid_ready_and_quota_4006_fallback(tmp_path):
     initialize_database(cfg)
     app = create_app(cfg, analyzer=FakeAnalyzer(), vision_client=vision_ok)
     with TestClient(app, base_url="http://localhost") as c:
-        authenticate(c)
         img = sample(c, "flower")
         assert img["analysis"]["vision"]["status"] == "ready"
         assert img["business_group"] == "Khác"
@@ -242,7 +180,6 @@ def test_async_job_queue_202_and_crash_recovery(tmp_path):
     initialize_database(cfg)
     app = create_app(cfg, analyzer=FakeAnalyzer())
     with TestClient(app, base_url="http://localhost") as c:
-        authenticate(c)
         raw = _patterned_image_bytes(size=(400, 300), quality=92)
         resp = c.post(
             "/api/v1/images/upload", files={"file": ("async-test.jpg", raw, "image/jpeg")}
@@ -270,7 +207,7 @@ def test_async_job_queue_202_and_crash_recovery(tmp_path):
                 AnalysisJob(
                     id="stale-job-001",
                     image_id=detail["id"],
-                    owner_id=c.get("/api/v1/auth/me").json()["user"]["workspace_id"],
+                    owner_id="local-workspace",
                     job_type="reanalyze",
                     status="running",
                     stage="stage2_vision",
@@ -330,7 +267,6 @@ def test_safety_aware_gating_blocklist_fast_fail_and_manual_escalate(tmp_path):
     app = create_app(cfg, analyzer=FakeAnalyzer(), vision_client=vision)
 
     with TestClient(app, base_url="http://localhost") as c:
-        authenticate(c)
         # Đặt strict_cost_gated: không có cờ QR/trùng lặp -> VLM bị bỏ qua để tiết kiệm quota!
         pol = c.put(
             "/api/v1/policy",
@@ -420,7 +356,6 @@ def test_three_lane_auto_approve_and_moderator_override(tmp_path):
     app = create_app(cfg, analyzer=FakeAnalyzer(), vision_client=vision)
 
     with TestClient(app, base_url="http://localhost") as c:
-        authenticate(c)
         assert (
             c.put(
                 "/api/v1/policy",

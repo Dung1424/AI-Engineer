@@ -2,17 +2,13 @@
 import type { Decision, ReviewDraft } from "../types";
 import AppIcon from "./AppIcon.vue";
 
-withDefaults(
-  defineProps<{
-    draft: ReviewDraft;
-    disabled: boolean;
-    canSave: boolean;
-    canModerate?: boolean;
-    dirty: boolean;
-    safetyAssessed: boolean;
-  }>(),
-  { canModerate: true },
-);
+defineProps<{
+  draft: ReviewDraft;
+  disabled: boolean;
+  canSave: boolean;
+  dirty: boolean;
+  safetyAssessed: boolean;
+}>();
 const emit = defineEmits<{ edit: [Partial<ReviewDraft>]; save: [] }>();
 const choices: {
   value: Decision;
@@ -55,14 +51,6 @@ const choices: {
         Chuyển ảnh.
       </p>
     </div>
-    <div v-if="canModerate === false" class="review-scope rbac-readonly">
-      <AppIcon name="shield" :size="16" />
-      <p>
-        Tài khoản của bạn mang vai trò <strong>Tải ảnh (uploader)</strong> nên
-        chỉ xem được trạng thái. Chỉ <strong>Kiểm duyệt viên</strong> hoặc
-        <strong>Quản trị viên</strong> mới được lưu quyết định.
-      </p>
-    </div>
     <div v-if="!safetyAssessed" class="review-scope">
       <AppIcon name="info" :size="16" />
       <p>
@@ -70,10 +58,7 @@ const choices: {
         việc tự kiểm tra ảnh.
       </p>
     </div>
-    <fieldset
-      :disabled="disabled || canModerate === false"
-      class="decision-choices"
-    >
+    <fieldset :disabled="disabled" class="decision-choices">
       <legend class="sr-only">Chọn quyết định</legend>
       <label
         v-for="choice in choices"
@@ -98,7 +83,7 @@ const choices: {
     ><input
       id="image-category"
       class="text-input"
-      :disabled="disabled || canModerate === false"
+      :disabled="disabled"
       maxlength="100"
       placeholder="Ví dụ: Hoa, kiến trúc, sản phẩm…"
       :value="draft.category"
@@ -109,7 +94,7 @@ const choices: {
       >Lý do quyết định <span>BẮT BUỘC</span></label
     ><textarea
       id="review-reason"
-      :disabled="disabled || canModerate === false"
+      :disabled="disabled"
       maxlength="1000"
       rows="4"
       placeholder="Ghi điều bạn đã quan sát, lý do duyệt hoặc cần xem lại…"
@@ -121,7 +106,7 @@ const choices: {
     ><label class="inspection-check"
       ><input
         type="checkbox"
-        :disabled="disabled || canModerate === false"
+        :disabled="disabled"
         :checked="draft.inspected"
         @change="
           emit('edit', {
@@ -141,7 +126,7 @@ const choices: {
         }}</span
       ><button
         class="primary-button"
-        :disabled="!canSave || disabled || canModerate === false"
+        :disabled="!canSave || disabled"
         type="submit"
       >
         <AppIcon name="check" :size="16" />Lưu quyết định

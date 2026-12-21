@@ -23,8 +23,6 @@ class Settings(BaseSettings):
     cloudflare_proxy_url: SecretStr = SecretStr("")
     # Upload xong tự chép lời + phân tích QA bằng Cloudflare (không cần chọn engine).
     auto_process_uploads: bool = True
-    cookie_secure: bool = False
-    session_hours: int = Field(default=24, ge=1, le=168)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     allowed_origins: list[str] = [
         "http://127.0.0.1:5181",

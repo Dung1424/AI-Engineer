@@ -29,10 +29,6 @@ export function useSearch() {
       ? "image"
       : "text",
   );
-  const canEdit = computed(() => {
-    const role = workspace.value?.user?.role;
-    return !role || role === "admin" || role === "editor";
-  });
   const assets = computed(() => {
     const all = workspace.value?.assets ?? [];
     if (mode.value === "all") return all;
@@ -88,15 +84,6 @@ export function useSearch() {
     }
     return null;
   });
-
-  function reset() {
-    workspace.value = null;
-    response.value = null;
-    sourceId.value = null;
-    selectedTags.value = [];
-    error.value = "";
-    notice.value = "";
-  }
 
   function toggleTag(tag: string) {
     const exists = selectedTags.value.includes(tag);
@@ -243,7 +230,6 @@ export function useSearch() {
     notice,
     response,
     kind,
-    canEdit,
     assets,
     textAssets,
     imageAssets,
@@ -252,7 +238,6 @@ export function useSearch() {
     model,
     indexed,
     needsReindexKind,
-    reset,
     toggleTag,
     load,
     seed,

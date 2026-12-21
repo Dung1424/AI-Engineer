@@ -1,21 +1,6 @@
 export type Kind = "text" | "image";
 export type Mode = "all" | "text" | "description" | "similar" | "visual";
 export type SearchStrategy = "hybrid" | "dense" | "lexical";
-export type UserRole = "admin" | "editor" | "viewer";
-
-export interface UserAccount {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  workspace_id: string;
-  created_at?: string;
-}
-
-export interface AuthState {
-  user: UserAccount | null;
-  csrf_token: string;
-}
 
 export interface Asset {
   id: string;
@@ -41,7 +26,6 @@ export interface Model {
 }
 
 export interface Workspace {
-  user?: UserAccount;
   assets: Asset[];
   tags?: string[];
   collections: Collection[];
@@ -99,9 +83,3 @@ export interface SearchInput {
   top_k: number;
   min_score: number | null;
 }
-
-export const roleLabels: Record<UserRole, string> = {
-  admin: "Quản trị",
-  editor: "Biên tập",
-  viewer: "Người xem",
-};

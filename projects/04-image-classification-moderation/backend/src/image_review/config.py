@@ -26,8 +26,6 @@ class Settings(BaseSettings):
     job_lease_seconds: int = Field(default=90, ge=15, le=600)
     job_max_attempts: int = Field(default=2, ge=1, le=5)
     max_images: int = Field(default=60, ge=1, le=200)
-    cookie_secure: bool = False
-    session_hours: int = Field(default=24, ge=1, le=168)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     allowed_origins: list[str] = [
         "http://127.0.0.1:5178",

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { Analysis, ImageDetail } from "../types";
-import { decisionLabels, priorityLabels, roleLabels } from "../types";
+import { decisionLabels, priorityLabels } from "../types";
 import { api } from "../services/api";
 import AnalysisPanel from "./AnalysisPanel.vue";
 import AppIcon from "./AppIcon.vue";
@@ -106,7 +106,7 @@ function formatDate(value: string) {
       </div>
       <AnalysisPanel :analysis="snapshot" /></template
     ><template v-else
-      ><h3>Mỗi quyết định đều có lý do và người thực hiện.</h3>
+      ><h3>Mỗi quyết định đều có lý do và lịch sử đối chiếu.</h3>
       <p class="history-intro">
         Các lần phân tích được giữ riêng bất biến; phân tích lại không xóa kết
         quả cũ.
@@ -126,10 +126,8 @@ function formatDate(value: string) {
           <strong>{{ actions[event.action] ?? event.action }}</strong
           ><small
             >Bản {{ event.revision }} · {{ formatDate(event.created_at) }}
-            <template v-if="event.actor_email">
-              · {{ event.actor_email }} ({{
-                event.actor_role ? roleLabels[event.actor_role] : ""
-              }})
+            <template v-if="event.actor_role === 'system_policy'">
+              · Tự động (Policy)
             </template></small
           >
           <p v-if="event.changes.after">
@@ -153,8 +151,8 @@ function formatDate(value: string) {
         </div>
       </div>
       <p class="history-disclaimer">
-        Mọi sự kiện đều ghi nhận email, vai trò RBAC và mã snapshot phân tích
-        tương ứng.
+        Mọi sự kiện đều lưu kèm thời gian, lý do và mã snapshot phân tích tương
+        ứng.
       </p></template
     >
   </div>

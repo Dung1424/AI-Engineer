@@ -1,14 +1,3 @@
-export type UserRole = "admin" | "reviewer" | "agent";
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  workspace_id: string;
-  created_at: string;
-}
-
 export interface Segment {
   id: number;
   start: number;
@@ -115,7 +104,7 @@ export interface ReviewEvent {
   id: number;
   report_id: string;
   actor_email: string;
-  actor_role: UserRole;
+  actor_role: string;
   status: string;
   note: string;
   final_qa_score: number | null;
@@ -187,7 +176,6 @@ export interface SampleItem {
 }
 
 export interface Workspace {
-  user?: AuthUser;
   calls: CallRecord[];
   samples: SampleItem[];
   qa_summary?: QASummary;

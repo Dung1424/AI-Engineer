@@ -28,8 +28,6 @@ class Settings(BaseSettings):
     cloudflare_use_environment_proxy: bool = True
     cloudflare_proxy_url: SecretStr = SecretStr("")
     translator_timeout_seconds: float = Field(default=15.0, ge=2.0, le=60.0)
-    cookie_secure: bool = False
-    session_hours: int = Field(default=24, ge=1, le=168)
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     allowed_origins: list[str] = [
         "http://127.0.0.1:5179",

@@ -15,13 +15,6 @@ vi.mock("../services/api", () => ({
 }));
 
 const workspace: Workspace = {
-  user: {
-    id: "u1",
-    email: "admin@may.vn",
-    name: "Admin",
-    role: "admin",
-    workspace_id: "ws-1",
-  },
   assets: [
     {
       id: "a",
@@ -141,15 +134,5 @@ describe("Trạng thái tìm kiếm", () => {
     expect(state.kind.value).toBe("image");
     state.toggleTag("chính sách");
     expect(state.selectedTags.value).toEqual([]);
-  });
-
-  it("phân quyền canEdit đúng theo vai trò viewer vs editor", async () => {
-    const state = useSearch();
-    vi.mocked(api.workspace).mockResolvedValue({
-      ...workspace,
-      user: { ...workspace.user!, role: "viewer" },
-    });
-    await state.load();
-    expect(state.canEdit.value).toBe(false);
   });
 });

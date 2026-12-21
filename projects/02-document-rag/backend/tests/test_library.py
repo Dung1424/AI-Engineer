@@ -2,11 +2,8 @@ from io import BytesIO
 
 import pytest
 from conftest import ask, build, upload
-from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
-
-from document_rag.main import create_app
 
 
 def test_upload_chunk_offsets_and_duplicate_does_not_stale_index(client):
@@ -104,28 +101,6 @@ def test_upload_delete_require_reindex_and_erase_used_history(client, indexed):
     assert client.get("/api/v1/workspace").json()["index"]["state"] == "stale"
     assert ask(client, request_id="after-delete-001").status_code == 409
     assert client.post("/api/v1/indexes", json={"backend": "tfidf"}).status_code == 422
-
-
-def test_workspace_isolation(settings, client, indexed):
-    question = ask(client).json()["id"]
-    with TestClient(create_app(settings), base_url="http://localhost") as other:
-        from conftest import authenticate
-
-        authenticate(other, "other@example.test")
-        assert other.get("/api/v1/documents").json()["items"] == []
-        for method, path in [
-            ("GET", "documents/" + indexed["id"]),
-            ("DELETE", "documents/" + indexed["id"]),
-            ("GET", "questions/" + question),
-            ("DELETE", "questions/" + question),
-        ]:
-            assert other.request(method, "/api/v1/" + path).status_code == 404
-        own = upload(
-            other, name="other.md", text="Quy định riêng của người khác về việc đổi trả."
-        ).json()["document"]
-        build(other)
-        assert ask(other, document_ids=[indexed["id"]]).status_code == 404
-        assert own["id"] != indexed["id"]
 
 
 def test_sample_endpoint_is_not_part_of_application(client):

@@ -1,16 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { api } from "./services/api";
-import type {
-  PolicyConfig,
-  ReviewDraft,
-  UserAccount,
-  UserRole,
-} from "./types";
-import { roleLabels, visionModeLabels } from "./types";
+import type { PolicyConfig, ReviewDraft } from "./types";
+import { visionModeLabels } from "./types";
 import { useImages } from "./composables/useImages";
 import AppIcon from "./components/AppIcon.vue";
-import AuthPanel from "./components/AuthPanel.vue";
 import ImageGallery from "./components/ImageGallery.vue";
 import ImageInspector from "./components/ImageInspector.vue";
 import UploadDialog from "./components/UploadDialog.vue";
@@ -28,28 +21,15 @@ const {
   conflict,
   dirty,
   canSave,
-  canModerate,
-  canEditPolicy,
 } = store;
 
-const user = ref<UserAccount | null>(null);
-const authChecked = ref(false);
 const uploadOpen = ref(false);
-const teamOpen = ref(false);
 const policyOpen = ref(false);
 const query = ref("");
 const filter = ref("all");
 const signalFilter = ref<"all" | "content" | "quality" | "duplicate" | "qr">(
   "all",
 );
-
-const teamMembers = ref<UserAccount[]>([]);
-const teamName = ref("");
-const teamEmail = ref("");
-const teamPassword = ref("");
-const teamRole = ref<UserRole>("moderator");
-const teamBusy = ref(false);
-const teamError = ref("");
 
 const policyForm = ref<Omit<PolicyConfig, "version">>({
   min_short_side: 224,
@@ -143,56 +123,6 @@ async function uploadMany(files: File[]) {
   if (await store.uploadMany(files)) uploadOpen.value = false;
 }
 
-async function onAuthenticated(account: UserAccount) {
-  user.value = account;
-  await store.refresh();
-}
-
-async function logout() {
-  try {
-    await api.logout();
-  } finally {
-    user.value = null;
-    teamOpen.value = false;
-    policyOpen.value = false;
-    store.reset();
-  }
-}
-
-async function openTeam() {
-  teamOpen.value = true;
-  teamError.value = "";
-  try {
-    const res = await api.listUsers();
-    teamMembers.value = res.items;
-  } catch (cause) {
-    teamError.value =
-      cause instanceof Error ? cause.message : "Không tải được danh sách nhóm.";
-  }
-}
-
-async function createTeamMember() {
-  teamBusy.value = true;
-  teamError.value = "";
-  try {
-    const res = await api.createUser(
-      teamEmail.value.trim(),
-      teamName.value.trim(),
-      teamPassword.value,
-      teamRole.value,
-    );
-    teamMembers.value = [...teamMembers.value, res.user];
-    teamName.value = "";
-    teamEmail.value = "";
-    teamPassword.value = "";
-  } catch (cause) {
-    teamError.value =
-      cause instanceof Error ? cause.message : "Không tạo được thành viên.";
-  } finally {
-    teamBusy.value = false;
-  }
-}
-
 function openPolicy() {
   const currentPolicy = workspace.value?.policy;
   if (currentPolicy) {
@@ -217,8 +147,7 @@ async function savePolicy() {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (!user.value || uploadOpen.value || teamOpen.value || policyOpen.value)
-    return;
+  if (uploadOpen.value || policyOpen.value) return;
   const tag = (event.target as HTMLElement | null)?.tagName ?? "";
   if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -233,7 +162,7 @@ function handleKeydown(event: KeyboardEvent) {
     if (target) store.select(target.id);
     return;
   }
-  if (!current.value || !canModerate.value) return;
+  if (!current.value) return;
   if (key === "a") edit({ decision: "approved" });
   else if (key === "r") edit({ decision: "rejected" });
   else if (key === "p") edit({ decision: "pending" });
@@ -254,13 +183,7 @@ watch(
 
 onMounted(async () => {
   window.addEventListener("keydown", handleKeydown);
-  try {
-    const auth = await api.authMe();
-    user.value = auth.user;
-    if (auth.user) await store.refresh();
-  } finally {
-    authChecked.value = true;
-  }
+  await store.refresh();
 });
 
 onBeforeUnmount(() => {
@@ -268,11 +191,7 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <div v-if="!authChecked" class="auth-stage">
-    <p class="muted">Đang kiểm tra phiên đăng nhập…</p>
-  </div>
-  <AuthPanel v-else-if="!user" @authenticated="onAuthenticated" />
-  <div v-else class="app-shell">
+  <div class="app-shell">
     <header class="app-header">
       <a class="brand" href="/"
         ><span class="brand-icon"
@@ -304,7 +223,7 @@ onBeforeUnmount(() => {
       <div class="header-path">
         <span>Không gian kiểm duyệt</span
         ><AppIcon name="right" :size="12" /><strong
-          >Phân loại &amp; Moderation RBAC</strong
+          >Phân loại &amp; Kiểm duyệt ảnh</strong
         >
       </div>
       <div class="header-actions">
@@ -345,34 +264,12 @@ onBeforeUnmount(() => {
             </div>
           </div>
         </details>
-        <span class="role-pill" :class="user.role">{{
-          roleLabels[user.role]
-        }}</span>
-        <button
-          v-if="canEditPolicy"
-          type="button"
-          class="text-button"
-          @click="openPolicy"
-        >
+        <button type="button" class="text-button" @click="openPolicy">
           Policy
-        </button>
-        <button
-          v-if="user.role === 'admin'"
-          type="button"
-          class="text-button"
-          @click="openTeam"
-        >
-          Nhóm
         </button>
         <a href="/api/docs" target="_blank" rel="noreferrer" class="api-link"
           >API<AppIcon name="external" :size="13" /></a
         >
-        <button type="button" class="text-button" @click="logout">
-          Đăng xuất
-        </button>
-        <span class="avatar" :title="`${user.name} (${user.email})`">{{
-          user.name.slice(0, 1).toUpperCase()
-        }}</span>
       </div>
     </header>
     <div class="app-layout">
@@ -435,7 +332,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="title-actions">
             <a
-              v-if="canModerate && counts.all > 0"
+              v-if="counts.all > 0"
               class="secondary-button"
               :href="`/api/v1/images/export/batch?format=csv&status=${filter}`"
               download
@@ -543,7 +440,6 @@ onBeforeUnmount(() => {
               v-if="images.length"
               :images="images"
               :selected-id="current?.id"
-              :user-role="user.role"
               :disabled="busy || loading"
               @select="store.select"
               @remove="store.remove"
@@ -609,7 +505,7 @@ onBeforeUnmount(() => {
               <div class="simple-flow">
                 <span>01<b>Phân tích &amp; dHash</b></span
                 ><i></i><span>02<b>Xếp ưu tiên rủi ro</b></span
-                ><i></i><span>03<b>Quyết định theo RBAC</b></span>
+                ><i></i><span>03<b>Quyết định có lịch sử</b></span>
               </div>
             </div>
             <details class="sample-section sample-drawer" :open="counts.all === 0">
@@ -648,8 +544,6 @@ onBeforeUnmount(() => {
             :disabled="busy || loading"
             :dirty="dirty"
             :can-save="canSave"
-            :can-moderate="canModerate"
-            :can-delete="store.canDelete(current)"
             :vision-configured="workspace?.vision?.state === 'configured'"
             @edit="edit"
             @close="store.close"
@@ -678,53 +572,6 @@ onBeforeUnmount(() => {
       @upload="upload"
       @upload-many="uploadMany"
     />
-    <div v-if="teamOpen" class="modal-backdrop" @click.self="teamOpen = false">
-      <section class="modal-card" aria-label="Quản lý thành viên kho">
-        <div class="modal-head">
-          <div>
-            <span class="eyebrow">PHÂN QUYỀN RBAC</span>
-            <h2>Thành viên kho ảnh</h2>
-          </div>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label="Đóng"
-            @click="teamOpen = false"
-          >
-            <AppIcon name="close" :size="18" />
-          </button>
-        </div>
-        <ul class="team-list">
-          <li v-for="member in teamMembers" :key="member.id">
-            <span>{{ member.name }} ({{ member.email }})</span>
-            <span class="role-pill" :class="member.role">{{
-              roleLabels[member.role]
-            }}</span>
-          </li>
-        </ul>
-        <form class="modal-form" @submit.prevent="createTeamMember">
-          <h3>Thêm thành viên mới</h3>
-          <input v-model="teamName" placeholder="Họ tên" required />
-          <input v-model="teamEmail" type="email" placeholder="Email" required />
-          <input
-            v-model="teamPassword"
-            type="password"
-            minlength="8"
-            placeholder="Mật khẩu (>= 8 ký tự)"
-            required
-          />
-          <select v-model="teamRole">
-            <option value="uploader">Tải ảnh (uploader — không được duyệt)</option>
-            <option value="moderator">Kiểm duyệt viên (moderator)</option>
-            <option value="admin">Quản trị viên (admin)</option>
-          </select>
-          <p v-if="teamError" class="inline-error">{{ teamError }}</p>
-          <button class="primary-button" type="submit" :disabled="teamBusy">
-            {{ teamBusy ? "Đang tạo…" : "Thêm vào kho" }}
-          </button>
-        </form>
-      </section>
-    </div>
     <div
       v-if="policyOpen"
       class="modal-backdrop"
@@ -733,7 +580,7 @@ onBeforeUnmount(() => {
       <section class="modal-card" aria-label="Cấu hình ngưỡng Policy">
         <div class="modal-head">
           <div>
-            <span class="eyebrow">POLICY ĐỘNG · ADMIN</span>
+            <span class="eyebrow">POLICY ĐỘNG</span>
             <h2>Ngưỡng kiểm duyệt của kho</h2>
           </div>
           <button

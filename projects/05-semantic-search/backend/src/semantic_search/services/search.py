@@ -20,9 +20,8 @@ class SearchService:
     def _auto_index(self) -> bool:
         return bool(self.settings is None or self.settings.auto_index_on_write)
 
-    def workspace(self, owner, actor=None):
+    def workspace(self, owner):
         return {
-            "user": actor,
             **self.repository.workspace(owner),
             "models": self.encoder.status(),
             "translator": (

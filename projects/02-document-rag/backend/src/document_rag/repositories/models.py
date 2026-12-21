@@ -101,20 +101,3 @@ class Question(Base):
             "uq_running_question", "owner_id", unique=True, sqlite_where=text("status = 'running'")
         ),
     )
-
-
-class User(Base):
-    __tablename__ = "users"
-    id = Column(String(32), primary_key=True)
-    email = Column(String(254), nullable=False, unique=True)
-    name = Column(String(80), nullable=False)
-    password_hash = Column(Text, nullable=False)
-    workspace_id = Column(ForeignKey("workspaces.id"), nullable=False, unique=True)
-
-
-class AuthSession(Base):
-    __tablename__ = "auth_sessions"
-    token_hash = Column(String(64), primary_key=True)
-    user_id = Column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
-    csrf_token = Column(String(64), nullable=False)
-    expires_at = Column(String(40), nullable=False)

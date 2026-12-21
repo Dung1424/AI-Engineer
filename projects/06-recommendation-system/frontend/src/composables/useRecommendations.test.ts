@@ -18,7 +18,6 @@ vi.mock("../services/api", async (importOriginal) => {
 });
 
 const workspace: Workspace = {
-  user: { id: "u1", email: "admin@may.vn", name: "Admin", role: "admin" },
   catalog: [],
   profile: { revision: 0, preferred_categories: [], states: [], history: [] },
   model: {
@@ -68,7 +67,6 @@ describe("Điều phối hồ sơ và gợi ý", () => {
       null,
     );
     expect(state.response.value?.fallback_reason).toBe("cold_start");
-    expect(state.isAdmin.value).toBe(true);
   });
 
   it("retry lỗi mạng giữ nguyên mã và nội dung thao tác", async () => {

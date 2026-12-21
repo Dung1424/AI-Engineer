@@ -4,20 +4,16 @@ import { api, imageUrl } from "../services/api";
 import type { Asset, Kind, SearchResult } from "../types";
 import AppIcon from "./AppIcon.vue";
 
-const props = withDefaults(
-  defineProps<{
-    open: boolean;
-    kind: Kind;
-    asset: Asset | null;
-    result?: SearchResult;
-    busy: boolean;
-    canEdit?: boolean;
-    add: (action: () => Promise<unknown>) => Promise<boolean>;
-    remove: (id: string) => Promise<boolean>;
-    error: string;
-  }>(),
-  { canEdit: true },
-);
+const props = defineProps<{
+  open: boolean;
+  kind: Kind;
+  asset: Asset | null;
+  result?: SearchResult;
+  busy: boolean;
+  add: (action: () => Promise<unknown>) => Promise<boolean>;
+  remove: (id: string) => Promise<boolean>;
+  error: string;
+}>();
 const emit = defineEmits<{ close: []; similar: [id: string] }>();
 const dialog = ref<HTMLDialogElement>();
 const title = ref("");
@@ -204,12 +200,7 @@ async function remove() {
     </form>
     <footer class="dialog-footer">
       <template v-if="asset"
-        ><button
-          v-if="canEdit"
-          class="button danger"
-          :disabled="busy"
-          @click="remove"
-        >
+        ><button class="button danger" :disabled="busy" @click="remove">
           <AppIcon name="trash" />Xóa</button
         ><button
           v-if="asset.kind === 'image'"

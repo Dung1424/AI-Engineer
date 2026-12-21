@@ -1,7 +1,6 @@
 import uuid
 
 import pytest
-from conftest import authenticate
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -130,24 +129,16 @@ def test_category_filter_and_topk(system):
     assert recommendations(client, category="invalid").status_code == 422
 
 
-def test_owner_isolation_and_online_does_not_change_community(system):
+def test_local_workspace_shared_profile_and_online_does_not_change_community(system):
     client, app, _ = system
     initial_model = workspace(client)["model"]
     feedback(client, "like", value=True)
-    with TestClient(app, base_url="http://localhost") as outsider:
-        authenticate(outsider, email="member2@may.vn", name="Thành viên 2")
-        assert workspace(outsider)["profile"] == {
-            "revision": 0,
-            "preferred_categories": [],
-            "states": [],
-            "history": [],
-        }
-        assert recommendations(outsider).json()["fallback_reason"] == "cold_start"
-        feedback(outsider, "hide", value=True)
-    own = workspace(client)
-    assert own["profile"]["states"][0]["liked"] is True
-    assert own["profile"]["states"][0]["hidden"] is False
-    assert own["model"] == initial_model
+    with TestClient(app, base_url="http://localhost") as second_tab:
+        shared = workspace(second_tab)
+        assert shared["profile"]["revision"] == 1
+        assert shared["profile"]["states"][0]["liked"] is True
+        assert shared["model"] == initial_model
+        assert second_tab.get("/api/health/ready").json()["scope"] == "local_workspace"
 
 
 def test_stale_feedback_and_recommendation_rejected(system):
@@ -221,10 +212,9 @@ def test_missing_item_model_and_http_boundaries(system):
     )
     response = client.get("/api/workspace")
     assert response.headers["cache-control"] == "no-store" and response.headers["x-request-id"]
-    assert "recommendation_auth_session" in client.cookies
+    assert response.headers["x-content-type-options"] == "nosniff"
     settings.model_path.unlink()
     with TestClient(create_app(settings), base_url="http://localhost") as missing:
-        authenticate(missing)
         assert workspace(missing)["model"]["ready"] is False
         assert recommendations(missing).status_code == 503
         assert len(workspace(missing)["catalog"]) == 24

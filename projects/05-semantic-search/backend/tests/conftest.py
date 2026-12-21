@@ -51,24 +51,6 @@ class FakeEncoder:
         return vector(512)
 
 
-def authenticate(client, email="admin@may.vn", name="Admin Mây", password="Password123!"):
-    me = client.get("/api/auth/me")
-    assert me.status_code == 200
-    client.headers["X-CSRF-Token"] = me.json()["csrf_token"]
-    reg = client.post(
-        "/api/auth/register",
-        json={"email": email, "name": name, "password": password},
-    )
-    if reg.status_code == 409:
-        login = client.post("/api/auth/login", json={"email": email, "password": password})
-        assert login.status_code == 200, login.text
-        client.headers["X-CSRF-Token"] = login.json()["csrf_token"]
-        return login.json()["user"]
-    assert reg.status_code == 201, reg.text
-    client.headers["X-CSRF-Token"] = reg.json()["csrf_token"]
-    return reg.json()["user"]
-
-
 @pytest.fixture
 def system(tmp_path):
     settings = Settings(
@@ -83,7 +65,6 @@ def system(tmp_path):
     encoder = FakeEncoder()
     app = create_app(settings, encoder)
     with TestClient(app, base_url="http://localhost") as client:
-        authenticate(client)
         yield client, app, encoder
 
 

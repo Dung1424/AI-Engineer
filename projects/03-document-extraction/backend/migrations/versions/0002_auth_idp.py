@@ -1,4 +1,4 @@
-"""Tài khoản, RBAC, phiên CSRF và mở rộng hóa đơn/hợp đồng IDP; giữ dữ liệu cũ."""
+"""Mở rộng hóa đơn/hợp đồng IDP và trường kiểm toán review_events; giữ dữ liệu cũ."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -9,29 +9,6 @@ branch_labels = depends_on = None
 
 
 def upgrade():
-    op.create_table(
-        "users",
-        sa.Column("id", sa.String(32), primary_key=True),
-        sa.Column("email", sa.String(254), nullable=False, unique=True),
-        sa.Column("name", sa.String(80), nullable=False),
-        sa.Column("password_hash", sa.Text, nullable=False),
-        sa.Column("role", sa.String(20), nullable=False, server_default="admin"),
-        sa.Column("workspace_id", sa.String(64), nullable=False),
-        sa.Column("created_at", sa.String(40), nullable=False),
-    )
-    op.create_index("ix_users_workspace_id", "users", ["workspace_id"])
-    op.create_table(
-        "auth_sessions",
-        sa.Column("token_hash", sa.String(64), primary_key=True),
-        sa.Column(
-            "user_id",
-            sa.String(32),
-            sa.ForeignKey("users.id", ondelete="CASCADE"),
-            nullable=True,
-        ),
-        sa.Column("csrf_token", sa.String(64), nullable=False),
-        sa.Column("expires_at", sa.String(40), nullable=False),
-    )
     op.add_column(
         "documents",
         sa.Column("line_items_json", sa.Text, nullable=False, server_default="[]"),
@@ -51,5 +28,4 @@ def upgrade():
 
 
 def downgrade():
-    op.drop_table("auth_sessions")
-    op.drop_table("users")
+    pass

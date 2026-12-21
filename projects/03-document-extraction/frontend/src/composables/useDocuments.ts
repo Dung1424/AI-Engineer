@@ -45,14 +45,8 @@ export function useDocuments() {
         JSON.stringify(toLineItemEdits(current.value)),
   );
 
-  const canReviewDecision = computed(() => {
-    const role = workspace.value?.user?.role;
-    return !role || role === "reviewer" || role === "admin";
-  });
-
   const canApprove = computed(
     () =>
-      canReviewDecision.value &&
       !!current.value &&
       !dirty.value &&
       !busy.value &&
@@ -62,17 +56,6 @@ export function useDocuments() {
   );
 
   let sequence = 0;
-
-  function reset() {
-    sequence++;
-    workspace.value = undefined;
-    current.value = undefined;
-    draft.value = [];
-    draftLineItems.value = [];
-    error.value = "";
-    notice.value = "";
-    conflict.value = false;
-  }
 
   function apply(document: DocumentDetail) {
     current.value = document;
@@ -215,7 +198,7 @@ export function useDocuments() {
   }
 
   async function reject(reason: string) {
-    if (!current.value || !canReviewDecision.value) return false;
+    if (!current.value) return false;
     const { id, revision } = current.value;
     return run(
       () => api.reject(id, revision, reason),
@@ -283,9 +266,7 @@ export function useDocuments() {
     notice,
     dirty,
     canApprove,
-    canReviewDecision,
     conflict,
-    reset,
     refresh,
     select,
     sample,

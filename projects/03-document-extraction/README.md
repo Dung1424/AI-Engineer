@@ -1,14 +1,14 @@
 # Repo 03 · Mây Documents — Đọc, trích xuất & phê duyệt hóa đơn, hợp đồng (IDP)
 
-Hệ thống xử lý chứng từ cục bộ theo kiến trúc **IDP (Intelligent Document Processing)** gồm **Vue 3 + TypeScript**, **FastAPI**, **SQLAlchemy/SQLite**, **Alembic**, **PaddleOCR** (tùy chọn) và **Cloudflare Workers AI** (trích xuất hybrid có bằng chứng).
+Hệ thống xử lý chứng từ cục bộ theo kiến trúc **IDP (Intelligent Document Processing)** gồm **Vue 3 + TypeScript**, **FastAPI**, **SQLAlchemy/SQLite**, **Alembic**, **PaddleOCR** (tùy chọn) và **Cloudflare Workers AI** (trích xuất hybrid có bằng chứng). Mở ứng dụng là vào thẳng không gian làm việc dùng chung `local-workspace` toàn quyền (không yêu cầu đăng nhập).
 
 **Mở ứng dụng:** [Giao diện local](http://127.0.0.1:5177/) · [API và schema](http://127.0.0.1:8012/api/docs). Chỉ hoạt động khi server đang chạy.
 
 ## Những gì dự án đã hoàn thiện (M1–M5)
 
-1. **Tài khoản, phân quyền RBAC & quy trình duyệt chuẩn kế toán (M1):**
-   - Đăng ký/đăng nhập bằng `Argon2id` + `DUMMY_HASH`, session cookie `HttpOnly`/`SameSite=Strict` lưu hash, chống CSRF (`Origin` + `X-CSRF-Token` constant-time) xoay theo phiên.
-   - Ba vai trò trong cùng kho: **Admin** (toàn quyền + thêm thành viên qua UI/CLI), **Reviewer** (đối chiếu, phê duyệt `approved`, từ chối `rejected` kèm lý do), **Clerk** (tải file, sửa bản nháp; không được phê duyệt/từ chối hoặc xóa bản đã duyệt).
+1. **Không gian làm việc local & quy trình duyệt chuẩn kế toán (M1):**
+   - Mở thẳng giao diện làm việc trên kho cục bộ `local-workspace` với đầy đủ quyền tải file, đối chiếu, phê duyệt (`approved`), từ chối (`rejected` kèm lý do), xóa chứng từ và xuất dữ liệu.
+   - Bảo vệ tầng HTTP bằng kiểm tra `Origin` hợp lệ, `TrustedHostMiddleware`, giới hạn dung lượng body và header `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Request-ID`.
    - Chống ghi đè bằng Optimistic Concurrency (`revision` → `409 revision_conflict`) và lưu lịch sử kiểm toán đầy đủ `actor_email`, `actor_role`, `note`, `before/after`.
 
 2. **Trích xuất Hybrid & tự phân loại có căn cứ nguồn (M2):**
@@ -24,7 +24,7 @@ Hệ thống xử lý chứng từ cục bộ theo kiến trúc **IDP (Intellige
 
 4. **Giao diện đối chiếu IDP & xuất dữ liệu (M4):**
    - Chế độ xem song song **Văn bản đã đọc** và **Ảnh & khung OCR** (vẽ SVG bounding box trực tiếp lên ảnh/trang PDF khi bấm vào trường).
-   - Tab chỉnh sửa **Dòng hàng hóa**, luồng **Phê duyệt / Từ chối kèm lý do**, nút **Xóa tài liệu** trực tiếp ở sidebar và thanh tiêu đề (tôn trọng RBAC & `revision`), bộ lọc **Từ chối**, quản lý nhóm RBAC, xuất **JSON**, **CSV (UTF-8 BOM cho Excel)** đơn lẻ và hàng loạt.
+   - Tab chỉnh sửa **Dòng hàng hóa**, luồng **Phê duyệt / Từ chối kèm lý do**, nút **Xóa tài liệu** trực tiếp ở sidebar và thanh tiêu đề (có kiểm tra `revision`), bộ lọc **Từ chối**, xuất **JSON**, **CSV (UTF-8 BOM cho Excel)** đơn lẻ và hàng loạt.
 
 ## Cài đặt và chạy nhanh
 
@@ -49,12 +49,6 @@ cd /Users/dangtiendung/Downloads/AI-Engineer/projects/03-document-extraction
 python3 scripts/dev.py
 ```
 
-Tạo thêm tài khoản theo vai trò qua CLI (ngoài nút **Nhóm** trên giao diện Admin):
-
-```bash
-backend/.venv/bin/document-intake create-user --email clerk@may.vn --name "Nhân viên nhập liệu" --role clerk --workspace-owner ketoan@may.vn
-```
-
 ## Kiểm thử & đánh giá đa tầng
 
 ```bash
@@ -63,7 +57,7 @@ cd /Users/dangtiendung/Downloads/AI-Engineer/projects/03-document-extraction/bac
 .venv/bin/python -m ruff check src tests migrations
 .venv/bin/python -m ruff format --check src tests migrations
 cd ../frontend
-npm test && npm run build
+npm test -- --run && npm run build
 cd ..
 backend/.venv/bin/python scripts/evaluate.py
 ```

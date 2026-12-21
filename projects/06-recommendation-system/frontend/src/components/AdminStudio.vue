@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from "vue";
-import { api } from "../services/api";
+import { reactive, ref, watch } from "vue";
 import type {
   CatalogItemInput,
   Item,
   OnlineAnalytics,
   Policy,
-  UserAccount,
-  UserRole,
   Workspace,
 } from "../types";
 import AppIcon from "./AppIcon.vue";
@@ -63,16 +60,6 @@ const newItem = reactive({
   level: "Trung cấp",
 });
 
-const members = ref<UserAccount[]>([]);
-const memberForm = reactive({
-  name: "",
-  email: "",
-  password: "",
-  role: "member" as UserRole,
-});
-const memberError = ref("");
-const memberBusy = ref(false);
-
 const customItems = () => props.workspace.catalog.filter((it: Item) => it.custom);
 
 function submitPolicy() {
@@ -111,38 +98,6 @@ function submitItem() {
   newItem.description = "";
   newItem.body = "";
 }
-
-async function loadMembers() {
-  try {
-    members.value = (await api.listUsers()).items;
-  } catch {
-    members.value = [];
-  }
-}
-
-async function createMember() {
-  memberError.value = "";
-  memberBusy.value = true;
-  try {
-    const res = await api.createUser(
-      memberForm.email.trim(),
-      memberForm.name.trim(),
-      memberForm.password,
-      memberForm.role,
-    );
-    members.value = [...members.value, res.user];
-    memberForm.name = "";
-    memberForm.email = "";
-    memberForm.password = "";
-  } catch (err) {
-    memberError.value =
-      err instanceof Error ? err.message : "Không tạo được thành viên.";
-  } finally {
-    memberBusy.value = false;
-  }
-}
-
-onMounted(loadMembers);
 </script>
 <template>
   <section class="studio-grid">
@@ -268,7 +223,7 @@ onMounted(loadMembers);
       <div class="retrain-box">
         <label class="checkbox-inline">
           <input v-model="includeLive" type="checkbox" />
-          <span>Gộp tương tác thực từ người dùng vào ma trận cộng đồng</span>
+          <span>Gộp tương tác thực từ hồ sơ cục bộ vào ma trận cộng đồng</span>
         </label>
         <button
           type="button"
@@ -368,37 +323,6 @@ onMounted(loadMembers);
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- 4. Team RBAC -->
-    <div class="studio-card studio-wide">
-      <p class="eyebrow">QUẢN LÝ TÀI KHOẢN RBAC</p>
-      <h2>Thành viên hệ thống ({{ members.length }})</h2>
-      <div class="member-chips">
-        <span v-for="m in members" :key="m.id" class="member-chip">
-          <strong>{{ m.name }}</strong> · {{ m.email }}
-          <em>({{ m.role }})</em>
-        </span>
-      </div>
-      <form class="studio-form inline-member-form" @submit.prevent="createMember">
-        <input v-model="memberForm.name" required placeholder="Tên" />
-        <input v-model="memberForm.email" type="email" required placeholder="Email" />
-        <input
-          v-model="memberForm.password"
-          type="password"
-          required
-          minlength="8"
-          placeholder="Mật khẩu ≥8 ký tự"
-        />
-        <select v-model="memberForm.role">
-          <option value="member">Thành viên (member)</option>
-          <option value="admin">Quản trị (admin)</option>
-        </select>
-        <button type="submit" class="button primary" :disabled="memberBusy">
-          Tạo tài khoản
-        </button>
-      </form>
-      <p v-if="memberError" class="alert error">{{ memberError }}</p>
     </div>
   </section>
 </template>

@@ -37,7 +37,3 @@ tomli==2.5.0
 typing-inspection==0.4.2
 typing_extensions==4.16.0
 uvicorn==0.39.0
-argon2-cffi==25.1.0
-argon2-cffi-bindings==25.1.0
-cffi==2.0.0
-pycparser==2.23

@@ -1,10 +1,8 @@
 import type {
-  AuthUser,
   CallDetail,
   CallRecord,
   JobInput,
   Snapshot,
-  UserRole,
   Workspace,
 } from "../types";
 
@@ -25,16 +23,6 @@ export class ApiError extends Error {
   }
 }
 
-let csrfToken = "";
-
-export function setCsrfToken(token: string) {
-  csrfToken = token || "";
-}
-
-export function getCsrfToken(): string {
-  return csrfToken;
-}
-
 export async function request<T>(
   path: string,
   method = "GET",
@@ -46,9 +34,6 @@ export async function request<T>(
     const headers: Record<string, string> = {};
     if (payload !== undefined && !multipart) {
       headers["Content-Type"] = "application/json";
-    }
-    if (!["GET", "HEAD", "OPTIONS"].includes(method) && csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
     }
     response = await fetch("/api" + path, {
       method,
@@ -79,48 +64,6 @@ export async function request<T>(
 }
 
 export const api = {
-  authMe: async () => {
-    const res = await request<{ user: AuthUser | null; csrf_token: string }>(
-      "/auth/me",
-    );
-    setCsrfToken(res.csrf_token);
-    return res;
-  },
-  register: async (email: string, name: string, password: string) => {
-    const res = await request<{ user: AuthUser; csrf_token: string }>(
-      "/auth/register",
-      "POST",
-      { email, name, password },
-    );
-    setCsrfToken(res.csrf_token);
-    return res;
-  },
-  login: async (email: string, password: string) => {
-    const res = await request<{ user: AuthUser; csrf_token: string }>(
-      "/auth/login",
-      "POST",
-      { email, password },
-    );
-    setCsrfToken(res.csrf_token);
-    return res;
-  },
-  logout: async () => {
-    const res = await request<{ user: null; csrf_token: string }>(
-      "/auth/logout",
-      "POST",
-      {},
-    );
-    setCsrfToken(res.csrf_token);
-    return res;
-  },
-  listUsers: () => request<{ items: AuthUser[] }>("/admin/users"),
-  createUser: (payload: {
-    email: string;
-    name: string;
-    password: string;
-    role: UserRole;
-  }) => request<{ user: AuthUser }>("/admin/users", "POST", payload),
-
   workspace: () => request<Workspace>("/workspace"),
   detail: (id: string) => request<CallDetail>(`/calls/${id}`),
   sample: (id: string) =>

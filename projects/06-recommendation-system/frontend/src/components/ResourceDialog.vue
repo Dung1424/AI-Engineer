@@ -69,7 +69,7 @@ function close() {
       <div class="reader-meta">
         <span>{{ item.minutes }} phút</span>
         <span>{{ item.level }}</span>
-        <span v-if="item.custom">Bài mới (Admin)</span>
+        <span v-if="item.custom">Bài tùy chỉnh</span>
       </div>
       <div v-if="error" class="alert error" role="alert">{{ error }}</div>
       <p class="reader-body">{{ item.body }}</p>

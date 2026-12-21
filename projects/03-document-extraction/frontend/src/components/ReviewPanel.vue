@@ -17,7 +17,6 @@ const props = defineProps<{
   loading: boolean;
   dirty: boolean;
   canApprove: boolean;
-  canReviewDecision: boolean;
 }>();
 const emit = defineEmits<{
   edit: [number, Partial<FieldEdit>];
@@ -291,7 +290,7 @@ function dateLabel(value: string) {
           <small
             >Bản {{ event.revision }} · {{ dateLabel(event.created_at)
             }}<template v-if="event.actor_email">
-              · {{ event.actor_email }} ({{ event.actor_role }})</template
+              · {{ event.actor_email }}</template
             ></small
           >
           <p v-if="event.note" class="event-note">Ghi chú: {{ event.note }}</p>
@@ -346,8 +345,6 @@ function dateLabel(value: string) {
           >
             bởi {{ document.approved_by }}</template
           ></span
-        ><span v-else-if="!canReviewDecision" class="muted"
-          >Vai trò nhập liệu: lưu bản nháp để người duyệt phê duyệt</span
         ><span v-else class="muted">{{
           errors.length
             ? errors.length + " lỗi cần sửa"
@@ -363,14 +360,12 @@ function dateLabel(value: string) {
         >
           <AppIcon name="edit" :size="14" />Lưu đối chiếu</button
         ><button
-          v-if="canReviewDecision"
           class="secondary-button danger-outline"
           :disabled="dirty || busy || loading"
           @click="rejectOpen = !rejectOpen"
         >
           Từ chối</button
         ><button
-          v-if="canReviewDecision"
           class="primary-button"
           :disabled="!canApprove || loading"
           @click="emit('approve')"

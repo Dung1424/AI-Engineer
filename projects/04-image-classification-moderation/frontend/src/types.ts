@@ -1,6 +1,4 @@
 export type Decision = "pending" | "approved" | "rejected";
-export type UserRole = "uploader" | "moderator" | "admin";
-export type ActorRole = UserRole | "system_policy";
 export type Priority = "normal" | "high" | "critical";
 export type SortMode = "priority" | "recent";
 export type ProcessingState = "queued" | "running" | "done" | "failed";
@@ -10,20 +8,6 @@ export type VisionMode =
   | "strict_cost_gated"
   | "always"
   | "off";
-
-export interface UserAccount {
-  id: string;
-  email: string;
-  name: string;
-  role: UserRole;
-  workspace_id: string;
-  created_at?: string;
-}
-
-export interface AuthState {
-  user: UserAccount | null;
-  csrf_token: string;
-}
 
 export interface QRCodeResult {
   found: boolean;
@@ -142,7 +126,7 @@ export interface HistoryEvent {
   action: string;
   analysis_id: number;
   actor_email?: string | null;
-  actor_role?: ActorRole | null;
+  actor_role?: string | null;
   created_at: string;
   changes: {
     before?: { status: Decision; reason: string; category?: string };
@@ -172,7 +156,6 @@ export interface QueueStats {
 }
 
 export interface Workspace {
-  user?: UserAccount;
   images: ImageSummary[];
   queue_stats?: QueueStats;
   policy?: PolicyConfig;
@@ -201,13 +184,6 @@ export const priorityLabels: Record<Priority, string> = {
   critical: "Khẩn cấp",
   high: "Ưu tiên",
   normal: "Bình thường",
-};
-
-export const roleLabels: Record<ActorRole, string> = {
-  admin: "Quản trị",
-  moderator: "Kiểm duyệt",
-  uploader: "Tải ảnh",
-  system_policy: "Tự động (Policy)",
 };
 
 export const laneLabels: Record<RoutingLane, string> = {

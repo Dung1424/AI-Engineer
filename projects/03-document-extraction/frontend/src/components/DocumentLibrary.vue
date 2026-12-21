@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { DocumentSummary, UserRole, Workspace } from "../types";
+import type { DocumentSummary, Workspace } from "../types";
 import AppIcon from "./AppIcon.vue";
 
 const props = defineProps<{
   workspace?: Workspace;
   selectedId?: string;
-  userRole?: UserRole;
   busy: boolean;
   loading: boolean;
 }>();
@@ -29,10 +28,6 @@ const documents = computed(
         (filter.value === "all" || item.status === filter.value),
     ) ?? [],
 );
-
-function canDelete(item: DocumentSummary) {
-  return !(props.userRole === "clerk" && item.status === "approved");
-}
 
 function statusText(status: DocumentSummary["status"]) {
   if (status === "approved") return "Đã xác nhận";
@@ -119,7 +114,6 @@ function statusText(status: DocumentSummary["status"]) {
           >
         </button>
         <button
-          v-if="canDelete(item)"
           type="button"
           class="document-row-delete"
           :aria-label="`Xóa ${item.name}`"

@@ -22,6 +22,8 @@ vi.mock("../services/api", async (original) => {
       rows: vi.fn(),
       train: vi.fn(),
       predict: vi.fn(),
+      batchPredict: vi.fn(),
+      brief: vi.fn(),
       review: vi.fn(),
     },
   };

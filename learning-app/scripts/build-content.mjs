@@ -402,10 +402,10 @@ export async function buildContent() {
       },
       {
         id: "09-prediction-anomaly",
-        title: "Dự đoán và phát hiện bất thường",
+        title: "Dự báo tải, Bất thường & Data Drift",
         icon: "ChartNoAxesCombined",
         color: "violet",
-        tags: ["scikit-learn", "Đánh giá model", "Vue 3"],
+        tags: ["scikit-learn", "PSI Drift", "AIOps"],
         introPath: "projects/09-prediction-anomaly/README.md",
         architecturePath: "projects/09-prediction-anomaly/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5183/",

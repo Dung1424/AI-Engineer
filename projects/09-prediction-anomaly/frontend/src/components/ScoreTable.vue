@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import type { RowsPage, ScoreRow } from "../types";
-import { formatNumber, formatTime, splitLabels } from "../services/api";
+import {
+  featureLabels,
+  formatNumber,
+  formatTime,
+  severityLabels,
+  splitLabels,
+} from "../services/api";
 import AppIcon from "./AppIcon.vue";
+
 defineProps<{
   data: RowsPage;
   split: string;
@@ -15,128 +22,168 @@ defineEmits<{
   review: [row: ScoreRow];
 }>();
 </script>
+
 <template>
   <div class="score-controls">
-    <label
-      >Tập dữ liệu<select
+    <label>
+      Giai đoạn dữ liệu
+      <select
         :value="split"
         :disabled="disabled"
         @change="
           $emit('filter', ($event.target as HTMLSelectElement).value, mode)
         "
       >
-        <option value="test">Test · chưa dùng chọn model</option>
-        <option value="validation">Validation · dùng chọn model</option>
-        <option value="train">Train · model đã học</option>
-        <option value="all">Tất cả phần được chấm</option>
-      </select></label
-    ><label
-      >Phạm vi điểm<select
+        <option value="test">Tập kiểm tra (gần nhất)</option>
+        <option value="validation">Tập chọn mô hình</option>
+        <option value="train">Tập đã học</option>
+        <option value="all">Toàn bộ chuỗi</option>
+      </select>
+    </label>
+    <label>
+      Lọc trạng thái
+      <select
         :value="mode"
         :disabled="disabled"
         @change="
           $emit('filter', split, ($event.target as HTMLSelectElement).value)
         "
       >
-        <option value="all">Tất cả</option>
-        <option value="alerts">Có cảnh báo</option>
-        <option value="false_positives">Cảnh báo nhầm theo nhãn</option>
-        <option value="false_negatives">Bỏ sót theo nhãn</option>
-      </select></label
-    >
+        <option value="all">Tất cả các giờ</option>
+        <option value="alerts">Chỉ giờ có cảnh báo</option>
+        <option value="false_positives">Cảnh báo nhầm</option>
+        <option value="false_negatives">Sự cố bị bỏ sót</option>
+      </select>
+    </label>
   </div>
+
   <div class="table-scroll" tabindex="0" aria-label="Bảng dự đoán và cảnh báo">
     <table>
       <thead>
         <tr>
-          <th>Nguồn / thời điểm</th>
+          <th>Thời điểm</th>
           <th>Thực tế</th>
-          <th>Dự đoán</th>
-          <th>Sai số</th>
-          <th>Điểm bất thường</th>
-          <th>Đối chiếu</th>
+          <th>Dự đoán (90%)</th>
+          <th>Cảnh báo &amp; Nguyên nhân</th>
+          <th>Đối chiếu thực tế</th>
           <th>Thao tác</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="row in data.rows" :key="row.record">
           <th>
-            <b>#{{ row.record }}</b
-            ><small>{{ formatTime(row.observed_at) }}</small
-            ><span class="split-pill">{{ splitLabels[row.split] }}</span>
+            <b>{{ formatTime(row.observed_at) }}</b>
+            <small>#{{ row.record }} · {{ splitLabels[row.split] }}</small>
           </th>
-          <td>{{ row.actual }}</td>
-          <td>{{ formatNumber(row.predicted, 1) }}</td>
-          <td>{{ formatNumber(row.absolute_error, 1) }}</td>
           <td>
-            <span class="alert-pill" :class="{ warning: row.is_alert }">{{
-              row.is_alert ? "Cần kiểm tra" : "Chưa cảnh báo"
-            }}</span><small
-              >{{ formatNumber(row.raw_score, 5) }} · margin
-              {{ formatNumber(row.margin, 5) }}</small
-            >
+            <strong>{{ row.actual }}</strong>
+            <small>lệch {{ formatNumber(row.absolute_error, 1) }}</small>
           </td>
           <td>
-            <span>{{
-              row.incident == null
-                ? "Chưa có nhãn"
-                : row.incident === 1
-                  ? "incident = 1"
-                  : "incident = 0"
-            }}</span><small v-if="row.review">{{
-              row.review.status === "confirmed"
-                ? "Đã xác nhận"
-                : row.review.status === "false_alarm"
-                  ? "Người dùng: cảnh báo nhầm"
-                  : "Cần thêm ngữ cảnh"
-            }}</small
-            ><small v-else>{{
-              row.incident === 1 && !row.is_alert
-                ? "Bỏ sót theo nhãn"
-                : row.incident === 0 && row.is_alert
-                  ? "Cảnh báo nhầm theo nhãn"
-                  : "Chưa có ghi chú"
-            }}</small>
+            <strong>{{ formatNumber(row.predicted, 0) }}</strong>
+            <small v-if="row.lower_bound != null && row.upper_bound != null">
+              [{{ formatNumber(row.lower_bound, 0) }}–{{
+                formatNumber(row.upper_bound, 0)
+              }}]
+            </small>
+            <small v-if="row.residual_anomaly" class="outside-label">
+              Lệch dự báo mạnh
+            </small>
           </td>
           <td>
-            <button
-              class="text-button"
-              :disabled="disabled"
-              @click="$emit('use', row)"
+            <span
+              class="alert-pill"
+              :class="{
+                warning: row.is_alert && row.severity !== 'critical',
+                critical: row.severity === 'critical',
+              }"
             >
-              Nạp đầu vào<AppIcon name="right" :size="12" /></button
-            ><button
-              v-if="row.is_alert"
-              class="text-button"
-              :disabled="disabled"
-              @click="$emit('review', row)"
-            >
-              Đối chiếu<AppIcon name="edit" :size="12" />
-            </button>
+              {{
+                row.is_alert
+                  ? severityLabels[row.severity ?? "warning"]
+                  : "Bình thường"
+              }}
+            </span>
+            <div v-if="row.top_reasons?.length" class="reason-chips">
+              <span
+                v-for="r in row.top_reasons"
+                :key="r.feature"
+                class="reason-chip"
+              >
+                {{ featureLabels[r.feature] ?? r.feature }}
+                {{ r.zscore > 0 ? "↑" : "↓" }}{{ Math.abs(r.zscore) }}σ
+              </span>
+            </div>
+          </td>
+          <td>
+            <span class="incident-tag" :class="{ hit: row.incident === 1 }">
+              {{
+                row.incident == null
+                  ? "Chưa có nhãn"
+                  : row.incident === 1
+                    ? "Có sự cố thật"
+                    : "Không sự cố"
+              }}
+            </span>
+            <small v-if="row.review">
+              {{
+                row.review.status === "confirmed"
+                  ? "✓ Đã xác nhận"
+                  : row.review.status === "false_alarm"
+                    ? "✕ Báo nhầm"
+                    : "? Cần xem thêm"
+              }}
+            </small>
+            <small v-else-if="row.incident === 1 && !row.is_alert" class="outside-label">
+              Bị bỏ sót
+            </small>
+            <small v-else-if="row.incident === 0 && row.is_alert">
+              Báo nhầm
+            </small>
+          </td>
+          <td>
+            <div class="row-actions">
+              <button
+                class="text-button"
+                :disabled="disabled"
+                @click="$emit('use', row)"
+              >
+                Nạp đầu vào
+              </button>
+              <button
+                v-if="row.is_alert"
+                class="text-button primary-link"
+                :disabled="disabled"
+                @click="$emit('review', row)"
+              >
+                Đối chiếu
+              </button>
+            </div>
           </td>
         </tr>
         <tr v-if="!data.rows.length">
-          <td colspan="7" class="empty-note">
-            Không có điểm trong phạm vi này. Không có cảnh báo không chứng minh
-            hệ thống không có sự cố.
+          <td colspan="6" class="empty-note">
+            Không có giờ nào khớp bộ lọc này.
           </td>
         </tr>
       </tbody>
     </table>
   </div>
+
   <div class="pagination">
-    <span
-      >{{ data.total }} điểm · trang {{ data.page }} /
-      {{ Math.max(1, Math.ceil(data.total / 25)) }}</span
-    >
+    <span>
+      {{ data.total }} giờ · trang {{ data.page }} /
+      {{ Math.max(1, Math.ceil(data.total / 25)) }}
+    </span>
     <div>
       <button
         class="button compact"
         :disabled="disabled || data.page <= 1"
         @click="$emit('page', data.page - 1)"
       >
-        Trước</button
-      ><button
+        Trước
+      </button>
+      <button
         class="button compact"
         :disabled="disabled || data.page * 25 >= data.total"
         @click="$emit('page', data.page + 1)"

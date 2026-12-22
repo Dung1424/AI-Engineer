@@ -1,7 +1,9 @@
 import type {
+  BatchPredictionResult,
   Dataset,
   DatasetDetail,
   Features,
+  OpsBrief,
   Prediction,
   Review,
   RowsPage,
@@ -92,6 +94,17 @@ export const api = {
       "POST",
       { request_id: key, features },
     ),
+  batchPredict: (id: string, file: File) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request<BatchPredictionResult>(
+      `/runs/${id}/batch-predict`,
+      "POST",
+      form,
+    );
+  },
+  brief: (id: string, mode: "auto" | "cloudflare" | "deterministic" = "auto") =>
+    request<OpsBrief>(`/runs/${id}/brief`, "POST", { mode }),
   review: (
     runId: string,
     record: number,
@@ -107,24 +120,47 @@ export const api = {
   remove: (id: string) => request<void>(`/datasets/${id}`, "DELETE"),
 };
 export const modelLabels: Record<string, string> = {
-  baseline_mean: "Baseline trung bình",
+  baseline_mean: "Trung bình lịch sử",
+  baseline_naive: "Giờ liền trước (Naive)",
   random_forest: "Random Forest",
+  hist_gradient_boosting: "HistGradientBoosting",
+};
+export const featureLabels: Record<string, string> = {
+  hour: "Giờ trong ngày",
+  day_of_week: "Thứ trong tuần",
+  active_users: "Người dùng online",
+  requests_per_minute: "Lưu lượng / phút",
+  error_rate: "Tỷ lệ lỗi",
+  latency_ms: "Độ trễ (ms)",
+  previous_tickets: "Yêu cầu giờ trước",
 };
 export const splitLabels: Record<string, string> = {
-  train: "Train",
-  validation: "Validation",
-  test: "Test",
+  train: "Tập học",
+  validation: "Tập chọn",
+  test: "Kiểm tra",
   all: "Tất cả",
+};
+export const driftLabels: Record<string, string> = {
+  stable: "Ổn định",
+  moderate: "Hơi lệch",
+  drift: "Thay đổi mạnh",
+};
+export const severityLabels: Record<string, string> = {
+  normal: "Bình thường",
+  warning: "Cảnh báo",
+  critical: "Nghiêm trọng",
 };
 export const formatNumber = (value: number | null | undefined, digits = 2) =>
   value == null
     ? "—"
     : value.toLocaleString("vi-VN", { maximumFractionDigits: digits });
 export const formatTime = (value: string) =>
-  new Date(value).toLocaleString("vi-VN", {
-    hour: "2-digit",
-    day: "2-digit",
-    month: "2-digit",
-  });
+  value
+    ? new Date(value).toLocaleString("vi-VN", {
+        hour: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+      })
+    : "—";
 export const exportUrl = (id: string, format: string) =>
   `/api/runs/${id}/export?format=${format}`;

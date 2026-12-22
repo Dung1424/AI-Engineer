@@ -1,42 +1,40 @@
 # Kiến trúc repo 09
 
-Repo tách HTTP, điều phối nghiệp vụ, thuật toán và lưu trữ. Giao diện không tự train hoặc tính lại metrics. SQLite là nguồn trạng thái của lần chạy; artifact và báo cáo được lưu cùng run khi worker hoàn tất hợp lệ.
+Repo tách rõ HTTP, điều phối nghiệp vụ, động cơ ML cổ điển, trợ lý Ops Brief tùy chọn và lưu trữ SQLite. Giao diện Vue 3 không tự huấn luyện hay tính lại metrics. SQLite là nguồn trạng thái duy nhất của mỗi lần chạy; artifact `joblib`, SHA-256 hash và báo cáo đánh giá được ghi nguyên tử khi worker hoàn tất hợp lệ.
 
 ```mermaid
 flowchart TD
-  UI["Vue: dữ liệu, đánh giá, suy luận"] --> API["FastAPI: schema và phiên"]
-  API --> Service["WorkspaceService"]
-  Service --> Store["Store: transaction và quyền sở hữu"]
-  Store --> DB["SQLite: dữ liệu, run, dự đoán, review"]
-  Service --> Jobs["JobManager: hàng đợi trong process"]
-  Jobs --> Pipe["TrainingPipeline: subprocess có timeout"]
-  Pipe --> Model["Worker: parse, split, fit và score"]
+  UI["Vue 3 AIOps Workstation (App + Evaluation + Scores + Batch)"] --> API["FastAPI REST API & local-workspace"]
+  API --> WS["WorkspaceService (Import / Train / Predict / Batch / Brief)"]
+  WS --> Jobs["JobManager (In-process Queue & Subprocess Guard)"]
+  Jobs --> Pipe["TrainingPipeline (Timeout Subprocess Worker)"]
+  Pipe --> Model["ML Engine (4-Model Race + P10-P90 + IsoForest + PSI Drift)"]
+  WS --> Model
+  WS --> CF["CloudflareOpsAdvisor (Optional LLM + Deterministic Fallback)"]
+  WS --> Store["SQLite Store (datasets / runs / predictions / reviews)"]
   Jobs --> Store
-  Service --> Infer["Kiểm artifact và suy luận"]
+  API --> Export["Report Exporter (Markdown / CSV / JSON)"]
 ```
 
 ## Các lớp và trách nhiệm
 
-| Lớp | Vị trí backend | Chịu trách nhiệm |
+| Lớp | Vị trí | Chịu trách nhiệm |
 | --- | --- | --- |
-| HTTP | `api/routes.py`, `api/middleware.py` | Endpoint, DTO, giới hạn body, cookie phiên, origin và export |
-| Domain | `domain/schemas.py`, `domain/evaluation.py` | Feature whitelist, miền giá trị, công thức metrics |
-| Service | `services/workspace.py` | Nhập nguồn, đặt lịch, tải đúng model, điều phối suy luận |
-| Job | `services/jobs.py` | Chuyển trạng thái, thực thi tuần tự, ghi kết quả hoặc lỗi |
-| Provider | `providers/dataset.py`, `model.py`, `pipeline.py`, `worker.py` | Đọc CSV, thuật toán, serialization và subprocess |
-| Repository | `repositories/store.py`, `models.py` | Truy vấn, transaction, quota, idempotency và revision |
-| Khởi tạo | `main.py`, `database.py`, `cli.py`, migrations | Wiring dependency, vòng đời app và nâng schema |
-
-Frontend cũng tách: `services/api.ts` giao tiếp HTTP; `composables/useLab.ts` quản lý trạng thái, polling và yêu cầu đang chờ; các component hiển thị biểu đồ, bảng, đánh giá, upload và suy luận. `App.vue` ghép các màn hình.
+| Vue/composables | `frontend/src/App.vue`, `composables/useLab.ts`, `components/*` | 5 tab làm việc, Topbar trạng thái Engine & AI, bảng đua 4 model, PSI Drift, Ops Brief và quét lô CSV |
+| API & Middleware | `api/routes.py`, `api/middleware.py` | Endpoint REST, DTO, giới hạn body, gắn `local-workspace`, kiểm Origin/Host và xuất Markdown/CSV/JSON |
+| Service & Jobs | `services/workspace.py`, `services/jobs.py` | Nạp CSV, đặt lịch train bất đồng bộ, hàng đợi 1 luồng, kiểm hash artifact trước suy luận đơn lẻ/lô và gọi Ops Brief |
+| Domain & Evaluation | `domain/schemas.py`, `domain/evaluation.py` | Whitelist 7 đặc trưng, 4 đặc trưng bất thường, chia thời gian purged, MAE/RMSE/R², TP/FP/FN/F1 và PSI Data Drift |
+| ML & Dataset Provider | `providers/dataset.py`, `model.py`, `pipeline.py`, `worker.py` | Đọc CSV train & CSV quét lô, đua 4 ứng viên, Conformal P10–P90, bất thường kép, serialize bundle và subprocess worker |
+| Cloudflare Ops Advisor | `providers/cloudflare.py` | Gọi Cloudflare Workers AI (tùy chọn) tóm tắt khuyến nghị vận hành và fallback luật MLOps xác định offline |
+| SQLite Store | `repositories/store.py`, `models.py` | Truy vấn, transaction `BEGIN IMMEDIATE`, quota, idempotency theo `request_id` và CAS `revision` |
 
 ## Luồng nhập và huấn luyện
 
-1. Trình duyệt gửi CSV hoặc chọn mẫu. API nhận diện chủ sở hữu bằng cookie phiên; provider kiểm toàn bộ nguồn trước khi lưu. Cùng chủ sở hữu và hash nội dung chuẩn hóa thì tái sử dụng dataset đã có.
-2. Nút train gửi `request_id` và `tail_percent`. Store đặt run `queued` trong transaction ngắn, kiểm quota và chặn một dataset có hai run đang hoạt động. Cùng key/cùng payload trả lại run; cùng key/khác payload trả 409.
-3. JobManager có một luồng thực thi; worker giành run sang `running`. Pipeline xuất dữ liệu vào thư mục tạm rồi chạy Python subprocess riêng. Các thư viện BLAS/OpenMP giới hạn một luồng.
-4. Worker chia thời gian, fit hai ứng viên dự đoán trên train, chọn bằng validation; fit Isolation Forest và threshold trên train; chấm validation/test. Incident chỉ dùng đối chiếu.
-5. Pipeline kiểm đầu ra và kích thước, trả báo cáo cùng artifact. Store chỉ chấp nhận kết quả nếu run còn `running`, hash nguồn và cấu hình còn khớp; ghi artifact/hash/report vào một lần hoàn tất.
-6. Giao diện polling đến trạng thái cuối. Nếu đang xem run cũ, run mới không tự thay kết quả đang mở. Mỗi báo cáo ghi rõ run và ngưỡng thực tế của nó.
+1. Trình duyệt gửi CSV hoặc chọn 1 trong 3 bộ mẫu (`support-load`, `shifted-load`, `flash-sale-incidents`). API gắn `local-workspace`; `dataset.py` kiểm toàn bộ schema 7 đặc trưng, thứ tự thời gian và quan hệ lag trước khi lưu bất biến theo SHA-256.
+2. Nút train gửi `request_id` và `tail_percent` (`1, 2, 3, 5, 8, 10, 15`). Store đặt run `queued` trong transaction ngắn, kiểm quota và chặn một dataset có hai run đang chạy. Cùng key/cùng payload trả lại run; cùng key/khác payload trả 409.
+3. `JobManager` chạy tuần tự trong process; `TrainingPipeline` đẩy dữ liệu sang Python subprocess riêng có giới hạn timeout (mặc định 120 giây) và khóa BLAS/OpenMP về 1 luồng.
+4. Worker chia chuỗi thời gian 60/20/20 bỏ cách 2 bản ghi ranh giới (`#433`, `#578`), đua 4 ứng viên (`baseline_mean`, `baseline_naive`, `random_forest`, `hist_gradient_boosting`) trên train, chọn model thắng bằng Validation MAE, tính khoảng tin cậy 90% Conformal Prediction (`interval_half_width`), fit `IsolationForest` + ngưỡng trên train, tính bảng đánh đổi ngưỡng `1%–15%` và đo **PSI Data Drift** trên 5 đặc trưng vận hành.
+5. Pipeline kiểm kích thước và tính hợp lệ JSON, trả report + artifact. Store ghi artifact/hash/report trong một transaction khi run còn `running`.
 
 ```mermaid
 stateDiagram-v2
@@ -48,33 +46,19 @@ stateDiagram-v2
   running --> interrupted: API khởi động lại
 ```
 
-Giới hạn mặc định 120 giây; worker bị dừng và thu hồi khi hết thời gian hoặc app đóng. Khi khởi động lại, run còn queued/running được đánh dấu interrupted, không tự chạy tiếp. Run đã ready trước đó vẫn dùng được. Một lần chạy thất bại vẫn nằm trong lịch sử và quota.
+## Luồng suy luận đơn lẻ, quét lô CSV và Ops Brief
 
-## Luồng suy luận
-
-API nhận đúng bảy feature, không nhận target hoặc incident. Service kiểm chủ sở hữu và run ready, kiểm SHA-256 của byte artifact **trước khi** `joblib.load`, yêu cầu đúng phiên bản scikit-learn, rồi kiểm metadata bundle. Model suy luận ngoài transaction DB. Kết quả lưu cùng input, model hash, source hash, raw score, threshold và thông tin tham khảo test.
-
-Lưu dự đoán kiểm lại request key trong transaction: gọi lại cùng yêu cầu nhận bản ghi trước, không nhân đôi lịch sử. Nếu mạng chưa trả phản hồi, UI giữ key và payload để xác nhận lại; khi đã nhận ACK thì lỗi GET sau đó không khiến gửi train lại.
+- **Suy luận đơn lẻ (`POST /runs/{id}/predictions`):** Nhận đúng 7 đặc trưng (từ chối `actual` hoặc `incident`), kiểm SHA-256 byte artifact và đúng phiên bản `scikit-learn` **trước khi** `joblib.load`, trả về số dự báo kèm khoảng `[lower_bound, upper_bound]`, mức độ `normal`/`warning`/`critical`, Top nguyên nhân lệch chuẩn (`+σ`) và bảng so với min/max train. Lưu lịch sử có idempotency theo `request_id`.
+- **Quét lô CSV (`POST /runs/{id}/batch-predict`):** Đọc file CSV mới (1–500 dòng, chỉ yêu cầu 7 cột đặc trưng), chấm hàng loạt ngoài transaction DB và tính **PSI Data Drift trực tiếp** so với phân vị tập train đã lưu trong artifact.
+- **Ops Brief (`POST /runs/{id}/brief`):** Đọc báo cáo đã tính của run để đưa ra phán quyết `ready_to_deploy`, `tune_threshold` hoặc `retrain_needed`. Khi cấu hình Cloudflare AI sẽ gọi LLM tóm tắt có kiểm soát JSON; khi không có mạng/key hoặc chọn `deterministic` sẽ trả kết quả từ luật MLOps xác định 100% offline.
 
 ## Database
 
 | Bảng | Vai trò | Quan hệ và bất biến |
 | --- | --- | --- |
-| `datasets` | Nguồn parsed bất biến và owner/hash | Unique owner + hash |
-| `runs` | Job, cấu hình, báo cáo, artifact BLOB và hash | FK dataset; unique request key trong dataset; tối đa một queued/running mỗi dataset |
-| `predictions` | Input và kết quả của từng lần suy luận | FK run; unique request key trong run |
-| `reviews` | Đánh giá hiện tại của một dòng cảnh báo | PK run + record, revision tăng khi cập nhật |
+| `datasets` | Nguồn parsed bất biến và owner (`local-workspace`)/hash | Unique owner + hash |
+| `runs` | Job, cấu hình, báo cáo, artifact BLOB và SHA-256 hash | FK dataset; unique request key trong dataset; tối đa một queued/running mỗi dataset |
+| `predictions` | Input và kết quả của từng lần suy luận đơn lẻ | FK run; unique request key trong run |
+| `reviews` | Đánh giá hiện tại của một dòng cảnh báo | PK run + record, `revision` tăng theo CAS khi cập nhật |
 
-Alembic quản lý schema; migration v1 chứa DDL SQLite cố định. Không dùng `create_all` như một chiến lược nâng schema khi app khởi động. Các thay đổi schema sau này cần migration mới.
-
-Transaction ghi bắt đầu bằng `BEGIN IMMEDIATE`, thời gian giữ ngắn; không fit model hoặc suy luận khi giữ khóa ghi. Xóa dataset bị chặn nếu có run hoạt động, nếu được phép thì cascade run, dự đoán, review. Giới hạn: 8 dataset/phiên, 5 run/dataset, 8 job hoạt động toàn app, 50 dự đoán/run. Đây là biện pháp giới hạn tài nguyên bản local.
-
-Review chỉ áp dụng dòng thực sự có cảnh báo. Client gửi revision đã đọc; ghi đè từ tab cũ bị 409, giữ bản nháp để người dùng xử lý. Review không sửa incident, model hoặc metrics. Bảng giữ đánh giá mới nhất, **chưa có nhật ký mọi lần sửa review**.
-
-## Ranh giới vận hành và bảo mật
-
-Chạy một API process, một JobManager; không dùng nhiều `uvicorn --workers` vì hàng đợi và xử lý job mồ côi thiết kế cho một process. SQLite cục bộ, không có queue phân tán hoặc phục hồi job tự động.
-
-Cookie `signal_lab_session` là nhận dạng phiên ẩn danh, HttpOnly/SameSite Strict; mất cookie nghĩa là không còn truy cập nguồn phiên cũ qua API. Không phải hệ thống đăng nhập. API giới hạn host/origin loopback, kích thước body, trả no-store và log metadata; không công khai API này như một dịch vụ có tài khoản.
-
-Joblib có thể thực thi mã khi load. Repo chỉ load artifact do worker của chính app tạo, không cung cấp upload model. Hash phát hiện thay đổi byte, không bảo vệ trước kẻ đã có quyền sửa cả DB và hash. Cần tin cậy máy và database; không nhận artifact từ nguồn lạ. Chuyển sang triển khai thật cần xác thực, quyền truy cập, chính sách lưu/xóa, giám sát tài nguyên, backup, queue bền vững và đánh giá model trên dữ liệu đại diện — các phần này chưa triển khai ở repo này.
+Alembic quản lý schema qua migration cố định. Transaction ghi mở bằng `BEGIN IMMEDIATE` và giữ ngắn; tuyệt đối không chạy ML hoặc gọi HTTP ngoài trong lúc giữ khóa ghi SQLite.

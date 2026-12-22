@@ -36,7 +36,7 @@ def main():
         settings = Settings(database_path=Path(directory) / "evaluation.sqlite3")
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
-            for name in ["support-load", "shifted-load"]:
+            for name in ["support-load", "shifted-load", "flash-sale-incidents"]:
                 dataset = require(client.post(f"/api/samples/{name}"))["dataset"]
                 command = {"request_id": uuid.uuid4().hex, "tail_percent": 5}
                 ack = require(client.post(f"/api/datasets/{dataset['id']}/runs", json=command))
@@ -58,6 +58,11 @@ def main():
                 ]
                 exported = require(client.get(f"/api/runs/{run['id']}/export"))
                 assert len(exported["rows"]) == 718
+                md_response = client.get(f"/api/runs/{run['id']}/export?format=markdown")
+                assert md_response.is_success and "Báo cáo Đánh giá Mô hình" in md_response.text
+                brief = require(
+                    client.post(f"/api/runs/{run['id']}/brief", json={"mode": "deterministic"})
+                )
                 false_negatives = require(
                     client.get(f"/api/runs/{run['id']}/rows?mode=false_negatives")
                 )
@@ -74,8 +79,12 @@ def main():
                         "validation": report["validation"],
                         "test": report["test"],
                         "test_improvement_percent": report["test_improvement_percent"],
+                        "interval_half_width": report.get("interval_half_width"),
+                        "interval_coverage_test": report.get("interval_coverage_test"),
+                        "drift": report.get("drift"),
                         "threshold": report["threshold"],
                         "alert_evaluation": report["alert_evaluation"],
+                        "ops_verdict": brief["verdict"],
                         "prediction_roundtrip": True,
                         "idempotent_replay": True,
                         "exported_rows": len(exported["rows"]),
@@ -84,9 +93,13 @@ def main():
                 )
                 print(
                     name,
-                    "test MAE",
+                    "model:",
+                    report["selected_model"],
+                    "test MAE:",
                     report["test"][report["selected_model"]]["mae"],
-                    "bỏ sót",
+                    "PSI:",
+                    report.get("drift", {}).get("max_psi"),
+                    "bỏ sót:",
                     false_negatives["total"],
                     flush=True,
                 )

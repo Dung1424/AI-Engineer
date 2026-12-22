@@ -2976,5 +2976,352 @@
         }
       ]
     }
+  },
+  "09-prediction-anomaly": {
+    "sourcePath": "projects/09-prediction-anomaly/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Signals · AIOps Forecasting, Anomaly & PSI Drift",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm AIOps 4 tab tối giản: Topbar trạng thái Engine & AI, 3 bộ mẫu thực chiến, cấu hình đuôi 1%–15%, xuất CSV/JSON/Markdown và hộp thoại đối chiếu cảnh báo."
+          },
+          {
+            "path": "frontend/src/composables/useLab.ts",
+            "note": "Quản lý trạng thái huấn luyện nền, polling run, suy luận đơn lẻ, quét lô CSV (runBatchPredict), xin Ops Brief (generateBrief) và CAS review."
+          },
+          {
+            "path": "frontend/src/components/EvaluationPanel.vue",
+            "note": "Hiển thị thẻ Ops Brief (Cloudflare AI / offline), bảng đua 4 ứng viên, bảng PSI Data Drift, ma trận TP/FP/FN/TN và bảng đánh đổi ngưỡng 1%–15%."
+          },
+          {
+            "path": "frontend/src/components/ScoreTable.vue",
+            "note": "Bảng từng giờ kèm khoảng P10–P90, mức độ cảnh báo (warning/critical), chip nguyên nhân lệch chuẩn (+σ) và nút nạp đầu vào / đối chiếu."
+          },
+          {
+            "path": "frontend/src/components/PredictionPanel.vue",
+            "note": "Kết hợp khu vực Quét lô CSV hàng loạt (1–500 giờ + PSI trực tiếp) và biểu mẫu suy luận 1 thời điểm gắn SHA-256 artifact."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "HTTP client gọi /workspace, /runs, /predictions, /batch-predict, /brief, /review và /export."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API & Middleware",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/api/routes.py",
+            "note": "Khai báo toàn bộ endpoint REST, tải CSV train & batch, gọi Ops Brief và xuất báo cáo Markdown (.md), CSV và JSON."
+          },
+          {
+            "path": "backend/src/signal_lab/api/middleware.py",
+            "note": "Gắn không gian làm việc cố định local-workspace, kiểm Origin/Host loopback và giới hạn dung lượng upload."
+          },
+          {
+            "path": "backend/src/signal_lab/main.py",
+            "note": "Hàm create_app ghép SQLite Store, TrainingPipeline, JobManager, CloudflareOpsAdvisor và vòng đời ứng dụng."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Service & Jobs",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/services/workspace.py",
+            "note": "WorkspaceService điều phối nhập CSV/mẫu, đặt lịch train, kiểm hash artifact trước suy luận đơn lẻ/quét lô CSV và tổng hợp Ops Brief."
+          },
+          {
+            "path": "backend/src/signal_lab/services/jobs.py",
+            "note": "JobManager quản lý hàng đợi một luồng trong process, chuyển trạng thái queued → running → ready/failed và dừng an toàn khi tắt server."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain & Evaluation",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/domain/schemas.py",
+            "note": "Whitelist 7 đặc trưng (FEATURES), 4 đặc trưng bất thường (ANOMALY_FEATURES), DTO đầu vào train (đuôi 1%–15%), predict, brief và review."
+          },
+          {
+            "path": "backend/src/signal_lab/domain/evaluation.py",
+            "note": "Chia chuỗi thời gian purged (chronological_split), tính MAE/RMSE/R², TP/FP/FN/F1 và bộ hàm đo PSI Data Drift (compute_drift_report)."
+          },
+          {
+            "path": "backend/src/signal_lab/domain/errors.py",
+            "note": "Chuẩn hóa mã lỗi ứng dụng AppError và mã trạng thái HTTP nhất quán."
+          }
+        ]
+      },
+      {
+        "id": "provider_ml",
+        "name": "ML & Dataset Provider",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/providers/model.py",
+            "note": "Động cơ aiops-multi-v2: đua 4 ứng viên (SeasonalNaiveRegressor, RandomForest, HistGradientBoosting, Mean), Conformal P10–P90, IsolationForest + residual z-score, PSI bins và predict_batch."
+          },
+          {
+            "path": "backend/src/signal_lab/providers/dataset.py",
+            "note": "parse_dataset kiểm chặt CSV huấn luyện (lag, liên tục theo giờ) và parse_batch_csv đọc lô CSV vận hành mới (1–500 giờ)."
+          },
+          {
+            "path": "backend/src/signal_lab/providers/pipeline.py",
+            "note": "TrainingPipeline chạy worker trong Python subprocess riêng có timeout và giới hạn BLAS/OpenMP về 1 luồng."
+          },
+          {
+            "path": "backend/src/signal_lab/providers/worker.py",
+            "note": "Điểm vào subprocess thực thi train() cô lập bộ nhớ và ghi kết quả JSON + artifact ra thư mục tạm."
+          }
+        ]
+      },
+      {
+        "id": "provider_ai",
+        "name": "Cloudflare Ops Advisor",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/providers/cloudflare.py",
+            "note": "CloudflareOpsAdvisor gọi Cloudflare Workers AI viết tóm tắt khuyến nghị vận hành và deterministic_ops_brief làm fallback luật MLOps xác định 100% offline."
+          },
+          {
+            "path": "backend/src/signal_lab/config.py",
+            "note": "Đọc biến môi trường SQLite, timeout worker và cấu hình tùy chọn SIGNAL_CLOUDFLARE_* từ backend/.env."
+          }
+        ]
+      },
+      {
+        "id": "storage",
+        "name": "SQLite Store",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/src/signal_lab/repositories/store.py",
+            "note": "Store quản lý transaction BEGIN IMMEDIATE, chống trùng SHA-256, idempotency request_id, quota và kiểm CAS revision cho review."
+          },
+          {
+            "path": "backend/src/signal_lab/repositories/models.py",
+            "note": "Mô hình SQLAlchemy cho 4 bảng: datasets, runs (chứa artifact BLOB), predictions và reviews."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Signals tách rành mạch động cơ Machine Learning cục bộ (chạy 100% CPU bằng scikit-learn trong subprocess riêng) với lớp trợ lý tóm tắt vận hành Cloudflare AI tùy chọn và kho lưu trữ SQLite theo từng phiên bản run.",
+      "diagram": {
+        "title": "Sơ đồ thành phần · Mây Signals (Repo 09)",
+        "description": "Luồng dữ liệu đi từ Vue 3 qua FastAPI vào WorkspaceService; tác vụ nặng (train 4 model + PSI) chạy qua JobManager & Subprocess; suy luận đơn lẻ/quét lô kiểm SHA-256 artifact trước khi nạp.",
+        "source": "flowchart TD\n  UI[\"Vue 3 AIOps Workstation\"] --> API[\"FastAPI REST API & local-workspace\"]\n  API --> WS[\"WorkspaceService\"]\n  WS --> Jobs[\"JobManager (1 luồng)\"]\n  Jobs --> Pipe[\"TrainingPipeline (Subprocess)\"]\n  Pipe --> ML[\"ML Engine: 4 Model + P10-P90 + IsoForest + PSI\"]\n  WS --> ML\n  WS --> CF[\"CloudflareOpsAdvisor / Offline Rules\"]\n  WS --> Store[\"SQLite Store (Artifact + Metrics + Review)\"]\n  Jobs --> Store\n  API --> Exp[\"Export Markdown / CSV / JSON\"]"
+      },
+      "components": [
+        {
+          "name": "AIOps Workstation UI",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Hiển thị 4 tab tối giản (Tổng quan, Cảnh báo, Dự đoán & Quét lô, Dữ liệu), Topbar trạng thái Engine & AI, bảng đua 4 ứng viên, PSI Data Drift, Ops Brief, bảng đánh đổi ngưỡng và quét lô CSV.",
+          "location": "frontend/src"
+        },
+        {
+          "name": "FastAPI REST & Export",
+          "technology": "Python + FastAPI",
+          "responsibility": "Cung cấp REST API cho local-workspace, kiểm giới hạn upload, Origin/Host và kết xuất báo cáo Markdown/CSV/JSON.",
+          "location": "backend/src/signal_lab/api"
+        },
+        {
+          "name": "ML Engine & Subprocess Worker",
+          "technology": "scikit-learn 1.6 + NumPy + joblib",
+          "responsibility": "Chia thời gian purged, đua 4 ứng viên, tính Conformal P10–P90, phát hiện bất thường kép, đo PSI Drift và chấm điểm lô CSV 100% offline.",
+          "location": "backend/src/signal_lab/providers"
+        },
+        {
+          "name": "Ops Advisor & SQLite Store",
+          "technology": "SQLite + SQLAlchemy + Cloudflare AI (tùy chọn)",
+          "responsibility": "Lưu dataset/run/artifact/prediction/review bền vững và sinh khuyến nghị vận hành dựa trên đúng chỉ số đã đo.",
+          "location": "backend/src/signal_lab/repositories"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python (FastAPI + scikit-learn)",
+          "description": "Phân lớp sạch theo Domain-Driven nhẹ: domain/evaluation thuần toán học, providers/model chạy ML độc lập, services điều phối và repositories giữ transaction ngắn.",
+          "entries": [
+            {
+              "path": "backend/src/signal_lab/api",
+              "responsibility": "REST routes, middleware gắn local-workspace và xuất Markdown/CSV/JSON.",
+              "examplePath": "backend/src/signal_lab/api/routes.py"
+            },
+            {
+              "path": "backend/src/signal_lab/domain",
+              "responsibility": "Whitelist 7 đặc trưng, chia thời gian purged, công thức MAE/RMSE/F1 và PSI Drift.",
+              "examplePath": "backend/src/signal_lab/domain/evaluation.py"
+            },
+            {
+              "path": "backend/src/signal_lab/providers",
+              "responsibility": "Động cơ ML 4 ứng viên, Conformal P10–P90, parse CSV train/batch, subprocess worker và CloudflareOpsAdvisor.",
+              "examplePath": "backend/src/signal_lab/providers/model.py"
+            },
+            {
+              "path": "backend/src/signal_lab/services",
+              "responsibility": "WorkspaceService điều phối nghiệp vụ và JobManager chạy hàng đợi huấn luyện nền.",
+              "examplePath": "backend/src/signal_lab/services/workspace.py"
+            },
+            {
+              "path": "backend/src/signal_lab/repositories",
+              "responsibility": "SQLite Store, transaction BEGIN IMMEDIATE, idempotency và CAS revision.",
+              "examplePath": "backend/src/signal_lab/repositories/store.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 & Dữ liệu thử",
+          "description": "Giao diện mỏng không chứa công thức ML; dữ liệu quét lô đặt sẵn trong test-data/ để thử ngay.",
+          "entries": [
+            {
+              "path": "frontend/src/components",
+              "responsibility": "EvaluationPanel (4 model, PSI, Ops Brief), ScoreTable (P10–P90, chip +σ) và PredictionPanel (quét lô CSV + suy luận lẻ).",
+              "examplePath": "frontend/src/components/EvaluationPanel.vue"
+            },
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useLab quản lý toàn bộ state, polling job nền, retry theo key và đồng bộ dữ liệu.",
+              "examplePath": "frontend/src/composables/useLab.ts"
+            },
+            {
+              "path": "scripts",
+              "responsibility": "dev.py chạy local, prepare_samples.py sinh 3 bộ mẫu + 2 lô test-data/, evaluate.py đánh giá toàn luồng.",
+              "examplePath": "scripts/evaluate.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi tạo API & Điều phối nghiệp vụ",
+          "description": "Điểm vào ứng dụng, điều phối nạp dữ liệu, hàng đợi huấn luyện và gọi suy luận.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm Python",
+              "responsibility": "Lắp ráp FastAPI, SQLite Store, TrainingPipeline, JobManager, CloudflareOpsAdvisor và middleware local-workspace.",
+              "dependsOn": [
+                "WorkspaceService",
+                "JobManager",
+                "Store"
+              ],
+              "file": "backend/src/signal_lab/main.py"
+            },
+            {
+              "name": "WorkspaceService",
+              "kind": "Class Python",
+              "responsibility": "Điều phối nạp mẫu/CSV, đặt lịch train, kiểm hash artifact trước suy luận đơn lẻ/quét lô CSV và sinh Ops Brief.",
+              "dependsOn": [
+                "Store",
+                "JobManager",
+                "CloudflareOpsAdvisor"
+              ],
+              "file": "backend/src/signal_lab/services/workspace.py"
+            },
+            {
+              "name": "JobManager",
+              "kind": "Class Python",
+              "responsibility": "Chạy tuần tự từng job huấn luyện trong luồng nền và đảm bảo dừng subprocess an toàn khi tắt ứng dụng.",
+              "dependsOn": [
+                "Store"
+              ],
+              "file": "backend/src/signal_lab/services/jobs.py"
+            }
+          ]
+        },
+        {
+          "title": "Toán học đánh giá & Động cơ ML cục bộ",
+          "description": "Chia thời gian chống rò rỉ, đua 4 ứng viên, Conformal P10–P90, phát hiện bất thường kép và đo PSI Data Drift.",
+          "units": [
+            {
+              "name": "chronological_split",
+              "kind": "Hàm Python",
+              "responsibility": "Chia chuỗi 60/20/20 theo đúng chiều thời gian và bỏ cách 2 bản ghi ranh giới để chống rò rỉ lag.",
+              "dependsOn": [
+                "compute_drift_report"
+              ],
+              "file": "backend/src/signal_lab/domain/evaluation.py"
+            },
+            {
+              "name": "compute_drift_report",
+              "kind": "Hàm Python",
+              "responsibility": "Tính Population Stability Index (PSI) so với phân vị train để phân loại ổn định, dịch chuyển nhẹ hoặc trôi mạnh.",
+              "dependsOn": [
+                "chronological_split"
+              ],
+              "file": "backend/src/signal_lab/domain/evaluation.py"
+            },
+            {
+              "name": "SeasonalNaiveRegressor",
+              "kind": "Class Python",
+              "responsibility": "Baseline chuỗi thời gian dùng chính previous_tickets làm dự báo giờ kế tiếp để đối chứng công bằng với ML.",
+              "dependsOn": [
+                "train"
+              ],
+              "file": "backend/src/signal_lab/providers/model.py"
+            },
+            {
+              "name": "train",
+              "kind": "Hàm Python",
+              "responsibility": "Đua 4 ứng viên trên train, chọn bằng Validation MAE, tính P10–P90, fit IsolationForest, lập bảng đánh đổi ngưỡng 1%–15% và PSI.",
+              "dependsOn": [
+                "chronological_split",
+                "compute_drift_report",
+                "SeasonalNaiveRegressor"
+              ],
+              "file": "backend/src/signal_lab/providers/model.py"
+            },
+            {
+              "name": "predict_batch",
+              "kind": "Hàm Python",
+              "responsibility": "Chấm điểm hàng loạt 1–500 giờ từ CSV mới, gắn khoảng P10–P90, mức cảnh báo, nguyên nhân (+σ) và đo PSI Drift trực tiếp.",
+              "dependsOn": [
+                "compute_drift_report"
+              ],
+              "file": "backend/src/signal_lab/providers/model.py"
+            }
+          ]
+        },
+        {
+          "title": "Trợ lý Ops Brief & Kho lưu trữ SQLite",
+          "description": "Tóm tắt khuyến nghị triển khai có fallback offline và lưu trữ giao dịch an toàn.",
+          "units": [
+            {
+              "name": "CloudflareOpsAdvisor",
+              "kind": "Class Python",
+              "responsibility": "Gọi Cloudflare Workers AI đọc báo cáo đánh giá và tự động fallback về luật MLOps xác định khi offline.",
+              "dependsOn": [
+                "WorkspaceService"
+              ],
+              "file": "backend/src/signal_lab/providers/cloudflare.py"
+            },
+            {
+              "name": "Store",
+              "kind": "Class Python",
+              "responsibility": "Quản lý toàn bộ truy vấn SQLite với BEGIN IMMEDIATE, chống trùng hash, idempotency theo request_id và CAS revision.",
+              "dependsOn": [
+                "WorkspaceService"
+              ],
+              "file": "backend/src/signal_lab/repositories/store.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

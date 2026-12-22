@@ -3343,181 +3343,214 @@
   },
   {
     "id": "09-prediction-anomaly",
-    "purpose": "Xây công cụ hỗ trợ vận hành: ước lượng số yêu cầu hỗ trợ ở giờ tiếp theo và chỉ ra những giờ có số liệu khác thường để người phụ trách kiểm tra.",
-    "audience": "Người vận hành muốn tham khảo tải hỗ trợ sắp tới và tìm các thời điểm cần rà soát trong số liệu hệ thống.",
-    "outcome": "Một số dự đoán cho giờ tiếp theo, danh sách thời điểm khác thường và bảng đánh giá cho biết model đoán tốt hoặc sai đến đâu trên dữ liệu kiểm tra.",
+    "purpose": "Xây trạm làm việc AIOps & MLOps thực chiến: dự báo lượng yêu cầu hỗ trợ giờ tới kèm khoảng tin cậy P10–P90, phát hiện bất thường kép có giải thích nguyên nhân (+σ), giám sát trôi dữ liệu bằng PSI và chấm điểm hàng loạt lô CSV vận hành.",
+    "audience": "Kỹ sư AI/ML hoặc người vận hành hệ thống muốn đi trọn vòng đời từ chia thời gian chống rò rỉ, đua 4 ứng viên ML, theo dõi Data Drift đến đưa model vào chấm điểm hàng loạt.",
+    "outcome": "Mô hình tốt nhất thắng cuộc trên Validation kèm khoảng P10–P90, bảng PSI Data Drift, bảng đánh đổi ngưỡng 1%–15%, kết quả quét lô CSV, khuyến nghị vận hành (Ops Brief) và biên bản báo cáo Markdown/CSV/JSON.",
     "scenario": {
-      "title": "Ước lượng giờ sau có bao nhiêu yêu cầu hỗ trợ",
-      "input": "Dữ liệu mẫu mô phỏng theo giờ: khung giờ, lượng người dùng, lượng request, tỷ lệ lỗi và các chỉ số khác; có số yêu cầu giờ sau để đối chiếu khi học.",
-      "action": "Chọn mẫu, huấn luyện, xem kết quả trên phần dữ liệu giữ riêng để kiểm tra. Sau đó nhập 7 chỉ số đầu vào để dự đoán mới và xem các thời điểm được đánh dấu khác thường.",
-      "output": "Một con số ước lượng cho giờ tiếp theo và các cảnh báo để rà soát. Bảng đánh giá cho thấy dự đoán lệch bao nhiêu và cảnh báo có nhầm hoặc bỏ sót không.",
-      "verify": "Đối chiếu dự đoán với số thực trên phần kiểm tra. Chỉ nhập các chỉ số đã biết ở thời điểm dự đoán. Dữ liệu là mô phỏng; thử bộ đổi quy luật để thấy model tốt trước đó vẫn có thể đoán kém."
+      "title": "Dự báo tải giờ tới, bắt sự cố và phát hiện sớm model bị lỗi thời (Data Drift)",
+      "input": "3 bộ dữ liệu mô phỏng 720 giờ (Ổn định, Tải thay đổi/Drift, Cao điểm Flash Sale kèm sự cố kép) hoặc file CSV vận hành mới trong test-data/ gồm 7 chỉ số hệ thống.",
+      "action": "Chọn mẫu, huấn luyện đua 4 ứng viên trên máy, đối chiếu MAE với Baseline Naive & Mean, xem PSI Data Drift, xin khuyến nghị Ops Brief rồi tải lô CSV mới để chấm điểm hàng loạt.",
+      "output": "Dự báo kèm khoảng tin cậy 90% (P10–P90), nhãn mức độ cảnh báo (Cảnh báo / Nghiêm trọng) kèm chip nguyên nhân lệch chuẩn (+σ), cảnh báo PSI Drift và biên bản Markdown.",
+      "verify": "So sánh trực tiếp 3 tình huống: support-load (PSI 0,10 ổn định), flash-sale-incidents (RandomForest thắng, PSI nhẹ 0,12) và shifted-load (PSI 7,67 bật đỏ retrain_needed)."
     },
     "concepts": [
       {
-        "term": "Train / validation / test",
-        "meaning": "Các khoảng thời gian có vai trò fit, chọn phương án và kiểm cuối.",
-        "example": "Không dùng test để chọn model rồi gọi kết quả là đánh giá độc lập."
+        "term": "Đua 4 ứng viên & Baseline Naive",
+        "meaning": "Đặt mô hình ML (RandomForest, HistGradientBoosting) cạnh tranh sòng phẳng với mốc trung bình và mốc giờ liền trước (Seasonal Naive).",
+        "example": "Trong chuỗi thời gian, vượt mốc trung bình là chưa đủ — model phải đánh bại cả dự đoán 'giờ sau bằng giờ trước'."
       },
       {
-        "term": "Anomaly score",
-        "meaning": "Điểm mức độ khác với phân phối đã học.",
-        "example": "Ngưỡng quyết định cảnh báo; cảnh báo không tự chứng minh có sự cố."
+        "term": "Khoảng tin cậy Conformal P10–P90",
+        "meaning": "Dùng phân vị 90% của sai số tuyệt đối trên tập Validation để tạo biên dự báo [thấp nhất – cao nhất] cho mọi dự đoán mới.",
+        "example": "Thay vì chỉ báo '95 yêu cầu', hệ thống báo '95 [86–104]' giúp đội vận hành xếp ca trực an toàn."
       },
       {
-        "term": "Model artifact",
-        "meaning": "Model đã fit cùng recipe và metadata cần để suy luận.",
-        "example": "Run ready chứa artifact/hash, không fit lại cho mỗi dự đoán."
+        "term": "PSI Data Drift (Population Stability Index)",
+        "meaning": "Đo độ dịch chuyển phân phối của 5 chỉ số vận hành so với lúc huấn luyện (< 0,10 ổn định; 0,10–0,25 nhẹ; >= 0,25 trôi mạnh).",
+        "example": "Trên mẫu shifted-load, PSI vọt lên 7,67 ở cột previous_tickets để cảnh báo cần Retrain ngay."
+      },
+      {
+        "term": "Phát hiện bất thường kép & Chip nguyên nhân (+σ)",
+        "meaning": "Kết hợp IsolationForest (lạ về tổ hợp chỉ số) và phần dư dự báo (residual z-score >= 3σ), kèm Top 2 đặc trưng lệch mạnh nhất.",
+        "example": "Cảnh báo hiện rõ 'error_rate +4.2σ, latency_ms +3.1σ' thay vì một con số điểm bí ẩn."
       }
     ],
     "flows": [
       {
-        "title": "Huấn luyện và đánh giá",
-        "summary": "Đây là repo có fit model thật, khác các repo chỉ gọi model có sẵn.",
+        "title": "Đua 4 mô hình, P10–P90 và Giám sát PSI Drift",
+        "summary": "Huấn luyện ML thật 100% trên máy qua subprocess cô lập, chống rò rỉ dữ liệu tương lai và đo sẵn Data Drift.",
         "steps": [
           {
-            "title": "Nạp dữ liệu chuỗi thời gian",
+            "title": "Nạp CSV và kiểm định chuỗi thời gian",
             "actor": "Dataset provider",
-            "input": "CSV hoặc mẫu mô phỏng.",
-            "action": "Kiểm schema/giá trị/thứ tự nguồn, chuẩn hóa và lưu dataset theo owner/hash.",
-            "output": "Nguồn bất biến có ID.",
-            "why": "Cần biết cột nào đã quan sát được tại lúc dự đoán.",
+            "input": "File CSV tải lên hoặc 1 trong 3 bộ mẫu 720 giờ.",
+            "action": "Kiểm chặt 7 đặc trưng, thứ tự giờ liên tục, quan hệ lag và lưu bất biến theo SHA-256 trong local-workspace.",
+            "output": "Dataset có ID và dấu vân tay nguồn.",
+            "why": "Không tự điền hay bỏ dòng lỗi âm thầm làm sai lệch phép đo.",
             "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/dataset.py",
-            "branch": ""
+            "branch": "Sai schema hoặc nhảy cóc giờ trả 422 kèm đúng dòng lỗi.",
+            "narrative": [
+              "Mỗi bộ dữ liệu đầu vào được kiểm tra nghiêm ngặt ngay cửa ngõ: đủ 7 cột đặc trưng đã biết tại thời điểm quan sát, cột mục tiêu next_hour_tickets của giờ kế tiếp và cột nhãn đối chiếu incident (có thể để trống).",
+              "Hệ thống băm SHA-256 nội dung chuẩn hóa để chống lưu trùng và gắn chặt nguồn dữ liệu với mọi phiên bản mô hình sau này."
+            ]
           },
           {
-            "title": "Đặt một lần train",
-            "actor": "WorkspaceService → Store",
-            "input": "Dataset ID, tail_percent và request_id.",
-            "action": "Kiểm quota/replay; reserve run queued, trả 202 cho UI theo dõi.",
-            "output": "Run ID gắn nguồn và cấu hình.",
-            "why": "Huấn luyện chậm; API không giả rằng nhận yêu cầu đã có model.",
-            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
-            "branch": "Một dataset chỉ có một run active; restart đánh dấu job dở interrupted."
-          },
-          {
-            "title": "Fit trên train, chọn bằng validation",
-            "actor": "Model worker",
-            "input": "Nguồn và cấu hình run.",
-            "action": "Chia thời gian; fit ứng viên dự đoán, chọn bằng validation; fit Isolation Forest và ngưỡng trên train.",
-            "output": "Model và threshold, chưa dùng test để chọn.",
-            "why": "Bảo vệ phép đánh giá khỏi việc biết trước tương lai.",
-            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
-            "branch": ""
-          },
-          {
-            "title": "Chấm và chốt artifact",
-            "actor": "Pipeline + Store",
-            "input": "Model, báo cáo, cấu hình/hash nguồn.",
-            "action": "Tính metrics/baseline trên các split; kiểm output rồi lưu artifact/hash/report khi run còn hợp lệ.",
-            "output": "Run ready có model và bằng chứng đánh giá.",
-            "why": "Metric và model phải thuộc cùng một lần huấn luyện.",
+            "title": "Đặt lịch huấn luyện nền trong subprocess",
+            "actor": "WorkspaceService → JobManager",
+            "input": "Dataset ID, tail_percent (1%–15%) và request_id.",
+            "action": "Đặt run ở trạng thái queued, trả 202 ngay cho giao diện và đẩy sang Python subprocess có timeout.",
+            "output": "Run ID theo dõi tiến độ không khóa API.",
+            "why": "Fit 4 mô hình nặng CPU; tách subprocess giúp giới hạn bộ nhớ và dừng an toàn khi quá giờ.",
             "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/jobs.py",
-            "branch": "Timeout/output sai: failed, không lưu model nửa chừng."
+            "branch": "Khởi động lại server tự đánh dấu job dở là interrupted, không hỏng model cũ.",
+            "narrative": [
+              "Nhờ request_id idempotency, bấm gửi lại khi chập chờn mạng sẽ không tạo hai job trùng nhau.",
+              "JobManager khóa một luồng chạy tuần tự và ép BLAS/OpenMP chạy 1 luồng trong subprocess để máy cá nhân không bị treo."
+            ]
+          },
+          {
+            "title": "Chia 60/20/20 bỏ cách ranh giới & Đua 4 ứng viên",
+            "actor": "ML Engine (model.py)",
+            "input": "Chuỗi 720 giờ đã chuẩn hóa.",
+            "action": "Chia train/validation/test bỏ cách 2 dòng biên (#433, #578), fit Mean, Seasonal Naive, RandomForest và HistGradientBoosting trên train rồi chọn theo Validation MAE.",
+            "output": "Model thắng cuộc và khoảng tin cậy 90% Conformal P10–P90.",
+            "why": "Tập Test hoàn toàn đứng ngoài quá trình chọn model nên kết quả đo phản ánh đúng thực tế.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
+            "branch": "Nếu dữ liệu hằng số không học được, hệ thống tự ưu tiên Baseline thay vì khoe model phức tạp.",
+            "narrative": [
+              "Đây là điểm khác biệt cốt lõi của bài toán chuỗi thời gian: không bao giờ xáo trộn ngẫu nhiên (random split) vì sẽ làm model nhìn trộm tương lai.",
+              "Từ phần dư tuyệt đối trên Validation, hệ thống lấy phân vị 90% làm bán kính khoảng tin cậy P10–P90 cho mọi dự báo sau này."
+            ]
+          },
+          {
+            "title": "Bất thường kép, Bảng đánh đổi ngưỡng & PSI Data Drift",
+            "actor": "ML Engine + Evaluation",
+            "input": "Điểm IsolationForest, phần dư dự báo và phân vị 5 chỉ số vận hành.",
+            "action": "Tính ngưỡng đuôi train, sinh bảng đánh đổi Precision/Recall/F1 từ 1% đến 15%, gắn Top 2 nguyên nhân lệch chuẩn (+σ) và đo PSI Drift của tập Test.",
+            "output": "Báo cáo JSON đầy đủ và artifact joblib có SHA-256.",
+            "why": "Giúp biết ngay model chỉ cần chỉnh ngưỡng hay đã bị trôi phân phối cần Retrain.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/evaluation.py",
+            "branch": "Chỉ đo PSI trên 5 chỉ số vận hành liên tục, loại bỏ cột lịch để không báo drift giả.",
+            "narrative": [
+              "Nhãn incident tuyệt đối không được đưa vào lúc fit IsolationForest — nó chỉ dùng ở bước cuối để tính ma trận TP/FP/FN/TN và đường cong đánh đổi 7 mức ngưỡng.",
+              "Toàn bộ phân vị psi_bins của tập Train được đóng gói luôn vào artifact để dùng kiểm PSI trực tiếp khi quét các lô CSV mới sau này."
+            ]
           }
         ]
       },
       {
-        "title": "Suy luận và đối chiếu cảnh báo",
-        "summary": "Dùng model của một run ready, không tự cập nhật model khi review cảnh báo.",
+        "title": "Quét lô CSV, Suy luận đơn lẻ, Ops Brief và Đối chiếu",
+        "summary": "Đưa artifact đã lưu vào vận hành thực tế: chấm điểm hàng loạt, giải thích nguyên nhân, nhận khuyến nghị và xuất biên bản.",
         "steps": [
           {
-            "title": "Nhận đúng feature",
-            "actor": "API → WorkspaceService",
-            "input": "hour, day_of_week, active_users, requests_per_minute, error_rate, latency_ms, previous_tickets.",
-            "action": "Kiểm schema strict, miền giá trị, owner và run ready.",
-            "output": "Input hợp lệ cho model đã chọn.",
-            "why": "Target next_hour_tickets và incident không được nhận vào đầu vào suy luận.",
-            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/schemas.py",
-            "branch": ""
+            "title": "Kiểm SHA-256 artifact trước khi nạp model",
+            "actor": "WorkspaceService → load_bundle",
+            "input": "Run ID ở trạng thái ready.",
+            "action": "Đối chiếu SHA-256 byte artifact và đúng phiên bản scikit-learn trước khi gọi joblib.load.",
+            "output": "Bundle model hợp lệ sẵn sàng suy luận ngoài transaction DB.",
+            "why": "Ngăn nạp nhầm artifact hỏng hoặc không tương thích phiên bản thư viện.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
+            "branch": "Nếu lệch phiên bản hoặc sai hash trả 409 yêu cầu huấn luyện lại.",
+            "narrative": [
+              "Mỗi lần suy luận đơn lẻ hay quét lô đều gắn cứng vào đúng run ID mà người dùng đang mở, không tự nhảy sang model khác âm thầm."
+            ]
           },
           {
-            "title": "Nạp artifact và dự đoán",
-            "actor": "Service → model provider",
-            "input": "Artifact do app tạo và feature mới.",
-            "action": "Kiểm SHA-256/metadata/phiên bản sklearn trước nạp; tính dự đoán và anomaly score.",
-            "output": "Giá trị dự báo, score, threshold và flag.",
-            "why": "Artifact phải tin cậy; điểm score chưa phải xác suất sự cố.",
-            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
-            "branch": ""
+            "title": "Quét lô CSV hàng loạt (1–500 giờ) & Đo PSI trực tiếp",
+            "actor": "predict_batch",
+            "input": "File CSV vận hành mới chỉ cần 7 cột đặc trưng (không cần target/incident).",
+            "action": "Dự báo toàn bộ từng giờ kèm khoảng P10–P90, phân mức cảnh báo (warning/critical), tìm nguyên nhân lệch chuẩn và tính PSI ngay cho lô mới.",
+            "output": "Bảng kết quả có bộ lọc chỉ xem giờ cảnh báo và thanh cảnh báo PSI Drift.",
+            "why": "Vận hành thực tế luôn chấm điểm theo từng đợt/ca trực thay vì gõ tay từng giờ một.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
+            "branch": "Có sẵn 4 tệp batch-*.csv (như batch-mixed-48h.csv, batch-incident-drift-24h.csv) và 3 tệp train-*.csv trong test-data/ để thử ngay.",
+            "narrative": [
+              "Khi tải file batch-incident-drift-24h.csv, bạn sẽ thấy ngay thanh cảnh báo đỏ PSI Drift và bộ lọc giúp thu gọn xuống đúng các giờ sự cố nghiêm trọng."
+            ]
           },
           {
-            "title": "Lưu nguồn model và review",
-            "actor": "Store",
-            "input": "Kết quả, request key, model/source hash.",
-            "action": "Lưu prediction idempotent; review dòng cảnh báo có revision, không sửa model/incident.",
-            "output": "Lịch sử dự đoán và đánh giá hiện tại.",
-            "why": "Ý kiến người rà soát không được làm metric lịch sử tự thay đổi.",
+            "title": "Sinh khuyến nghị vận hành (Ops Brief) & Xuất báo cáo",
+            "actor": "CloudflareOpsAdvisor + Export API",
+            "input": "JSON báo cáo đánh giá của Run.",
+            "action": "Đưa ra phán quyết ready_to_deploy / tune_threshold / retrain_needed bằng Cloudflare AI (tùy chọn) hoặc luật MLOps offline; xuất biên bản Markdown (.md), CSV hoặc JSON.",
+            "output": "Khuyến nghị vận hành dễ đọc cho đội trực và file báo cáo lưu trữ.",
+            "why": "Giúp người quản lý ra quyết định nhanh mà không phải tự ghép từng con số rời rạc.",
+            "file": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/cloudflare.py",
+            "branch": "Không có API key Cloudflare vẫn chạy hoàn hảo ở chế độ luật xác định offline.",
+            "narrative": [
+              "Cloudflare AI chỉ đọc báo cáo số liệu đã tính sẵn để diễn giải thành lời khuyên ngắn gọn; toàn bộ con số MAE, PSI và TP/FP/FN vẫn do Python xác định."
+            ]
+          },
+          {
+            "title": "Đối chiếu cảnh báo thủ công có kiểm soát CAS revision",
+            "actor": "SQLite Store",
+            "input": "Record cảnh báo, trạng thái confirmed/false_alarm/needs_context, ghi chú và revision đã đọc.",
+            "action": "Kiểm revision trong transaction BEGIN IMMEDIATE rồi lưu ghi chú đối chiếu tách biệt hoàn toàn với nhãn gốc.",
+            "output": "Lịch sử thẩm định an toàn khi nhiều tab cùng mở.",
+            "why": "Ghi chú của con người không được làm biến dạng nhãn gốc hay âm thầm thay đổi metrics của run.",
             "file": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/store.py",
-            "branch": ""
+            "branch": "Trùng sửa từ tab cũ trả 409 nhưng giữ nguyên bản nháp trên màn hình.",
+            "narrative": [
+              "Cơ chế kiểm soát xung đột lạc quan (CAS revision) đảm bảo hai người rà soát cùng một cảnh báo sẽ không âm thầm ghi đè ghi chú của nhau."
+            ]
           }
         ]
       }
     ],
     "layers": [
       {
-        "name": "Giao diện",
-        "role": "Giữ dataset/run đang xem, poll train và nhập suy luận.",
+        "name": "Giao diện AIOps Workstation",
+        "role": "4 tab tối giản (Kết luận nhanh, Cảnh báo, Quét lô, Dữ liệu), Topbar trạng thái Engine & AI, bảng đua 4 ứng viên, PSI Drift, Ops Brief và quét lô CSV.",
         "files": [
           {
+            "path": "projects/09-prediction-anomaly/frontend/src/App.vue",
+            "lookFor": "engine-status-menu, tail 1-15%, export markdown, EvaluationPanel, PredictionPanel."
+          },
+          {
             "path": "projects/09-prediction-anomaly/frontend/src/composables/useLab.ts",
-            "lookFor": "Start run, polling và predict."
+            "lookFor": "startTraining, generateBrief, runBatchPredict, saveReview, polling run."
           }
         ]
       },
       {
-        "name": "Biên HTTP",
-        "role": "Nhận dataset/train/predict/review theo schema.",
+        "name": "FastAPI REST & Export",
+        "role": "Hợp đồng API trong local-workspace, quét lô CSV, gọi Ops Brief và xuất báo cáo Markdown/CSV/JSON.",
         "files": [
           {
             "path": "projects/09-prediction-anomaly/backend/src/signal_lab/api/routes.py",
-            "lookFor": "start và predict."
-          }
-        ]
-      },
-      {
-        "name": "Điều phối / job",
-        "role": "Chọn model đúng run, đưa train vào subprocess và chốt trạng thái.",
-        "files": [
-          {
-            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/services/workspace.py",
-            "lookFor": "WorkspaceService."
+            "lookFor": "batch_predict, brief, export format=markdown|csv|json."
           },
           {
-            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/services/jobs.py",
-            "lookFor": "JobManager."
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/api/middleware.py",
+            "lookFor": "LOCAL_WORKSPACE, kiểm Origin/Host loopback và giới hạn kích thước body."
           }
         ]
       },
       {
-        "name": "Thuật toán / đánh giá",
-        "role": "Đọc nguồn, split thời gian, fit và tính metrics.",
+        "name": "Động cơ ML 4 ứng viên & PSI",
+        "role": "Chia thời gian purged, đua 4 mô hình, Conformal P10–P90, phát hiện bất thường kép, chip nguyên nhân (+σ) và chấm lô CSV.",
         "files": [
           {
             "path": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/model.py",
-            "lookFor": "Model fit và suy luận."
+            "lookFor": "SeasonalNaiveRegressor, train, load_bundle, predict, predict_batch."
           },
           {
             "path": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/evaluation.py",
-            "lookFor": "Các phép đánh giá."
-          },
-          {
-            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/domain/schemas.py",
-            "lookFor": "FEATURES và Features."
+            "lookFor": "chronological_split, alert_metrics, build_psi_bins, compute_drift_report."
           }
         ]
       },
       {
-        "name": "Lưu trữ",
-        "role": "Gắn nguồn/run/model/prediction và chống ghi trùng.",
+        "name": "Trợ lý Ops Brief & Lưu trữ SQLite",
+        "role": "Sinh khuyến nghị triển khai có fallback offline và lưu dataset, artifact, dự đoán, review theo transaction ngắn.",
         "files": [
           {
-            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/store.py",
-            "lookFor": "Store."
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/providers/cloudflare.py",
+            "lookFor": "CloudflareOpsAdvisor, deterministic_ops_brief."
           },
           {
-            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/models.py",
-            "lookFor": "Dataset, run, prediction và review."
+            "path": "projects/09-prediction-anomaly/backend/src/signal_lab/repositories/store.py",
+            "lookFor": "Store, BEGIN IMMEDIATE, idempotency request_id và CAS revision."
           }
         ]
       }
@@ -3525,73 +3558,150 @@
     "storage": [
       {
         "name": "datasets",
-        "content": "Nguồn parsed, owner và source hash.",
-        "lifecycle": "Bất biến; xóa khi không có job active sẽ cascade kết quả liên quan."
+        "content": "Chuỗi 720 giờ đã chuẩn hóa, 7 đặc trưng vận hành, target, nhãn incident và SHA-256 nguồn.",
+        "lifecycle": "Lưu bất biến theo local-workspace; tải lại cùng nội dung tái dùng dataset cũ."
       },
       {
         "name": "runs",
-        "content": "Cấu hình, report, artifact BLOB, hash và trạng thái job.",
-        "lifecycle": "Run ready dùng lại cho inference; run failed/interrupted vẫn nằm lịch sử."
+        "content": "Trạng thái job, cấu hình đuôi 1%–15%, báo cáo 4 model/PSI/P10–P90 và artifact joblib BLOB kèm SHA-256.",
+        "lifecycle": "Tối đa 1 job chạy đồng thời mỗi dataset; restart đánh dấu job dở thành interrupted, giữ nguyên model đã ready."
       },
       {
-        "name": "predictions / reviews",
-        "content": "Feature/kết quả/model hash và đánh giá dòng cảnh báo.",
-        "lifecycle": "Review giữ bản mới nhất, chưa có audit tất cả lần sửa; không tự huấn luyện lại."
+        "name": "predictions & reviews",
+        "content": "Lịch sử suy luận đơn lẻ (kèm khoảng P10–P90, fingerprint) và ghi chú đối chiếu cảnh báo theo CAS revision.",
+        "lifecycle": "Ghi chú review tách biệt hoàn toàn với nhãn incident gốc và không làm thay đổi metrics của run."
       }
     ],
     "ai": {
-      "role": "Nhánh dự đoán chọn giữa Random Forest và baseline theo validation; Isolation Forest phát hiện khác thường. Cần đánh giá độc lập hai mục tiêu.",
-      "training": "Fit model trên train; dùng validation chọn ứng viên dự đoán; threshold bất thường xuất phát từ train.",
-      "inference": "Chỉ nhận 7 feature đã định nghĩa và dùng artifact của run ready.",
-      "available": "Có huấn luyện và inference scikit-learn thật trên dữ liệu mô phỏng, so baseline và chia thời gian.",
+      "role": "ML cổ điển chạy 100% cục bộ bằng CPU (scikit-learn) đảm nhiệm dự báo 4 ứng viên, khoảng tin cậy P10–P90, phát hiện bất thường kép và đo PSI Data Drift. Cloudflare Workers AI là lớp tùy chọn viết Ops Brief (và luôn có fallback luật MLOps offline).",
+      "training": "Fit model thật ngay trong subprocess riêng trên máy: đua baseline_mean, SeasonalNaiveRegressor, RandomForestRegressor, HistGradientBoostingRegressor và fit IsolationForest trên train.",
+      "inference": "Kiểm SHA-256 byte artifact và đúng phiên bản scikit-learn trước khi joblib.load để suy luận đơn lẻ hoặc quét lô CSV 1–500 giờ kèm PSI Drift trực tiếp.",
+      "available": "Đã kiểm chứng đầy đủ trên cả 3 bộ mẫu 720 giờ (support-load ổn định PSI 0,10; flash-sale-incidents nhẹ PSI 0,12; shifted-load trôi mạnh PSI 7,67), quét lô CSV, Ops Brief và xuất báo cáo Markdown/CSV/JSON.",
       "limits": [
-        "Dữ liệu mô phỏng không bảo đảm chất lượng trên dữ liệu vận hành thật.",
-        "Anomaly không đồng nhất incident; có thể cảnh báo nhầm hoặc bỏ sót.",
-        "Khi quy luật dữ liệu thay đổi, hiệu quả dự báo có thể giảm mạnh."
+        "Dự báo 1 bước (giờ kế tiếp) và chạy một API process cục bộ; chưa hỗ trợ multi-step 24h hoặc rolling backtest nhiều cửa sổ.",
+        "Ba bộ mẫu đóng kèm là dữ liệu mô phỏng để học cơ chế MLOps, chưa thay thế benchmark trên hệ thống thật.",
+        "Chỉ số bất thường và ngưỡng phần đuôi là quy tắc sàng lọc, không phải xác suất sự cố tuyệt đối."
       ]
     },
     "practice": [
       {
-        "title": "So với cách đoán đơn giản",
-        "action": "Train một mẫu rồi đọc metric model và baseline trên test.",
-        "observe": "Model không được coi là tốt chỉ vì chạy xong.",
-        "explanation": "Chỉ có thêm giá trị nếu cải thiện mục tiêu thực tế so với baseline phù hợp."
+        "title": "So sánh cả 3 tình huống PSI Data Drift",
+        "action": "Chạy lần lượt 3 mẫu: Tải hỗ trợ, Tải thay đổi và Cao điểm Flash Sale với đuôi 5%.",
+        "observe": "support-load ổn định (PSI 0,10), flash-sale dịch chuyển nhẹ (PSI 0,12, RandomForest thắng) còn shifted-load trôi mạnh (PSI 7,67, độ bao phủ P10–P90 tụt 0%).",
+        "explanation": "Cho thấy vì sao hệ thống thực tế bắt buộc theo dõi Data Drift song song với MAE Validation."
       },
       {
-        "title": "Thay ngưỡng cảnh báo",
-        "action": "Train với tail_percent khác rồi so flag/false alarm/miss.",
-        "observe": "Số cảnh báo và cân bằng nhầm/bỏ sót thay đổi.",
-        "explanation": "Ngưỡng là một lựa chọn vận hành, không phải thuộc tính đúng tuyệt đối của dữ liệu."
+        "title": "Đọc bảng đánh đổi ngưỡng 1%–15%",
+        "action": "Trong mẫu Tải hỗ trợ, xem bảng đánh đổi Precision / Recall / F1 / FP / FN từ đuôi 1% đến 15%.",
+        "observe": "Đuôi càng rộng Recall càng cao (ít bỏ sót FN) nhưng cảnh báo nhầm FP cũng tăng theo.",
+        "explanation": "Đội trực phải chọn điểm cân bằng phù hợp chi phí xử lý cảnh báo nhầm và chi phí bỏ sót sự cố."
       },
       {
-        "title": "Thử dữ liệu đổi cơ chế",
-        "action": "So kết quả giữa mẫu ổn định và mẫu thay đổi quy luật.",
-        "observe": "Một model có thể tệ hơn baseline dù pipeline đúng.",
-        "explanation": "Pipeline chạy đúng khác với model dự báo tốt trên mọi phân phối."
+        "title": "Quét lô CSV & Bắt Drift trực tiếp",
+        "action": "Mở tab Dự đoán & Quét lô, tải lần lượt test-data/batch-normal-24h.csv rồi test-data/batch-incident-drift-24h.csv.",
+        "observe": "Lô bình thường xanh ổn định; lô sự cố lập tức bật cảnh báo đỏ PSI Drift và lọc ra các giờ nghiêm trọng kèm chip nguyên nhân (+σ).",
+        "explanation": "Mô phỏng đúng luồng vận hành chấm điểm hàng loạt mỗi ca trực và giám sát độ khỏe model sau triển khai."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "Run ready nhưng dự đoán bị từ chối",
-        "cause": "Input sai feature/miền giá trị hoặc artifact không qua kiểm tra.",
-        "check": "Đối chiếu FEATURES và trạng thái run; không tải artifact không rõ nguồn."
+        "symptom": "Model thắng đẹp trên Validation nhưng MAE Test tăng vọt (>100)",
+        "cause": "Dữ liệu giai đoạn sau đã bị trôi phân phối mạnh (Data Drift — như mẫu shifted-load có PSI = 7,67).",
+        "check": "Xem bảng PSI Data Drift và cột độ bao phủ P10–P90 (tụt về 0%); đây là tín hiệu bắt buộc Retrain chứ không phải lỗi code."
       },
       {
-        "symptom": "Metric tốt mà cảnh báo vẫn nhầm",
-        "cause": "Dự đoán và anomaly là hai bài toán khác nhau.",
-        "check": "Đọc đúng báo cáo riêng của từng mục tiêu, không dùng một metric thay tất cả."
+        "symptom": "Nút AI phân tích (Cloudflare) bị mờ",
+        "cause": "Chưa điền SIGNAL_CLOUDFLARE_ACCOUNT_ID / TOKEN trong backend/.env.",
+        "check": "Vẫn có thể bấm nút Chạy offline xác định ngay bên cạnh; toàn bộ ML lõi không phụ thuộc Cloudflare."
+      },
+      {
+        "symptom": "Upload CSV quét lô báo lỗi 422",
+        "cause": "Thiếu một trong 7 cột đặc trưng bắt buộc hoặc file vượt quá 500 dòng.",
+        "check": "Đối chiếu header với file mẫu test-data/batch-normal-24h.csv."
       }
     ],
     "intent": {
-      "problem": "Số liệu hiện tại chỉ nói hệ thống đang ra sao. Người vận hành còn muốn biết tải hỗ trợ có thể tăng ở giờ sau và thời điểm nào có hành vi khác với thường ngày.",
-      "manual": "Nhìn biểu đồ để ước lượng giờ sau, tự đặt ngưỡng và kiểm từng đoạn số liệu. Các mối quan hệ giữa nhiều chỉ số khó nhận ra chỉ bằng mắt.",
-      "assisted": "Dùng dữ liệu quá khứ để huấn luyện và kiểm model. Một nhánh dự đoán số yêu cầu giờ sau; nhánh khác đánh dấu thời điểm lạ. Người dùng xem sai số và đối chiếu cảnh báo trước khi quyết định.",
-      "aiRole": "Đây là repo có huấn luyện ML thật: thử Random Forest so với cách đoán đơn giản cho dự báo, dùng Isolation Forest cho bất thường. Hai việc dùng model và cách đánh giá riêng; không cần LLM.",
-      "learningGoal": "Tự đi hết vòng chuẩn bị dữ liệu → chia theo thời gian → huấn luyện → kiểm tra → lưu model → dự đoán mới. Bạn sẽ hiểu vì sao cần so với cách đoán đơn giản và vì sao cảnh báo lạ chưa chứng minh có sự cố.",
+      "problem": "Số liệu vận hành hiện tại chỉ cho biết hệ thống đang ra sao. Đội trực cần dự báo lượng tải giờ tới (kèm biên an toàn), bắt sớm giờ bất thường có giải thích nguyên nhân và phát hiện ngay khi dữ liệu trôi làm model cũ không còn tin cậy.",
+      "manual": "Ước lượng bằng cảm tính hoặc đặt ngưỡng tĩnh bằng tay vừa khó nắm quan hệ đa biến giữa lượng người dùng/độ trễ/tỷ lệ lỗi, vừa dễ bão cảnh báo hoặc bỏ sót sự cố khi lưu lượng đổi mùa.",
+      "assisted": "Hệ thống tự động chia chuỗi thời gian chống rò rỉ, đua 4 ứng viên ML để chọn model tốt nhất, gắn khoảng tin cậy P10–P90, giải thích nguyên nhân lệch chuẩn (+σ), giám sát PSI Data Drift và hỗ trợ chấm điểm hàng loạt từng lô CSV.",
+      "aiRole": "ML cổ điển (scikit-learn) đảm nhiệm 100% bài toán dự báo, bất thường và đo trôi dữ liệu ngay trên CPU cục bộ. LLM (Cloudflare AI) chỉ là lớp tùy chọn giúp tóm tắt nhanh báo cáo vận hành và luôn có fallback luật xác định offline.",
+      "learningGoal": "Nắm vững quy trình MLOps thực chiến cho dữ liệu chuỗi thời gian: vì sao phải bỏ cách ranh giới khi split, vì sao phải so với Seasonal Naive, cách đọc bảng đánh đổi ngưỡng 1%–15%, cách đo PSI Data Drift và cách đưa artifact có kiểm hash vào quét lô CSV.",
       "comparison": {
         "projectId": "08-csv-reporting",
-        "difference": "Repo 08 tính một đáp án xác định từ các dòng đã có. Repo 09 tạo một ước lượng từ quy luật đã học: có thể sai, cần đo sai số và kiểm lại khi dữ liệu thay đổi."
+        "difference": "Repo 08 tổng hợp chính xác 100% những gì đã xảy ra trong bảng tính. Repo 09 học quy luật quá khứ để ước lượng tương lai kèm khoảng tin cậy P10–P90, phát hiện bất thường và cảnh báo sớm khi quy luật cũ bị trôi (PSI Drift)."
       }
+    },
+    "purposeStory": {
+      "title": "Từ model chạy thử đến trạm MLOps kiểm chứng được",
+      "introduction": "Trong thực tế vận hành, huấn luyện ra một mô hình chạy được mới chỉ là 20% câu chuyện. 80% còn lại là chứng minh nó thực sự tốt hơn quy tắc đơn giản, biết sai số ở đâu và phát hiện sớm lúc dữ liệu thay đổi.",
+      "sections": [
+        {
+          "title": "Đua 4 ứng viên sòng phẳng & Khoảng tin cậy 90% (P10–P90)",
+          "paragraphs": [
+            "Mây Signals không chỉ so mô hình ML với mốc trung bình dễ thắng, mà đặt RandomForest và HistGradientBoosting cạnh tranh trực tiếp với Seasonal Naive (lấy chính tải giờ liền trước làm dự báo).",
+            "Mỗi dự báo đều đi kèm khoảng tin cậy 90% tính bằng Conformal Prediction từ tập Validation — giúp đội vận hành thấy ngay vùng biên an toàn thay vì tin mù vào một con số đơn lẻ."
+          ]
+        },
+        {
+          "title": "Phát hiện bất thường kép có giải thích & Giám sát PSI Data Drift",
+          "paragraphs": [
+            "Kết hợp IsolationForest với kiểm tra phần dư dự báo (>= 3σ), mỗi cảnh báo đều hiển thị rõ mức độ (Cảnh báo / Nghiêm trọng) và Top 2 tín hiệu lệch mạnh nhất (ví dụ error_rate +4.2σ, latency_ms +3.1σ).",
+            "Song song đó, chỉ số Population Stability Index (PSI) trên 5 đặc trưng vận hành giúp phát hiện ngay hiện tượng trôi dữ liệu — như trên mẫu shifted-load, PSI vọt lên 7,67 để báo động Retrain ngay lập tức."
+          ]
+        },
+        {
+          "title": "Đưa model vào vận hành: Quét lô CSV & Trợ lý Ops Brief tùy chọn",
+          "paragraphs": [
+            "Thay vì chỉ nhập tay từng giờ, tab Dự đoán & Quét lô cho phép tải cả lô CSV vận hành mới (1–500 giờ) để chấm điểm hàng loạt, lọc nhanh các giờ sự cố và kiểm tra PSI trực tiếp của lô đó.",
+            "Toàn bộ ML lõi chạy 100% offline trên máy. Khi cần đọc nhanh quyết định triển khai, nút Ops Brief dùng Cloudflare AI (hoặc luật MLOps xác định offline) tóm gọn tình trạng và xuất ngay biên bản Markdown."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Hai vòng đời cốt lõi của một hệ thống AIOps",
+      "introduction": "Theo dõi hành trình từ lúc nạp chuỗi 720 giờ để huấn luyện đua 4 mô hình cho tới lúc cầm artifact đi quét lô CSV mới và rà soát cảnh báo.",
+      "background": "Tất cả trạng thái chạy nền, artifact joblib, SHA-256 hash và nhật ký đối chiếu đều được lưu bền vững trong SQLite tại không gian làm việc local-workspace.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Chia thời gian chống rò rỉ, Đua 4 mô hình & Đo PSI Drift",
+          "introduction": "Cách hệ thống kiểm định CSV, tách 60/20/20 có khoảng bỏ cách, chọn mô hình bằng Validation MAE, tính P10–P90 và đóng gói artifact trong subprocess riêng.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Quét lô CSV, Kiểm PSI trực tiếp, Ops Brief & Đối chiếu CAS",
+          "introduction": "Cách kiểm tra dấu vân tay SHA-256 trước khi suy luận, chấm điểm hàng loạt lô 24–500 giờ, nhận khuyến nghị vận hành và ghi chú đối chiếu an toàn.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới tự chạy migration SQLite, khởi động đồng thời API FastAPI (8018) và giao diện Vue 3 AIOps Workstation (5183). Ứng dụng mở thẳng vào local-workspace không cần đăng nhập; ML lõi chạy 100% offline trên máy.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/09-prediction-anomaly\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8018 5183; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8018 -iTCP:5183 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend Python & Đánh giá 3 bộ mẫu",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/09-prediction-anomaly\nbackend/.venv/bin/python -m pytest backend/tests -q && backend/.venv/bin/python scripts/evaluate.py"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/09-prediction-anomaly\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Signals · Trạm AIOps & Drift (Repo 09)",
+          "url": "http://127.0.0.1:5183"
+        },
+        {
+          "label": "Swagger API (FastAPI)",
+          "url": "http://127.0.0.1:8018/api/docs"
+        }
+      ]
     }
   },
   {

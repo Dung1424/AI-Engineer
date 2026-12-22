@@ -84,7 +84,7 @@ class Features(InputModel):
 
 class TrainInput(InputModel):
     request_id: str = Field(pattern=r"^[a-f0-9]{32}$")
-    tail_percent: Literal[1, 3, 5, 10] = 5
+    tail_percent: Literal[1, 2, 3, 5, 8, 10, 15] = 5
 
 
 class PredictInput(InputModel):
@@ -96,3 +96,7 @@ class ReviewInput(InputModel):
     revision: int = Field(ge=0)
     status: Literal["confirmed", "false_alarm", "needs_context"]
     note: str = Field(min_length=5, max_length=600)
+
+
+class BriefInput(InputModel):
+    mode: Literal["auto", "cloudflare", "deterministic"] = "auto"

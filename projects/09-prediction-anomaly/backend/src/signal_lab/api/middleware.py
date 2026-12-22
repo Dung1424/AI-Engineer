@@ -1,10 +1,7 @@
-"""Phiên ẩn danh, giới hạn body và log metadata; không log nội dung/lịch sử/cookie."""
+"""Không gian làm việc local-workspace cố định, giới hạn body và log metadata."""
 
-import hashlib
 import json
 import logging
-import re
-import secrets
 import time
 import uuid
 
@@ -12,7 +9,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 logger = logging.getLogger("signal_lab.http")
-COOKIE_NAME = "signal_lab_session"
+LOCAL_WORKSPACE = "local-workspace"
 
 
 class RequestMiddleware(BaseHTTPMiddleware):
@@ -24,11 +21,7 @@ class RequestMiddleware(BaseHTTPMiddleware):
         started = time.perf_counter()
         request_id = uuid.uuid4().hex
         request.state.request_id = request_id
-        token = request.cookies.get(COOKIE_NAME, "")
-        new_session = re.fullmatch(r"[A-Za-z0-9_-]{43}", token) is None
-        if new_session:
-            token = secrets.token_urlsafe(32)
-        request.state.owner_id = hashlib.sha256(token.encode()).hexdigest()
+        request.state.owner_id = LOCAL_WORKSPACE
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             origin = request.headers.get("origin")
             if origin and origin not in self.allowed_origins:
@@ -37,11 +30,13 @@ class RequestMiddleware(BaseHTTPMiddleware):
                 )
             chunks = []
             size = 0
+            is_file_upload = request.url.path.endswith("/upload") or request.url.path.endswith(
+                "/batch-predict"
+            )
+            limit = 2 * 1024 * 1024 + 65536 if is_file_upload else 262144
             async for chunk in request.stream():
                 size += len(chunk)
-                if size > (
-                    2 * 1024 * 1024 + 65536 if request.url.path.endswith("/upload") else 262144
-                ):
+                if size > limit:
                     return self.error(
                         request_id, "body_too_large", "Nội dung yêu cầu vượt giới hạn.", 413
                     )
@@ -53,16 +48,6 @@ class RequestMiddleware(BaseHTTPMiddleware):
             logger.error(json.dumps({"request_id": request_id, "error_type": type(error).__name__}))
             response = self.error(
                 request_id, "internal_error", "Ứng dụng gặp lỗi. Vui lòng thử lại.", 500
-            )
-        if new_session:
-            response.set_cookie(
-                COOKIE_NAME,
-                token,
-                max_age=60 * 60 * 24 * 30,
-                httponly=True,
-                samesite="strict",
-                secure=False,
-                path="/api",
             )
         response.headers["X-Request-ID"] = request_id
         response.headers["Cache-Control"] = "no-store"

@@ -129,3 +129,63 @@ def parse_dataset(data, title):
         "end_at": rows[-1]["observed_at"],
         "labeled_rows": sum(row["incident"] is not None for row in rows),
     }
+
+
+def parse_batch_csv(data):
+    """Đọc CSV vận hành mới (1–500 giờ) để quét dự đoán hàng loạt và kiểm tra PSI Data Drift."""
+    if not data or len(data) > MAX_BYTES:
+        raise AppError("file_limit", "File CSV batch cần có dữ liệu và tối đa 2 MiB.", 413)
+    try:
+        text = data.decode("utf-8-sig")
+        if "\x00" in text:
+            raise ValueError()
+        reader = csv.DictReader(io.StringIO(text), strict=True)
+        header = reader.fieldnames or []
+        if len(header) != len(set(header)) or not set(FEATURES).issubset(set(header)):
+            raise AppError(
+                "invalid_schema",
+                "File batch CSV cần chứa đủ 7 cột đặc trưng (hour, day_of_week, active_users, requests_per_minute, error_rate, latency_ms, previous_tickets); cột observed_at là tùy chọn.",
+                422,
+            )
+        rows = []
+        integer_fields = {"hour", "day_of_week", "active_users", "previous_tickets"}
+        for record, raw in enumerate(reader, 1):
+            if record > 500:
+                raise AppError("row_limit", "Quét hàng loạt nhận tối đa 500 dòng mỗi lần.", 413)
+            if None in raw or any(value is None or len(value) > 100 for value in raw.values()):
+                raise ValueError()
+            values = {}
+            for name in FEATURES:
+                val = raw[name].strip()
+                if name in integer_fields:
+                    if not val.isascii() or not val.isdecimal():
+                        raise ValueError()
+                    values[name] = int(val)
+                else:
+                    values[name] = float(val)
+            features = Features.model_validate(values).model_dump()
+            rows.append(
+                {
+                    "record": record,
+                    "observed_at": (raw.get("observed_at") or "").strip(),
+                    "features": features,
+                }
+            )
+        if not rows:
+            raise AppError("empty_dataset", "File batch CSV cần có ít nhất 1 dòng dữ liệu.", 422)
+        return rows
+    except AppError:
+        raise
+    except (
+        UnicodeError,
+        csv.Error,
+        ValueError,
+        TypeError,
+        OverflowError,
+        ValidationError,
+    ) as error:
+        raise AppError(
+            "invalid_csv",
+            "File batch CSV sai cấu trúc hoặc có giá trị ngoài miền cho phép.",
+            422,
+        ) from error

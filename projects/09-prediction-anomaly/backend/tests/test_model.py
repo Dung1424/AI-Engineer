@@ -7,7 +7,8 @@ import pytest
 from signal_lab.domain.errors import AppError
 from signal_lab.domain.evaluation import alert_metrics, chronological_split, regression_metrics
 from signal_lab.domain.schemas import ANOMALY_FEATURES, FEATURES
-from signal_lab.providers.model import load_bundle, predict, train
+from signal_lab.providers.dataset import parse_batch_csv
+from signal_lab.providers.model import load_bundle, predict, predict_batch, train
 
 
 def test_time_split_gap_and_feature_whitelist(source):
@@ -23,8 +24,15 @@ def test_time_split_gap_and_feature_whitelist(source):
 def test_real_training_beats_baseline_on_stable_sample_and_roundtrip(source):
     result, artifact = train(source, 5)
     report = result["report"]
-    assert report["selected_model"] == "random_forest"
-    assert report["test"]["random_forest"]["mae"] < report["test"]["baseline_mean"]["mae"]
+    assert report["selected_model"] in {"random_forest", "hist_gradient_boosting"}
+    selected = report["selected_model"]
+    assert report["test"][selected]["mae"] < report["test"]["baseline_mean"]["mae"]
+    assert "baseline_naive" in report["test"]
+    assert "hist_gradient_boosting" in report["test"]
+    assert report["interval_half_width"] > 0
+    assert 0.5 <= report["interval_coverage_test"] <= 1.0
+    assert len(report["threshold_curve"]) == 7
+    assert report["drift"]["overall_status"] in {"stable", "moderate", "drift"}
     assert len(result["rows"]) == 718
     assert report["alert_evaluation"]["test"]["fn"] > 0
     bundle = load_bundle(
@@ -33,8 +41,23 @@ def test_real_training_beats_baseline_on_stable_sample_and_roundtrip(source):
     row = next(row for row in result["rows"] if row["split"] == "test")
     inference = predict(bundle, row["features"])
     assert inference["predicted"] == pytest.approx(row["predicted"])
+    assert inference["lower_bound"] == pytest.approx(row["lower_bound"])
+    assert inference["upper_bound"] == pytest.approx(row["upper_bound"])
     assert inference["raw_score"] == pytest.approx(row["raw_score"])
     assert inference["is_alert"] == row["is_alert"]
+    assert inference["severity"] == row["severity"]
+    # Batch scoring + live PSI check
+    csv_lines = [
+        "observed_at,hour,day_of_week,active_users,requests_per_minute,error_rate,latency_ms,previous_tickets",
+        "2026-10-01T00:00:00Z,10,1,1650,240,0.014,165,98",
+        "2026-10-01T01:00:00Z,11,1,5200,790,0.125,840,340",
+    ]
+    batch_rows = parse_batch_csv("\n".join(csv_lines).encode("utf-8"))
+    batch_out = predict_batch(bundle, batch_rows)
+    assert batch_out["summary"]["total_rows"] == 2
+    assert batch_out["rows"][1]["is_alert"] is True
+    assert len(batch_out["rows"][1]["top_reasons"]) >= 1
+    assert "max_psi" in batch_out["drift"]
 
 
 def test_incident_labels_never_change_fit_and_future_data_never_change_selection(source):

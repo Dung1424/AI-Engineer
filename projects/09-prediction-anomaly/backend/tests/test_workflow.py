@@ -62,43 +62,63 @@ def test_rows_predictions_review_export_and_cascade(setup):
         .headers["content-type"]
         .startswith("text/csv")
     )
+    md_res = client.get(f"/api/runs/{run_id}/export?format=markdown")
+    assert md_res.status_code == 200
+    assert md_res.headers["content-type"].startswith("text/markdown")
+    assert "Báo cáo Đánh giá Mô hình" in md_res.text
+
+    # Batch predict CSV endpoint
+    batch_csv = (
+        "observed_at,hour,day_of_week,active_users,requests_per_minute,error_rate,latency_ms,previous_tickets\n"
+        "2026-10-01T00:00:00Z,10,1,1600,240,0.013,160,100\n"
+        "2026-10-01T01:00:00Z,11,1,4900,760,0.118,790,320\n"
+    ).encode("utf-8")
+    batch_res = client.post(
+        f"/api/runs/{run_id}/batch-predict",
+        files={"file": ("batch.csv", batch_csv, "text/csv")},
+    )
+    assert batch_res.status_code == 200, batch_res.text
+    batch_data = batch_res.json()
+    assert batch_data["summary"]["total_rows"] == 2
+    assert batch_data["summary"]["alert_count"] >= 1
+    assert "max_psi" in batch_data["drift"]
+
+    # Deterministic Ops Brief endpoint (offline)
+    brief_res = client.post(f"/api/runs/{run_id}/brief", json={"mode": "deterministic"})
+    assert brief_res.status_code == 200, brief_res.text
+    brief_data = brief_res.json()
+    assert brief_data["provider"] == "deterministic"
+    assert brief_data["verdict"] in {"ready_to_deploy", "tune_threshold", "retrain_needed"}
+    assert len(brief_data["findings"]) >= 3
+
     assert client.delete(f"/api/datasets/{dataset['id']}").status_code == 204
     with app.state.store.session_factory() as session:
         for model in [Dataset, Run, Prediction, Review]:
             assert session.scalar(select(func.count()).select_from(model)) == 0
 
 
-def test_owner_scope_for_all_data_paths(setup):
+def test_local_workspace_shared_and_not_found(setup):
     client, app, _ = setup
     dataset = sample(client)
     run = ready_run(client, dataset["id"])
-    stranger = TestClient(app, base_url="http://localhost")
+    second = TestClient(app, base_url="http://localhost")
+    # Local workspace: mọi client nội bộ nhìn thấy cùng dữ liệu học tập
+    assert len(second.get("/api/workspace").json()["datasets"]) == 1
+    assert second.get(f"/api/datasets/{dataset['id']}").status_code == 200
+    assert second.get(f"/api/runs/{run['id']}").status_code == 200
+    # Mẫu thứ 3 flash-sale-incidents tải được
+    flash = second.post("/api/samples/flash-sale-incidents")
+    assert flash.status_code == 201, flash.text
+    # ID không tồn tại trả 404
     for path in [
-        f"/api/datasets/{dataset['id']}",
-        f"/api/runs/{run['id']}",
-        f"/api/runs/{run['id']}/rows",
-        f"/api/runs/{run['id']}/export",
+        "/api/datasets/missing-id",
+        "/api/runs/missing-id",
+        "/api/runs/missing-id/rows",
+        "/api/runs/missing-id/export",
     ]:
-        assert stranger.get(path).status_code == 404
-    assert stranger.get("/api/workspace").json()["datasets"] == []
-    assert stranger.post(f"/api/datasets/{dataset['id']}/runs", json=command()).status_code == 404
-    features = client.get(f"/api/runs/{run['id']}/rows").json()["rows"][0]["features"]
-    assert (
-        stranger.post(
-            f"/api/runs/{run['id']}/predictions",
-            json={"request_id": uuid.uuid4().hex, "features": features},
-        ).status_code
-        == 404
-    )
-    assert (
-        stranger.put(
-            f"/api/runs/{run['id']}/rows/1/review",
-            json={"revision": 0, "status": "confirmed", "note": "Kiểm tra nguồn dữ liệu."},
-        ).status_code
-        == 404
-    )
-    assert stranger.delete(f"/api/datasets/{dataset['id']}").status_code == 404
-    stranger.close()
+        assert second.get(path).status_code == 404
+    assert second.delete("/api/datasets/missing-id").status_code == 404
+    second.close()
 
 
 def test_active_guard_failure_keeps_old_model_and_startup_interrupt(setup):

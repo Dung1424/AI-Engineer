@@ -1,8 +1,10 @@
 import { computed, onBeforeUnmount, ref } from "vue";
 import { api, ApiError } from "../services/api";
 import type {
+  BatchPredictionResult,
   DatasetDetail,
   Features,
+  OpsBrief,
   Prediction,
   RowsPage,
   RunDetail,
@@ -32,7 +34,9 @@ export function useLab() {
     mode = ref("all");
   const predictionForm = ref<Features>({ ...defaults }),
     predictionBase = ref(JSON.stringify(defaults)),
-    prediction = ref<Prediction | null>(null);
+    prediction = ref<Prediction | null>(null),
+    opsBrief = ref<OpsBrief | null>(null),
+    batchResult = ref<BatchPredictionResult | null>(null);
   const reviewRow = ref<ScoreRow | null>(null),
     reviewText = ref(""),
     reviewStatus = ref("needs_context"),
@@ -158,12 +162,16 @@ export function useLab() {
     run.value = null;
     rows.value = null;
     reviewRow.value = null;
+    opsBrief.value = null;
+    batchResult.value = null;
     resetPrediction();
     split.value = "test";
     mode.value = "all";
   }
   async function openRun(id: string) {
     const token = ++runSequence;
+    opsBrief.value = null;
+    batchResult.value = null;
     const detail = await api.run(id);
     if (token !== runSequence) return;
     run.value = detail;
@@ -418,6 +426,31 @@ export function useLab() {
       notice.value =
         "Đã lưu đối chiếu; nhãn incident và metric gốc không thay đổi.";
     });
+  async function generateBrief(
+    briefMode: "auto" | "cloudflare" | "deterministic" = "auto",
+  ) {
+    if (!ready.value || locked.value || !run.value) return false;
+    return action(
+      briefMode === "deterministic"
+        ? "Đang tổng hợp khuyến nghị vận hành xác định…"
+        : "Cloudflare AI đang phân tích kết quả & Data Drift…",
+      async () => {
+        opsBrief.value = await api.brief(run.value!.id, briefMode);
+        notice.value = "Đã tạo bản tóm tắt đánh giá & khuyến nghị vận hành.";
+      },
+    );
+  }
+  async function runBatchPredict(file: File) {
+    if (!ready.value || locked.value || !run.value) return false;
+    return action(
+      "Đang chấm điểm hàng loạt CSV & đo PSI Data Drift…",
+      async () => {
+        batchResult.value = await api.batchPredict(run.value!.id, file);
+        const s = batchResult.value.summary;
+        notice.value = `Đã quét ${s.total_rows} giờ: phát hiện ${s.alert_count} cảnh báo (${s.critical_count} nghiêm trọng), PSI tối đa ${batchResult.value.drift.max_psi.toFixed(2)}.`;
+      },
+    );
+  }
   const remove = () =>
     !current.value ||
     locked.value ||
@@ -461,6 +494,10 @@ export function useLab() {
     predictionForm,
     prediction,
     predictionDirty,
+    opsBrief,
+    batchResult,
+    generateBrief,
+    runBatchPredict,
     reviewRow,
     reviewText,
     reviewStatus,

@@ -402,3 +402,45 @@ it("repo 08 mô tả đúng kiến trúc CSV/Excel Reporting và giữ M6 chưa 
     await mermaid.parse(reports.architecture!.diagram.source),
   ).toBeTruthy();
 });
+
+it("repo 09 mô tả đúng kiến trúc AIOps Forecasting, Anomaly & PSI Drift và giữ M6 chưa hoàn tất", async () => {
+  const signals = blueprintFor("09-prediction-anomaly")!;
+  const source = readFileSync("../" + signals.sourcePath, "utf8");
+  expect(signals.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(signals.revision).toBe(2);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = signals.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(signals.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = signals.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "WorkspaceService",
+      "JobManager",
+      "chronological_split",
+      "compute_drift_report",
+      "SeasonalNaiveRegressor",
+      "train",
+      "predict_batch",
+      "CloudflareOpsAdvisor",
+      "Store",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(signals.diagram.source)).toBeTruthy();
+  expect(
+    await mermaid.parse(signals.architecture!.diagram.source),
+  ).toBeTruthy();
+});

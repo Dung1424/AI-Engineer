@@ -207,20 +207,20 @@
   },
   "09-prediction-anomaly": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Dự đoán và phát hiện bất thường",
-      "description": "Train chạy qua JobManager và subprocess; inference dùng artifact của run ready. Cả model, báo cáo và dự đoán đều gắn nguồn/hash để truy lại đúng phiên bản.",
-      "source": "flowchart TD\nUI[\"Vue: train, metrics và dự đoán\"] --> API[\"FastAPI: schema và phiên\"]\nAPI --> S[\"WorkspaceService: điều phối\"]\nS --> J[\"JobManager: hàng đợi local\"]\nJ --> P[\"TrainingPipeline: subprocess\"]\nP --> M[\"Worker: split, fit và đánh giá\"]\nM --> RF[\"Random Forest và baseline\"]\nM --> IF[\"Isolation Forest và threshold\"]\nS --> N[\"Inference: kiểm và nạp artifact\"]\nS --> R[\"Store: dataset, run và prediction\"]\nJ --> R\nR --> DB[(\"SQLite: source, artifact, report, review\")]\n"
+      "title": "Sơ đồ kiến trúc · Dự báo tải, Bất thường & Data Drift",
+      "description": "Động cơ ML lõi (đua 4 ứng viên, P10–P90, IsolationForest, PSI Drift) chạy 100% cục bộ qua subprocess; Ops Brief Cloudflare AI là tùy chọn có fallback offline.",
+      "source": "flowchart TD\nUI[\"Vue 3: 4 tab tối giản & Quét lô CSV\"] --> API[\"FastAPI: REST API & local-workspace\"]\nAPI --> WS[\"WorkspaceService: điều phối\"]\nWS --> J[\"JobManager: hàng đợi 1 luồng\"]\nJ --> P[\"TrainingPipeline: subprocess có timeout\"]\nP --> M[\"ML Engine: split purged, đua 4 model, P10-P90, PSI\"]\nWS --> M\nWS --> CF[\"CloudflareOpsAdvisor / Luật MLOps offline\"]\nWS --> R[\"SQLite Store: dataset, artifact, prediction, review\"]\nJ --> R\nAPI --> EX[\"Export Markdown / CSV / JSON\"]\n"
     },
     "flows": [
       {
-        "title": "Huấn luyện và đánh giá",
-        "description": "Đây là repo có fit model thật, khác các repo chỉ gọi model có sẵn.",
-        "source": "flowchart TD\nA[\"Nạp CSV hoặc mẫu theo thời gian\"] --> B[\"Lưu dataset và source hash\"]\nB --> C[\"Reserve run queued\"]\nC --> D[\"Worker chia train, validation, test\"]\nD --> E[\"Fit baseline và Random Forest trên train\"]\nD --> F[\"Fit Isolation Forest và threshold trên train\"]\nE --> G[\"Chọn ứng viên bằng validation\"]\nG --> H[\"Đánh giá test, so baseline\"]\nF --> H\nH --> I{\"Output và run/source còn hợp lệ?\"}\nI -->|Có| J[\"Commit artifact và report, ready\"]\nI -->|Không| X[\"Failed, không lưu bundle dở\"]\n"
+        "title": "Đua 4 mô hình, P10–P90 và Giám sát PSI Drift",
+        "description": "Huấn luyện thật 100% trên máy qua subprocess cô lập, tuyệt đối không rò rỉ tương lai và không đưa nhãn sự cố vào tập học.",
+        "source": "flowchart TD\nA[\"Nạp CSV hoặc 1 trong 3 mẫu 720 giờ\"] --> B[\"Kiểm schema 7 đặc trưng & lưu SHA-256\"]\nB --> C[\"Reserve run queued (local-workspace)\"]\nC --> D[\"Chia 60/20/20 bỏ cách 2 dòng ranh giới\"]\nD --> E[\"Đua 4 ứng viên: Mean, Naive, RF, HistGB\"]\nE --> F[\"Chọn theo Validation MAE & tính Conformal P10-P90\"]\nD --> G[\"Fit IsolationForest + bảng đánh đổi ngưỡng 1%-15%\"]\nD --> H[\"Tính PSI Data Drift trên 5 chỉ số vận hành\"]\nF --> I[\"Đánh giá Test độc lập & lưu Artifact + Report\"]\nG --> I\nH --> I\n"
       },
       {
-        "title": "Suy luận và đối chiếu cảnh báo",
-        "description": "Dùng model của một run ready, không tự cập nhật model khi review cảnh báo.",
-        "source": "flowchart TD\nA[\"7 feature mới và request_id\"] --> B{\"Owner đúng, run ready?\"}\nB -->|Không| X[\"Từ chối yêu cầu\"]\nB -->|Có| C[\"Kiểm hash, metadata, phiên bản artifact\"]\nC --> D[\"Suy luận ticket và anomaly score\"]\nD --> E[\"So score với threshold của run\"]\nE --> F[\"Lưu prediction cùng input và model hash\"]\nF --> G[\"Người dùng rà cảnh báo có revision\"]\nG --> H[\"Review không tự sửa model hoặc metrics\"]\n"
+        "title": "Quét lô CSV, Suy luận đơn lẻ, Ops Brief và Đối chiếu",
+        "description": "Dùng đúng artifact đã kiểm SHA-256 để chấm 1 giờ lẻ hoặc lô 500 giờ kèm kiểm PSI trực tiếp, đọc khuyến nghị vận hành và ghi review có revision.",
+        "source": "flowchart TD\nA[\"Tải lô CSV 1-500 giờ hoặc nhập 7 đặc trưng\"] --> B[\"Kiểm SHA-256 artifact & phiên bản scikit-learn\"]\nB --> C[\"Suy luận dự báo + khoảng P10-P90\"]\nC --> D[\"Chấm IsolationForest + Top nguyên nhân (+σ)\"]\nD --> E[\"Đo PSI Data Drift trực tiếp cho lô mới\"]\nE --> F[\"Xin Ops Brief: Cloudflare AI hoặc Luật offline\"]\nF --> G[\"Rà cảnh báo & lưu Review theo CAS revision\"]\nG --> H[\"Xuất báo cáo Markdown / CSV / JSON\"]\n"
       }
     ]
   },

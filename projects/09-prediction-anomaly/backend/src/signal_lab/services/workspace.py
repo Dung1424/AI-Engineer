@@ -1,33 +1,52 @@
+import sklearn
+
 from signal_lab.config import BACKEND_ROOT
 from signal_lab.domain.errors import AppError
 from signal_lab.domain.schemas import FEATURE_INFO
-from signal_lab.providers.dataset import parse_dataset
-from signal_lab.providers.model import load_bundle, predict
+from signal_lab.providers.cloudflare import CloudflareOpsAdvisor
+from signal_lab.providers.dataset import parse_batch_csv, parse_dataset
+from signal_lab.providers.model import ENGINE, load_bundle, predict, predict_batch
+
+SAMPLE_TITLES = {
+    "support-load": "Tải hỗ trợ · 720 giờ ổn định",
+    "shifted-load": "Tải thay đổi · kiểm tra Data Drift (PSI)",
+    "flash-sale-incidents": "Flash Sale · 720 giờ có chuỗi sự cố thanh toán",
+}
 
 
 class WorkspaceService:
-    def __init__(self, store, manager):
-        self.store, self.manager = store, manager
+    def __init__(self, store, manager, advisor=None):
+        self.store = store
+        self.manager = manager
+        self.advisor = advisor or CloudflareOpsAdvisor()
 
     def workspace(self, owner):
         return {
             "datasets": self.store.list(owner),
             "features": FEATURE_INFO,
-            "samples": [
-                {"id": "support-load", "title": "Tải hỗ trợ · 720 giờ mô phỏng"},
-                {"id": "shifted-load", "title": "Tải thay đổi · kiểm khả năng khái quát"},
-            ],
+            "samples": [{"id": key, "title": title} for key, title in SAMPLE_TITLES.items()],
+            "engine": {
+                "name": ENGINE,
+                "sklearn_version": sklearn.__version__,
+                "models": [
+                    "HistGradientBoostingRegressor",
+                    "RandomForestRegressor",
+                    "SeasonalNaiveRegressor",
+                    "IsolationForest",
+                ],
+                "drift_method": "PSI (Population Stability Index)",
+            },
+            "ai": self.advisor.status(),
         }
 
     def sample(self, owner, name):
-        names = {
-            "support-load": "Tải hỗ trợ · 720 giờ mô phỏng",
-            "shifted-load": "Tải thay đổi · kiểm khả năng khái quát",
-        }
-        if name not in names:
+        if name not in SAMPLE_TITLES:
             raise AppError("not_found", "Không có bộ dữ liệu mẫu này.", 404)
         return self.store.add(
-            owner, parse_dataset((BACKEND_ROOT / "data" / f"{name}.csv").read_bytes(), names[name])
+            owner,
+            parse_dataset(
+                (BACKEND_ROOT / "data" / f"{name}.csv").read_bytes(), SAMPLE_TITLES[name]
+            ),
         )
 
     def upload(self, owner, title, data):
@@ -54,6 +73,26 @@ class WorkspaceService:
             "reference_test_mae": report["test"][report["selected_model"]]["mae"],
         }
         return self.store.add_prediction(owner, run_id, data, result)
+
+    def batch_predict(self, owner, run_id, data):
+        rows = parse_batch_csv(data)
+        artifact, sha, report = self.store.artifact(owner, run_id)
+        bundle = load_bundle(artifact, sha, report["dataset_hash"], report["sklearn_version"])
+        result = predict_batch(bundle, rows)
+        return {
+            **result,
+            "run_id": run_id,
+            "artifact_hash": sha,
+            "dataset_hash": report["dataset_hash"],
+        }
+
+    def ops_brief(self, owner, run_id, mode="auto"):
+        detail = self.store.detail(owner, run_id)
+        if detail["status"] != "ready" or not detail.get("report"):
+            raise AppError(
+                "run_not_ready", "Cần hoàn tất huấn luyện trước khi tạo khuyến nghị.", 409
+            )
+        return self.advisor.summarize(detail["report"], mode=mode)
 
     def rows(self, owner, run_id, split, mode, page):
         detail = self.store.detail(owner, run_id, include_rows=True)

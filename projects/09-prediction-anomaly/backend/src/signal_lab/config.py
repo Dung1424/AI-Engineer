@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = [
         f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8018, 5183)
     ]
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_model: str = "@cf/meta/llama-3.1-8b-instruct-fast"
 
     @field_validator("database_path")
     @classmethod

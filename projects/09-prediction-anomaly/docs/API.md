@@ -1,71 +1,60 @@
 # API thực hành
 
-Mở [Swagger](http://127.0.0.1:8018/api/docs) để xem schema chính xác. Prefix `/api`; cookie phiên ẩn danh phải được giữ giữa các request. Trình duyệt đi qua Vite proxy cùng origin; curl dùng cookie jar như ví dụ. Không có API upload model artifact.
+Mở [Swagger](http://127.0.0.1:8018/api/docs) để xem schema chính xác. Prefix `/api`; toàn bộ API mở thẳng vào không gian làm việc cục bộ `local-workspace` (không cần đăng nhập hay cookie phiên). Trình duyệt đi qua Vite proxy cùng origin. Không có API upload model artifact.
 
 | Method | Path sau `/api` | Công việc |
 | --- | --- | --- |
-| GET | `/health/ready` | Readiness của API/database |
-| GET | `/workspace` | Nguồn của phiên, feature schema, mẫu |
-| POST | `/samples/support-load` hoặc `/samples/shifted-load` | Nhập nguồn mẫu |
-| POST | `/datasets/upload` | Multipart `title`, `file` CSV |
-| GET | `/datasets/{id}?page=1` | Thông tin nguồn, 25 dòng/trang và các run |
-| POST | `/datasets/{id}/runs` | Đặt run, trả 202 và run id |
-| GET | `/runs/{id}` | Trạng thái, report, review, lịch sử dự đoán |
-| GET | `/runs/{id}/rows` | Điểm của 25 dòng/trang, mặc định test |
-| POST | `/runs/{id}/predictions` | Suy luận và lưu input/kết quả |
-| PUT | `/runs/{id}/rows/{record}/review` | Ghi đánh giá dòng cảnh báo với revision |
+| GET | `/health/ready` | Readiness của API/database (`scope: local_workspace`) |
+| GET | `/workspace` | Danh sách dataset, schema 7 đặc trưng, 3 mẫu, trạng thái Engine & AI |
+| POST | `/samples/{id}` | Nhập mẫu: `support-load`, `shifted-load` hoặc `flash-sale-incidents` |
+| POST | `/datasets/upload` | Multipart `title`, `file` CSV huấn luyện (7 đặc trưng + target) |
+| GET | `/datasets/{id}?page=1` | Thông tin nguồn, 25 dòng/trang và danh sách các run |
+| POST | `/datasets/{id}/runs` | Đặt lịch huấn luyện 4 ứng viên + PSI, trả 202 và `run_id` |
+| GET | `/runs/{id}` | Trạng thái, report (4 model, P10–P90, drift, threshold_curve), review, lịch sử dự đoán |
+| GET | `/runs/{id}/rows` | Điểm của 25 dòng/trang (`split`, `mode`, `page`) kèm P10–P90, severity và `top_reasons` |
+| POST | `/runs/{id}/predictions` | Suy luận đơn lẻ 1 thời điểm và lưu lịch sử theo `request_id` |
+| POST | `/runs/{id}/batch-predict` | Multipart `file` CSV (1–500 dòng, 7 đặc trưng) chấm điểm lô + PSI Drift trực tiếp |
+| POST | `/runs/{id}/brief` | Sinh khuyến nghị vận hành (`mode`: `auto` \| `cloudflare` \| `deterministic`) |
+| PUT | `/runs/{id}/rows/{record}/review` | Ghi đánh giá dòng cảnh báo với CAS `revision` |
 | GET | `/runs/{id}/export?format=json` | Toàn bộ report, scored rows và lịch sử |
-| GET | `/runs/{id}/export?format=csv` | Các cột điểm/target/nhãn, không chứa note tự do |
-| DELETE | `/datasets/{id}` | Xóa nguồn và các bản ghi con; chặn khi train đang hoạt động |
+| GET | `/runs/{id}/export?format=csv` | Các cột điểm, P10–P90, mức cảnh báo, target và nhãn đối chiếu |
+| GET | `/runs/{id}/export?format=markdown` | Biên bản báo cáo đánh giá mô hình & PSI Drift dạng Markdown (`.md`) |
+| DELETE | `/datasets/{id}` | Xóa nguồn và toàn bộ bản ghi con; chặn khi train đang chạy |
 
-`rows` nhận `split=train|validation|test|all`, `mode=all|alerts|false_positives|false_negatives`, `page=1..40`. Record là số dòng dữ liệu tính từ 1, không tính header; hai dòng purge không có score.
+`rows` nhận `split=train|validation|test|all`, `mode=all|alerts|false_positives|false_negatives`, `page=1..40`. Record là số dòng dữ liệu tính từ 1, không tính header; hai dòng purge (`#433`, `#578`) không có score.
 
-## Ví dụ một phiên curl
+## Ví dụ gọi nhanh bằng curl
 
-Chạy tại Terminal, giữ nguyên cookie jar. `dataset_id` và `run_id` dưới đây là chỗ thay bằng ID từ phản hồi, không phải ID có sẵn.
+Thay `dataset_id` và `run_id` bằng ID trả về từ bước trước:
 
 ```bash
-curl -c /tmp/signal-cookies.txt -b /tmp/signal-cookies.txt -X POST \
-  http://127.0.0.1:8018/api/samples/support-load
+# 1. Nạp mẫu ổn định hoặc cao điểm Flash Sale
+curl -X POST http://127.0.0.1:8018/api/samples/support-load
 
-curl -c /tmp/signal-cookies.txt -b /tmp/signal-cookies.txt -X POST \
-  http://127.0.0.1:8018/api/datasets/dataset_id/runs \
+# 2. Huấn luyện đua 4 ứng viên với đuôi cảnh báo 5%
+curl -X POST http://127.0.0.1:8018/api/datasets/dataset_id/runs \
   -H 'Content-Type: application/json' \
   -d '{"request_id":"11111111111111111111111111111111","tail_percent":5}'
 
-curl -b /tmp/signal-cookies.txt \
-  http://127.0.0.1:8018/api/runs/run_id
+# 3. Đọc kết quả khi status=ready
+curl http://127.0.0.1:8018/api/runs/run_id
+
+# 4. Chấm điểm lô CSV mới + kiểm PSI Data Drift trực tiếp
+curl -X POST http://127.0.0.1:8018/api/runs/run_id/batch-predict \
+  -F "file=@test-data/batch-incident-drift-24h.csv"
+
+# 5. Xin khuyến nghị vận hành (auto / cloudflare / deterministic)
+curl -X POST http://127.0.0.1:8018/api/runs/run_id/brief \
+  -H 'Content-Type: application/json' \
+  -d '{"mode":"auto"}'
+
+# 6. Tải báo cáo Markdown
+curl "http://127.0.0.1:8018/api/runs/run_id/export?format=markdown"
 ```
 
-Đợi `status=ready` rồi gửi:
+## Quy tắc đầu vào và mã lỗi
 
-```json
-{
-  "request_id": "22222222222222222222222222222222",
-  "features": {
-    "hour": 10,
-    "day_of_week": 1,
-    "active_users": 1700,
-    "requests_per_minute": 260,
-    "error_rate": 0.015,
-    "latency_ms": 170,
-    "previous_tickets": 105
-  }
-}
-```
-
-Payload này gửi `POST /runs/{run_id}/predictions`, Content-Type JSON. Không thêm actual, target hoặc incident. Thực tế nên tạo key bằng UUID hex mới cho mỗi thao tác logic; cùng key để retry chính thao tác đó, không dùng key ví dụ cho các input khác nhau.
-
-Train chấp nhận đuôi 1, 3, 5 hoặc 10%. Cùng request key và payload trong dataset/run tương ứng trả kết quả trước với cờ duplicate; khác payload trả 409. Trạng thái train: queued/running/ready/failed/interrupted.
-
-Review lần đầu:
-
-```json
-{"revision":0,"status":"needs_context","note":"Cần kiểm tra lịch bảo trì trong giờ này."}
-```
-
-Status là `confirmed`, `false_alarm`, `needs_context`; note 5–600 ký tự. Các lần sau dùng revision mới nhất đã đọc. Conflict không có nghĩa model lỗi; nghĩa là dữ liệu review đã đổi từ lúc client đọc. Review không sửa nhãn gốc.
-
-## Xử lý lỗi
-
-422 khi DTO hoặc nguồn không hợp lệ; 404 khi ID không tồn tại hoặc không thuộc phiên; 409 khi chưa ready, key xung đột, revision cũ hoặc trạng thái không cho phép. Các lỗi quota/giới hạn cũng có thông báo cụ thể từ API. Client không nên retry mù mọi lỗi 4xx. Nếu kết nối đứt trước khi nhận ACK, giữ cùng key/payload để hỏi lại kết quả.
+- `tail_percent` hỗ trợ 7 mức: `1, 2, 3, 5, 8, 10, 15`.
+- Suy luận đơn lẻ (`POST /runs/{run_id}/predictions`) chỉ nhận đúng 7 đặc trưng (`hour`, `day_of_week`, `active_users`, `requests_per_minute`, `error_rate`, `latency_ms`, `previous_tickets`); gửi thêm `actual` hoặc `incident` sẽ bị trả `422`.
+- Review nhận `status` gồm `confirmed`, `false_alarm`, `needs_context` cùng `note` 5–600 ký tự và `revision` mới nhất đã đọc (`409` nếu bị ghi đè từ tab khác).
+- Mã lỗi: `422` khi dữ liệu/CSV sai schema; `404` khi ID không tồn tại; `409` khi run chưa ready, trùng key khác payload hoặc xung đột revision; `403` khi Origin không thuộc loopback cho phép.

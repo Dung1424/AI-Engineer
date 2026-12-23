@@ -226,20 +226,20 @@
   },
   "10-task-agent": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Agent thực hiện công việc",
-      "description": "LangGraph điều phối vòng plan/tools và bước review/apply. Store quản lý hiệu ứng nghiệp vụ; checkpoint ở DB riêng. Model không được tự ghi ticket.",
-      "source": "flowchart TD\nUI[\"Vue: mục tiêu, trace và duyệt\"] --> API[\"FastAPI: run và quyết định\"]\nAPI --> S[\"WorkspaceService: điều phối\"]\nS --> J[\"JobManager: invoke và resume\"]\nJ --> G[\"LangGraph: plan, tools, review, apply\"]\nG --> P[\"DemoPlanner hoặc OllamaPlanner\"]\nG --> V[\"Domain: allowlist, schema, policy\"]\nG --> R[\"Store: proposal, events, receipt\"]\nS --> R\nR --> DB[(\"tasks.sqlite3: nghiệp vụ\")]\nJ --> R\nG --> CP[(\"checkpoints.sqlite3: SqliteSaver\")]\n"
+      "title": "Sơ đồ kiến trúc · Order Support & Refund/Action Agent",
+      "description": "LangGraph điều phối vòng Tool-Calling 8 công cụ (gồm tra đơn hàng thật lookup_order) với State-Gated Filtering, chốt chặn hoàn tiền cứng, dừng chờ quản lý duyệt sửa song song và ghi nguyên tử cả tickets lẫn orders.",
+      "source": "flowchart TD\nUI[\"Vue 3: Hộp ticket tự do, Kho đơn DB & Duyệt sửa song song\"] --> API[\"FastAPI: local-workspace & Export .md\"]\nAPI --> WS[\"WorkspaceService\"]\nWS --> J[\"JobManager: 1 worker & SqliteSaver\"]\nJ --> G[\"LangGraph: plan -> tools -> review interrupt -> apply\"]\nG --> P[\"CloudflarePlanner (State-Gated Tool-Calling) / DemoPlanner\"]\nG --> S[\"8 Tools Allowlist + Refund Cap + Injection Guardrail\"]\nG --> CP[(\"checkpoints.sqlite3\")]\nG --> DB[(\"tasks.sqlite3: tickets, orders, runs, events, actions\")]\nWS --> DB\n"
     },
     "flows": [
       {
-        "title": "Đọc nguồn và tạo đề xuất",
-        "description": "Đây là vòng lặp có giới hạn; bước đọc tool quay về planner cho tới khi có đề xuất hoặc phải dừng.",
-        "source": "flowchart TD\nA[\"Ticket, mục tiêu và request_id\"] --> B[\"Reserve run, mở checkpoint\"]\nB --> P[\"Planner chọn một tool\"]\nP --> V{\"Schema, allowlist và budget hợp lệ?\"}\nV -->|Không| X[\"Stopped, blocked hoặc limited\"]\nV -->|Có| T[\"Chạy tool hoặc đọc output đã lưu\"]\nT --> K{\"Kết quả tool?\"}\nK -->|Đọc nguồn| P\nK -->|Không thể làm| X\nK -->|Đề xuất| Q[\"Kiểm nguồn và policy, lưu proposal hash\"]\nQ --> R[\"Interrupt review, awaiting_review\"]\n"
+        "title": "Tra đơn hàng đa nguồn & Chống gian lận Prompt Injection",
+        "description": "Agent đọc tin nhắn tự do, tự gọi lookup_order tra sự thật trong DB, đối chiếu chính sách hoàn tiền 7 ngày/SLA và chặn cứng mọi yêu cầu hoàn tiền sai quy định.",
+        "source": "flowchart TD\nA[\"Khách nhắn tự do (kèm mã đơn ORD-...)\"] --> B[\"Reserve run queued (local-workspace)\"]\nB --> C[\"Plan: Cloudflare AI chọn tool theo giai đoạn\"]\nC --> D{\"Tool trong 8 allowlist & đúng schema?\"}\nD -->|Không| X[\"Chặn ngay, chưa sửa dữ liệu\"]\nD -->|Có| E[\"Đọc ticket (quét Injection) -> lookup_order -> sổ tay -> tải đội -> SLA\"]\nE --> F{\"Kiểm tra chính sách tài chính & sức chứa\"}\nF -->|Vượt quyền / Gian lận hoàn tiền / Hết chỗ| S[\"Chặn hoặc stop_without_action\"]\nF -->|Hợp lệ| R[\"Tạo Gói hành động + SHA-256 & interrupt() chờ duyệt\"]\n"
       },
       {
-        "title": "Phê duyệt → ghi có biên nhận",
-        "description": "Hai nhánh: từ chối kết thúc không ghi; phê duyệt resume nhưng vẫn phải kiểm lại trạng thái thật.",
-        "source": "flowchart TD\nA[\"Proposal đang chờ duyệt\"] --> B{\"Người dùng quyết định\"}\nB -->|Từ chối| R[\"Rejected, không ghi ticket\"]\nB -->|Approve đúng hash| C[\"Lưu quyết định, resume cùng thread\"]\nC --> D{\"Receipt của run đã tồn tại?\"}\nD -->|Có| E[\"Trả receipt cũ\"]\nD -->|Chưa| F{\"Approval, revision và capacity còn đúng?\"}\nF -->|Không| X[\"Blocked, cần đề xuất mới\"]\nF -->|Có| G[\"Transaction: ticket và receipt cùng commit\"]\nG --> H[\"Graph hoàn tất, UI đọc kết quả thật\"]\nE --> H\n"
+        "title": "Duyệt sửa song song & Cập nhật nguyên tử Ticket + Đơn hàng",
+        "description": "Quản lý kiểm tra cảnh báo bảo mật, sửa Tin nhắn gửi khách & Ghi chú nội bộ rồi duyệt; hệ thống cập nhật đồng bộ cả ticket, đơn hàng DB và biên nhận trong 1 commit.",
+        "source": "flowchart TD\nA[\"Checkpoint awaiting_review\"] --> B{\"Quyết định của quản lý\"}\nB -->|Từ chối| RJ[\"Rejected: giữ nguyên ticket & đơn hàng\"]\nB -->|Phê duyệt + edited_reply / edited_note| C[\"Kiểm khớp SHA-256 đề xuất\"]\nC --> D[\"Command(resume) đánh thức LangGraph\"]\nD --> E{\"Revision & chỗ trống đội còn hợp lệ?\"}\nE -->|Không| BK[\"Blocked: yêu cầu chạy lại\"]\nE -->|Có| F[\"Transaction BEGIN IMMEDIATE: cập nhật tickets + orders + actions\"]\nF --> G[\"Completed: cập nhật trạng thái đơn hàng & xuất Biên bản .md\"]\n"
       }
     ]
   }

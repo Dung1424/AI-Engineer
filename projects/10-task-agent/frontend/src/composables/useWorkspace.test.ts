@@ -8,6 +8,8 @@ vi.mock("../services/api", async (original) => ({
   ...(await original<typeof import("../services/api")>()),
   api: {
     workspace: vi.fn(),
+    reset: vi.fn(),
+    createTicket: vi.fn(),
     provider: vi.fn(),
     run: vi.fn(),
     start: vi.fn(),
@@ -33,10 +35,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(api.workspace).mockResolvedValue(workspace());
   vi.mocked(api.provider).mockResolvedValue({
+    provider: "demo",
     model: "",
     available: false,
+    engine: "ticket-graph-v2",
+    tools_count: 7,
     message: "Chưa có model",
-    base_url: "http://localhost:11434",
   });
   vi.mocked(api.run).mockResolvedValue(run());
 });

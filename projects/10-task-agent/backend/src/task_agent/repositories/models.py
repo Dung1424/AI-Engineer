@@ -17,6 +17,16 @@ class Ticket(Base):
     note: Mapped[str] = mapped_column(Text, default="")
 
 
+class Order(Base):
+    __tablename__ = "orders"
+    owner: Mapped[str] = mapped_column(String(64), primary_key=True)
+    id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    payload: Mapped[str] = mapped_column(Text)
+    resolution_status: Mapped[str] = mapped_column(String(30), default="none")
+    refund_amount_vnd: Mapped[int] = mapped_column(Integer, default=0)
+    voucher_code: Mapped[str] = mapped_column(String(40), default="")
+
+
 class Run(Base):
     __tablename__ = "runs"
     __table_args__ = (UniqueConstraint("owner", "request_id"),)

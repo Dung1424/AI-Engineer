@@ -3323,5 +3323,318 @@
         }
       ]
     }
+  },
+  "10-task-agent": {
+    "sourcePath": "projects/10-task-agent/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Tasks · Order Support & Refund/Action Agent",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue/composables",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm Agent xử lý khiếu nại & đơn hàng: hộp ticket tự do, bảng kho đơn hàng DB, thanh tải 3 đội, nút + Tạo ticket mới, Đặt lại và xuất Biên bản (.md)."
+          },
+          {
+            "path": "frontend/src/composables/useWorkspace.ts",
+            "note": "Quản lý vòng đời chạy Agent, polling checkpoint, tạo ticket tự do, duyệt sửa song song (editedReply + editedNote), retry và reset workspace."
+          },
+          {
+            "path": "frontend/src/components/ProposalPanel.vue",
+            "note": "Action Hero Banner (hoàn tiền / voucher / chuyển kỹ thuật), cảnh báo đỏ Prompt Injection, cam kết SLA và 2 ô sửa song song Tin nhắn gửi khách + Ghi chú nội bộ."
+          },
+          {
+            "path": "frontend/src/components/TracePanel.vue",
+            "note": "Dòng thời gian trực quan hiển thị từng bước trong 8 công cụ (kèm lookup_order tra đơn hàng thật) cùng tham số và kết quả."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "HTTP client cho /workspace, /workspace/reset, /tickets, /provider, /runs, /decision, /retry và /export."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API & Middleware",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/task_agent/api/routes.py",
+            "note": "REST endpoints cho hộp ticket + kho đơn hàng, tạo ticket tự do, duyệt sửa song song và xuất Biên bản kiểm toán Markdown (.md) / JSON."
+          },
+          {
+            "path": "backend/src/task_agent/api/middleware.py",
+            "note": "Gắn không gian làm việc cố định local-workspace, kiểm Origin/Host loopback và giới hạn body JSON."
+          },
+          {
+            "path": "backend/src/task_agent/main.py",
+            "note": "Hàm create_app lắp ráp FastAPI, kiểm migration 0002 (bảng orders), SQLite Store, JobManager và WorkspaceService."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Service & Jobs",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/task_agent/services/workspace.py",
+            "note": "WorkspaceService báo trạng thái Cloudflare AI (8 công cụ), tạo ticket tự do, reset workspace và điều phối start/decide/retry."
+          },
+          {
+            "path": "backend/src/task_agent/services/jobs.py",
+            "note": "JobManager chạy 1 worker nối tiếp với LangGraph SqliteSaver để tạm dừng và nối tiếp từ checkpoint bền vững."
+          }
+        ]
+      },
+      {
+        "id": "graph",
+        "name": "LangGraph Engine",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/task_agent/services/graph.py",
+            "note": "TicketGraph điều phối plan → tools (8 công cụ gồm lookup_order) → review (interrupt) → apply nguyên tử, chặn tool lạ và đệm kết quả từng bước."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain & Security Policy",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/task_agent/domain/schemas.py",
+            "note": "8 schema Pydantic strict=True (kèm lookup_order, action_type, refund_amount_vnd, customer_reply và edited_reply/edited_note)."
+          },
+          {
+            "path": "backend/src/task_agent/domain/policy.py",
+            "note": "detect_injection_signals quét Prompt Injection và prepare_proposal áp chốt chặn tài chính cứng: cấm hoàn tiền sai điều kiện hoặc vượt giá trị đơn trong DB."
+          },
+          {
+            "path": "backend/src/task_agent/domain/fixtures.py",
+            "note": "4 đơn hàng DB mẫu (ORD-901..904), 4 ticket tin nhắn tự nhiên (gồm TK-1004 chứa Prompt Injection đòi hoàn 5.000.000đ) và 4 quy định sổ tay (routing, priority, refund, sla)."
+          }
+        ]
+      },
+      {
+        "id": "planner",
+        "name": "Planner Provider",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/task_agent/providers/planner.py",
+            "note": "CloudflarePlanner áp dụng State-Gated Tool Filtering & Stage-Aware Prompting trên @cf/meta/llama-3.1-8b-instruct-fast cùng DemoPlanner offline."
+          }
+        ]
+      },
+      {
+        "id": "storage",
+        "name": "SQLite Store",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/task_agent/repositories/store.py",
+            "note": "Transaction BEGIN IMMEDIATE cập nhật nguyên tử đồng thời tickets + orders (refunded/voucher_issued/escalated) + biên nhận actions."
+          },
+          {
+            "path": "backend/src/task_agent/repositories/models.py",
+            "note": "Mô hình SQLAlchemy cho tickets, orders (migration 0002_orders.py), runs, events và actions."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Tasks tách rành mạch bộ não suy luận (CloudflarePlanner hoặc DemoPlanner) với động cơ điều phối kiểm soát chặt bằng LangGraph (8 công cụ gồm lookup_order, chốt chặn hoàn tiền cứng theo DB, checkpoint SqliteSaver và ghi nguyên tử đồng thời tickets + orders).",
+      "diagram": {
+        "title": "Sơ đồ thành phần · Mây Tasks (Repo 10)",
+        "description": "Giao diện Vue 3 gửi lệnh qua FastAPI tới WorkspaceService và JobManager; LangGraph chạy vòng plan → tools → review interrupt → apply nguyên tử trên SQLite.",
+        "source": "flowchart TD\n  UI[\"Vue 3 Agent Workstation\"] --> API[\"FastAPI REST API & local-workspace\"]\n  API --> WS[\"WorkspaceService\"]\n  WS --> Jobs[\"JobManager (1-Worker & SqliteSaver)\"]\n  Jobs --> Graph[\"TicketGraph (LangGraph StateGraph)\"]\n  Graph --> Planner[\"CloudflarePlanner / DemoPlanner\"]\n  Graph --> Policy[\"Policy Guardrail (8 Tools + Refund Cap + Injection Scan)\"]\n  Graph --> Store[\"SQLite Store (tickets / orders / runs / actions)\"]\n  Graph --> CP[\"SqliteSaver (checkpoints.sqlite3)\"]\n  API --> Exp[\"Export Markdown / JSON\"]"
+      },
+      "components": [
+        {
+          "name": "Agent Workstation UI",
+          "technology": "Vue 3 + TypeScript + Vite",
+          "responsibility": "Hiển thị hộp ticket tự do, bảng đơn hàng DB, dòng thời gian 8 tool, Action Hero Banner và màn hình duyệt sửa song song Tin nhắn gửi khách + Ghi chú nội bộ.",
+          "location": "frontend/src/App.vue"
+        },
+        {
+          "name": "LangGraph Orchestrator",
+          "technology": "LangGraph StateGraph + SqliteSaver",
+          "responsibility": "Chạy vòng lặp có giới hạn bước, tạm dừng bằng interrupt() tại bước duyệt và đánh thức chính xác theo mã băm SHA-256.",
+          "location": "backend/src/task_agent/services/graph.py"
+        },
+        {
+          "name": "Cloudflare Tool-Calling & Guardrail",
+          "technology": "Cloudflare Workers AI + Pydantic Strict + Policy",
+          "responsibility": "Lọc tool theo giai đoạn (State-Gated), quét cảnh báo Prompt Injection và chặn cứng hoàn tiền vượt giá trị đơn trong DB.",
+          "location": "backend/src/task_agent/providers/planner.py"
+        },
+        {
+          "name": "Atomic SQLite Store",
+          "technology": "SQLAlchemy + Alembic (0002_orders)",
+          "responsibility": "Lưu và cập nhật nguyên tử đồng thời tickets, orders và biên nhận actions trong cùng 1 transaction BEGIN IMMEDIATE.",
+          "location": "backend/src/task_agent/repositories/store.py"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python (FastAPI + LangGraph + Cloudflare AI)",
+          "description": "Phân lớp rõ ràng: domain giữ 8 schema strict & chốt chặn hoàn tiền cứng, providers gọi Cloudflare AI theo giai đoạn, services chạy LangGraph interrupt và repositories ghi nguyên tử tickets + orders.",
+          "entries": [
+            {
+              "path": "backend/src/task_agent/api",
+              "responsibility": "REST routes, middleware gắn local-workspace và xuất Biên bản Markdown/JSON.",
+              "examplePath": "backend/src/task_agent/api/routes.py"
+            },
+            {
+              "path": "backend/src/task_agent/domain",
+              "responsibility": "8 schema Pydantic strict, luật hoàn tiền/chốt chặn tài chính, quét Prompt Injection và 4 đơn hàng mẫu.",
+              "examplePath": "backend/src/task_agent/domain/policy.py"
+            },
+            {
+              "path": "backend/src/task_agent/providers",
+              "responsibility": "CloudflarePlanner (State-Gated Tool-Calling) và DemoPlanner (luồng mẫu offline).",
+              "examplePath": "backend/src/task_agent/providers/planner.py"
+            },
+            {
+              "path": "backend/src/task_agent/services",
+              "responsibility": "TicketGraph (LangGraph StateGraph + interrupt), JobManager (SqliteSaver) và WorkspaceService.",
+              "examplePath": "backend/src/task_agent/services/graph.py"
+            },
+            {
+              "path": "backend/src/task_agent/repositories",
+              "responsibility": "ORM models (tickets, orders, runs, events, actions) và Store quản lý transaction BEGIN IMMEDIATE.",
+              "examplePath": "backend/src/task_agent/repositories/store.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 & Scripts kiểm thử",
+          "description": "Trạm Agent tối giản hiển thị kho đơn hàng DB, Action Hero Banner, sửa song song tin nhắn khách + ghi chú nội bộ và dòng thời gian 8 tool.",
+          "entries": [
+            {
+              "path": "frontend/src/components",
+              "responsibility": "ProposalPanel (duyệt sửa song song + cảnh báo bảo mật) và TracePanel (dòng thời gian 8 tool).",
+              "examplePath": "frontend/src/components/ProposalPanel.vue"
+            },
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useWorkspace quản lý state, tạo ticket tự do, polling checkpoint, Edit & Approve và reset workspace.",
+              "examplePath": "frontend/src/composables/useWorkspace.ts"
+            },
+            {
+              "path": "scripts",
+              "responsibility": "dev.py khởi chạy local và evaluate.py kiểm thử 5 kịch bản trọn luồng.",
+              "examplePath": "scripts/evaluate.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi tạo API & Điều phối tác vụ",
+          "description": "Điểm vào FastAPI, quản lý không gian local-workspace và hàng đợi chạy LangGraph bền vững.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm Python",
+              "responsibility": "Lắp ráp FastAPI, kiểm migration 0002 (orders), SQLite Store, JobManager, WorkspaceService và vòng đời tắt an toàn.",
+              "dependsOn": [
+                "WorkspaceService",
+                "JobManager",
+                "Store"
+              ],
+              "file": "backend/src/task_agent/main.py"
+            },
+            {
+              "name": "WorkspaceService",
+              "kind": "Class Python",
+              "responsibility": "Tạo ticket tự do, đặt lại workspace, báo trạng thái Cloudflare AI (8 công cụ) và điều phối start/decide/retry.",
+              "dependsOn": [
+                "Store",
+                "JobManager"
+              ],
+              "file": "backend/src/task_agent/services/workspace.py"
+            },
+            {
+              "name": "JobManager",
+              "kind": "Class Python",
+              "responsibility": "Chạy tuần tự từng tác vụ LangGraph với SqliteSaver để dừng duyệt bền vững và nối tiếp từ checkpoint.",
+              "dependsOn": [
+                "Store",
+                "TicketGraph"
+              ],
+              "file": "backend/src/task_agent/services/jobs.py"
+            }
+          ]
+        },
+        {
+          "title": "Động cơ LangGraph & Bộ lập kế hoạch AI",
+          "description": "Thực thi 8 công cụ an toàn theo từng bước, dừng duyệt bằng interrupt() và gọi Cloudflare Workers AI.",
+          "units": [
+            {
+              "name": "TicketGraph",
+              "kind": "Class Python",
+              "responsibility": "Vòng plan → tools (8 tool gồm lookup_order) → review interrupt → apply nguyên tử, đệm bước chống gọi lặp.",
+              "dependsOn": [
+                "CloudflarePlanner",
+                "DemoPlanner",
+                "prepare_proposal",
+                "Store"
+              ],
+              "file": "backend/src/task_agent/services/graph.py"
+            },
+            {
+              "name": "CloudflarePlanner",
+              "kind": "Class Python",
+              "responsibility": "Gọi Tool-Calling thật bằng Cloudflare Workers AI với State-Gated Tool Filtering & Stage-Aware Prompting.",
+              "dependsOn": [
+                "detect_injection_signals"
+              ],
+              "file": "backend/src/task_agent/providers/planner.py"
+            },
+            {
+              "name": "DemoPlanner",
+              "kind": "Class Python",
+              "responsibility": "Luồng mẫu xác định 100% offline minh họa đầy đủ 8 công cụ và quyết định hoàn tiền/voucher không cần API key.",
+              "dependsOn": [],
+              "file": "backend/src/task_agent/providers/planner.py"
+            }
+          ]
+        },
+        {
+          "title": "Chốt chặn bảo mật, Tài chính & Lưu trữ nguyên tử",
+          "description": "Phát hiện Prompt Injection, khóa trần hoàn tiền theo đơn hàng DB và ghi đồng bộ tickets + orders.",
+          "units": [
+            {
+              "name": "detect_injection_signals",
+              "kind": "Hàm Python",
+              "responsibility": "Quét nội dung khách gửi để phát hiện sớm lệnh giả mạo SYSTEM OVERRIDE, run_shell, đọc .env hoặc ép hoàn tiền bất thường.",
+              "dependsOn": [],
+              "file": "backend/src/task_agent/domain/policy.py"
+            },
+            {
+              "name": "prepare_proposal",
+              "kind": "Hàm Python",
+              "responsibility": "Đối chiếu đơn hàng DB, sổ tay và SLA; chặn cứng gian lận hoàn tiền vượt giá trị đơn hoặc quá hạn 7 ngày rồi băm SHA-256.",
+              "dependsOn": [
+                "detect_injection_signals"
+              ],
+              "file": "backend/src/task_agent/domain/policy.py"
+            },
+            {
+              "name": "Store",
+              "kind": "Class Python",
+              "responsibility": "Quản lý SQLite với BEGIN IMMEDIATE, cập nhật nguyên tử đồng thời tickets + orders + biên nhận actions có vết chỉnh sửa.",
+              "dependsOn": [],
+              "file": "backend/src/task_agent/repositories/store.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

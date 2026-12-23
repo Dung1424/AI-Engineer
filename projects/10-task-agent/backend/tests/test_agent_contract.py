@@ -4,9 +4,11 @@ import httpx
 import pytest
 from conftest import start, wait
 from fastapi.testclient import TestClient
+from task_agent.config import Settings
 from task_agent.domain.errors import AppError
+from task_agent.domain.schemas import MAX_STEPS
 from task_agent.main import create_app
-from task_agent.providers.planner import DemoPlanner, OllamaPlanner
+from task_agent.providers.planner import CloudflarePlanner, DemoPlanner
 
 
 class RepeatingPlanner:
@@ -25,7 +27,10 @@ class RepeatingPlanner:
                 "arguments": {
                     "team_id": "billing",
                     "priority": "high",
+                    "action_type": "reply_only",
+                    "refund_amount_vnd": 0,
                     "rationale": "Một lý do đủ dài để kiểm tra.",
+                    "customer_reply": "Phản hồi thử nghiệm không được gửi.",
                     "draft_note": "Ghi chú thử nghiệm không được ghi.",
                     "citation_ids": ["routing-v1", "priority-v1"],
                 },
@@ -57,7 +62,7 @@ def test_step_budget_enforced(settings):
         rid, _ = start(client)
         run = wait(client, rid)
         assert run["status"] == "limited" and run["receipt"] is None
-        assert len([e for e in run["events"] if e["kind"] == "tool_call"]) == 8
+        assert len([e for e in run["events"] if e["kind"] == "tool_call"]) == MAX_STEPS
 
 
 def test_provider_error_then_retry_does_not_redo_completed_tools(settings):
@@ -112,47 +117,61 @@ def test_invalid_citation_is_rejected(settings):
         assert run["status"] == "blocked" and not run["proposal"]
 
 
-def test_ollama_protocol_and_tool_results(settings):
+def test_cloudflare_protocol_and_tool_calls(tmp_path):
     seen = []
+    cf_settings = Settings(
+        database_path=tmp_path / "tasks.sqlite3",
+        checkpoint_path=tmp_path / "checkpoints.sqlite3",
+        cloudflare_account_id="acc-test",
+        cloudflare_api_token="tok-test",
+    )
 
     def handler(request):
         body = json.loads(request.content)
-        seen.append(body)
+        seen.append((str(request.url), body))
         return httpx.Response(
             200,
             json={
-                "message": {
-                    "role": "assistant",
-                    "tool_calls": [{"function": {"name": "get_ticket", "arguments": {}}}],
-                }
+                "success": True,
+                "result": {
+                    "tool_calls": [{"name": "get_ticket", "arguments": {}}],
+                },
             },
         )
 
-    planner = OllamaPlanner(settings, httpx.MockTransport(handler))
+    planner = CloudflarePlanner(cf_settings, httpx.MockTransport(handler))
     result = planner.next(
-        {"messages": [{"role": "tool", "tool_name": "search_handbook", "content": "[]"}]},
-        {"model": "test-model", "base_url": "http://localhost:11434"},
+        {"ticket_id": "TK-1001", "goal": "Phân công ticket giúp tôi.", "observations": {}},
+        {"model": "@cf/meta/llama-3.1-8b-instruct-fast"},
     )
     assert result == {"name": "get_ticket", "arguments": {}}
-    assert seen[0]["model"] == "test-model" and seen[0]["stream"] is False
-    assert len(seen[0]["tools"]) == 5 and seen[0]["messages"][-1]["tool_name"] == "search_handbook"
+    assert "acc-test" in seen[0][0]
+    assert {t["function"]["name"] for t in seen[0][1]["tools"]} == {
+        "get_ticket",
+        "stop_without_action",
+    }
 
 
 @pytest.mark.parametrize(
     "response",
     [
-        httpx.Response(
-            200, json={"message": {"role": "assistant", "content": "Đã hoàn thành rồi."}}
-        ),
-        httpx.Response(200, json={"message": {"role": "assistant", "tool_calls": [{}, {}]}}),
+        httpx.Response(200, json={"success": True, "result": {"response": "Đã tự xử lý xong."}}),
+        httpx.Response(200, json={"success": False, "errors": [{"message": "secret"}]}),
         httpx.Response(500, text="Lỗi nội bộ có thông tin nhạy cảm"),
     ],
 )
-def test_ollama_no_fake_fallback(settings, response):
-    planner = OllamaPlanner(settings, httpx.MockTransport(lambda _: response))
+def test_cloudflare_no_fake_fallback(tmp_path, response):
+    cf_settings = Settings(
+        database_path=tmp_path / "tasks.sqlite3",
+        checkpoint_path=tmp_path / "checkpoints.sqlite3",
+        cloudflare_account_id="acc-test",
+        cloudflare_api_token="tok-test",
+    )
+    planner = CloudflarePlanner(cf_settings, httpx.MockTransport(lambda _: response))
     with pytest.raises(AppError) as error:
         planner.next(
-            {"messages": []}, {"model": "test-model", "base_url": "http://localhost:11434"}
+            {"ticket_id": "TK-1001", "goal": "Phân công.", "observations": {}},
+            {"model": "@cf/meta/llama-3.1-8b-instruct-fast"},
         )
     assert error.value.status == 503
     assert "nhạy cảm" not in error.value.message

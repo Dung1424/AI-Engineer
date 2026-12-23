@@ -1,17 +1,18 @@
-"""Giao dịch ngắn, đọc theo chủ sở hữu, hiệu ứng ghi có khóa idempotency."""
+"""Giao dịch ngắn, local-workspace, kho đơn hàng (Orders), Edit & Approve và biên nhận nguyên tử."""
 
 import hashlib
 import json
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from task_agent.database import write_transaction
 from task_agent.domain.errors import AppError
-from task_agent.domain.fixtures import HANDBOOK, TEAMS, TICKETS
+from task_agent.domain.fixtures import HANDBOOK, ORDERS, TEAMS, TICKETS
+from task_agent.domain.policy import detect_injection_signals, extract_order_id
 from task_agent.domain.schemas import ENGINE
-from task_agent.repositories.models import Action, Event, Run, Ticket
+from task_agent.repositories.models import Action, Event, Order, Run, Ticket
 
 
 def encode(value):
@@ -36,24 +37,49 @@ class Store:
     def require_run(session, owner, run_id):
         run = session.get(Run, run_id)
         if run is None or run.owner != owner:
-            raise AppError("not_found", "Không tìm thấy lần chạy trong phiên này.", 404)
+            raise AppError("not_found", "Không tìm thấy lần chạy này.", 404)
         return run
 
     @staticmethod
     def ticket_value(ticket):
+        payload = json.loads(ticket.payload)
         return {
-            **json.loads(ticket.payload),
+            **payload,
             "revision": ticket.revision,
             "team_id": ticket.team_id,
             "priority": ticket.priority,
             "note": ticket.note,
+            "security_flags": detect_injection_signals(
+                payload.get("title", ""), payload.get("description", "")
+            ),
+        }
+
+    @staticmethod
+    def order_value(order):
+        payload = json.loads(order.payload)
+        return {
+            **payload,
+            "resolution_status": order.resolution_status,
+            "refund_amount_vnd": order.refund_amount_vnd,
+            "voucher_code": order.voucher_code,
         }
 
     def ensure_workspace(self, owner):
         with write_transaction(self.sessions) as session:
-            for payload in TICKETS:
-                if session.get(Ticket, (owner, payload["id"])) is None:
+            if (
+                session.scalar(
+                    select(func.count()).select_from(Ticket).where(Ticket.owner == owner)
+                )
+                == 0
+            ):
+                for payload in TICKETS:
                     session.add(Ticket(owner=owner, id=payload["id"], payload=encode(payload)))
+            if (
+                session.scalar(select(func.count()).select_from(Order).where(Order.owner == owner))
+                == 0
+            ):
+                for payload in ORDERS:
+                    session.add(Order(owner=owner, id=payload["id"], payload=encode(payload)))
 
     def workspace(self, owner):
         self.ensure_workspace(owner)
@@ -64,6 +90,12 @@ class Store:
                     select(Ticket).where(Ticket.owner == owner).order_by(Ticket.id)
                 )
             ]
+            orders = [
+                self.order_value(o)
+                for o in session.scalars(
+                    select(Order).where(Order.owner == owner).order_by(Order.id)
+                )
+            ]
             runs = [
                 self.run_value(r)
                 for r in session.scalars(
@@ -72,18 +104,99 @@ class Store:
             ]
         return {
             "tickets": tickets,
+            "orders": orders,
             "teams": self.teams(owner),
             "handbook": HANDBOOK,
             "runs": runs,
             "engine": ENGINE,
         }
 
+    def order(self, owner, order_id):
+        with self.sessions() as session:
+            item = session.get(Order, (owner, order_id))
+            if item is None:
+                raise AppError(
+                    "order_not_found", f"Không tìm thấy đơn hàng {order_id} trong hệ thống.", 404
+                )
+            return self.order_value(item)
+
+    def create_ticket(self, owner, data):
+        self.ensure_workspace(owner)
+        with write_transaction(self.sessions) as session:
+            existing = list(
+                session.scalars(select(Ticket).where(Ticket.owner == owner).order_by(Ticket.id))
+            )
+            if len(existing) >= 20:
+                raise AppError("ticket_limit", "Workspace cục bộ tối đa 20 ticket.", 409)
+            max_num = 1000
+            for item in existing:
+                try:
+                    num = int(item.id.split("-")[1])
+                    if num > max_num:
+                        max_num = num
+                except (IndexError, ValueError):
+                    pass
+            ticket_id = f"TK-{max_num + 1}"
+            detected_order = data.order_id or extract_order_id(data.title, data.description)
+            payload = {
+                "id": ticket_id,
+                "title": data.title.strip(),
+                "order_id": detected_order,
+                "category": data.category,
+                "severity": data.severity,
+                "description": data.description.strip(),
+            }
+            ticket = Ticket(owner=owner, id=ticket_id, payload=encode(payload))
+            session.add(ticket)
+            session.flush()
+            return self.ticket_value(ticket)
+
+    def reset_workspace(self, owner):
+        with write_transaction(self.sessions) as session:
+            active = session.scalar(
+                select(func.count())
+                .select_from(Run)
+                .where(Run.owner == owner, Run.status.in_(["queued", "running"]))
+            )
+            if active:
+                raise AppError("run_active", "Đang có tác vụ chạy; đợi hoàn tất rồi đặt lại.", 409)
+            run_ids = list(session.scalars(select(Run.id).where(Run.owner == owner)))
+            if run_ids:
+                session.execute(delete(Action).where(Action.run_id.in_(run_ids)))
+                session.execute(delete(Event).where(Event.run_id.in_(run_ids)))
+                session.execute(delete(Run).where(Run.id.in_(run_ids)))
+            session.execute(delete(Ticket).where(Ticket.owner == owner))
+            session.execute(delete(Order).where(Order.owner == owner))
+            for payload in TICKETS:
+                session.add(Ticket(owner=owner, id=payload["id"], payload=encode(payload)))
+            for payload in ORDERS:
+                session.add(Order(owner=owner, id=payload["id"], payload=encode(payload)))
+        return self.workspace(owner)
+
     def ticket(self, owner, ticket_id):
         with self.sessions() as session:
             ticket = session.get(Ticket, (owner, ticket_id))
             if ticket is None:
-                raise AppError("not_found", "Ticket không thuộc phiên này.", 404)
+                raise AppError("not_found", "Không tìm thấy ticket này.", 404)
             return self.ticket_value(ticket)
+
+    def recent_tickets(self, owner):
+        with self.sessions() as session:
+            items = list(
+                session.scalars(
+                    select(Ticket).where(Ticket.owner == owner).order_by(Ticket.id.desc())
+                )
+            )
+            return [
+                {
+                    "id": t.id,
+                    "title": json.loads(t.payload)["title"],
+                    "order_id": json.loads(t.payload).get("order_id"),
+                    "team_id": t.team_id,
+                    "priority": t.priority,
+                }
+                for t in items[:6]
+            ]
 
     def teams(self, owner, session=None):
         if session is None:
@@ -166,9 +279,11 @@ class Store:
                 raise AppError("not_found", "Mở workspace trước khi tạo lần chạy.", 404)
             if (
                 session.scalar(select(func.count()).select_from(Run).where(Run.owner == owner))
-                >= 20
+                >= 40
             ):
-                raise AppError("run_limit", "Phiên local giới hạn 20 lần chạy.", 409)
+                raise AppError(
+                    "run_limit", "Workspace cục bộ giới hạn 40 lần chạy; hãy bấm Đặt lại.", 409
+                )
             self.ensure_queue(session)
             run_id = uuid.uuid4().hex
             session.add(
@@ -244,6 +359,9 @@ class Store:
 
     def decide(self, owner, run_id, data):
         value = data.model_dump(exclude={"request_id"})
+        for field in ("edited_note", "edited_reply"):
+            if value.get(field) is not None:
+                value[field] = value[field].strip()
         with write_transaction(self.sessions) as session:
             run = self.require_run(session, owner, run_id)
             if run.decision_request_id == data.request_id:
@@ -311,21 +429,63 @@ class Store:
             team = next(t for t in self.teams(run.owner, session) if t["id"] == proposal["team_id"])
             if team["available"] <= 0 and ticket.team_id != team["id"]:
                 raise AppError("team_full", "Nhóm đã hết chỗ nhận việc. Cần một đề xuất mới.", 409)
+
             before = self.ticket_value(ticket)
-            ticket.team_id, ticket.priority, ticket.note = (
-                proposal["team_id"],
-                proposal["priority"],
-                proposal["draft_note"],
+            edited_note = decision.get("edited_note")
+            edited_reply = decision.get("edited_reply")
+            final_note = edited_note if edited_note else proposal["draft_note"]
+            final_reply = edited_reply if edited_reply else proposal["customer_reply"]
+            edited_by_human = bool(
+                (edited_note and edited_note != proposal["draft_note"])
+                or (edited_reply and edited_reply != proposal["customer_reply"])
             )
+
+            ticket.team_id = proposal["team_id"]
+            ticket.priority = proposal["priority"]
+            ticket.note = final_note
             ticket.revision += 1
+
+            # Cập nhật đồng bộ bảng Orders trong cùng transaction!
+            order_after = None
+            order_id = proposal.get("order_id")
+            action_type = proposal.get("action_type", "reply_only")
+            if order_id:
+                order_row = session.get(Order, (run.owner, order_id))
+                if order_row is not None:
+                    if action_type == "approve_refund":
+                        order_row.resolution_status = "refunded"
+                        order_row.refund_amount_vnd = int(proposal.get("refund_amount_vnd", 0))
+                    elif action_type == "issue_voucher":
+                        order_row.resolution_status = "voucher_issued"
+                        order_row.voucher_code = (
+                            proposal.get("voucher_code") or f"SORRY15-{order_id}"
+                        )
+                    elif action_type == "escalate_incident":
+                        order_row.resolution_status = "escalated"
+                    else:
+                        order_row.resolution_status = "replied"
+                    order_after = self.order_value(order_row)
+
             receipt = {
                 "run_id": run_id,
                 "proposal_hash": proposal_hash,
                 "ticket_id": ticket.id,
+                "order_id": order_id,
+                "action_type": action_type,
+                "action_label": proposal.get("action_label", action_type),
+                "refund_amount_vnd": int(proposal.get("refund_amount_vnd", 0)),
+                "voucher_code": proposal.get("voucher_code", ""),
                 "before": before,
                 "after": self.ticket_value(ticket),
+                "order_after": order_after,
+                "original_draft_note": proposal["draft_note"],
+                "final_note": final_note,
+                "original_customer_reply": proposal["customer_reply"],
+                "final_customer_reply": final_reply,
+                "edited_by_human": edited_by_human,
+                "sla_target": proposal.get("sla_target"),
                 "applied_at": now(),
-                "scope": "local_ticket_only",
+                "scope": "local_ticket_and_order",
             }
             session.add(
                 Action(

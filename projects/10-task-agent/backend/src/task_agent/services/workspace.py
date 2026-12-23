@@ -1,6 +1,5 @@
-import httpx
-
 from task_agent.domain.errors import AppError
+from task_agent.domain.schemas import ENGINE
 
 
 class WorkspaceService:
@@ -8,50 +7,45 @@ class WorkspaceService:
         self.store, self.manager, self.settings = store, manager, settings
 
     def provider(self):
-        model = self.settings.ollama_model
-        status = {
-            "model": model,
-            "base_url": self.settings.ollama_base_url,
-            "available": False,
-            "message": "Chưa cấu hình model. Workflow mẫu vẫn chạy, không dùng LLM.",
+        ready = self.settings.cloudflare_ready
+        return {
+            "provider": "cloudflare" if ready else "demo",
+            "model": self.settings.cloudflare_model if ready else "",
+            "available": ready,
+            "engine": ENGINE,
+            "tools_count": 8,
+            "message": (
+                f"Cloudflare Workers AI ({self.settings.cloudflare_model}) sẵn sàng chạy Tool-Calling thật."
+                if ready
+                else "Chưa cấu hình Cloudflare AI; có thể dùng chế độ Luồng mẫu offline."
+            ),
         }
-        if not model:
-            return status
-        try:
-            with httpx.Client(timeout=2, trust_env=False, follow_redirects=False) as client:
-                response = client.get(self.settings.ollama_base_url + "/api/tags")
-                response.raise_for_status()
-                models = response.json().get("models", [])
-                found = next((item for item in models if item.get("name") == model), None)
-                if found:
-                    status.update(
-                        available=True,
-                        digest=found.get("digest", ""),
-                        message="Model đã có trong Ollama; cần chạy tác vụ để kiểm tool calling thực tế.",
-                    )
-                else:
-                    status["message"] = (
-                        "Ollama đang chạy nhưng chưa thấy đúng model/tag đã cấu hình."
-                    )
-        except (httpx.HTTPError, ValueError, TypeError):
-            status["message"] = "Chưa kết nối được Ollama. Không tự thay thế bằng workflow mẫu."
-        return status
+
+    def create_ticket(self, owner, data):
+        return {"ticket": self.store.create_ticket(owner, data)}
+
+    def reset(self, owner):
+        return self.store.reset_workspace(owner)
 
     def start(self, owner, data):
-        if data.mode == "ollama" and not self.settings.ollama_model:
+        if data.mode == "cloudflare" and not self.settings.cloudflare_ready:
             raise AppError(
                 "model_not_configured",
-                "Cần đặt AGENT_OLLAMA_MODEL và chạy Ollama trước khi dùng agent model.",
+                "Chưa cấu hình AGENT_CLOUDFLARE_ACCOUNT_ID / TOKEN; chọn Luồng mẫu offline hoặc cấu hình .env.",
                 409,
             )
         provider = (
             {
-                "model": self.settings.ollama_model,
-                "base_url": self.settings.ollama_base_url,
-                "label": "Ollama · model tự chọn tool",
+                "provider": "cloudflare",
+                "model": self.settings.cloudflare_model,
+                "label": f"Cloudflare AI · {self.settings.cloudflare_model.split('/')[-1]}",
             }
-            if data.mode == "ollama"
-            else {"model": "", "label": "Workflow mẫu · không dùng LLM"}
+            if data.mode == "cloudflare"
+            else {
+                "provider": "demo",
+                "model": "",
+                "label": "Luồng mẫu xác định (offline)",
+            }
         )
         run_id, duplicate = self.store.reserve(owner, data, provider)
         if not duplicate:

@@ -13,7 +13,8 @@ def settings(tmp_path):
     value = Settings(
         database_path=tmp_path / "tasks.sqlite3",
         checkpoint_path=tmp_path / "checkpoints.sqlite3",
-        ollama_model="",
+        cloudflare_account_id="",
+        cloudflare_api_token="",
     )
     initialize_database(value)
     return value

@@ -29,7 +29,7 @@ def create_app(settings=None, planner_factory=None):
             with engine.connect() as connection:
                 if (
                     connection.execute(text("SELECT version_num FROM alembic_version")).scalar()
-                    != "0001"
+                    != "0002"
                 ):
                     raise RuntimeError("Chạy task-agent init-db trước khi mở server.")
             repository.interrupt()
@@ -87,7 +87,7 @@ def create_app(settings=None, planner_factory=None):
     def ready():
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "connected", "scope": "anonymous_local_session"}
+        return {"status": "ready", "database": "connected", "scope": "local_workspace"}
 
     return app
 

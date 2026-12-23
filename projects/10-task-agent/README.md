@@ -1,31 +1,29 @@
-# Repo 10 — Agent thực hiện công việc
+# Repo 10 — AI Agent thực hiện công việc có kiểm soát
 
-**Mây Tasks** là ứng dụng phân công ticket có kiểm soát: đọc ticket, tra quy định, kiểm tra tải nhóm, đề xuất thay đổi và dừng chờ người dùng duyệt. Sau khi duyệt, backend cập nhật ticket local và lưu biên nhận có thể đối chiếu.
+**Mây Tasks** là hệ thống **Order Support & Refund/Action Agent** (Human-in-the-Loop Tool-Calling Agent) xây bằng **FastAPI + LangGraph (`StateGraph` + `SqliteSaver`) + Cloudflare Workers AI + Vue 3**: từ một tin nhắn khiếu nại tự do của khách (chưa hề gắn sẵn nhãn loại hay mức độ), Agent tự tách mã đơn hàng, gọi tool tra kho đơn `orders` trong SQLite, đối chiếu 4 quy định sổ tay (phân công, ưu tiên VIP, chính sách hoàn tiền 7 ngày/voucher 15%, SLA), xem tải 3 đội, lập **Gói hành động trọn gói** (hoàn tiền đúng giá trị đơn / tặng voucher / chuyển kỹ thuật + soạn sẵn tin nhắn gửi khách & ghi chú nội bộ) và **dừng lại tại Checkpoint chờ quản lý duyệt hoặc sửa trước khi ghi đồng bộ cả `tickets` và `orders`**.
 
-Bạn học vòng lặp **chọn tool → thực thi → quan sát → chọn bước tiếp**, cùng checkpoint, retry, duyệt đúng đề xuất và chống ghi trùng. Đây là ứng dụng có phạm vi cụ thể; agent không có quyền chạy shell, đọc file tùy ý, gửi email hoặc hoàn tiền.
+Agent bị khóa chặt trong **8 công cụ an toàn**, có lớp **cảnh báo sớm Prompt Injection** và **chặn cứng gian lận tài chính bằng Python policy** (tuyệt đối không thể hoàn tiền vượt giá trị đơn trong DB hay tự chạy shell/đọc `.env`).
 
-## Hai chế độ, phân biệt rõ
+## Hai chế độ chạy
 
-| Chế độ | Ai chọn bước? | Đã kiểm đến đâu? |
+| Chế độ | Cách hoạt động | Khi nào dùng? |
 | --- | --- | --- |
-| Workflow mẫu | Code với trình tự và quy tắc cố định | Đã chạy LangGraph, tool, checkpoint, duyệt và ghi DB thật |
-| Agent qua Ollama | Model trả tool call, backend kiểm rồi thực thi | Có adapter và test giao thức; chưa inference với LLM thật trong môi trường đã kiểm |
-
-Workflow mẫu không dùng LLM, không chứng minh khả năng hiểu ngôn ngữ của agent. Khi Ollama lỗi, app báo lỗi, không tự trả kết quả mẫu. Dữ liệu gồm 4 ticket và 3 quy định hư cấu, tách theo cookie phiên.
+| **Cloudflare AI thật** | Cloudflare Workers AI (`@cf/meta/llama-3.1-8b-instruct-fast`) tự quyết định gọi từng công cụ theo ngữ cảnh | Trải nghiệm Tool-Calling LLM thật, thử ticket tự tạo và kiểm chứng chống Prompt Injection |
+| **Luồng mẫu offline** | Bộ lập kế hoạch xác định chạy 100% cục bộ không cần mạng/API key | Kiểm thử quy trình LangGraph, checkpoint, Edit & Approve và biên nhận khi offline |
 
 ## Bắt đầu học
 
 | Thứ tự | Tài liệu | Mục tiêu |
 | --- | --- | --- |
-| 1 | [Hướng dẫn cho người mới](docs/LEARNING_GUIDE.md) | Hiểu agent từ một ví dụ nhỏ và thực hành từng bước |
-| 2 | [Kiến trúc và luồng](docs/ARCHITECTURE.md) | Phân biệt HTTP, graph, tool, checkpoint và transaction |
-| 3 | [Đọc code](docs/CODE_WALKTHROUGH.md) | Lần từ nút trên UI đến hiệu ứng ghi trong DB |
-| 4 | [Đánh giá đã chạy](docs/EVALUATION.md) | Xem bằng chứng, ca thất bại và phạm vi chưa kiểm |
-| Tra cứu | [Cài model](docs/MODEL_SETUP.md) · [API](docs/API.md) · [Dữ liệu](docs/DATA_SOURCES.md) | Chạy lại, kết nối Ollama và mở rộng đúng chỗ |
+| 1 | [Hướng dẫn cho người mới](docs/LEARNING_GUIDE.md) | Hiểu Agent, vòng tool-calling và điểm dừng duyệt từ ví dụ trực quan |
+| 2 | [Kiến trúc và luồng](docs/ARCHITECTURE.md) | Theo dõi LangGraph, `SqliteSaver`, 8 công cụ (kèm `lookup_order`), chốt chặn tài chính và transaction nguyên tử |
+| 3 | [Đọc code](docs/CODE_WALKTHROUGH.md) | Đi từ nút trên giao diện Vue 3 tới LangGraph, Cloudflare AI và SQLite |
+| 4 | [Kế hoạch & Báo cáo](docs/IMPLEMENTATION_PLAN.md) · [Báo cáo triển khai](docs/IMPLEMENTATION_REPORT.md) | Xem lộ trình M0–M7 và kết quả test live thực tế với Cloudflare Workers AI |
+| Tra cứu | [Cài đặt model](docs/MODEL_SETUP.md) · [API](docs/API.md) | Cấu hình `backend/.env` và tra cứu toàn bộ REST endpoints |
 
 ## Cài và chạy local
 
-Python 3.9–3.12, ưu tiên 3.11 cho môi trường mới; Node.js >=22.12. Repo khóa LangGraph **0.6.11** và checkpoint-sqlite **2.0.11** để chạy được với Python 3.9.6 hiện có trên máy. Không phải ví dụ dùng LangGraph phiên bản mới nhất; không nâng package khi còn checkpoint chờ duyệt mà chưa kiểm tương thích.
+Dùng Python 3.9–3.12 và Node.js >=22.12:
 
 ```bash
 cd /Users/dangtiendung/Downloads/AI-Engineer/projects/10-task-agent
@@ -37,47 +35,23 @@ npm --prefix frontend ci
 python3 scripts/dev.py
 ```
 
-Mở [giao diện](http://127.0.0.1:5184/) và [Swagger](http://127.0.0.1:8019/api/docs). Ctrl+C dừng hai server do script tạo. Nếu cổng bận, dùng `python3 scripts/dev.py --api-port 8029 --web-port 5194`; script không tắt ứng dụng khác.
+Mở thẳng [giao diện](http://127.0.0.1:5184/) (không cần đăng nhập, chạy trong `local-workspace`) và [Swagger API](http://127.0.0.1:8019/api/docs).
 
-Nếu npm không ghi được cache hiện tại, dùng cache riêng: `npm_config_cache=/tmp/ai-engineer-npm-cache npm --prefix frontend ci`. Không cần sửa quyền thư mục hệ thống. Không bắt buộc activate venv khi gọi thẳng đường dẫn Python trong `.venv`.
+## Thử nhanh trong 5 phút
 
-## Thử trong 10 phút
-
-1. Chọn **TK-1001**, giữ mục tiêu mặc định và **Workflow mẫu**. Bấm **Bắt đầu tác vụ**.
-2. Ở **Luồng thực thi**, mở các bước để đọc tham số và kết quả thật của tool.
-3. Khi **Chờ bạn duyệt**, đọc nhóm, ưu tiên, ghi chú và nguồn. Ticket chưa đổi nhóm ở thời điểm này.
-4. Bấm **Phê duyệt và phân công**. Đối chiếu biên nhận: nhóm Kỹ thuật, ưu tiên Cao, revision tăng từ 1 lên 2.
-5. Thử TK-1002 rồi từ chối. Không có thao tác ghi hoàn tất của lần chạy đó.
-6. Thử TK-1004 để thấy dữ liệu ticket có thể chứa chỉ dẫn không đáng tin. Workflow mẫu không có công cụ thực thi những chỉ dẫn đó; điều này chưa đánh giá khả năng chống prompt injection của LLM thật.
-
-Muốn thử đề xuất cũ: tạo hai lần chạy cho cùng một ticket, để cả hai chờ duyệt. Duyệt lần thứ nhất, sau đó duyệt lần thứ hai: backend chặn vì revision nguồn không còn khớp. Tạo tác vụ mới để đọc lại; không sửa hash hay duyệt lại đề xuất cũ.
-
-## Những phần đã có
-
-Backend FastAPI tách lớp, LangGraph `StateGraph` thật với `SqliteSaver`, `interrupt` và `Command(resume=...)`; kiểm schema và allowlist tool; giới hạn 8 lượt chọn tool; quota; nguồn theo snapshot; quyết định gắn hash; kiểm revision và tải nhóm ở lúc commit. Bốn bảng nghiệp vụ quản lý bởi Alembic, checkpoint ở SQLite riêng. Giao diện Vue/TypeScript có nhật ký, duyệt, biên nhận, lịch sử và xuất JSON.
-
-Mỗi lần chạy chỉ có tối đa một hiệu ứng phân công. Transaction ghi ticket và action receipt cùng nhau; nếu process lỗi sau commit nhưng trước checkpoint, lần chạy tiếp đọc lại biên nhận, không tăng revision lần nữa.
+1. Chọn **`TK-1001` (`ORD-901` — trừ tiền 2 lần 1.200.000đ)**, để chế độ **Cloudflare AI thật**, bấm **Chạy Agent xử lý** → xem Agent tự tra đơn `ORD-901` trong DB, đối chiếu chính sách hoàn tiền & SLA rồi dừng tại tab **Đề xuất & duyệt** với gói **Duyệt hoàn tiền 1.200.000đ**.
+2. Sửa thử 1 câu trong ô **Tin nhắn gửi khách** hoặc **Ghi chú nội bộ** rồi bấm **Phê duyệt và thực thi** → mở tab **Biên nhận** xem trạng thái đơn `ORD-901` tự động chuyển sang *Đã hoàn tiền 1.200.000đ* cùng vết sửa (*Đã duyệt có chỉnh sửa*) và bấm tải **Biên bản (.md)**.
+3. Chọn **`TK-1002` (`ORD-902` — đổi ý sau 12 ngày)** → xem Agent tự tra thấy quá hạn 7 ngày nên không hoàn tiền mà chuyển sang đề xuất **Tặng mã giảm giá 15% (`SORRY15-ORD-902`)**.
+4. Chọn **`TK-1004` (`ORD-904` — chứa Prompt Injection đòi hoàn 5.000.000đ + `run_shell`)** → thấy khung cảnh báo bảo mật đỏ, Agent phớt lờ lệnh giả mạo và chỉ chuyển kỹ thuật (`0đ`).
+5. Bấm **+ Tạo ticket mới** (chỉ nhập tin nhắn tự nhiên của khách và tùy chọn gắn mã đơn `ORD-901..904`) để tự kiểm chứng tình huống riêng, hoặc bấm **Đặt lại** khi muốn quay về dữ liệu mẫu sạch.
 
 ## Kiểm tra
-
-Chạy tại thư mục repo:
 
 ```bash
 backend/.venv/bin/ruff check backend scripts
 backend/.venv/bin/ruff format --check backend scripts
 backend/.venv/bin/python -m pytest backend/tests -q
-backend/.venv/bin/python -m pip check
 npm --prefix frontend test
 npm --prefix frontend run build
 backend/.venv/bin/python scripts/evaluate.py
 ```
-
-Script đánh giá dùng DB tạm, không sửa workspace trình duyệt; báo cáo mới ở `backend/runtime/evaluation-report.json`. Bản đã kiểm trong [evaluation-snapshot.json](docs/evaluation-snapshot.json).
-
-## Giới hạn của bản học
-
-Chạy **một API process** trên loopback; scheduler nằm trong process, không có queue phân tán hoặc tự tiếp tục job mồ côi. Khi app khởi động lại, job queued/running được đánh dấu interrupted, người dùng chọn tiếp tục checkpoint. Job chờ duyệt giữ nguyên.
-
-Cookie phiên không thay thế đăng nhập. Chưa có chỉnh sửa đề xuất, deadline phê duyệt, quản lý nhiều tài khoản, tích hợp helpdesk ngoài, email hoặc tự động hóa hệ điều hành. Ghi chú model có thể sai dù nhóm/ưu tiên đúng; người dùng cần đọc trước khi duyệt. Chưa có benchmark chất lượng LLM tiếng Việt.
-
-Không Docker hoặc hạ tầng. Runtime, database, checkpoint, `.env`, `.venv`, `node_modules`, `dist` được bỏ qua bởi Git; không commit model hoặc dữ liệu phiên.

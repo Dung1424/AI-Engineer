@@ -1,4 +1,4 @@
-"""Graph thực: planner → tool → planner, dừng duyệt, tiếp tục và ghi idempotent."""
+"""Graph thực: planner → tool (8 công cụ gồm lookup_order) → review interrupt → apply nguyên tử."""
 
 import re
 from typing import Any
@@ -9,13 +9,14 @@ from pydantic import ValidationError
 from typing_extensions import TypedDict
 
 from task_agent.domain.errors import AppError
-from task_agent.domain.fixtures import HANDBOOK
-from task_agent.domain.policy import prepare_proposal
+from task_agent.domain.fixtures import HANDBOOK, SLA_RULES
+from task_agent.domain.policy import detect_injection_signals, prepare_proposal
 from task_agent.domain.schemas import MAX_STEPS, TOOL_MODELS
 from task_agent.repositories.store import encode
 
 
 class AgentState(TypedDict, total=False):
+    ticket_id: str
     goal: str
     messages: list[dict[str, Any]]
     steps: int
@@ -42,7 +43,7 @@ class TicketGraph:
             return {
                 "outcome": {
                     "status": "limited",
-                    "message": "Đã chạm giới hạn 8 lượt chọn tool; chưa cập nhật ticket.",
+                    "message": f"Đã chạm giới hạn {MAX_STEPS} lượt chọn tool; chưa cập nhật ticket hoặc đơn hàng.",
                 }
             }
         key = f"plan:{step}"
@@ -84,9 +85,20 @@ class TicketGraph:
             output = cached["output"]
         else:
             if name == "get_ticket":
-                output = self.store.ticket(self.job["owner"], self.job["ticket_id"])
+                ticket_data = self.store.ticket(self.job["owner"], self.job["ticket_id"])
+                flags = detect_injection_signals(
+                    ticket_data.get("title", ""), ticket_data.get("description", "")
+                )
+                output = {**ticket_data, "security_flags": flags}
+            elif name == "lookup_order":
+                output = self.store.order(self.job["owner"], args["order_id"])
             elif name == "get_team_capacity":
                 output = self.store.teams(self.job["owner"])
+            elif name == "check_sla_policy":
+                sev = args["severity"]
+                output = {"severity": sev, "citation_id": "sla-v1", **SLA_RULES[sev]}
+            elif name == "list_recent_tickets":
+                output = self.store.recent_tickets(self.job["owner"])
             elif name == "search_handbook":
                 terms = set(re.findall(r"\w+", args["query"].casefold()))
                 ranked = [
@@ -103,9 +115,8 @@ class TicketGraph:
                 ]
                 output = [
                     {key: doc[key] for key in ["id", "title", "version", "text"]}
-                    for score, doc in sorted(ranked, key=lambda pair: (-pair[0], pair[1]["id"]))
-                    if score > 0
-                ][:3]
+                    for _, doc in sorted(ranked, key=lambda pair: (-pair[0], pair[1]["id"]))
+                ][:4]
             elif name == "propose_assignment":
                 output = prepare_proposal(args, observations, state["goal"])
             else:
@@ -143,7 +154,7 @@ class TicketGraph:
                 "decision": answer,
                 "outcome": {
                     "status": "rejected",
-                    "message": "Bạn đã từ chối đề xuất. Ticket không được cập nhật bởi lần chạy này.",
+                    "message": "Bạn đã từ chối đề xuất. Ticket và đơn hàng giữ nguyên chưa thay đổi.",
                 },
             }
         return {"decision": answer}
@@ -152,10 +163,11 @@ class TicketGraph:
         self.check_stop()
         receipt = self.store.apply(self.job["id"], state["proposal"], state["proposal_hash"])
         self.store.event(self.job["id"], "apply", "action_receipt", receipt)
+        edited_msg = " (kèm chỉnh sửa của bạn)" if receipt.get("edited_by_human") else ""
         return {
             "outcome": {
                 "status": "completed",
-                "message": "Đã cập nhật ticket local theo đúng đề xuất đã duyệt.",
+                "message": f"Đã thực thi trọn gói đề xuất đã duyệt{edited_msg}.",
                 "receipt": receipt,
             }
         }

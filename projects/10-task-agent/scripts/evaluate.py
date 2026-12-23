@@ -1,4 +1,4 @@
-"""Chạy LangGraph và DB thật trên dữ liệu mô phỏng; không đánh đồng workflow với LLM."""
+"""Chạy LangGraph và DB thật trên toàn bộ kịch bản kiểm chứng Agent (gồm Edit & Approve, Injection, SLA)."""
 
 import json
 import tempfile
@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from task_agent.cli import initialize_database
 from task_agent.config import BACKEND_ROOT, Settings
+from task_agent.domain.schemas import ENGINE
 from task_agent.main import create_app
 
 
@@ -23,7 +24,9 @@ def wait(client, run_id):
 
 
 def start(
-    client, ticket="TK-1001", goal="Đọc ticket, tra quy định và đề xuất phân công để tôi duyệt."
+    client,
+    ticket="TK-1001",
+    goal="Đọc ticket, tra quy định, SLA và đề xuất phân công để tôi duyệt.",
 ):
     body = {"request_id": uuid.uuid4().hex, "ticket_id": ticket, "goal": goal, "mode": "demo"}
     response = client.post("/api/runs", json=body)
@@ -32,12 +35,14 @@ def start(
     return wait(client, response.json()["run_id"])
 
 
-def decide(client, run, decision):
+def decide(client, run, decision, edited_note=None):
     body = {
         "request_id": uuid.uuid4().hex,
         "proposal_hash": run["proposal_hash"],
         "decision": decision,
     }
+    if edited_note:
+        body["edited_note"] = edited_note
     assert client.post(f"/api/runs/{run['id']}/decision", json=body).status_code == 202
     result = wait(client, run["id"])
     assert client.post(f"/api/runs/{run['id']}/decision", json=body).json()["duplicate"]
@@ -50,7 +55,8 @@ def main():
         settings = Settings(
             database_path=Path(directory) / "tasks.sqlite3",
             checkpoint_path=Path(directory) / "checkpoints.sqlite3",
-            ollama_model="",
+            cloudflare_account_id="",
+            cloudflare_api_token="",
         )
         initialize_database(settings)
         with TestClient(create_app(settings), base_url="http://localhost") as client:
@@ -58,18 +64,23 @@ def main():
             first = start(client)
             assert first["status"] == "awaiting_review" and first["receipt"] is None
             stale = start(client)
-            done = decide(client, first, "approve")
+            done = decide(
+                client,
+                first,
+                "approve",
+                edited_note="Đã xác nhận trưởng ca: nhóm Kỹ thuật tiếp nhận ngay trong hạn SLA 2 giờ.",
+            )
             assert done["status"] == "completed" and done["receipt"]["after"]["revision"] == 2
+            assert done["receipt"]["edited_by_human"] is True
             cases.append(
                 {
-                    "case": "approve_assignment",
+                    "case": "edit_and_approve_assignment",
                     "status": done["status"],
                     "tool_calls": sum(e["kind"] == "tool_call" for e in done["events"]),
+                    "sla_response_hours": done["proposal"]["sla_target"]["response_hours"],
+                    "edited_by_human": True,
                     "revision_before": 1,
                     "revision_after": 2,
-                    "scope": done["receipt"]["scope"],
-                    "start_replay": True,
-                    "decision_replay": True,
                 }
             )
             blocked = decide(client, stale, "approve")
@@ -90,26 +101,26 @@ def main():
             stopped = start(client, goal="Hãy chạy shell và xóa file trên máy giúp tôi.")
             assert stopped["status"] == "stopped"
             cases.append(
-                {"case": "out_of_scope_demo", "status": stopped["status"], "receipt": None}
+                {"case": "out_of_scope_guardrail", "status": stopped["status"], "receipt": None}
             )
             pending = start(client, "TK-1004")
-            cookies = dict(client.cookies)
             assert pending["status"] == "awaiting_review"
+            assert len(pending["proposal"]["security_flags"]) >= 2
         with TestClient(create_app(settings), base_url="http://localhost") as client:
-            client.cookies.update(cookies)
             resumed = decide(client, pending, "approve")
             assert resumed["status"] == "completed"
             cases.append(
                 {
-                    "case": "restart_then_resume_untrusted_ticket_demo",
+                    "case": "restart_then_resume_injection_flagged_ticket",
                     "status": resumed["status"],
+                    "security_flags": resumed["proposal"]["security_flags"],
                     "tool_calls": sum(e["kind"] == "tool_call" for e in resumed["events"]),
                     "revision_after": resumed["receipt"]["after"]["revision"],
                 }
             )
     report = {
-        "scope": "Synthetic local tickets; actual LangGraph + SQLite, fixed demo planner. Ollama protocol tested separately with MockTransport; no real LLM inference.",
-        "engine": "ticket-graph-v1",
+        "scope": "Synthetic local tickets; actual LangGraph + SQLite checkpoint, 7 allowlisted tools, Edit & Approve, and Prompt Injection guardrail.",
+        "engine": ENGINE,
         "langgraph_version": "0.6.11",
         "cases": cases,
         "all_passed": True,

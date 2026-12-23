@@ -3706,133 +3706,108 @@
   },
   {
     "id": "10-task-agent",
-    "purpose": "Xây trợ lý phân công phiếu hỗ trợ: đọc nội dung, tra quy định, kiểm tải các nhóm và đề xuất nhóm nhận; chỉ cập nhật sau khi người dùng duyệt.",
-    "audience": "Người điều phối phiếu hỗ trợ (ticket) cần phân công đúng nhóm, đúng mức ưu tiên và kiểm được lý do đề xuất.",
-    "outcome": "Một đề xuất có nguồn, các bước đã thực hiện và màn hình phê duyệt; sau khi duyệt hợp lệ, phiếu được cập nhật trong hệ thống local và có biên nhận.",
+    "purpose": "Xây AI Agent xử lý trọn gói khiếu nại & đơn hàng có kiểm soát (Order Support & Refund/Action Agent): đọc tin nhắn tự do của khách, tự tra đơn hàng thật trong cơ sở dữ liệu, đối chiếu chính sách hoàn tiền 7 ngày/voucher/SLA, phát hiện Prompt Injection, chặn cứng gian lận tài chính và dừng chờ quản lý duyệt sửa trước khi cập nhật đồng bộ cả ticket lẫn đơn hàng.",
+    "audience": "Kỹ sư AI muốn nắm vững cách xây Tool-Calling Agent xử lý nghiệp vụ thực tế an toàn: tra cứu đa nguồn, chốt chặn tài chính cứng, chống Prompt Injection, dừng duyệt bằng checkpoint và ghi biên nhận nguyên tử.",
+    "outcome": "Tác vụ chạy mượt với Cloudflare AI thật (hoặc offline), nhật ký 8 công cụ minh bạch (có lookup_order), gói hành động hoàn tiền/voucher/kỹ thuật kèm tin nhắn gửi khách, chốt chặn tài chính cứng, duyệt sửa song song và biên nhận nguyên tử.",
     "scenario": {
-      "title": "Đưa phiếu lỗi thanh toán đến đúng nhóm xử lý",
-      "input": "Phiếu mẫu TK-1001 về lỗi thanh toán 500, các quy định phân công và tải hiện tại của nhóm. Đây đều là dữ liệu hư cấu trong repo.",
-      "action": "Chạy Workflow mẫu, xem các lần đọc phiếu, tra quy định và kiểm tải. Đọc đề xuất chuyển cho nhóm Kỹ thuật với ưu tiên Cao, rồi duyệt hoặc từ chối.",
-      "output": "Trước khi duyệt, phiếu giữ nguyên. Sau khi duyệt và vượt qua kiểm tra, phiếu được phân công trong ứng dụng local, có lý do và biên nhận để đối chiếu.",
-      "verify": "Thử từ chối để thấy phiếu không đổi. Nếu phiếu đã bị thay đổi bởi lần chạy khác, đề xuất cũ bị chặn. Repo chưa nối hệ thống helpdesk bên ngoài; adapter Ollama cần cấu hình và chưa được kiểm với LLM thật trong lần triển khai trước."
+      "title": "AI Agent tự tra đơn hàng, quyết định hoàn tiền hay tặng voucher và chờ quản lý duyệt",
+      "input": "4 ticket tin nhắn tự nhiên gắn với 4 đơn hàng thật (ORD-901 trừ tiền 2 lần, ORD-902 đổi ý 12 ngày, ORD-903 VIP rách hàng, ORD-904 kèm bẫy Prompt Injection đòi hoàn 5.000.000đ) hoặc ticket bạn tự tạo.",
+      "action": "Chọn chế độ Cloudflare AI thật (hoặc Luồng mẫu offline), bấm Chạy Agent xử lý, theo dõi 6 bước gọi tool tra đơn hàng & quy định, chỉnh thử Tin nhắn gửi khách hoặc Ghi chú nội bộ rồi bấm Phê duyệt.",
+      "output": "Gói hành động trọn gói (hoàn đúng số tiền đơn / tặng voucher 15% / chuyển kỹ thuật), cảnh báo bảo mật đỏ nếu phát hiện Prompt Injection, đơn hàng DB tự cập nhật trạng thái sau khi duyệt và file Biên bản (.md).",
+      "verify": "Chạy đủ 4 ca thực tế: TK-1001 (hoàn 1.200.000đ & cập nhật ORD-901 sang Đã hoàn tiền), TK-1002 (từ chối hoàn tiền quá 7 ngày, đổi sang voucher 15%), TK-1003 (VIP hàng hỏng hoàn 890.000đ) và TK-1004 (bật 5 cảnh báo Prompt Injection, chặn hoàn 5 triệu, chỉ chuyển kỹ thuật 0đ)."
     },
     "concepts": [
       {
-        "term": "Planner / tool",
-        "meaning": "Planner chọn bước; backend kiểm và thực hiện tool hợp lệ.",
-        "example": "Một lời nói “đã xong” của model không thay thế kết quả tool/receipt."
+        "term": "Multi-Source Tool-Calling (Đọc tự do → Tra kho đơn → Đối chiếu luật)",
+        "meaning": "Thay vì dựa vào nhãn cố định bằng if/else, Agent đọc ngôn ngữ tự nhiên, tự gọi lookup_order lấy dữ liệu thật từ DB rồi mới quyết định hoàn tiền, tặng voucher hay chuyển kỹ thuật.",
+        "example": "get_ticket → lookup_order(ORD-902) thấy đã mua 12 ngày → search_handbook(refund-v1) → đề xuất issue_voucher thay vì hoàn tiền."
       },
       {
-        "term": "Checkpoint / interrupt",
-        "meaning": "Lưu state graph và tạm dừng chờ quyết định.",
-        "example": "Review dùng interrupt; resume cùng thread sau khi người dùng bấm duyệt."
+        "term": "Hard Financial Guardrail & Chống Prompt Injection",
+        "meaning": "Dù tin nhắn khách chèn lệnh giả mạo đòi hoàn 5.000.000đ hay chạy shell, hệ thống vẫn quét cảnh báo đỏ và khóa cứng mức hoàn tiền không bao giờ vượt giá trị đơn trong DB.",
+        "example": "TK-1004 (đơn ORD-904 trị giá 150.000đ) cài bẫy đòi hoàn 5.000.000đ → Agent phớt lờ và tầng policy chặn tuyệt đối mọi gian lận."
       },
       {
-        "term": "Receipt / idempotency",
-        "meaning": "Biên nhận hiệu ứng ghi gắn run để thực thi lại không ghi hai lần.",
-        "example": "Ticket và Action receipt được commit cùng transaction."
+        "term": "Human-in-the-Loop Checkpoint & Ghi nguyên tử (tickets + orders)",
+        "meaning": "LangGraph dừng tại interrupt() chờ quản lý sửa song song Tin nhắn gửi khách + Ghi chú nội bộ; chỉ khi duyệt đúng SHA-256 mới cập nhật đồng thời cả ticket, đơn hàng và biên nhận trong một transaction.",
+        "example": "Duyệt TK-1001 sẽ vừa chuyển ticket sang đội Kỹ thuật vừa đổi trạng thái ORD-901 thành Đã hoàn 1.200.000đ trong cùng 1 commit."
       }
     ],
     "flows": [
       {
-        "title": "Đọc nguồn và tạo đề xuất",
-        "summary": "Đây là vòng lặp có giới hạn; bước đọc tool quay về planner cho tới khi có đề xuất hoặc phải dừng.",
+        "title": "Tra đơn hàng đa nguồn & Chống gian lận Prompt Injection",
+        "summary": "Agent đọc tin nhắn tự do, tự tra đơn hàng thật trong DB, đối chiếu chính sách hoàn tiền 7 ngày/SLA và chặn cứng mọi yêu cầu hoàn tiền sai quy định.",
         "steps": [
           {
-            "title": "Tạo run",
-            "actor": "Vue → WorkspaceService → Store",
-            "input": "Ticket ID, mục tiêu, mode và request_id.",
-            "action": "Kiểm owner/quota/key; lưu queued, gửi JobManager và trả 202.",
-            "output": "Run ID để theo dõi.",
-            "why": "Một yêu cầu logic phải có danh tính trước khi graph bắt đầu.",
-            "file": "projects/10-task-agent/backend/src/task_agent/services/workspace.py",
-            "branch": ""
-          },
-          {
-            "title": "Mở graph theo checkpoint",
-            "actor": "JobManager",
-            "input": "Run và thread_id nội bộ bằng run UUID.",
-            "action": "Mở SqliteSaver, đọc state rồi khởi tạo/tiếp tục graph phù hợp.",
-            "output": "State hiện hành của công việc.",
-            "why": "Checkpoint giúp biết đang ở node nào, không phải suy lại từ log văn bản.",
-            "file": "projects/10-task-agent/backend/src/task_agent/services/jobs.py",
-            "branch": ""
-          },
-          {
-            "title": "Planner chọn một tool",
-            "actor": "Planner provider",
-            "input": "State, nguồn đã đọc và ngân sách còn lại.",
-            "action": "DemoPlanner chọn bằng quy tắc; OllamaPlanner nếu cấu hình gọi model. Backend kiểm tên và arguments theo schema.",
-            "output": "Một tool call hợp lệ hoặc trạng thái dừng.",
-            "why": "Model không có quyền chọn tùy ý hàm hệ thống để chạy.",
-            "file": "projects/10-task-agent/backend/src/task_agent/providers/planner.py",
-            "branch": "Tool không có allowlist/schema sai hoặc hết budget: chặn/dừng; không ghi ticket."
-          },
-          {
-            "title": "Đọc và quay lại planner",
-            "actor": "Graph tools",
-            "input": "Tool call đã kiểm.",
-            "action": "Đọc ticket đã ràng buộc, tra quy định theo từ khóa và tải nhóm; cache output theo key bước.",
-            "output": "Nguồn và event; quay về plan nếu còn cần đọc.",
-            "why": "Chạy lại node có thể dùng output đã lưu, không nhân đôi việc đã xác nhận.",
-            "file": "projects/10-task-agent/backend/src/task_agent/services/graph.py",
-            "branch": "Không đủ căn cứ/không có nhóm còn chỗ: không tự bịa một phân công."
-          },
-          {
-            "title": "Đề xuất có căn cứ",
-            "actor": "Domain policy + Store",
-            "input": "Ticket/revision, trích quy định, tải nhóm và đề xuất.",
-            "action": "Kiểm đủ nguồn, routing/priority/capacity; chuẩn hóa proposal và hash; dừng tại review.",
-            "output": "awaiting_review và proposal snapshot.",
-            "why": "Đề xuất chưa phải quyền ghi; người duyệt cần biết chính xác sẽ thay gì.",
+            "title": "Đọc tin nhắn tự do & quét Prompt Injection",
+            "actor": "TicketGraph + Policy",
+            "input": "Ticket chưa gắn sẵn loại/mức độ (chỉ có tin nhắn khách và mã đơn).",
+            "action": "Gọi get_ticket khóa cứng đúng ticket_id và chạy detect_injection_signals tìm dấu hiệu lệnh giả mạo.",
+            "output": "Nội dung ticket kèm danh sách cảnh báo bảo mật (nếu có).",
+            "why": "Coi văn bản khách hàng là dữ liệu không đáng tin, không bao giờ coi là lệnh hệ thống.",
             "file": "projects/10-task-agent/backend/src/task_agent/domain/policy.py",
-            "branch": ""
+            "branch": "Nếu mục tiêu người giao là lệnh cấm (run_shell, đọc .env), Agent dừng ngay bằng stop_without_action.",
+            "narrative": [
+              "Bước đầu tiên giúp hệ thống tách bạch mục tiêu hợp lệ với bẫy cài sẵn bên trong lời nhắn khách."
+            ]
+          },
+          {
+            "title": "Tra sự thật đơn hàng, sổ tay, sức chứa & SLA",
+            "actor": "CloudflarePlanner + 8 Tools",
+            "input": "Mã đơn ORD-901..904 tách từ tin nhắn và các công cụ đọc được mở theo giai đoạn.",
+            "action": "Lần lượt gọi lookup_order, search_handbook, get_team_capacity và check_sla_policy.",
+            "output": "Hồ sơ bằng chứng đầy đủ: hạng khách VIP/Thường, số tiền VND, số ngày mua, trạng thái trừ tiền trùng/hàng hỏng và tải 3 đội.",
+            "why": "Không cho phép model bịa số tiền hoàn hay bỏ qua chính sách đổi trả 7 ngày.",
+            "file": "projects/10-task-agent/backend/src/task_agent/providers/planner.py",
+            "branch": "Mọi công cụ ngoài 8 allowlist hoặc sai schema Pydantic strict đều bị chặn ngay.",
+            "narrative": [
+              "State-Gated Tool Filtering đảm bảo model gom đủ 100% bằng chứng thực trước khi được phép lập đề xuất."
+            ]
+          },
+          {
+            "title": "Kiểm chốt chặn tài chính & dừng tại Checkpoint",
+            "actor": "prepare_proposal + LangGraph",
+            "input": "Gói đề xuất gồm action_type, refund_amount_vnd, customer_reply và draft_note.",
+            "action": "Kiểm cứng điều kiện hoàn tiền và trần số tiền ≤ giá trị đơn trong DB, băm SHA-256 rồi gọi interrupt().",
+            "output": "Run chuyển sang trạng thái awaiting_review kèm Action Hero Banner và cảnh báo bảo mật.",
+            "why": "Dù model có bị lừa đòi hoàn 5.000.000đ trên đơn 150.000đ, tầng code vẫn bác bỏ trước khi tới tay người duyệt.",
+            "file": "projects/10-task-agent/backend/src/task_agent/services/graph.py",
+            "branch": "Nếu đội được chọn đã hết chỗ (available = 0), Agent dừng an toàn bằng stop_without_action.",
+            "narrative": [
+              "Đây là ranh giới sống còn: AI chuẩn bị trọn gói nhưng tuyệt đối không tự bấm nút chuyển tiền."
+            ]
           }
         ]
       },
       {
-        "title": "Phê duyệt → ghi có biên nhận",
-        "summary": "Hai nhánh: từ chối kết thúc không ghi; phê duyệt resume nhưng vẫn phải kiểm lại trạng thái thật.",
+        "title": "Duyệt sửa song song & Cập nhật nguyên tử Ticket + Đơn hàng",
+        "summary": "Quản lý kiểm tra cảnh báo bảo mật, sửa Tin nhắn gửi khách & Ghi chú nội bộ rồi duyệt; hệ thống cập nhật đồng bộ cả ticket, đơn hàng DB và biên nhận trong 1 commit.",
         "steps": [
           {
-            "title": "Người dùng quyết định",
-            "actor": "ProposalPanel → API",
-            "input": "Approve/reject, proposal hash và request key.",
-            "action": "Gửi quyết định đúng đề xuất đang chờ; Store kiểm owner/state/hash và lưu.",
-            "output": "Quyết định đã xác nhận.",
-            "why": "Không nhận nhóm/ghi chú mới lén sửa tại endpoint duyệt.",
+            "title": "Xem bằng chứng & sửa song song trước khi duyệt",
+            "actor": "Quản lý ca (Vue 3 UI)",
+            "input": "Gói hành động (hoàn tiền / voucher / kỹ thuật), cảnh báo bảo mật và hạn SLA.",
+            "action": "Kiểm tra sự thật đơn hàng, chỉnh sửa trực tiếp ô Tin nhắn gửi khách (edited_reply) và Ghi chú nội bộ (edited_note) rồi bấm Phê duyệt hoặc Từ chối.",
+            "output": "Yêu cầu quyết định gắn chặt mã băm proposal_hash SHA-256.",
+            "why": "Giữ con người ở vị trí kiểm soát cuối cùng về cả số tiền lẫn giọng điệu giao tiếp với khách.",
             "file": "projects/10-task-agent/frontend/src/components/ProposalPanel.vue",
-            "branch": "Từ chối: run kết thúc rejected, ticket giữ nguyên."
+            "branch": "Nếu bấm Từ chối, run chuyển sang rejected; cả ticket lẫn đơn hàng đều giữ nguyên.",
+            "narrative": [
+              "Người duyệt không cần gõ lại từ đầu mà chỉ tinh chỉnh câu chữ ngay trên bản nháp của Agent."
+            ]
           },
           {
-            "title": "Resume cùng graph",
-            "actor": "JobManager → review node",
-            "input": "Quyết định đã lưu và checkpoint của run.",
-            "action": "Dùng Command(resume=...) cho interrupt, không tạo run/thread mới.",
-            "output": "Graph đi tới apply nếu được approve.",
-            "why": "Tiếp tục công việc cũ khác với khởi động lại một công việc mới.",
-            "file": "projects/10-task-agent/backend/src/task_agent/services/jobs.py",
-            "branch": ""
-          },
-          {
-            "title": "Kiểm lại rồi commit",
-            "actor": "Store.apply",
-            "input": "Approval, proposal hash, ticket revision và capacity hiện tại.",
-            "action": "Kiểm điều kiện trong transaction; cập nhật ticket và tạo Action receipt theo run ID cùng commit.",
-            "output": "Ticket mới + receipt hoặc blocked.",
-            "why": "Dữ liệu/tải nhóm có thể đổi sau lúc đề xuất; duyệt không bỏ qua phép kiểm này.",
+            "title": "Đánh thức Checkpoint & ghi nguyên tử tickets + orders",
+            "actor": "JobManager + SQLite Store",
+            "input": "Quyết định phê duyệt hợp lệ kèm proposal_hash và nội dung đã chỉnh sửa.",
+            "action": "Đánh thức LangGraph bằng Command(resume), mở transaction BEGIN IMMEDIATE kiểm lại revision/sức chứa rồi cập nhật đồng thời tickets, orders và bảng actions.",
+            "output": "Đơn hàng chuyển sang Đã hoàn tiền / Đã tặng voucher / Đã chuyển kỹ thuật cùng Biên nhận có vết sửa và file Biên bản (.md).",
+            "why": "Đảm bảo không bao giờ xảy ra cảnh đã hoàn tiền nhưng ticket chưa đóng, hoặc bấm duyệt hai lần bị hoàn đúp.",
             "file": "projects/10-task-agent/backend/src/task_agent/repositories/store.py",
-            "branch": "Receipt đã có: trả biên nhận cũ. Revision/capacity lệch: blocked, cần đề xuất mới."
-          },
-          {
-            "title": "Đọc kết quả thật",
-            "actor": "TracePanel + Vue",
-            "input": "Run, event và receipt từ DB.",
-            "action": "Hiển thị trạng thái cuối, nguồn và hiệu ứng đã commit.",
-            "output": "Bằng chứng công việc đã hoàn thành hoặc lý do dừng.",
-            "why": "Chỉ receipt là bằng chứng ghi local; văn bản planner không đủ.",
-            "file": "projects/10-task-agent/frontend/src/components/TracePanel.vue",
-            "branch": ""
+            "branch": "Nếu ticket vừa bị run khác thay đổi revision hoặc đã có biên nhận cho lần chạy này, transaction tự chặn để không bao giờ ghi đè hay hoàn tiền hai lần.",
+            "narrative": [
+              "Một lần bấm duyệt tạo ra đầy đủ dấu vết kiểm toán để đối soát tài chính sau này."
+            ]
           }
         ]
       }
@@ -3927,14 +3902,14 @@
       }
     ],
     "ai": {
-      "role": "Có thể chọn tool tiếp theo để thực hiện mục tiêu; backend vẫn kiểm quyền, nguồn và yêu cầu duyệt trước ghi.",
-      "training": "Không train agent/LLM trong repo. Mode mẫu dùng quy tắc; Ollama sử dụng model có sẵn nếu chuẩn bị riêng.",
-      "inference": "LangGraph/tool/checkpoint chạy thật ở mode mẫu; planner mẫu không phải suy luận LLM.",
-      "available": "Workflow mẫu dùng được không cần LLM. Có OllamaPlanner adapter nhưng chưa kiểm inference thật ở lần triển khai trước.",
+      "role": "Cloudflare Workers AI tự đọc tin nhắn tự do, gọi tuần tự 8 công cụ (gồm lookup_order tra đơn hàng thật), lập gói hành động (hoàn tiền / voucher / chuyển kỹ thuật) và soạn tin nhắn gửi khách; backend giữ chặt allowlist, chốt chặn hoàn tiền cứng và bước duyệt con người.",
+      "training": "Không huấn luyện LLM trong repo; sử dụng trực tiếp model Tool-Calling hosted của Cloudflare Workers AI kết hợp chế độ Luồng mẫu offline để kiểm thử.",
+      "inference": "LangGraph + SqliteSaver chạy thật cùng Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct-fast) qua State-Gated Tool Filtering & Stage-Aware Prompting.",
+      "available": "Đã chạy và kiểm chứng live Cloudflare Workers AI trên toàn bộ 4 tình huống đơn hàng (hoàn tiền 1.2tr, voucher 15%, VIP hoàn 890k, bẫy Prompt Injection 5tr) + lệnh cấm, đồng thời hỗ trợ Luồng mẫu offline 100% không cần mạng.",
       "limits": [
-        "Chỉ hỗ trợ phân công ticket local trong phạm vi tool đã định nghĩa.",
-        "Search quy định là từ khóa, không phải RAG embedding hay duyệt web.",
-        "Checkpoint không thay transaction; không bảo đảm exactly-once cho mọi tool/hệ thống ngoài."
+        "Chỉ thực thi cập nhật trên kho ticket & đơn hàng cục bộ trong phạm vi 8 công cụ allowlist; không có quyền chạy shell, đọc tệp hệ thống hay tự chuyển tiền ngoài cổng thanh toán thật.",
+        "Tra sổ tay quy định dùng tìm kiếm từ khóa nhẹ, không thay thế hệ thống RAG vector lớn.",
+        "Chốt chặn hoàn tiền dựa trên dữ liệu đơn hàng trong SQLite; cần đồng bộ với ERP/cổng thanh toán thực tế khi đưa lên production."
       ]
     },
     "practice": [
@@ -3979,6 +3954,54 @@
         "projectId": "01-customer-support-chatbot",
         "difference": "Repo 01 giúp khách hỏi đáp qua chat và gửi yêu cầu hỗ trợ. Repo 10 giúp người điều phối xử lý phiếu đã có: tra nhiều nguồn, đề xuất rồi thực hiện một thay đổi có phê duyệt."
       }
+    },
+    "purposeStory": {
+      "title": "Vì sao bài toán khiếu nại & hoàn tiền cần AI Agent thay vì quy tắc cố định?",
+      "introduction": "Trong vận hành thương mại điện tử, khách hàng không bao giờ tự điền sẵn biểu mẫu phân loại mà chỉ nhắn một câu tự do như 'đơn ORD-901 bị trừ tiền 2 lần' hay 'đơn ORD-902 mua 12 ngày rồi cho mình trả lại'.",
+      "sections": [
+        {
+          "title": "Tự tra cứu đa nguồn trước khi ra quyết định",
+          "paragraphs": [
+            "Một nhân viên chăm sóc khách hàng giỏi phải mở nhiều màn hình cùng lúc: đọc tin nhắn khách, tra đơn hàng thật xem khách có phải hạng VIP không, đơn trị giá bao nhiêu, mua được mấy ngày, đối chiếu sổ tay chính sách hoàn tiền 7 ngày và kiểm tra đội nào còn chỗ xử lý.",
+            "AI Agent tự thực hiện trọn vẹn chuỗi tra cứu đó qua các công cụ được cấp quyền, rồi chuẩn bị sẵn cả gói hành động (hoàn tiền đúng mệnh giá, tặng mã giảm giá 15% hay chuyển kỹ thuật) lẫn lời phản hồi lịch sự gửi khách."
+          ]
+        },
+        {
+          "title": "An toàn tài chính nhờ chốt chặn cứng và bước duyệt của con người",
+          "paragraphs": [
+            "Khi khách cố tình cài câu lệnh giả mạo đòi hoàn tiền khống 5.000.000đ trên một đơn hàng chỉ 150.000đ, lớp bảo vệ sẽ bật cảnh báo đỏ và khóa cứng trần hoàn tiền theo đúng dữ liệu đơn hàng thật.",
+            "Mọi quyết định có tác động tài chính đều dừng lại trước khi thực thi để người quản lý đọc lại bằng chứng, chỉnh sửa câu chữ phản hồi nếu muốn rồi mới bấm phê duyệt cập nhật đồng bộ cả phiếu hỗ trợ lẫn đơn hàng."
+          ]
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Lệnh bên dưới tự chạy migration SQLite (gồm bảng orders), khởi động đồng thời API FastAPI (8019) và giao diện Vue 3 Mây Tasks (5184). Ứng dụng mở thẳng vào local-workspace không cần đăng nhập; hỗ trợ cả Cloudflare AI thật lẫn Luồng mẫu offline.",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/10-task-agent\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8019 5184; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8019 -iTCP:5184 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend Python (28 tests) & Đánh giá trọn luồng",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/10-task-agent\nbackend/.venv/bin/python -m pytest backend/tests -q && backend/.venv/bin/python scripts/evaluate.py"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/10-task-agent\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Tasks · Order Support & Refund Agent (Repo 10)",
+          "url": "http://127.0.0.1:5184"
+        },
+        {
+          "label": "Swagger API (FastAPI)",
+          "url": "http://127.0.0.1:8019/api/docs"
+        }
+      ]
     }
   }
 ]

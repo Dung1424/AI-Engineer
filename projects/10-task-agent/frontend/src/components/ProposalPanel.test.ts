@@ -20,6 +20,9 @@ it("Nội dung model được hiển thị như văn bản", () => {
   const wrapper = mount(ProposalPanel, {
     props: { run: value, locked: false },
   });
-  expect(wrapper.text()).toContain("<img src=x onerror=alert(1)>");
+  const textareas = wrapper.findAll("textarea");
+  expect((textareas[1]!.element as HTMLTextAreaElement).value).toBe(
+    "<img src=x onerror=alert(1)>",
+  );
   expect(wrapper.find("img").exists()).toBe(false);
 });

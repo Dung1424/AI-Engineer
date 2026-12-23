@@ -412,10 +412,10 @@ export async function buildContent() {
       },
       {
         id: "10-task-agent",
-        title: "Agent thực hiện công việc",
+        title: "AI Agent điều phối công việc có duyệt",
         icon: "Workflow",
         color: "teal",
-        tags: ["LangGraph", "Tool calling", "Vue 3"],
+        tags: ["LangGraph", "Cloudflare AI", "Human-in-the-Loop"],
         introPath: "projects/10-task-agent/README.md",
         architecturePath: "projects/10-task-agent/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5184/",

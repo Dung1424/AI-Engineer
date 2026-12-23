@@ -7,7 +7,7 @@ from langgraph.types import Command
 
 from task_agent.domain.errors import AppError
 from task_agent.domain.schemas import ENGINE
-from task_agent.providers.planner import DemoPlanner, OllamaPlanner
+from task_agent.providers.planner import CloudflarePlanner, DemoPlanner
 from task_agent.services.graph import TicketGraph
 
 
@@ -17,7 +17,7 @@ class JobManager:
         self.stop = threading.Event()
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ticket-agent")
         self.planner_factory = planner_factory or (
-            lambda job: DemoPlanner() if job["mode"] == "demo" else OllamaPlanner(settings)
+            lambda job: DemoPlanner() if job["mode"] == "demo" else CloudflarePlanner(settings)
         )
 
     def submit(self, run_id):
@@ -40,7 +40,7 @@ class JobManager:
                 graph = TicketGraph(self.store, self.planner_factory(job), job, self.stop).compile(
                     saver
                 )
-                config = {"configurable": {"thread_id": run_id}, "recursion_limit": 30}
+                config = {"configurable": {"thread_id": run_id}, "recursion_limit": 35}
                 snapshot = graph.get_state(config)
                 paused = any(task.interrupts for task in snapshot.tasks)
                 if paused and not job["decision"]:
@@ -52,6 +52,7 @@ class JobManager:
                     return
                 if not snapshot.values:
                     command = {
+                        "ticket_id": job["ticket_id"],
                         "goal": job["goal"],
                         "messages": [
                             {

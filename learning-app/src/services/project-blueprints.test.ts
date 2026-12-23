@@ -444,3 +444,44 @@ it("repo 09 mô tả đúng kiến trúc AIOps Forecasting, Anomaly & PSI Drift 
     await mermaid.parse(signals.architecture!.diagram.source),
   ).toBeTruthy();
 });
+
+it("repo 10 mô tả đúng kiến trúc LangGraph + Cloudflare AI Tool-Calling Agent và giữ M6 chưa hoàn tất", async () => {
+  const agent = blueprintFor("10-task-agent")!;
+  const source = readFileSync("../" + agent.sourcePath, "utf8");
+  expect(agent.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(agent.revision).toBe(2);
+  for (const id of ["M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = agent.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(agent.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = agent.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "WorkspaceService",
+      "JobManager",
+      "TicketGraph",
+      "CloudflarePlanner",
+      "DemoPlanner",
+      "detect_injection_signals",
+      "prepare_proposal",
+      "Store",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(agent.diagram.source)).toBeTruthy();
+  expect(
+    await mermaid.parse(agent.architecture!.diagram.source),
+  ).toBeTruthy();
+});

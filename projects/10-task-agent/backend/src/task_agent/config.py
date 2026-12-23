@@ -1,5 +1,4 @@
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -13,8 +12,9 @@ class Settings(BaseSettings):
     )
     database_path: Path = BACKEND_ROOT / "runtime/tasks.sqlite3"
     checkpoint_path: Path = BACKEND_ROOT / "runtime/checkpoints.sqlite3"
-    ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = ""
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_model: str = "@cf/meta/llama-3.1-8b-instruct-fast"
     provider_timeout_seconds: float = Field(default=45, ge=1, le=90)
     allowed_origins: list[str] = [
         f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8019, 5184)
@@ -25,20 +25,6 @@ class Settings(BaseSettings):
     def absolute_path(cls, value):
         return value if value.is_absolute() else (BACKEND_ROOT / value).resolve()
 
-    @field_validator("ollama_base_url")
-    @classmethod
-    def local_provider(cls, value):
-        url = urlsplit(value)
-        if (
-            url.scheme != "http"
-            or url.hostname not in {"localhost", "127.0.0.1"}
-            or url.username
-            or url.password
-            or url.path not in {"", "/"}
-            or url.query
-            or url.fragment
-        ):
-            raise ValueError(
-                "Ollama phải là HTTP loopback, không kèm thông tin đăng nhập hoặc path."
-            )
-        return value.rstrip("/")
+    @property
+    def cloudflare_ready(self) -> bool:
+        return bool(self.cloudflare_account_id.strip() and self.cloudflare_api_token.strip())

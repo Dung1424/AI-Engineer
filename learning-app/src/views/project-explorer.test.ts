@@ -218,34 +218,21 @@ it("liên kết phân biệt bài toán mở đúng repo liên quan ở phần m
     guideFor("05-semantic-search")!.purposeStory!.title,
   );
 });
-it("kiến trúc, dữ liệu, tự kiểm và liên kết nguồn mở đúng nơi; đổi repo reset bước", async () => {
+it("kiến trúc, kế hoạch, chạy dự án của repo 10 mở đúng nơi; đổi repo reset bước", async () => {
   const project = catalog.projects[9]!;
   const guide = guideFor(project.id)!;
   const { wrapper, router } = await setup(
     "/projects/" + project.id + "?section=code",
   );
-  await wrapper.findAll(".explorer-layer-map button")[4]!.trigger("click");
-  expect(wrapper.get(".explorer-layer-detail").text()).toContain(
-    guide.layers[4]!.role,
-  );
-  expect(wrapper.get(".explorer-code-files a").attributes("href")).toBe(
-    "/read/" + guide.layers[4]!.files[0]!.path,
-  );
-  await section(wrapper, "Dữ liệu & AI").trigger("click");
+  expect(wrapper.text()).toContain("Kiến trúc & code");
+  expect(wrapper.text()).toContain("CloudflarePlanner");
+  await section(wrapper, "Kế hoạch triển khai").trigger("click");
   await flushPromises();
-  expect(wrapper.get(".explorer-model-status").text()).toContain(
-    "chưa kiểm inference thật",
-  );
-  expect(wrapper.get(".explorer-storage").text()).toContain(
-    "checkpoints.sqlite3",
-  );
-  await section(wrapper, "Chạy thử & tự kiểm").trigger("click");
+  expect(wrapper.text()).toContain("M0");
+  expect(wrapper.text()).toContain("M7");
+  await section(wrapper, "Chạy dự án").trigger("click");
   await flushPromises();
-  expect(wrapper.findAll(".explorer-exercises article")).toHaveLength(3);
-  const answer = wrapper.get(".explorer-exercises details");
-  expect(answer.attributes("open")).toBeUndefined();
-  await answer.get("summary").trigger("click");
-  expect(answer.text()).toContain(guide.practice[0]!.explanation);
+  expect(wrapper.text()).toContain(guide.runGuide!.command.split("\n")[0]!);
   await router.push("/projects/" + catalog.projects[0]!.id + "?section=flow");
   await flushPromises();
   const firstGuide = guideFor(catalog.projects[0]!.id)!;

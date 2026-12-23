@@ -60,8 +60,10 @@ it("các dự án có luồng chuẩn bị và luồng sử dụng riêng, giữ
   expect(byId("02-").flowStory?.chapters).toHaveLength(4);
   expect(byId("09-").flows).toHaveLength(2);
   expect(
-    byId("10-").flows[1]!.steps.some((step) => step.branch.includes("Receipt")),
+    byId("10-").flows[1]!.steps.some((step) =>
+      step.branch.includes("biên nhận"),
+    ),
   ).toBe(true);
   expect(byId("03-").ai.training).toContain("Không có huấn luyện");
-  expect(byId("10-").ai.inference).toContain("không phải suy luận LLM");
+  expect(byId("10-").ai.inference).toContain("Cloudflare Workers AI");
 });

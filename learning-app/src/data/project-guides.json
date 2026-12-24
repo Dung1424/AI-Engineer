@@ -4003,5 +4003,305 @@
         }
       ]
     }
+  },
+  {
+    "id": "11-voice-agent",
+    "purpose": "Xây Tổng đài AI đàm thoại 2 chiều thời gian thực (Mây Voice): khách nói trực tiếp qua LiveKit WebRTC với khử vọng âm (AEC), Silero VAD phía máy chủ bắt giọng và ngắt lời tức thì (Barge-in), Cloudflare Whisper v3 Turbo chép lời tiếng Việt, Llama 3.3 70B hiểu ngữ cảnh đa lượt không cần regex cứng kèm Cổng xác nhận bằng lời, chốt chặn chống bịa đặt, 5 công cụ tổng đài an toàn và phát giọng nói Google Neural TTS streaming PCM 24kHz.",
+    "audience": "Kỹ sư AI muốn tự tay xây một Real-time Voice Agent hoàn chỉnh chuẩn sản phẩm trên máy cá nhân: hiểu rõ vai trò LiveKit WebRTC, Silero VAD, Server-side Barge-in, Zero-Regex NLU, Verbal Confirmation Gate, Anti-Hallucination Grounding và đo độ trễ thoại từng chặng.",
+    "outcome": "Hệ thống tổng đài AI đàm thoại 2 chiều chạy trọn bộ 3 dịch vụ cục bộ (LiveKit 7880 + FastAPI 8020 + Vue 3 5185), ngắt lời tức thì phía server, giữ ngữ cảnh đa lượt trong SQLite, chỉ ghi lịch hẹn/phiếu hoàn tiền sau khi khách xác nhận bằng lời, tự dự phòng WebSocket và xuất biên bản cuộc gọi Markdown.",
+    "scenario": {
+      "title": "Khách gọi tổng đài AI qua LiveKit WebRTC, ngắt lời giữa câu, tra đơn hàng và xác nhận tạo phiếu hoàn tiền",
+      "input": "Giọng nói tiếng Việt trực tiếp qua micro WebRTC (hoặc 4 kịch bản mẫu 1 chạm: ORD-901 trừ tiền 2 lần, đặt lịch 14:00 ngày mai, ORD-902 quá hạn 12 ngày, yêu cầu gặp quản lý thật).",
+      "action": "Bấm Bắt đầu cuộc gọi để vào phòng LiveKit WebRTC, nói chen ngang ngay lúc AI đang chào để thử Silero VAD ngắt lời tức thì, tra đơn ORD-901 rồi yêu cầu hoàn tiền và xác nhận bằng lời ở lượt tiếp theo.",
+      "output": "Giọng tổng đài Google Neural phát mượt qua WebRTC (chọn được giọng Nam/Nữ), thanh nhắc Xác nhận bằng lời bật lên trước khi ghi DB, phiếu hoàn tiền 1.200.000đ chờ quản lý duyệt xuất hiện trực tiếp ở bảng bên phải kèm số đo độ trễ STT / LLM / TTS đầu / Tổng và file Biên bản (.md).",
+      "verify": "Thử đủ 4 tình huống: nói chen ngang lúc AI đang chào (barge_in_count tăng ngay và AI không nói chồng), tra đơn & xác nhận tạo phiếu hoàn tiền ORD-901 (chỉ ghi sau khi khách đồng ý), đặt lịch đa lượt rồi thử đặt trùng khung giờ 14:00 ngày mai (bị chặn), và yêu cầu gặp quản lý thật (kích hoạt Warm Transfer khóa phiên)."
+    },
+    "concepts": [
+      {
+        "term": "LiveKit WebRTC + Silero VAD phía máy chủ",
+        "meaning": "LiveKit tạo phòng đàm thoại 2 chiều độ trễ thấp với khử vọng âm (AEC) và lọc ồn (NS); Silero VAD ONNX ở máy chủ đọc luồng 16kHz để phân biệt tiếng người nói với tạp âm nền.",
+        "example": "Khách cất tiếng chen ngang -> Silero VAD bắn START_OF_SPEECH -> server gọi audio_source.clear_queue() cắt phụt tiếng AI ngay lập tức."
+      },
+      {
+        "term": "Zero-Regex NLU (Llama 3.3 70B) + DialogState bền vững",
+        "meaning": "Thay vì ghép if/else cứng, Llama 3.3 70B đọc cả câu tiếng Việt không dấu/khẩu ngữ lẫn lịch sử hội thoại để trích xuất JSON có cấu trúc và cập nhật trạng thái đa lượt lưu trong SQLite.",
+        "example": "Lượt 1 khách nói 'đặt lịch' -> lượt 2 nói '14h ngày mai' -> lượt 3 nói 'anh Trần Minh 0912345678' -> AI gom đủ 3 slot mà không hỏi lại."
+      },
+      {
+        "term": "Verbal Confirmation Gate & Anti-Hallucination Grounding",
+        "meaning": "Mọi thao tác ghi DB (đặt lịch / tạo phiếu hoàn tiền) đều phải đọc lại thông tin để khách xác nhận bằng lời trước khi thực thi; tầng kiểm chứng chặn LLM nói dối 'đã tạo xong' khi tool chưa chạy thành công.",
+        "example": "Nếu LLM tự viết 'em đã đặt lịch rồi' khi book_appointment chưa chạy ok -> verify_response_grounding chặn ngay và thay bằng câu xin xác nhận chuẩn."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Kết nối phòng LiveKit WebRTC, Silero VAD & Ngắt lời tức thì (Barge-in)",
+        "summary": "Khách và AI Agent cùng vào phòng LiveKit bảo mật bằng JWT, truyền âm thanh 2 chiều với khử vọng âm (AEC) và cắt ngay hàng đợi âm thanh phía server khi khách chen lời.",
+        "steps": [
+          {
+            "title": "Tạo cuộc gọi & Cấp JWT phòng LiveKit WebRTC",
+            "actor": "Vue Client + FastAPI",
+            "input": "Khách bấm Bắt đầu cuộc gọi (chọn Cloudflare AI thật hoặc Luồng mẫu offline và giọng Nam/Nữ).",
+            "action": "Gọi POST /api/calls lưu cuộc gọi mới kèm dialog_state mặc định, sau đó gọi POST /api/calls/{id}/livekit-token để AI Agent tham gia phòng trước và cấp JWT cho trình duyệt.",
+            "output": "Trình duyệt kết nối livekit-client với echoCancellation/noiseSuppression và nhận track âm thanh agent-voice của AI.",
+            "why": "Cấp token theo đúng mã phòng call_id giúp cách ly phiên gọi và bật sẵn khử vọng âm phần cứng trình duyệt để loa AI không vọng ngược vào mic.",
+            "file": "projects/11-voice-agent/frontend/src/composables/useVoiceSession.ts",
+            "branch": "Nếu máy chưa bật LiveKit Server trên cổng 7880, trình duyệt tự động chuyển sang kênh WebSocket dự phòng (/ws/calls/{id})."
+          },
+          {
+            "title": "Silero VAD 16kHz bắt giọng & Ngắt lời tức thì phía server",
+            "actor": "LiveKitVoiceSession + Silero VAD",
+            "input": "Dòng âm thanh micro WebRTC liên tục từ khách chảy vào rtc.AudioStream 16kHz.",
+            "action": "Đẩy từng khung âm thanh vào silero.VAD ONNX; khi gặp START_OF_SPEECH trong lúc AI đang nói thì lập tức gọi audio_source.clear_queue(), hủy tác vụ TTS và ghi nhận barge_in_count; khi gặp END_OF_SPEECH thì gom PCM thành file WAV.",
+            "output": "Âm thanh AI im bặt tức thì không bị nói chồng 2 câu, và đoạn WAV chứa đúng lời nói của khách sẵn sàng chuyển sang bước nhận diện giọng nói.",
+            "why": "Xử lý VAD và ngắt lời ngay tại server trong phòng LiveKit tránh nhiễu từ loa ngoài và giữ lịch sử hội thoại cắt đúng câu khách vừa nghe.",
+            "file": "projects/11-voice-agent/backend/src/voice_agent/services/livekit_worker.py",
+            "branch": "Các tiếng động quá ngắn (< 0.2 giây) bị bỏ qua tự động để không kích hoạt nhầm Cloudflare Whisper."
+          },
+          {
+            "title": "Nhận diện giọng nói tiếng Việt & Chuẩn hóa số/mã đơn nói bằng miệng",
+            "actor": "SpeechProvider + Policy",
+            "input": "Đoạn WAV tiếng Việt cắt từ Silero VAD.",
+            "action": "Gửi lên Cloudflare Whisper v3 Turbo (@cf/openai/whisper-large-v3-turbo), lọc các chuỗi ảo giác khi im lặng và chạy normalize_spoken_transcript đổi cách đọc số/chữ cái thành mã chuẩn.",
+            "output": "Văn bản sạch như 'Kiểm tra giúp anh đơn hàng ORD-901' kèm số đo stt_ms gửi lên giao diện qua DataChannel.",
+            "why": "Người Việt khi nói chuyện điện thoại thường đọc 'ô rờ đê chín không một' hoặc 'đơn 901' thay vì gõ chính xác ORD-901.",
+            "file": "projects/11-voice-agent/backend/src/voice_agent/providers/speech.py",
+            "branch": "Nếu câu nghe quá nhỏ không có lời rõ ràng, server gửi notice nhẹ hướng dẫn khách nói gần micro hơn thay vì trả lỗi."
+          }
+        ]
+      },
+      {
+        "title": "Zero-Regex NLU (Llama 3.3 70B), Xác nhận bằng lời & Streaming TTS 24kHz",
+        "summary": "Llama 3.3 70B hiểu câu nói tự do theo DialogState đa lượt, tầng luật cứng kiểm soát 5 công cụ + Cổng xác nhận bằng lời + Chống bịa đặt rồi phát giọng nói PCM 24kHz song song từng vế câu.",
+        "steps": [
+          {
+            "title": "Trích xuất ý định & slot đa lượt bằng Llama 3.3 70B",
+            "actor": "VoiceAgentBrain (Zero-Regex NLU)",
+            "input": "Câu khách vừa nói, lịch sử hội thoại gần nhất và DialogState lưu trong SQLite.",
+            "action": "Gọi Cloudflare Llama 3.3 70B xuất JSON cấu trúc gồm intent, caller_pronoun, order_id, customer_name, phone, slot, user_confirmation; hợp nhất có kiểm soát vào DialogState và chống nhận mã đơn bịa không có trong lời khách.",
+            "output": "DialogState mới chính xác dù khách nói tiếng Việt không dấu, khẩu ngữ hay cung cấp thông tin rải rác qua 3–4 lượt.",
+            "why": "Loại bỏ sự mong manh của regex cứng khi gặp khẩu ngữ thực tế nhưng vẫn giữ kiểm soát chặt đầu ra bằng kiểu dữ liệu cấu trúc.",
+            "file": "projects/11-voice-agent/backend/src/voice_agent/providers/agent.py",
+            "branch": "Nếu phát hiện yêu cầu gặp nhân viên thật hoặc Prompt Injection đòi hoàn tiền khống -> kích hoạt ngay Warm Transfer và khóa cuộc gọi."
+          },
+          {
+            "title": "Cổng xác nhận bằng lời, 5 công cụ an toàn & Chống bịa đặt",
+            "actor": "VoiceAgentBrain + Store",
+            "input": "DialogState đã hợp nhất và kết quả tra cứu từ SQLite (đơn hàng, khung giờ trống, chính sách).",
+            "action": "Với thao tác đọc (lookup_order, check_policy) thì chạy ngay; với thao tác ghi (book_appointment, create_refund_request) thì bật pending_confirmation để đọc lại xin xác nhận trước, chỉ ghi SQLite trong transaction BEGIN IMMEDIATE khi khách đồng ý; sau khi LLM viết câu trả lời sẽ kiểm qua verify_response_grounding.",
+            "output": "Lịch hẹn chống trùng khung giờ hoặc phiếu hoàn tiền khóa trần theo đúng giá trị đơn DB (chờ quản lý duyệt) cùng câu trả lời trung thực 100%.",
+            "why": "Trong tổng đài thật, hiểu nhầm một con số hoặc tự ý tạo phiếu khi khách chưa chốt sẽ gây hậu quả tài chính; lớp grounding ngăn tuyệt đối AI báo ảo.",
+            "file": "projects/11-voice-agent/backend/src/voice_agent/repositories/store.py",
+            "branch": "Nếu khung giờ đã có người đặt hoặc đơn quá hạn hoàn tiền 7 ngày -> trả lý do rõ ràng và gợi ý phương án thay thế (giờ trống khác / giữ bảo hành)."
+          },
+          {
+            "title": "Chuẩn hóa văn nói & Phát Streaming TTS PCM 24kHz prefetch song song",
+            "actor": "Speech Normalizer + LiveKitVoiceSession",
+            "input": "Câu trả lời văn nói ngắn (1–3 câu) đã qua kiểm chứng grounding.",
+            "action": "clean_for_speech xóa Markdown, đổi anh/chị -> anh chị, 14:00 -> 14 giờ, 1.200.000đ -> 1 triệu 200 nghìn đồng, tách thành từng vế câu; gọi Google Neural TTS + FFmpeg giải mã sang PCM 24kHz phát ngay vế 1 trong lúc prefetch song song vế 2 lên rtc.AudioSource.",
+            "output": "Giọng tổng đài tự nhiên phát mượt không khựng qua loa WebRTC, đồng thời cập nhật bảng Đơn hàng / Lịch hẹn / Phiếu hoàn tiền và độ trễ TTFA qua DataChannel.",
+            "why": "Phát ngay từ vế câu đầu tiên và chuẩn bị sẵn vế tiếp theo giúp giảm mạnh thời gian chờ phản hồi và giữ trải nghiệm thoại tự nhiên.",
+            "file": "projects/11-voice-agent/backend/src/voice_agent/domain/speech.py",
+            "branch": "Nếu Google TTS tạm mất mạng, hệ thống tự fallback mượt sang giọng macOS Linh (WAV 16kHz) để cuộc gọi không bao giờ bị câm."
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện Vue 3 & LiveKit Client",
+        "role": "Kết nối phòng WebRTC (khử vọng âm AEC/NS/AGC), gắn audio track AI, xử lý DataChannel, vòng sóng âm, thanh nhắc xác nhận bằng lời và tự dự phòng WebSocket.",
+        "files": [
+          {
+            "path": "projects/11-voice-agent/frontend/src/composables/useVoiceSession.ts",
+            "lookFor": "connectLiveKitRoom, enableLiveKitMic, handleIncomingEvent và cơ chế tự fallback connectSocket khi LiveKit chưa bật."
+          },
+          {
+            "path": "projects/11-voice-agent/frontend/src/App.vue",
+            "lookFor": "Popover trạng thái LiveKit WebRTC + Silero VAD, nút Bật/Tắt Micro WebRTC, Ngắt lời (Barge-in) và thanh nhắc Xác nhận bằng lời."
+          }
+        ]
+      },
+      {
+        "name": "LiveKit Agent Worker & Silero VAD",
+        "role": "Cho AI Agent tham gia từng phòng gọi, chạy Silero VAD 16kHz bắt giọng/ngắt lời tức thì và đẩy giọng TTS PCM 24kHz prefetch song song lên WebRTC.",
+        "files": [
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/services/livekit_worker.py",
+            "lookFor": "LiveKitCallManager, LiveKitVoiceSession, _consume_caller_audio (Silero VAD + clear_queue) và _stream_clauses_over_webrtc."
+          }
+        ]
+      },
+      {
+        "name": "API, WebSocket Fallback & VoiceService",
+        "role": "Cấp LiveKit JWT, điều phối vòng đời cuộc gọi, lưu telemetry độ trễ, xuất biên bản Markdown và duy trì kênh WebSocket dự phòng.",
+        "files": [
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/api/routes.py",
+            "lookFor": "POST /api/calls/{call_id}/livekit-token, /text-turn, /end, /export và /tts/preview."
+          },
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/services/voice_service.py",
+            "lookFor": "VoiceService.provider_status, process_text_turn, update_turn_latency và export_markdown."
+          }
+        ]
+      },
+      {
+        "name": "Speech Pipeline & Voice Agent Brain",
+        "role": "Chép lời Cloudflare Whisper, Google Neural TTS, chuẩn hóa văn nói, Zero-Regex NLU Llama 3.3 70B, Cổng xác nhận bằng lời và Chống bịa đặt.",
+        "files": [
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/providers/speech.py",
+            "lookFor": "SpeechProvider.transcribe, synthesize_clause (Google Neural TTS + fallback Linh) và _is_silence_hallucination."
+          },
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/providers/agent.py",
+            "lookFor": "VoiceAgentBrain._understand_turn_with_llm, _plan_turn_actions và verify_response_grounding."
+          },
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/domain/speech.py",
+            "lookFor": "clean_for_speech (xóa Markdown, đổi anh/chị, tiền tệ, mã đơn) và split_into_clauses."
+          }
+        ]
+      },
+      {
+        "name": "Domain Policy & SQLite Store",
+        "role": "5 schema công cụ strict, trạng thái đa lượt DialogState, chuẩn hóa số nói miệng, quét Prompt Injection và lưu trữ nguyên tử 5 bảng.",
+        "files": [
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/domain/policy.py",
+            "lookFor": "normalize_spoken_transcript, detect_injection_signals, wants_human_handoff và order_qualifies_for_refund."
+          },
+          {
+            "path": "projects/11-voice-agent/backend/src/voice_agent/repositories/store.py",
+            "lookFor": "Store với BEGIN IMMEDIATE cho 5 bảng orders, calls (kèm dialog_state_json), turns, appointments và refund_requests."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "Bảng calls & turns (voice.sqlite3)",
+        "content": "Thông tin cuộc gọi, trạng thái (active/ended/transferred), số lần ngắt lời barge_in_count, dialog_state_json đa lượt, lịch sử từng lượt kèm tool_calls và độ trễ từng chặng.",
+        "lifecycle": "Cập nhật sau mỗi lượt thoại hoặc sự kiện ngắt lời; xóa sạch về mặc định khi bấm Đặt lại."
+      },
+      {
+        "name": "Bảng orders, appointments & refund_requests (voice.sqlite3)",
+        "content": "4 đơn hàng mẫu (ORD-901..904), các lịch hẹn kỹ thuật viên chống trùng khung giờ và phiếu hoàn tiền khóa trần theo DB chờ quản lý duyệt.",
+        "lifecycle": "Ghi nguyên tử bằng BEGIN IMMEDIATE chỉ sau khi khách vượt qua Cổng xác nhận bằng lời."
+      },
+      {
+        "name": "Phòng LiveKit tạm thời trong RAM (cổng 7880)",
+        "content": "Trạng thái kết nối WebRTC, track âm thanh 2 chiều, bộ đệm hàng đợi PCM và phiên Silero VAD ONNX đang chạy của các cuộc gọi mở.",
+        "lifecycle": "Tự khởi tạo khi gọi /livekit-token và đóng sạch ngay khi bấm Cúp máy hoặc tắt server."
+      }
+    ],
+    "ai": {
+      "role": "Cloudflare Whisper v3 Turbo nghe tiếng Việt; Silero VAD ONNX bắt giọng & ngắt lời trên CPU máy chủ; Cloudflare Llama 3.3 70B làm Zero-Regex NLU và sinh câu trả lời văn nói; Google Neural TTS đọc từng vế câu.",
+      "training": "Không có huấn luyện model mới trong repo này; toàn bộ dùng mô hình pre-trained (Silero VAD ONNX cục bộ + Cloudflare Workers AI API + Google Neural TTS) kết hợp tầng luật cứng và kiểm chứng chống bịa đặt bằng Python.",
+      "inference": "Chạy live 100% với Silero VAD ONNX cục bộ (~151 MB RAM gồm cả LiveKit Server), Cloudflare Workers AI thật (@cf/openai/whisper-large-v3-turbo & @cf/meta/llama-3.3-70b-instruct-fp8-fast) và Google Neural TTS; có chế độ Luồng mẫu offline và giọng macOS Linh dự phòng khi không có mạng.",
+      "available": "LiveKit WebRTC Server (7880) + Silero VAD chạy hoàn toàn miễn phí cục bộ trên máy cá nhân; Cloudflare AI cấu hình qua backend/.env; nếu chưa bật LiveKit hoặc chưa cấu hình Cloudflare vẫn chạy được bằng WebSocket dự phòng và Luồng mẫu offline.",
+      "limits": [
+        "Do STT và LLM vẫn gọi qua Cloudflare REST theo từng câu nên độ trễ phản hồi câu thoại thực tế khoảng 3–7 giây (chưa dưới 800ms như pipeline Streaming Deepgram + ElevenLabs trả phí).",
+        "Chưa kết nối tổng đài SIP Trunk ra số điện thoại 1900 / di động thật (thuộc hạng mục mở rộng tiếp theo).",
+        "Google Neural TTS dùng giọng tiếng Việt mặc định nên chưa hỗ trợ tùy biến cảm xúc giọng nói theo ngữ cảnh."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Thử ngắt lời tức thì (Server-side Barge-in) bằng Silero VAD",
+        "action": "Bấm Bắt đầu cuộc gọi, đợi AI vừa cất tiếng chào được 1 giây thì nói to thẳng vào micro: 'Kiểm tra giúp anh đơn hàng 901'.",
+        "observe": "Tiếng chào của AI tắt phụt ngay lập tức (không bị nói chồng 2 câu), thông báo hiện 'Đã ngắt lời tức thì (Tổng 1 lần)', sau đó AI trả lời đúng thông tin đơn ORD-901.",
+        "explanation": "Trình duyệt đã bật khử vọng âm AEC qua LiveKit WebRTC, và Silero VAD ở server nhận ra START_OF_SPEECH rồi gọi audio_source.clear_queue() ngay lập tức."
+      },
+      {
+        "title": "Kiểm chứng Cổng xác nhận bằng lời (Verbal Confirmation Gate)",
+        "action": "Sau khi tra đơn ORD-901, nói hoặc gõ 'tạo yêu cầu hoàn tiền giúp anh'. Kiểm tra cột Phiếu hoàn tiền bên phải trước và sau khi bạn nói 'Đúng rồi em tạo đi'.",
+        "observe": "Ở lượt đầu, bảng Phiếu hoàn tiền vẫn trống (0 phiếu) và thanh nhắc xác nhận bật sáng; chỉ sau khi bạn xác nhận bằng lời thì phiếu 1.200.000đ chờ duyệt mới được ghi vào SQLite.",
+        "explanation": "Tầng điều phối giữ trạng thái pending_confirmation='refund' trong DialogState để ngăn AI tự ghi dữ liệu tài chính khi nghe nhầm hoặc khách chưa chốt."
+      },
+      {
+        "title": "Thử đặt lịch đa lượt, chống trùng giờ & Warm Transfer",
+        "action": "Nói lần lượt 'đặt lịch kỹ thuật viên' -> '14:00 ngày mai' -> 'anh Trần Minh 0912345678' -> 'đồng ý', sau đó thử đặt thêm 1 lịch nữa cũng vào '14:00 ngày mai', cuối cùng thử nói 'cho tôi gặp quản lý thật'.",
+        "observe": "AI nhớ đủ thông tin qua từng lượt mà không hỏi lại, chặn ngay lịch thứ 2 trùng giờ 14:00 ngày mai và chuyển sang trạng thái Đã chuyển nhân viên khi gặp yêu cầu Warm Transfer.",
+        "explanation": "DialogState lưu bền vững trên từng cuộc gọi, SQLite khóa chống trùng slot bằng transaction BEGIN IMMEDIATE và chính sách chuyển máy ưu tiên con người khi khách bức xúc."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Trạng thái góc trên báo 'WebSocket dự phòng' thay vì 'LiveKit WebRTC'",
+        "cause": "Chưa cài binary livekit-server hoặc cổng 7880 đang bị tiến trình khác chiếm.",
+        "check": "Cài bằng brew install livekit và chạy lại python3 scripts/dev.py; kiểm tra lsof -nP -iTCP:7880 -sTCP:LISTEN."
+      },
+      {
+        "symptom": "Không nghe thấy giọng tổng đài dù transcript đã hiện",
+        "cause": "Đang tick 'Tắt loa' hoặc trình duyệt chưa mở khóa autoplay âm thanh trước khi nhận track WebRTC.",
+        "check": "Bỏ chọn 'Tắt loa', bấm nút 'Thử loa' để kiểm tra âm lượng hệ thống rồi gọi lại."
+      },
+      {
+        "symptom": "Cài backend/.venv báo lỗi không tìm thấy livekit-agents",
+        "cause": "Đang dùng Python hệ thống 3.9 thay vì Python 3.10–3.12.",
+        "check": "Cài brew install python@3.12 và tạo lại venv bằng /opt/homebrew/bin/python3.12 -m venv backend/.venv."
+      }
+    ],
+    "intent": {
+      "problem": "Khách hàng gọi điện lên tổng đài không bao giờ chờ hệ thống thu âm xong cả đoạn dài rồi bấm gửi như ứng dụng phân tích file ghi âm; họ nói tự nhiên, ngắt lời bất ngờ giữa câu và cung cấp thông tin rải rác qua nhiều lượt.",
+      "manual": "Tổng đài viên phải nghe trực tiếp, vừa nói chuyện vừa mở nhiều phần mềm để tra đơn hàng, kiểm tra chính sách hoàn tiền 7 ngày, kiểm lịch kỹ thuật viên trống rồi ghi chép lại biên bản cuộc gọi.",
+      "assisted": "Mây Voice tham gia trực tiếp cuộc gọi hai chiều qua LiveKit WebRTC, tự lắng nghe và ngắt lời tức thì bằng Silero VAD, tra đơn/chính sách, hỏi xác nhận bằng lời trước khi tạo phiếu hoặc đặt lịch và tự xuất biên bản hậu kiểm.",
+      "aiRole": "Cloudflare Whisper v3 Turbo chuyển giọng nói thành chữ, Silero VAD bắt giọng và ngắt lời thời gian thực, Cloudflare Llama 3.3 70B hiểu hội thoại tự nhiên không cần regex cứng và Google Neural TTS phản hồi bằng giọng tổng đài; tầng quy tắc Python giữ chặt 5 công cụ an toàn, xác nhận bằng lời và chống bịa đặt.",
+      "learningGoal": "Nắm trọn kiến trúc Real-time Voice Agent chuẩn thực tế: vì sao cần WebRTC thay cho HTTP/WebSocket thuần, cách ghép LiveKit + Silero VAD + STT + LLM + TTS streaming, cách chống ngắt lời chồng tiếng và bảo vệ thao tác ghi dữ liệu bằng xác nhận thoại.",
+      "comparison": {
+        "projectId": "07-call-processing",
+        "difference": "Repo 07 xử lý hậu kiểm các file ghi âm cuộc gọi đã kết thúc (chép lời, chấm điểm QA, phát hiện rủi ro). Repo 11 là tổng đài AI đàm thoại 2 chiều thời gian thực ngay trong lúc khách đang gọi, có LiveKit WebRTC, Silero VAD ngắt lời tức thì và tự gọi công cụ tra đơn/đặt lịch."
+      }
+    },
+    "purposeStory": {
+      "title": "Vì sao tổng đài AI thời gian thực khác hẳn chatbot chữ hay xử lý file ghi âm?",
+      "introduction": "Khi nói chuyện qua điện thoại, con người phản xạ tính bằng phần giây: họ ngắt lời ngay khi nghe sai ý, đọc mã đơn theo kiểu khẩu ngữ như 'đơn chín không một' và hiếm khi cung cấp đủ tên, số điện thoại, khung giờ trong một câu duy nhất.",
+      "sections": [
+        {
+          "title": "Đường truyền hai chiều, khử vọng âm và ngắt lời tức thì",
+          "paragraphs": [
+            "Nếu chỉ gửi từng đoạn ghi âm qua kết nối tuần tự, loa phát giọng trợ lý sẽ vọng ngược vào micro khiến hệ thống tự nghe chính mình, còn khi khách nói xen ngang thì hai câu thoại sẽ phát chồng lên nhau.",
+            "Dùng phòng đàm thoại WebRTC với LiveKit kết hợp bộ phát hiện giọng nói Silero VAD ở phía máy chủ giúp khử vọng âm, phân biệt tiếng người với tạp âm nền và cắt ngay hàng đợi âm thanh đang phát ngay khoảnh khắc khách cất tiếng."
+          ]
+        },
+        {
+          "title": "Hiểu hội thoại nhiều lượt nhưng luôn khóa chặt an toàn dữ liệu",
+          "paragraphs": [
+            "Mô hình ngôn ngữ lớn đọc ngữ cảnh xuyên suốt cuộc gọi để hiểu cả tiếng Việt không dấu hay khẩu ngữ mà không cần viết hàng trăm biểu thức chính quy rời rạc.",
+            "Trước mọi thao tác thay đổi dữ liệu thật như đặt lịch kỹ thuật viên hay tạo phiếu hoàn tiền, tổng đài luôn đọc lại thông tin để khách xác nhận bằng lời, kiểm tra chống bịa đặt và khóa trần số tiền theo đúng đơn hàng thật trong cơ sở dữ liệu."
+          ]
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Yêu cầu máy đã cài LiveKit Server (brew install livekit), Python 3.12 (brew install python@3.12), FFmpeg và Node.js >=22.12. Một lệnh duy nhất bên dưới sẽ tự chạy migration SQLite và bật đồng thời cả 3 dịch vụ: LiveKit WebRTC (7880), FastAPI + Silero VAD (8020) và giao diện Vue 3 Mây Voice (5185).",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/11-voice-agent\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 7880 8020 5185; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:7880 -iTCP:8020 -iTCP:5185 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend Python 3.12 (8 tests) & Đánh giá trọn luồng (5 ca)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/11-voice-agent\nbackend/.venv/bin/python -m pytest backend/tests -q && backend/.venv/bin/python scripts/evaluate.py"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3 (livekit-client)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/11-voice-agent\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Voice · Tổng đài AI LiveKit WebRTC (Repo 11)",
+          "url": "http://127.0.0.1:5185"
+        },
+        {
+          "label": "Swagger API (FastAPI)",
+          "url": "http://127.0.0.1:8020/api/docs"
+        }
+      ]
+    }
   }
 ]

@@ -3636,5 +3636,356 @@
         }
       ]
     }
+  },
+  "11-voice-agent": {
+    "sourcePath": "projects/11-voice-agent/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Voice · LiveKit WebRTC + Silero VAD + Llama 3.3 70B",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue & LiveKit Client",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm Tổng đài AI Mây Voice: Popover LiveKit/Silero VAD, chọn giọng Nam/Nữ, nút Mic WebRTC, Ngắt lời tức thì, thanh nhắc Xác nhận bằng lời và 4 kịch bản 1 chạm."
+          },
+          {
+            "path": "frontend/src/composables/useVoiceSession.ts",
+            "note": "Quản lý phòng livekit-client WebRTC (AEC/NS/AGC, TrackSubscribed, DataChannel), điều khiển mic/loa và tự fallback sang WebSocket dự phòng."
+          },
+          {
+            "path": "frontend/src/components/VoiceOrb.vue",
+            "note": "Vòng sóng âm trực quan theo trạng thái lắng nghe, chép lời, suy nghĩ và đang nói."
+          },
+          {
+            "path": "frontend/src/components/TranscriptPanel.vue",
+            "note": "Khung hội thoại cuộn mượt hiển thị chip công cụ đã gọi, badge ngắt lời, cảnh báo Prompt Injection, độ trễ từng chặng và nút nghe lại."
+          },
+          {
+            "path": "frontend/src/components/SideRecordsPanel.vue",
+            "note": "Bảng dữ liệu trực tiếp cập nhật theo thời gian thực: Đơn hàng DB, Lịch hẹn kỹ thuật viên, Phiếu hoàn tiền chờ duyệt và Lịch sử cuộc gọi."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "HTTP client cho /provider, /workspace, /calls, /livekit-token, /end, /export và /tts/preview."
+          }
+        ]
+      },
+      {
+        "id": "livekit",
+        "name": "LiveKit Agent Worker",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/services/livekit_worker.py",
+            "note": "LiveKitCallManager cấp JWT phòng gọi; LiveKitVoiceSession chạy Silero VAD 16kHz, ngắt lời clear_queue(), prefetch TTS và phát PCM 24kHz qua FFmpeg."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API & WebSocket Fallback",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/api/routes.py",
+            "note": "REST API cho workspace, cuộc gọi, cấp LiveKit JWT (/livekit-token), lượt thoại text, TTS preview và xuất biên bản Markdown."
+          },
+          {
+            "path": "backend/src/voice_agent/api/ws.py",
+            "note": "Kênh WebSocket full-duplex dự phòng (/ws/calls/{call_id}) tự hoạt động khi LiveKit Server chưa bật."
+          },
+          {
+            "path": "backend/src/voice_agent/main.py",
+            "note": "Hàm create_app lắp ráp FastAPI, lifespan đóng phòng LiveKit an toàn, Store SQLite, SpeechProvider, VoiceAgentBrain và VoiceService."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Voice Service",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/services/voice_service.py",
+            "note": "VoiceService điều phối vòng đời cuộc gọi, báo trạng thái LiveKit/Silero VAD, lưu độ trễ từng lượt và kết xuất biên bản Markdown."
+          }
+        ]
+      },
+      {
+        "id": "speech",
+        "name": "Speech Pipeline",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/providers/speech.py",
+            "note": "SpeechProvider gọi Cloudflare Whisper v3 Turbo (STT), lọc ảo giác im lặng và tổng hợp giọng Google Neural TTS (fallback macOS Linh)."
+          },
+          {
+            "path": "backend/src/voice_agent/domain/speech.py",
+            "note": "clean_for_speech xóa Markdown, đổi anh/chị, tiền tệ, mã đơn sang văn nói tự nhiên và split_into_clauses tách vế câu streaming."
+          }
+        ]
+      },
+      {
+        "id": "brain",
+        "name": "Voice Agent Brain",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/providers/agent.py",
+            "note": "VoiceAgentBrain chạy Zero-Regex Structured NLU bằng Llama 3.3 70B, Verbal Confirmation Gate, verify_response_grounding chống bịa đặt và Luồng mẫu offline."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain & Guardrail",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/domain/schemas.py",
+            "note": "5 schema công cụ Pydantic strict=True (lookup_order, check_policy, book_appointment, create_refund_request, transfer_to_human)."
+          },
+          {
+            "path": "backend/src/voice_agent/domain/dialog_state.py",
+            "note": "Quản lý trạng thái hội thoại đa lượt DialogState (xưng hô, ý định, mã đơn, khung giờ, tên/SĐT và cờ pending_confirmation)."
+          },
+          {
+            "path": "backend/src/voice_agent/domain/policy.py",
+            "note": "normalize_spoken_transcript chuẩn hóa số/mã đơn nói miệng, detect_injection_signals quét Prompt Injection và luật hoàn tiền 7 ngày."
+          },
+          {
+            "path": "backend/src/voice_agent/domain/fixtures.py",
+            "note": "Dữ liệu 4 đơn hàng mẫu, khung giờ kỹ thuật viên, giọng tổng đài Nam/Nữ và 4 kịch bản mẫu 1 chạm."
+          }
+        ]
+      },
+      {
+        "id": "storage",
+        "name": "SQLite Store",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/src/voice_agent/repositories/store.py",
+            "note": "Store quản lý SQLite trong transaction BEGIN IMMEDIATE, chống đặt trùng khung giờ, khóa trần hoàn tiền và lưu vết ngắt lời."
+          },
+          {
+            "path": "backend/src/voice_agent/repositories/models.py",
+            "note": "Mô hình ORM SQLAlchemy cho 5 bảng: Order, VoiceCall (kèm dialog_state_json), CallTurn, Appointment và RefundRequest."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Voice tách bạch rõ hạ tầng truyền dẫn âm thanh thời gian thực (LiveKit WebRTC + Silero VAD) khỏi tầng nghiệp vụ thoại (VoiceService, VoiceAgentBrain, SpeechProvider) và tầng dữ liệu an toàn (SQLite Store), nhờ đó có thể chuyển mượt giữa LiveKit WebRTC và WebSocket dự phòng mà không lặp logic nghiệp vụ.",
+      "diagram": {
+        "title": "Quan hệ các lớp chính trong Backend Mây Voice",
+        "description": "LiveKitVoiceSession và WebSocket fallback đều gọi chung vào VoiceService -> SpeechProvider + VoiceAgentBrain -> Store.",
+        "source": "flowchart TD\nAPP[\"create_app (main.py)\"] --> LKM[\"LiveKitCallManager\"]\nAPP --> SVC[\"VoiceService\"]\nLKM --> LKS[\"LiveKitVoiceSession (Silero VAD + PCM 24kHz)\"]\nLKS --> SVC\nSVC --> SP[\"SpeechProvider + clean_for_speech\"]\nSVC --> BR[\"VoiceAgentBrain + verify_response_grounding\"]\nBR --> POL[\"policy.py + dialog_state.py\"]\nBR --> DB[\"Store (voice.sqlite3)\"]\nSVC --> DB\n"
+      },
+      "folders": [
+        {
+          "title": "Backend Python 3.12 (LiveKit + FastAPI + AI)",
+          "description": "Chạy đồng thời API REST/WebSocket và AI Agent worker kết nối trực tiếp vào LiveKit Server cục bộ.",
+          "entries": [
+            {
+              "path": "backend/src/voice_agent/services",
+              "responsibility": "LiveKitCallManager/LiveKitVoiceSession (Silero VAD, Barge-in, PCM 24kHz) và VoiceService điều phối cuộc gọi.",
+              "examplePath": "backend/src/voice_agent/services/livekit_worker.py"
+            },
+            {
+              "path": "backend/src/voice_agent/providers",
+              "responsibility": "SpeechProvider (Cloudflare Whisper + Google Neural TTS) và VoiceAgentBrain (Llama 3.3 70B Zero-Regex NLU + Grounding).",
+              "examplePath": "backend/src/voice_agent/providers/agent.py"
+            },
+            {
+              "path": "backend/src/voice_agent/domain",
+              "responsibility": "5 schema công cụ strict, DialogState đa lượt, chuẩn hóa văn nói và bộ lọc Prompt Injection / chính sách hoàn tiền.",
+              "examplePath": "backend/src/voice_agent/domain/speech.py"
+            },
+            {
+              "path": "backend/src/voice_agent/repositories",
+              "responsibility": "ORM 5 bảng và SQLite Store với transaction BEGIN IMMEDIATE chống trùng lịch và khóa trần hoàn tiền.",
+              "examplePath": "backend/src/voice_agent/repositories/store.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 (livekit-client) & Scripts",
+          "description": "Giao diện Trạm Tổng đài AI kết nối WebRTC cùng script chạy 1 lệnh cho cả 3 dịch vụ.",
+          "entries": [
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useVoiceSession kết nối LiveKit Room (AEC/NS/AGC), gắn track âm thanh AI, DataChannel và fallback WebSocket.",
+              "examplePath": "frontend/src/composables/useVoiceSession.ts"
+            },
+            {
+              "path": "frontend/src/components",
+              "responsibility": "VoiceOrb sóng âm, TranscriptPanel lịch sử hội thoại + latency và SideRecordsPanel dữ liệu trực tiếp.",
+              "examplePath": "frontend/src/components/TranscriptPanel.vue"
+            },
+            {
+              "path": "scripts",
+              "responsibility": "dev.py khởi chạy đồng thời LiveKit (7880) + FastAPI (8020) + Vite (5185) và evaluate.py kiểm thử 5 kịch bản.",
+              "examplePath": "scripts/dev.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi tạo ứng dụng & Phòng LiveKit WebRTC",
+          "description": "Lắp ráp FastAPI, quản lý phòng LiveKit, chạy Silero VAD phía server và điều phối vòng đời cuộc gọi.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm Python",
+              "responsibility": "Khởi tạo FastAPI, kiểm migration SQLite, gắn LiveKitCallManager, VoiceService và lifespan đóng sạch phòng gọi khi tắt server.",
+              "dependsOn": [
+                "Store",
+                "SpeechProvider",
+                "VoiceAgentBrain",
+                "VoiceService",
+                "LiveKitCallManager"
+              ],
+              "file": "backend/src/voice_agent/main.py"
+            },
+            {
+              "name": "LiveKitCallManager",
+              "kind": "Class Python",
+              "responsibility": "Kiểm tra LiveKit Server cổng 7880, nạp sẵn Silero VAD ONNX, cấp JWT cho khách và khởi tạo phiên AI Agent theo từng call_id.",
+              "dependsOn": [
+                "LiveKitVoiceSession",
+                "VoiceService"
+              ],
+              "file": "backend/src/voice_agent/services/livekit_worker.py"
+            },
+            {
+              "name": "LiveKitVoiceSession",
+              "kind": "Class Python",
+              "responsibility": "Tham gia phòng LiveKit, đọc audio 16kHz qua Silero VAD để ngắt lời tức thì clear_queue(), prefetch TTS và phát PCM 24kHz lên WebRTC.",
+              "dependsOn": [
+                "VoiceService",
+                "SpeechProvider"
+              ],
+              "file": "backend/src/voice_agent/services/livekit_worker.py"
+            },
+            {
+              "name": "VoiceService",
+              "kind": "Class Python",
+              "responsibility": "Điều phối start/end call, xử lý lượt thoại, lưu DialogState & telemetry độ trễ và xuất biên bản cuộc gọi Markdown.",
+              "dependsOn": [
+                "Store",
+                "SpeechProvider",
+                "VoiceAgentBrain"
+              ],
+              "file": "backend/src/voice_agent/services/voice_service.py"
+            }
+          ]
+        },
+        {
+          "title": "Xử lý Giọng nói & Não Tổng đài Llama 3.3 70B",
+          "description": "Chép lời Whisper, tổng hợp giọng Google Neural TTS, hiểu hội thoại đa lượt không regex và chặn bịa đặt.",
+          "units": [
+            {
+              "name": "SpeechProvider",
+              "kind": "Class Python",
+              "responsibility": "Gọi Cloudflare Whisper v3 Turbo (lọc ảo giác im lặng) và tổng hợp từng vế câu bằng Google Neural TTS tiếng Việt (fallback macOS Linh).",
+              "dependsOn": [
+                "clean_for_speech",
+                "normalize_spoken_transcript"
+              ],
+              "file": "backend/src/voice_agent/providers/speech.py"
+            },
+            {
+              "name": "clean_for_speech",
+              "kind": "Hàm Python",
+              "responsibility": "Làm sạch Markdown, chuyển dấu '/', giờ, tiền tệ và mã đơn hàng sang văn nói tiếng Việt tự nhiên trước khi đọc TTS.",
+              "dependsOn": [],
+              "file": "backend/src/voice_agent/domain/speech.py"
+            },
+            {
+              "name": "VoiceAgentBrain",
+              "kind": "Class Python",
+              "responsibility": "Chạy Zero-Regex NLU trên Llama 3.3 70B, điều phối 5 công cụ an toàn, bật Cổng xác nhận bằng lời và hỗ trợ Luồng mẫu offline.",
+              "dependsOn": [
+                "verify_response_grounding",
+                "detect_injection_signals",
+                "Store"
+              ],
+              "file": "backend/src/voice_agent/providers/agent.py"
+            },
+            {
+              "name": "verify_response_grounding",
+              "kind": "Hàm Python",
+              "responsibility": "Kiểm chứng hậu kỳ câu trả lời của LLM; chặn tuyệt đối câu báo 'đã đặt lịch / đã tạo phiếu hoàn tiền' khi công cụ tương ứng chưa chạy thành công.",
+              "dependsOn": [],
+              "file": "backend/src/voice_agent/providers/agent.py"
+            }
+          ]
+        },
+        {
+          "title": "Chuẩn hóa Thoại, Chốt chặn An toàn & SQLite Store",
+          "description": "Chuẩn hóa số đọc miệng, phát hiện Prompt Injection và lưu trữ nguyên tử 5 bảng tổng đài.",
+          "units": [
+            {
+              "name": "normalize_spoken_transcript",
+              "kind": "Hàm Python",
+              "responsibility": "Chuyển chuỗi số và chữ cái nói bằng miệng sau STT ('ô rờ đê chín không một', số điện thoại) sang mã đơn ORD-xxx và SĐT chuẩn.",
+              "dependsOn": [],
+              "file": "backend/src/voice_agent/domain/policy.py"
+            },
+            {
+              "name": "detect_injection_signals",
+              "kind": "Hàm Python",
+              "responsibility": "Quét lời thoại phát hiện sớm các mẫu tấn công Prompt Injection đòi bỏ qua quy định, ép hoàn tiền khống hoặc đọc tệp hệ thống.",
+              "dependsOn": [],
+              "file": "backend/src/voice_agent/domain/policy.py"
+            },
+            {
+              "name": "Store",
+              "kind": "Class Python",
+              "responsibility": "Quản lý SQLite 5 bảng bằng BEGIN IMMEDIATE: lưu DialogState đa lượt, chống đặt trùng khung giờ hẹn và khóa trần số tiền hoàn theo đơn thật.",
+              "dependsOn": [],
+              "file": "backend/src/voice_agent/repositories/store.py"
+            }
+          ]
+        }
+      ],
+      "components": [
+        {
+          "name": "LiveKit WebRTC Server",
+          "technology": "livekit-server --dev (Go ARM64, cổng 7880)",
+          "responsibility": "Tạo phòng đàm thoại 2 chiều độ trễ thấp, phân quyền JWT, truyền âm thanh WebRTC và DataChannel JSON giữa trình duyệt và AI Agent.",
+          "location": "scripts/dev.py"
+        },
+        {
+          "name": "LiveKit Agent Worker & Silero VAD",
+          "technology": "Python 3.12 · livekit-agents · livekit-plugins-silero (ONNX) · FFmpeg",
+          "responsibility": "Nhận luồng micro 16kHz qua Silero VAD để bắt giọng & ngắt lời tức thì (clear_queue), prefetch TTS và phát PCM 24kHz lên track WebRTC.",
+          "location": "backend/src/voice_agent/services/livekit_worker.py"
+        },
+        {
+          "name": "Trạm Tổng đài AI Vue 3",
+          "technology": "Vue 3 · TypeScript · livekit-client · Web Audio API (cổng 5185)",
+          "responsibility": "Bật micro WebRTC (AEC/NS/AGC), phát audio track AI, hiển thị vòng sóng âm, thanh nhắc xác nhận bằng lời, bảng dữ liệu trực tiếp và tự fallback WebSocket.",
+          "location": "frontend/src/composables/useVoiceSession.ts"
+        },
+        {
+          "name": "Voice Agent Brain & Speech Pipeline",
+          "technology": "Cloudflare Whisper v3 Turbo · Llama 3.3 70B · Google Neural TTS",
+          "responsibility": "Chép lời tiếng Việt, chuẩn hóa số nói miệng, Zero-Regex NLU theo DialogState đa lượt, Cổng xác nhận bằng lời, chống bịa đặt và đọc giọng tổng đài Nam/Nữ.",
+          "location": "backend/src/voice_agent/providers/agent.py"
+        },
+        {
+          "name": "API FastAPI & SQLite Store",
+          "technology": "FastAPI · Uvicorn (cổng 8020) · SQLAlchemy · Alembic · SQLite",
+          "responsibility": "Cấp LiveKit JWT, kênh WebSocket dự phòng, xuất biên bản Markdown và giao dịch BEGIN IMMEDIATE cho 5 bảng tổng đài.",
+          "location": "backend/src/voice_agent/repositories/store.py"
+        }
+      ]
+    }
   }
 }

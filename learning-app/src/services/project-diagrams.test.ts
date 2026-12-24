@@ -8,7 +8,7 @@ mermaid.initialize({
   securityLevel: "strict",
   flowchart: { htmlLabels: false },
 });
-it("kiến trúc và các luồng khớp đúng 10 dự án, không dùng chung một sơ đồ mẫu", () => {
+it("kiến trúc và các luồng khớp đúng 11 dự án, không dùng chung một sơ đồ mẫu", () => {
   expect(Object.keys(projectDiagrams).sort()).toEqual(
     projectGuides.map((guide) => guide.id).sort(),
   );
@@ -18,7 +18,7 @@ it("kiến trúc và các luồng khớp đúng 10 dự án, không dùng chung 
         (diagram) => diagram.architecture.source,
       ),
     ).size,
-  ).toBe(10);
+  ).toBe(11);
   for (const guide of projectGuides)
     expect(projectDiagrams[guide.id]!.flows.map((flow) => flow.title)).toEqual(
       guide.flows.map((flow) => flow.title),

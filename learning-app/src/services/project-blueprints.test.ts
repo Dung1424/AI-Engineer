@@ -485,3 +485,46 @@ it("repo 10 mô tả đúng kiến trúc LangGraph + Cloudflare AI Tool-Calling 
     await mermaid.parse(agent.architecture!.diagram.source),
   ).toBeTruthy();
 });
+
+it("repo 11 mô tả đúng kiến trúc Mây Voice (LiveKit WebRTC + Silero VAD + Llama 3.3 70B) và giữ M6 chưa hoàn tất", async () => {
+  const voice = blueprintFor("11-voice-agent")!;
+  const source = readFileSync("../" + voice.sourcePath, "utf8");
+  expect(voice.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(voice.revision).toBe(2);
+  for (const id of ["M0", "M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = voice.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    if (phase.reportPath) expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(voice.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = voice.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "LiveKitCallManager",
+      "LiveKitVoiceSession",
+      "VoiceService",
+      "SpeechProvider",
+      "clean_for_speech",
+      "VoiceAgentBrain",
+      "verify_response_grounding",
+      "normalize_spoken_transcript",
+      "detect_injection_signals",
+      "Store",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(voice.diagram.source)).toBeTruthy();
+  expect(
+    await mermaid.parse(voice.architecture!.diagram.source),
+  ).toBeTruthy();
+});

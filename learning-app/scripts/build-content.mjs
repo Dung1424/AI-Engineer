@@ -420,6 +420,16 @@ export async function buildContent() {
         architecturePath: "projects/10-task-agent/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5184/",
       },
+      {
+        id: "11-voice-agent",
+        title: "Tổng đài AI đàm thoại 2 chiều thời gian thực",
+        icon: "Headphones",
+        color: "rose",
+        tags: ["LiveKit WebRTC", "Silero VAD", "Llama 3.3 70B"],
+        introPath: "projects/11-voice-agent/README.md",
+        architecturePath: "projects/11-voice-agent/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5185/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

@@ -242,5 +242,24 @@
         "source": "flowchart TD\nA[\"Checkpoint awaiting_review\"] --> B{\"Quyết định của quản lý\"}\nB -->|Từ chối| RJ[\"Rejected: giữ nguyên ticket & đơn hàng\"]\nB -->|Phê duyệt + edited_reply / edited_note| C[\"Kiểm khớp SHA-256 đề xuất\"]\nC --> D[\"Command(resume) đánh thức LangGraph\"]\nD --> E{\"Revision & chỗ trống đội còn hợp lệ?\"}\nE -->|Không| BK[\"Blocked: yêu cầu chạy lại\"]\nE -->|Có| F[\"Transaction BEGIN IMMEDIATE: cập nhật tickets + orders + actions\"]\nF --> G[\"Completed: cập nhật trạng thái đơn hàng & xuất Biên bản .md\"]\n"
       }
     ]
+  },
+  "11-voice-agent": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Mây Voice (LiveKit WebRTC + Silero VAD)",
+      "description": "Trình duyệt dùng livekit-client nối phòng WebRTC cục bộ (7880) có khử vọng âm AEC; AI Agent chạy Silero VAD 16kHz phía server để bắt giọng/ngắt lời tức thì, gọi Cloudflare Whisper + Llama 3.3 70B Zero-Regex NLU + 5 công cụ an toàn rồi phát Google Neural TTS PCM 24kHz.",
+      "source": "flowchart TD\nUI[\"Vue 3 + livekit-client (Mic AEC/NS + Speaker Track + DataChannel)\"] <--> LK[\"LiveKit WebRTC Server (ws://127.0.0.1:7880)\"]\nLK <--> WK[\"LiveKitVoiceSession (Silero VAD 16kHz + clear_queue + PCM 24kHz)\"]\nUI -.-> WS[\"FastAPI WebSocket /ws/calls/{id} (Fallback)\"]\nUI --> API[\"FastAPI REST API & /livekit-token\"]\nWK --> SVC[\"VoiceService\"]\nWS --> SVC\nAPI --> SVC\nSVC --> SP[\"SpeechProvider: Cloudflare Whisper STT + Google Neural TTS\"]\nSVC --> BR[\"VoiceAgentBrain: Llama 3.3 70B NLU + Confirmation Gate + Grounding\"]\nBR --> GR[\"5 Tools Allowlist + Refund Cap + Injection Guard + Warm Transfer\"]\nBR --> DB[(\"voice.sqlite3: orders, calls+dialog_state, turns, appointments, refunds\")]\nSVC --> DB\n"
+    },
+    "flows": [
+      {
+        "title": "Kết nối phòng LiveKit WebRTC, Silero VAD & Ngắt lời tức thì (Barge-in)",
+        "description": "Khách vào phòng LiveKit bằng JWT, âm thanh micro chảy qua Silero VAD 16kHz phía server để ngắt tiếng AI tức thì khi khách chen lời và đóng gói WAV gửi Cloudflare Whisper.",
+        "source": "flowchart TD\nA[\"Khách bấm Bắt đầu cuộc gọi\"] --> B[\"POST /api/calls + POST /livekit-token\"]\nB --> C[\"AI Agent vào phòng LiveKit + mở track agent-voice\"]\nC --> D[\"Trình duyệt nối livekit-client (AEC/NS/AGC) & phát lời chào\"]\nD --> E[\"Mic 16kHz chảy vào Silero VAD ONNX phía server\"]\nE --> F{\"Sự kiện Silero VAD?\"}\nF -->|START_OF_SPEECH khi AI đang nói| BI[\"clear_queue() cắt âm thanh tức thì & ghi barge_in_count\"]\nF -->|END_OF_SPEECH >= 0.2s| WAV[\"Đóng gói WAV -> Cloudflare Whisper v3 Turbo\"]\nWAV --> NORM[\"Chuẩn hóa số/mã đơn nói miệng (ORD-xxx, SĐT)\"]\n"
+      },
+      {
+        "title": "Zero-Regex NLU (Llama 3.3 70B), Xác nhận bằng lời & Streaming TTS 24kHz",
+        "description": "Llama 3.3 70B trích xuất ý định + DialogState đa lượt, tầng luật cứng kiểm soát 5 tool + Cổng xác nhận bằng lời + Chống bịa đặt rồi phát PCM 24kHz song song từng vế câu.",
+        "source": "flowchart TD\nA[\"Văn bản khách nói + DialogState SQLite\"] --> B[\"Llama 3.3 70B Zero-Regex NLU -> JSON có cấu trúc\"]\nB --> C{\"Gặp người thật / Prompt Injection?\"}\nC -->|Có| WT[\"Warm Transfer: chuyển nhân viên thật & khóa phiên\"]\nC -->|Không| D{\"Thao tác ghi DB (đặt lịch / hoàn tiền)?\"}\nD -->|Chưa xác nhận bằng lời| CG[\"Bật pending_confirmation: đọc lại thông tin xin khách chốt\"]\nD -->|Đã xác nhận / Chỉ tra cứu| T[\"Chạy 5 Tools Allowlist & BEGIN IMMEDIATE SQLite\"]\nCG --> R[\"Llama 3.3 70B viết văn nói 1-3 câu + verify_response_grounding\"]\nT --> R\nR --> TTS[\"clean_for_speech -> tách vế -> Google Neural TTS (prefetch) -> FFmpeg PCM 24kHz\"]\nTTS --> OUT[\"Đẩy WebRTC AudioSource + cập nhật bảng DB & latency qua DataChannel\"]\n"
+      }
+    ]
   }
 }

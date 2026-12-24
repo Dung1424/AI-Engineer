@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 10 — Agent thực hiện công việc](projects/10-task-agent/README.md):** phân công ticket có nguồn, kiểm tải nhóm, dừng chờ duyệt và ghi biên nhận chống trùng; Python/FastAPI, LangGraph, SQLite và Vue, cổng 8019/5184. Bắt đầu từ [hướng dẫn cho người mới](projects/10-task-agent/docs/LEARNING_GUIDE.md), rồi [kiến trúc](projects/10-task-agent/docs/ARCHITECTURE.md), [đọc code](projects/10-task-agent/docs/CODE_WALKTHROUGH.md) và [đánh giá](projects/10-task-agent/docs/EVALUATION.md). Workflow mẫu chạy graph/tool/checkpoint thật không cần model; adapter Ollama chưa inference thật.
+**Đang học [repo 11 — Tổng đài AI đàm thoại 2 chiều (Mây Voice)](projects/11-voice-agent/README.md):** đàm thoại 2 chiều thời gian thực qua **LiveKit WebRTC** (`7880`), **Silero VAD** phía máy chủ ngắt lời tức thì, **Cloudflare Whisper v3 Turbo** + **Llama 3.3 70B** Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming; FastAPI `8020`, Vue `5185`. Xem [kiến trúc](projects/11-voice-agent/docs/ARCHITECTURE.md), [API & LiveKit](projects/11-voice-agent/docs/API.md) và [kế hoạch triển khai](projects/11-voice-agent/docs/IMPLEMENTATION_PLAN.md).
+
+[Repo 10 — Agent thực hiện công việc](projects/10-task-agent/README.md): Order Support & Refund/Action Agent xử lý khiếu nại & đơn hàng có nguồn, kho đơn SQLite, 8 công cụ Cloudflare AI, điểm dừng duyệt sửa song song, checkpoint và biên nhận nguyên tử; cổng 8019/5184.
 
 [Repo 09 — Dự đoán và phát hiện bất thường](projects/09-prediction-anomaly/README.md) có Random Forest/Isolation Forest, split thời gian, so baseline, kiểm cảnh báo và dự đoán theo model đã lưu; cổng 8018/5183. Dữ liệu mô phỏng minh họa cả ca tốt và thất bại khi cơ chế dữ liệu thay đổi.
 

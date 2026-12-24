@@ -872,7 +872,7 @@ python3 scripts/dev.py</code></pre>
               :size="15" /></RouterLink
           ><small
             >Lệnh cd tính từ thư mục AI-Engineer. App học không tự khởi động cả
-            10 repo.</small
+            {{ catalog.projects.length }} repo.</small
           >
         </div>
       </div>

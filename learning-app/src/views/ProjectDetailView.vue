@@ -96,6 +96,7 @@ const resources = computed(() => {
   const root = `projects/${project.value.id}/`;
   const labels: Record<string, string> = {
     "README.md": "Cài đặt & khởi động",
+    "docs/LEARNING_GUIDE.md": "Học repo từ đầu",
     "docs/ARCHITECTURE.md": "Kiến trúc chi tiết",
     "docs/CODE_WALKTHROUGH.md": "Đọc code theo luồng",
     "docs/READING_GUIDE.md": "Hướng dẫn đọc code",

@@ -3987,5 +3987,386 @@
         }
       ]
     }
+  },
+  "12-video-analytics": {
+    "sourcePath": "projects/12-video-analytics/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Vision · 5 chế độ (YOLO11s/Pose + Homography km/h + Face ONNX + FFmpeg H.264)",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue & ROI Canvas",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm giám sát 3 cột: lọc 5 chế độ nghiệp vụ, Kho video + Upload MP4, xóa lẻ/xóa sạch video & lịch sử job, trình phát Video Gốc ↔ AI Overlay, KPI tốc độ/té ngã/cảm xúc-tuổi và tải báo cáo .md/.csv."
+          },
+          {
+            "path": "frontend/src/components/RoiCanvasEditor.vue",
+            "note": "HTML5 Canvas giữ tỉ lệ khung hình (ngang & dọc) vẽ 5 loại luật (Vạch đếm có mũi tên IN, Vùng cấm, Vùng tốc độ 4 góc Homography, Vùng té ngã, Vùng cảm xúc & tuổi)."
+          },
+          {
+            "path": "frontend/src/components/EventTimelinePanel.vue",
+            "note": "Cột dòng thời gian Sự kiện kèm ảnh cắt bằng chứng JPEG (xâm nhập, vượt tốc, té ngã, cảm xúc tiêu cực) bấm tua đúng giây và tab Tracks kèm km/h & tuổi/cảm xúc."
+          },
+          {
+            "path": "frontend/src/composables/useVisionWorkspace.ts",
+            "note": "Quản lý 5 tab chế độ nghiệp vụ, đổi profile video, xóa lẻ/xóa sạch video & job, upload MP4, thêm/xóa luật và polling tiến độ job."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "HTTP client cho /provider, /workspace, /videos/upload, PATCH /profile, DELETE /videos & /jobs, /rules, /jobs và /export."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API & Bootstrap",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/api/routes.py",
+            "note": "REST endpoints quản lý video, đổi chế độ nghiệp vụ, xóa lẻ/xóa hết video & job, CRUD 5 loại luật, phân tích nền, stream media/snapshot và xuất báo cáo."
+          },
+          {
+            "path": "backend/src/video_analytics/main.py",
+            "note": "Hàm create_app lắp ráp FastAPI, Store SQLite, YoloByteTrackProvider, ShiftNarrator, VideoAnalysisPipeline, JobManager và lifespan tắt an toàn."
+          },
+          {
+            "path": "backend/src/video_analytics/cli.py",
+            "note": "CLI init-db chạy đủ 4 migration Alembic (0001–0004) và khởi tạo sẵn 3 video mẫu H.264."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Workspace & Jobs",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/services/workspace.py",
+            "note": "WorkspaceService xác thực upload theo chế độ nghiệp vụ, đổi profile, dọn file đĩa khi xóa video/job và xuất biên bản Markdown / CSV."
+          },
+          {
+            "path": "backend/src/video_analytics/services/jobs.py",
+            "note": "JobManager đẩy pipeline Vision sang luồng nền asyncio.to_thread, cập nhật tiến độ % và gọi ShiftNarrator khi hoàn tất."
+          }
+        ]
+      },
+      {
+        "id": "pipeline",
+        "name": "Video Pipeline",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/services/pipeline.py",
+            "note": "VideoAnalysisPipeline đọc video theo Frame Stride, tính focus_crop, chạy tracker/FaceAnalyticsSession + RuleEvaluationEngine, vẽ overlay, chụp snapshot và chuyển mã H.264."
+          },
+          {
+            "path": "backend/src/video_analytics/providers/video_io.py",
+            "note": "OpenCV + FFmpeg: probe metadata, trích poster, vẽ hộp/quỹ đạo/km/h/khung xương 17 khớp/cảm xúc-tuổi/HUD, cắt ảnh bằng chứng JPEG và mã hóa H.264 faststart."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "Vision Tracker & AI Narrator",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/providers/detector.py",
+            "note": "YoloByteTrackProvider (Apple MPS GPU), VelocityHybridMatcher (lap.lapjv chống mất ID khi IoU=0), compute_focus_crop, _YoloPoseSession (17 khớp) và MotionCentroidTracker."
+          },
+          {
+            "path": "backend/src/video_analytics/providers/face_analyzer.py",
+            "note": "FaceAnalyticsSession chạy 100% offline ONNX: YuNet đa khuôn mặt (>=20px), HSEmotion (8 cảm xúc, cắt sát mặt pad_ratio=0.04) và Age/Gender GoogLeNet."
+          },
+          {
+            "path": "backend/src/video_analytics/providers/sample_generator.py",
+            "note": "Tự dựng 3 video CCTV mẫu H.264 (Cửa hàng, Bãi xe, Kho hàng) cùng luật ROI/Line mặc định."
+          },
+          {
+            "path": "backend/src/video_analytics/providers/narrator.py",
+            "note": "ShiftNarrator gọi Cloudflare AI Llama 3.3 70B có lớp kiểm khớp số liệu thật + bản xác định offline."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain Geometry & Rules",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/domain/geometry.py",
+            "note": "Điểm chân đế bbox_footpoint, Ray-Casting point_in_polygon, detect_line_crossing, compute_iou và HomographyCalibrator đo tốc độ thực km/h."
+          },
+          {
+            "path": "backend/src/video_analytics/domain/rules.py",
+            "note": "analyze_pose_posture (phát hiện ngã ngang & ngã hướng camera), TrackMemory (median_age, face_meta) và RuleEvaluationEngine (Dwell Time + grace window, Cooldown, tốc độ EMA)."
+          },
+          {
+            "path": "backend/src/video_analytics/domain/schemas.py",
+            "note": "Schema Pydantic strict cho 5 chế độ nghiệp vụ, 5 loại luật hình học (tọa độ chuẩn hóa [0..1]) và tham số job."
+          }
+        ]
+      },
+      {
+        "id": "storage",
+        "name": "SQLite Store",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/src/video_analytics/repositories/store.py",
+            "note": "Store quản lý SQLite 5 bảng (migrations 0001–0004) bằng BEGIN IMMEDIATE, seed 3 video mẫu, đổi profile, xóa lẻ/xóa sạch và ghi nguyên tử sự kiện/tracks."
+          },
+          {
+            "path": "backend/src/video_analytics/repositories/models.py",
+            "note": "Mô hình ORM SQLAlchemy cho 5 bảng (VideoAsset kèm analytics_profile, ZoneRule kèm tốc độ, AnalysisJob, DetectionEvent kèm speed_kmh và TrackSummary kèm face_meta_json)."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Vision tách sạch 3 tầng cho 5 chế độ nghiệp vụ (Giao thông, Người, Tổng hợp, Té ngã, Cảm xúc & Tuổi): tầng toán hình học 2D + Homography + tư thế + bộ lọc chống báo động giả thuần Python, tầng suy luận đa mô hình (YOLO11s/m Hybrid, YOLO11s-Pose 17 khớp, Face ONNX offline) chạy nền không nghẽn API và tầng giao diện Vue 3 Canvas vẽ trực tiếp 5 loại luật.",
+      "diagram": {
+        "title": "Quan hệ các lớp chính trong Backend Mây Vision (5 chế độ)",
+        "description": "WorkspaceService và JobManager điều phối VideoAnalysisPipeline -> YoloByteTrackProvider / VelocityHybridMatcher / FaceAnalyticsSession + RuleEvaluationEngine -> Store SQLite.",
+        "source": "flowchart TD\nAPP[\"create_app (main.py)\"] --> WS[\"WorkspaceService\"]\nWS --> JM[\"JobManager\"]\nJM --> PL[\"VideoAnalysisPipeline\"]\nPL --> DET[\"YoloByteTrackProvider (VelocityHybridMatcher / Pose / Motion)\"]\nPL --> FACE[\"FaceAnalyticsSession (YuNet + HSEmotion + Age/Gender ONNX)\"]\nPL --> RUL[\"RuleEvaluationEngine (analyze_pose_posture / Dwell / Speed / Face)\"]\nRUL --> GEO[\"geometry.py (point_in_polygon / detect_line_crossing / HomographyCalibrator)\"]\nJM --> NAR[\"ShiftNarrator (Llama 3.3 70B + Guard)\"]\nWS --> DB[\"Store (video_analytics.sqlite3 · Migrations 0001-0004)\"]\nJM --> DB\n"
+      },
+      "components": [
+        {
+          "name": "Trạm Giám sát Vue 3 & Canvas 5 loại luật",
+          "technology": "Vue 3 · TypeScript · HTML5 Canvas · HTML5 Video (cổng 5186)",
+          "responsibility": "Lọc 5 chế độ nghiệp vụ, upload MP4, xóa lẻ/xóa sạch video & job, vẽ 5 loại luật chuẩn hóa [0..1], phát Video Gốc ↔ AI Overlay và bấm sự kiện tua đúng mốc giây.",
+          "location": "frontend/src/components/RoiCanvasEditor.vue"
+        },
+        {
+          "name": "API FastAPI & Background JobManager",
+          "technology": "FastAPI · Uvicorn (cổng 8022) · asyncio.to_thread",
+          "responsibility": "Tiếp nhận upload video theo profile, quản lý 5 loại luật, xóa dữ liệu kèm dọn đĩa, chạy phân tích nền cập nhật tiến độ % và xuất báo cáo Markdown / CSV.",
+          "location": "backend/src/video_analytics/services/jobs.py"
+        },
+        {
+          "name": "Hệ 6 Bộ nhận diện & Bám vết Vision + Face ONNX",
+          "technology": "Ultralytics YOLO11s/m/Pose (Apple MPS) · VelocityHybridMatcher (lap) · ONNX Runtime (YuNet + HSEmotion + Age/Gender)",
+          "responsibility": "Bám vết xe chạy nhanh không mất ID, bắt 17 khớp xương phát hiện té ngã và phân tích cảm xúc, độ tuổi, giới tính nhiều khuôn mặt đồng thời 100% offline.",
+          "location": "backend/src/video_analytics/providers/detector.py"
+        },
+        {
+          "name": "Động cơ Hình học, Homography km/h & Video H.264",
+          "technology": "HomographyCalibrator · analyze_pose_posture · Dwell Time/Cooldown · OpenCV · FFmpeg libx264",
+          "responsibility": "Đếm Vào/Ra không trùng, đo tốc độ thực km/h, bắt té ngã, tổng hợp trung vị tuổi/cảm xúc, vẽ overlay đa chế độ, cắt ảnh bằng chứng JPEG và chuyển mã H.264 faststart.",
+          "location": "backend/src/video_analytics/services/pipeline.py"
+        },
+        {
+          "name": "Tóm tắt Ca trực Llama 3.3 70B & Kho SQLite",
+          "technology": "Cloudflare Workers AI (Llama 3.3 70B + Guard) · SQLAlchemy · Alembic (0001–0004) · SQLite",
+          "responsibility": "Tóm tắt ca trực bám đúng số liệu thật và lưu nguyên tử 5 bảng videos, zone_rules, analysis_jobs, events, track_summaries.",
+          "location": "backend/src/video_analytics/repositories/store.py"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python 3.12 (YOLO11s/m/Pose + Face ONNX + OpenCV + FastAPI)",
+          "description": "Tách riêng domain toán hình học/Homography/tư thế, providers Vision/Face ONNX/VideoIO/Narrator, services chạy nền và store SQLite 4 migrations.",
+          "entries": [
+            {
+              "path": "backend/src/video_analytics/domain",
+              "responsibility": "Toán hình học 2D, HomographyCalibrator đo km/h, analyze_pose_posture té ngã, RuleEvaluationEngine (Dwell Time/Cooldown/Face Stats) và Pydantic schemas.",
+              "examplePath": "backend/src/video_analytics/domain/rules.py"
+            },
+            {
+              "path": "backend/src/video_analytics/providers",
+              "responsibility": "YOLO11s/m Hybrid, YOLO11s-Pose, FaceAnalyticsSession ONNX (YuNet + HSEmotion + Age/Gender), MotionCentroidTracker, OpenCV+FFmpeg VideoIO và ShiftNarrator.",
+              "examplePath": "backend/src/video_analytics/providers/face_analyzer.py"
+            },
+            {
+              "path": "backend/src/video_analytics/services",
+              "responsibility": "VideoAnalysisPipeline xử lý khung hình + focus_crop, JobManager chạy nền và WorkspaceService quản lý upload/profile/delete/export.",
+              "examplePath": "backend/src/video_analytics/services/pipeline.py"
+            },
+            {
+              "path": "backend/src/video_analytics/repositories",
+              "responsibility": "ORM 5 bảng (migrations 0001–0004) và SQLite Store với giao dịch BEGIN IMMEDIATE.",
+              "examplePath": "backend/src/video_analytics/repositories/store.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 (5 chế độ & Canvas ROI) & Scripts",
+          "description": "Trạm giám sát 3 cột tách 5 chế độ nghiệp vụ cùng script dev.py 1 chạm và evaluate.py 5 kịch bản.",
+          "entries": [
+            {
+              "path": "frontend/src/components",
+              "responsibility": "RoiCanvasEditor vẽ 5 loại luật bằng chuột và EventTimelinePanel hiển thị ảnh bằng chứng bấm tua đúng giây.",
+              "examplePath": "frontend/src/components/RoiCanvasEditor.vue"
+            },
+            {
+              "path": "frontend/src/composables",
+              "responsibility": "useVisionWorkspace điều phối 5 tab chế độ, upload video, xóa lẻ/xóa hết, CRUD luật và polling tiến độ job.",
+              "examplePath": "frontend/src/composables/useVisionWorkspace.ts"
+            },
+            {
+              "path": "scripts",
+              "responsibility": "dev.py khởi chạy API (8022) + Vue 3 (5186) và evaluate.py chấm tự động 5 kịch bản chuẩn.",
+              "examplePath": "scripts/evaluate.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Khởi tạo API & Điều phối tác vụ nền",
+          "description": "Điểm vào FastAPI, quản lý upload/profile/xóa/báo cáo và chạy pipeline Vision không chặn luồng chính.",
+          "units": [
+            {
+              "name": "create_app",
+              "kind": "Hàm Python",
+              "responsibility": "Lắp ráp FastAPI, Store SQLite, YoloByteTrackProvider, ShiftNarrator, VideoAnalysisPipeline, JobManager và lifespan tắt an toàn.",
+              "dependsOn": [
+                "Store",
+                "WorkspaceService",
+                "JobManager",
+                "VideoAnalysisPipeline"
+              ],
+              "file": "backend/src/video_analytics/main.py"
+            },
+            {
+              "name": "WorkspaceService",
+              "kind": "Class Python",
+              "responsibility": "Xác thực video MP4 theo chế độ nghiệp vụ, đổi profile, xóa lẻ/xóa sạch kèm dọn đĩa, khởi chạy job và xuất báo cáo Markdown / CSV.",
+              "dependsOn": [
+                "Store",
+                "YoloByteTrackProvider",
+                "JobManager"
+              ],
+              "file": "backend/src/video_analytics/services/workspace.py"
+            },
+            {
+              "name": "JobManager",
+              "kind": "Class Python",
+              "responsibility": "Chạy VideoAnalysisPipeline trong luồng nền asyncio.to_thread, cập nhật tiến độ % liên tục và gọi ShiftNarrator khi xong.",
+              "dependsOn": [
+                "Store",
+                "VideoAnalysisPipeline",
+                "ShiftNarrator"
+              ],
+              "file": "backend/src/video_analytics/services/jobs.py"
+            }
+          ]
+        },
+        {
+          "title": "Pipeline Video, 6 Bộ bám vết Vision, Face ONNX & Tóm tắt AI",
+          "description": "Xử lý khung hình theo Frame Stride + Focus Crop, bám vết xe nhanh, 17 khớp xương té ngã, đa khuôn mặt ONNX và tóm tắt Llama 3.3 70B.",
+          "units": [
+            {
+              "name": "VideoAnalysisPipeline",
+              "kind": "Class Python",
+              "responsibility": "Lấy mẫu khung hình, tính vùng Zoom vùng luật, gọi tracker/FaceAnalyticsSession & RuleEvaluationEngine, vẽ overlay đa chế độ, cắt ảnh bằng chứng JPEG và chuyển mã H.264.",
+              "dependsOn": [
+                "YoloByteTrackProvider",
+                "FaceAnalyticsSession",
+                "RuleEvaluationEngine"
+              ],
+              "file": "backend/src/video_analytics/services/pipeline.py"
+            },
+            {
+              "name": "YoloByteTrackProvider",
+              "kind": "Class Python",
+              "responsibility": "Quản lý YOLO11s/m (Apple MPS GPU), YOLO11s-Pose 17 khớp xương, bộ khớp VelocityHybridMatcher, FaceAnalyticsSession ONNX và MotionCentroidTracker.",
+              "dependsOn": [
+                "VelocityHybridMatcher",
+                "FaceAnalyticsSession",
+                "MotionCentroidTracker"
+              ],
+              "file": "backend/src/video_analytics/providers/detector.py"
+            },
+            {
+              "name": "VelocityHybridMatcher",
+              "kind": "Class Python",
+              "responsibility": "Bộ bám vết giải bài toán Hungary (lap.lapjv) kết hợp IoU, dự đoán vận tốc và tăng trưởng phối cảnh, giữ vững track_id cho xe chạy nhanh ngay khi IoU = 0.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/providers/detector.py"
+            },
+            {
+              "name": "FaceAnalyticsSession",
+              "kind": "Class Python",
+              "responsibility": "Phiên phân tích đa khuôn mặt 100% offline ONNX: OpenCV YuNet (>=20px), batch HSEmotion 8 cảm xúc (cắt sát mặt) và Age/Gender GoogLeNet.",
+              "dependsOn": [
+                "VelocityHybridMatcher"
+              ],
+              "file": "backend/src/video_analytics/providers/face_analyzer.py"
+            },
+            {
+              "name": "MotionCentroidTracker",
+              "kind": "Class Python",
+              "responsibility": "Bám vết đa đối tượng bằng so nền tham chiếu tĩnh + khớp IoU/khoảng cách cho 3 video CCTV mẫu 2D, giữ vững track_id kể cả khi đứng yên lâu.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/providers/detector.py"
+            },
+            {
+              "name": "ShiftNarrator",
+              "kind": "Class Python",
+              "responsibility": "Tóm tắt ca trực bằng Cloudflare AI Llama 3.3 70B từ JSON sự kiện thật, kèm lớp kiểm khớp số liệu chống bịa số và bản xác định offline.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/providers/narrator.py"
+            }
+          ]
+        },
+        {
+          "title": "Toán hình học, Homography km/h, Tư thế té ngã & SQLite Store",
+          "description": "Tầng xác định xử lý 5 loại luật (vùng cấm, vạch đếm, tốc độ 4 góc, té ngã, cảm xúc/tuổi) và lưu trữ nguyên tử 5 bảng (4 migrations).",
+          "units": [
+            {
+              "name": "RuleEvaluationEngine",
+              "kind": "Class Python",
+              "responsibility": "Bỏ phiếu lớp, chống đếm lặp, tích lũy Dwell Time (có cửa sổ chịu che khuất 0.65s) + Cooldown, tính tốc độ EMA, té ngã và trung vị tuổi/cảm xúc theo track_id.",
+              "dependsOn": [
+                "point_in_polygon",
+                "detect_line_crossing",
+                "HomographyCalibrator",
+                "analyze_pose_posture"
+              ],
+              "file": "backend/src/video_analytics/domain/rules.py"
+            },
+            {
+              "name": "HomographyCalibrator",
+              "kind": "Class Python",
+              "responsibility": "Tính ma trận phối cảnh 3×3 từ 4 góc mặt đường chuẩn hóa sang tọa độ mét thực để ước lượng tốc độ thực (km/h).",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/domain/geometry.py"
+            },
+            {
+              "name": "analyze_pose_posture",
+              "kind": "Hàm Python",
+              "responsibility": "Phân tích góc nghiêng thân người từ khớp vai–hông (17 keypoints) kết hợp phát hiện sụt chiều cao sát sàn để bắt cả ngã ngang lẫn ngã hướng camera.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/domain/rules.py"
+            },
+            {
+              "name": "point_in_polygon",
+              "kind": "Hàm Python",
+              "responsibility": "Thuật toán Ray-Casting kiểm tra điểm chân đế chuẩn hóa [0..1] có nằm bên trong đa giác vùng giám sát hay không.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/domain/geometry.py"
+            },
+            {
+              "name": "detect_line_crossing",
+              "kind": "Hàm Python",
+              "responsibility": "Xác định điểm chân đế di chuyển giữa 2 khung hình liên tiếp có cắt đoạn thẳng vạch đếm theo chiều 'in' hay 'out'.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/domain/geometry.py"
+            },
+            {
+              "name": "Store",
+              "kind": "Class Python",
+              "responsibility": "Quản lý SQLite 5 bảng (migrations 0001–0004) bằng BEGIN IMMEDIATE, seed 3 video mẫu H.264, cập nhật profile, xóa lẻ/xóa sạch và lưu nguyên tử kết quả job.",
+              "dependsOn": [],
+              "file": "backend/src/video_analytics/repositories/store.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

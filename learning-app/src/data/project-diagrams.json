@@ -261,5 +261,24 @@
         "source": "flowchart TD\nA[\"Văn bản khách nói + DialogState SQLite\"] --> B[\"Llama 3.3 70B Zero-Regex NLU -> JSON có cấu trúc\"]\nB --> C{\"Gặp người thật / Prompt Injection?\"}\nC -->|Có| WT[\"Warm Transfer: chuyển nhân viên thật & khóa phiên\"]\nC -->|Không| D{\"Thao tác ghi DB (đặt lịch / hoàn tiền)?\"}\nD -->|Chưa xác nhận bằng lời| CG[\"Bật pending_confirmation: đọc lại thông tin xin khách chốt\"]\nD -->|Đã xác nhận / Chỉ tra cứu| T[\"Chạy 5 Tools Allowlist & BEGIN IMMEDIATE SQLite\"]\nCG --> R[\"Llama 3.3 70B viết văn nói 1-3 câu + verify_response_grounding\"]\nT --> R\nR --> TTS[\"clean_for_speech -> tách vế -> Google Neural TTS (prefetch) -> FFmpeg PCM 24kHz\"]\nTTS --> OUT[\"Đẩy WebRTC AudioSource + cập nhật bảng DB & latency qua DataChannel\"]\n"
       }
     ]
+  },
+  "12-video-analytics": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Mây Vision 5 chế độ (YOLO11s/Pose + Homography km/h + Face ONNX)",
+      "description": "Vue 3 + HTML5 Canvas tách 5 chế độ nghiệp vụ và vẽ 5 loại luật gửi về FastAPI (8022); JobManager chạy nền VideoAnalysisPipeline kết hợp YOLO11s/m Hybrid, YOLO11s-Pose (17 khớp xương), FaceAnalyticsSession ONNX, RuleEvaluationEngine (Homography, Dwell Time, Pose Fall, Face Stats), FFmpeg H.264, Llama 3.3 70B và SQLite 5 bảng (4 migrations).",
+      "source": "flowchart TD\nUI[\"Vue 3 + HTML5 Canvas (5 chế độ nghiệp vụ, Vẽ 5 loại luật, Video Player, Timeline Seek)\"] --> API[\"FastAPI REST API (cổng 8022, local-workspace)\"]\nAPI --> WS[\"WorkspaceService\"]\nWS --> JM[\"JobManager (Background Worker & Progress Polling)\"]\nJM --> PL[\"VideoAnalysisPipeline (Stride + Focus Crop + Overlay + Snapshot + FFmpeg H.264)\"]\nPL --> DET[\"YoloByteTrackProvider (YOLO11s/m Hybrid, YOLO11s-Pose, MotionTracker)\"]\nPL --> FACE[\"FaceAnalyticsSession (YuNet + HSEmotion + Age/Gender ONNX)\"]\nPL --> RUL[\"RuleEvaluationEngine (ROI, Tripwire, Homography km/h, Pose Fall, Face Stats)\"]\nJM --> NAR[\"ShiftNarrator (Cloudflare Llama 3.3 70B / Deterministic Guard)\"]\nWS --> DB[(\"video_analytics.sqlite3: 5 bảng + Migrations 0001-0004\")]\nJM --> DB\n"
+    },
+    "flows": [
+      {
+        "title": "Tải video theo 5 chế độ nghiệp vụ & vẽ 5 loại luật trên HTML5 Canvas",
+        "description": "Nạp video kèm analytics_profile (Giao thông, Người, Tổng hợp, Té ngã, Cảm xúc), trích poster đúng tỉ lệ và vẽ 1 trong 5 loại luật theo tọa độ chuẩn hóa [0..1].",
+        "source": "flowchart TD\nA[\"Chọn chế độ nghiệp vụ & Upload .mp4 (hoặc 3 video mẫu)\"] --> B[\"probe_video_metadata (OpenCV) & extract_poster_frame\"]\nB --> C[\"Lưu videos (kèm analytics_profile) + luật khởi tạo vào SQLite\"]\nC --> D[\"Mở tab Vẽ luật trên HTML5 Canvas đúng tỉ lệ khung hình\"]\nD --> E[\"Click chuột đặt đỉnh -> chuẩn hóa [0..1] (Vạch IN, Đa giác, 4 góc tốc độ)\"]\nE --> F{\"Kiểm tra Pydantic strict (2 / 4 / >=3 điểm & tham số luật)?\"}\nF -->|Sai| X[\"Khóa nút lưu / trả lỗi 422\"]\nF -->|Hợp lệ| G[\"Lưu bảng zone_rules & vẽ đè trực tiếp lên Canvas\"]\n"
+      },
+      {
+        "title": "Phân tích nền đa chế độ (YOLO11s/m Hybrid · Pose · Face ONNX) & xuất H.264",
+        "description": "JobManager chạy nền lấy mẫu Frame Stride + Focus Crop, bám vết track_id theo đúng chế độ, tính Homography km/h / té ngã 17 khớp / cảm xúc-tuổi ONNX, chụp bằng chứng và xuất H.264.",
+        "source": "flowchart TD\nA[\"Bấm Chạy phân tích Video (engine, FPS, confidence, focus_crop)\"] --> B[\"JobManager tạo job queued & đẩy sang asyncio.to_thread\"]\nB --> C[\"Lấy mẫu Frame Stride (+ compute_focus_crop nếu bật) & cập nhật %\"]\nC --> D{\"Chọn bộ động cơ theo chế độ\"}\nD -->|Giao thông / Người| T1[\"YOLO11s/m + VelocityHybridMatcher (Apple MPS)\"]\nD -->|Té ngã| T2[\"YOLO11s-Pose (17 khớp xương + analyze_pose_posture)\"]\nD -->|Cảm xúc & Tuổi| T3[\"FaceAnalyticsSession ONNX (YuNet + HSEmotion + Age/Gender)\"]\nT1 --> R[\"RuleEvaluationEngine: In/Out, Dwell Time, Homography km/h, Fall, Face Stats\"]\nT2 --> R\nT3 --> R\nR --> OV[\"Vẽ Overlay đa chế độ + Snapshot JPEG + FFmpeg H.264\"]\nOV --> SUM[\"ShiftNarrator (Llama 3.3 70B + Guard) -> SQLite -> Tua theo sự kiện\"]\n"
+      }
+    ]
   }
 }

@@ -528,3 +528,50 @@ it("repo 11 mô tả đúng kiến trúc Mây Voice (LiveKit WebRTC + Silero VAD
     await mermaid.parse(voice.architecture!.diagram.source),
   ).toBeTruthy();
 });
+
+it("repo 12 mô tả đúng kiến trúc Mây Vision 5 chế độ (YOLO11s/Pose + Homography km/h + Face ONNX + FFmpeg H.264) và giữ M6 chưa hoàn tất", async () => {
+  const vision = blueprintFor("12-video-analytics")!;
+  const source = readFileSync("../" + vision.sourcePath, "utf8");
+  expect(vision.sourceHash).toBe(
+    createHash("sha256").update(source).digest("hex"),
+  );
+  expect(vision.revision).toBe(2);
+  for (const id of ["M0", "M1", "M2", "M3", "M4", "M5", "M7"]) {
+    const phase = vision.phases.find((item) => item.id === id)!;
+    expect(phase.status).toBe("completed");
+    if (phase.reportPath) expect(existsSync("../" + phase.reportPath)).toBe(true);
+  }
+  expect(vision.phases.find((item) => item.id === "M6")!.status).toBe(
+    "in_progress",
+  );
+  const units = vision.architecture!.groups.flatMap((group) => group.units);
+  expect(units.map((unit) => unit.name)).toEqual(
+    expect.arrayContaining([
+      "create_app",
+      "WorkspaceService",
+      "JobManager",
+      "VideoAnalysisPipeline",
+      "YoloByteTrackProvider",
+      "VelocityHybridMatcher",
+      "FaceAnalyticsSession",
+      "MotionCentroidTracker",
+      "ShiftNarrator",
+      "RuleEvaluationEngine",
+      "HomographyCalibrator",
+      "analyze_pose_posture",
+      "point_in_polygon",
+      "detect_line_crossing",
+      "Store",
+    ]),
+  );
+  for (const unit of units) {
+    expect(existsSync("../" + unit.file), unit.file).toBe(true);
+    expect(readFileSync("../" + unit.file, "utf8")).toMatch(
+      new RegExp(`(?:class|def) ${unit.name}\\b`),
+    );
+  }
+  expect(await mermaid.parse(vision.diagram.source)).toBeTruthy();
+  expect(
+    await mermaid.parse(vision.architecture!.diagram.source),
+  ).toBeTruthy();
+});

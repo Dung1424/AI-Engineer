@@ -15,10 +15,13 @@ Sau chặng 1–6, chuyển sang xây ứng dụng thực tế. Theo lựa chọ
 | 09 | [prediction-anomaly — Dự đoán và phát hiện bất thường](09-prediction-anomaly/README.md) | Python, scikit-learn, SQLite, Vue 3 | Đã train/infer thật local; baseline/RF, Isolation Forest, split thời gian và đối chiếu trên dữ liệu mô phỏng |
 | 10 | [task-agent — Agent thực hiện công việc](10-task-agent/README.md) | Python, LangGraph, SQLite, Vue 3; Cloudflare AI | Order Support & Refund/Action Agent chạy live Cloudflare AI thật, 8 công cụ, duyệt sửa song song và ghi nguyên tử |
 | 11 | [voice-agent — Tổng đài AI đàm thoại 2 chiều](11-voice-agent/README.md) | LiveKit WebRTC, Silero VAD, Whisper, Llama 3.3 70B, Vue 3 | Đã chạy local full LiveKit WebRTC + Silero VAD ngắt lời tức thì, xác nhận bằng lời, chống bịa đặt và 5 công cụ tổng đài |
+| 12 | [video-analytics — Phân tích Video & Giám sát Khu vực AI](12-video-analytics/README.md) | YOLO11n, ByteTrack, OpenCV, FFmpeg, FastAPI, Vue 3 | Đã chạy local full YOLO11n+ByteTrack & Motion Tracker, vẽ ROI/Vạch đếm Canvas, Dwell Time, ảnh bằng chứng & video H.264 |
 
 Mỗi repo có folder riêng để sau này có thể tách thành repository độc lập. Danh sách kế hoạch chưa đồng nghĩa các repo đó đã có code. Tên code/file dùng tiếng Anh; mô tả và giao diện dùng tiếng Việt.
 
-**Đang làm repo 11:** [Chạy thử](11-voice-agent/README.md) · [Kiến trúc](11-voice-agent/docs/ARCHITECTURE.md) · [API & LiveKit](11-voice-agent/docs/API.md) · [Kế hoạch](11-voice-agent/docs/IMPLEMENTATION_PLAN.md) · [Báo cáo triển khai](11-voice-agent/docs/IMPLEMENTATION_REPORT.md). Dùng 7880/8020/5185; tổng đài AI đàm thoại 2 chiều qua LiveKit WebRTC + Silero VAD, Cloudflare Whisper STT, Llama 3.3 70B Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming.
+**Đang làm repo 12:** [Chạy thử](12-video-analytics/README.md) · [Kiến trúc](12-video-analytics/docs/ARCHITECTURE.md) · [API](12-video-analytics/docs/API.md) · [Kế hoạch](12-video-analytics/docs/IMPLEMENTATION_PLAN.md) · [Báo cáo triển khai](12-video-analytics/docs/IMPLEMENTATION_REPORT.md). Dùng 8022/5186; phân tích video CCTV (3 mẫu H.264 + upload MP4), bám vết YOLO11n+ByteTrack, vẽ Vùng cấm/Vạch đếm trên Canvas, lọc báo động giả Dwell Time/Cooldown, ảnh bằng chứng, tua video đúng giây và tóm tắt Cloudflare AI.
+
+Repo 11 dùng 7880/8020/5185; tổng đài AI đàm thoại 2 chiều qua LiveKit WebRTC + Silero VAD, Cloudflare Whisper STT, Llama 3.3 70B Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming.
 
 Repo 10 dùng 8019/5184; phân công ticket & xử lý hoàn tiền có nguồn, kho đơn hàng SQLite, điểm dừng duyệt sửa song song, checkpoint và biên nhận nguyên tử.
 

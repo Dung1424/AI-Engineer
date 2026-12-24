@@ -61,7 +61,7 @@ function section(wrapper: VueWrapper, name: string) {
 it("bấm repo từ danh sách mở trang khám phá, không đưa thẳng vào trình đọc Markdown", async () => {
   const { wrapper, router } = await setup("/projects", true);
   const links = wrapper.findAll(".project-links .primary-button");
-  expect(links).toHaveLength(11);
+  expect(links).toHaveLength(12);
   expect(links[0]!.attributes("href")).toBe(
     "/projects/" + catalog.projects[0]!.id,
   );

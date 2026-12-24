@@ -4303,5 +4303,306 @@
         }
       ]
     }
+  },
+  {
+    "id": "12-video-analytics",
+    "purpose": "Xây Hệ thống Phân tích Video & Giám sát Khu vực AI đa chế độ (Mây Vision): tách rõ 5 chế độ nghiệp vụ (Giao thông + đo tốc độ km/h bằng Homography 4 góc, Người & Vùng cấm, Tổng hợp, An toàn Té ngã bằng YOLO11s-Pose 17 khớp xương, và Cảm xúc & Tuổi đa khuôn mặt 100% offline ONNX), bám vết tốc độ cao bằng YOLO11s/m + VelocityHybridMatcher trên Apple MPS GPU, vẽ 5 loại luật trên HTML5 Canvas, cắt ảnh bằng chứng JPEG, xuất video overlay H.264 bấm sự kiện tua đúng giây và tóm tắt ca trực Cloudflare AI Llama 3.3 70B.",
+    "audience": "Kỹ sư AI muốn tự xây trọn bộ pipeline Computer Vision Video Analytics thực chiến đa bài toán trên máy cá nhân: bám vết tốc độ cao chống đứt ID, hiệu chuẩn tốc độ Homography, nhận diện té ngã từ 17 khớp xương, phân tích cảm xúc/tuổi đa khuôn mặt ONNX ẩn danh, lọc báo động giả, chuyển mã H.264 chuẩn trình duyệt và giao diện vẽ ROI tương tác.",
+    "outcome": "Trạm giám sát 3 cột nền tối tách 5 tab chế độ nghiệp vụ chạy sẵn với 3 video CCTV mẫu H.264 và nút tải lên video MP4 thật, xóa lẻ/xóa sạch kho video & lịch sử job, HTML5 Canvas vẽ 5 loại luật trực tiếp, tiến độ xử lý nền realtime, video overlay phát mượt (hộp, quỹ đạo, km/h, khung xương 17 khớp, nhãn cảm xúc/tuổi), ảnh cắt bằng chứng bấm tua đúng giây và xuất báo cáo Markdown/CSV.",
+    "scenario": {
+      "title": "Chọn 1 trong 5 chế độ nghiệp vụ (Giao thông tốc độ, Người, Tổng hợp, Té ngã, Cảm xúc & Tuổi), vẽ luật trên Canvas, chạy AI và tua tới từng giây sự kiện",
+      "input": "3 kịch bản video CCTV mẫu H.264 dựng sẵn (Cửa hàng bán lẻ, Cổng bãi xe, Kho hàng giờ cao điểm) hoặc video .mp4 thực tế tải lên (cao tốc nhiều làn, hành lang/siêu thị, clip té ngã trong phòng, lớp học nhiều khuôn mặt).",
+      "action": "Chọn chế độ nghiệp vụ phù hợp (hoặc đổi chế độ ngay trên video), mở tab Vẽ luật trên Canvas để vẽ Vùng cấm, Vạch đếm có mũi tên IN, Vùng đo tốc độ 4 góc Homography, Vùng giám sát té ngã hoặc Vùng cảm xúc & tuổi; chọn bộ động cơ (YOLO11s/m Hybrid, YOLO11s-Pose, Face ONNX hoặc Motion Tracker) rồi bấm Chạy phân tích Video.",
+      "output": "Video đầu ra H.264 gắn khung nhận diện, track_id, đường quỹ đạo, nhãn tốc độ km/h, khung xương 17 khớp hoặc màu cảm xúc/tuổi từng khuôn mặt + HUD góc trên; thẻ KPI chuyên biệt theo chế độ; dòng sự kiện kèm ảnh cắt bằng chứng JPEG bấm vào là tua đúng mốc giây đó; biểu đồ mật độ và tóm tắt ca trực Llama 3.3 70B + file .md / .csv.",
+      "verify": "Kiểm chứng 4 luồng thực tế: Cửa hàng bán lẻ lọc sạch lượt đi lướt ngắn dưới ngưỡng Dwell Time; cao tốc hiệu chuẩn 4 góc đo đúng tốc độ km/h và bắt xe vượt tốc; clip té ngã UR Fall phát hiện đúng ngã ngang/hướng camera với 0 báo động giả khi ngồi ghế; lớp học nhiều người theo dõi đủ 4/4 khuôn mặt với cảm xúc, giới tính và trung vị tuổi ổn định."
+    },
+    "concepts": [
+      {
+        "term": "YOLO11s/m + VelocityHybridMatcher & Zoom vùng luật (focus_crop)",
+        "meaning": "Kết hợp nhận diện trên Apple MPS GPU với bộ khớp Hungary (lap.lapjv) dùng cả IoU, dự đoán vận tốc và tỉ lệ phối cảnh để giữ nguyên track_id ngay cả khi xe chạy rất nhanh làm hộp 2 khung liên tiếp không còn giao nhau (IoU = 0).",
+        "example": "Trên cao tốc 6 làn 30 FPS, bật VelocityHybridMatcher + focus_crop giúp lượt đếm xe chiều IN tăng từ 107 lên 204 mà không bị đứt đoạn hay bỏ sót xe tốc độ cao."
+      },
+      {
+        "term": "Hiệu chuẩn Homography 4 góc đo tốc độ thực (km/h)",
+        "meaning": "Chiếu 4 đỉnh mặt đường người dùng chấm trên ảnh sang hệ tọa độ mét thực (chiều rộng × chiều dài đoạn đường) bằng ma trận phối cảnh 3×3 (HomographyCalibrator), tính vận tốc trượt làm mượt EMA cho từng track_id.",
+        "example": "Chấm 4 góc trên làn cao tốc rộng 14m × dài 55m giúp đo tốc độ xe thật trung bình ~101 km/h và tự cắt ảnh bằng chứng khi vượt giới hạn."
+      },
+      {
+        "term": "YOLO11s-Pose (17 khớp xương) & Phân tích đa khuôn mặt ONNX ẩn danh",
+        "meaning": "Chế độ Té ngã đo góc nghiêng thân người từ khớp vai–hông kết hợp phát hiện sụt chiều cao sát sàn + thời gian bất động; Chế độ Cảm xúc & Tuổi chạy offline YuNet + HSEmotion (khung cắt sát mặt pad_ratio=0.04) + Age/Gender GoogLeNet rồi lấy trung vị tuổi và bỏ phiếu cảm xúc theo track_id.",
+        "example": "Trong lớp học 4 học viên, hệ thống bám mượt 4/4 khuôn mặt xuyên 150 khung hình, thống kê ẩn danh tuổi/giới tính/cảm xúc mà không định danh cá nhân."
+      },
+      {
+        "term": "Dwell Time có cửa sổ chịu che khuất (0.65s) & Cooldown chống báo động giả",
+        "meaning": "Chỉ phát cảnh báo xâm nhập, té ngã hoặc cảm xúc tiêu cực khi trạng thái duy trì vượt ngưỡng giây (min_dwell_sec), cho phép chịu che khuất thoáng qua dưới 0.65s mà không reset bộ đếm và nghỉ khoảng cooldown để tránh spam.",
+        "example": "Người đi lướt mép vùng cấm 0.7s bị bỏ qua, trong khi người đứng lì 2.8s bị cắt ảnh bằng chứng đúng mốc giây vi phạm."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Tải video theo 5 chế độ nghiệp vụ & vẽ 5 loại luật trên HTML5 Canvas",
+        "summary": "Chọn chế độ nghiệp vụ (Giao thông, Người, Tổng hợp, Té ngã, Cảm xúc), trích ảnh poster đúng tỉ lệ khung hình và vẽ 1 trong 5 loại luật theo tọa độ chuẩn hóa [0..1].",
+        "steps": [
+          {
+            "title": "Nạp video nguồn, gán hồ sơ nghiệp vụ & trích ảnh poster",
+            "actor": "WorkspaceService + VideoIO",
+            "input": "File video .mp4/.mov/.avi tải lên (kèm analytics_profile) hoặc 3 kịch bản mẫu H.264 dựng sẵn.",
+            "action": "Kiểm tra định dạng và giới hạn 80 MB, đọc kích thước/FPS/thời lượng bằng OpenCV, trích ảnh đại diện sáng rõ làm nền Canvas và tự tạo luật khởi tạo phù hợp chế độ (vạch đếm, vùng đo tốc độ, vùng té ngã hoặc vùng cảm xúc).",
+            "output": "Bản ghi video phân loại đúng tab chế độ trong kho (có thể đổi chế độ bằng PATCH /profile hoặc xóa lẻ/xóa hết).",
+            "why": "Tách riêng hồ sơ nghiệp vụ giúp tự lọc đúng lớp đối tượng (xe cộ vs người vs khớp xương vs khuôn mặt) và hiện đúng công cụ vẽ trên Canvas.",
+            "file": "projects/12-video-analytics/backend/src/video_analytics/services/workspace.py",
+            "branch": "Nếu file hỏng hoặc sai định dạng -> xóa ngay file tạm và trả mã lỗi 400; khi xóa video -> dọn sạch cả DB lẫn file media/snapshot trên đĩa."
+          },
+          {
+            "title": "Vẽ 5 loại luật chuẩn hóa [0..1] bằng chuột trên HTML5 Canvas",
+            "actor": "RoiCanvasEditor (Vue 3)",
+            "input": "Các cú click chuột trên poster đúng tỉ lệ khung hình (cả video ngang 16:9 lẫn dọc 9:16) cùng tham số luật (chiều rộng/dài mét, giới hạn km/h, ngưỡng bất động hoặc Dwell Time).",
+            "action": "Chuẩn hóa tọa độ về [0..1], vẽ trực quan mũi tên hướng IN cho vạch đếm, tứ giác 4 góc cho vùng tốc độ, đa giác cho vùng cấm/té ngã/cảm xúc rồi gửi POST /api/videos/{id}/rules kiểm định Pydantic strict.",
+            "output": "Luật lưu bền vững trong bảng zone_rules và hiển thị đè rõ màu lên khung hình Canvas.",
+            "why": "Chuẩn hóa tọa độ [0..1] giữ nguyên vị trí luật bất kể độ phân giải gốc 540p, 1080p hay 4K.",
+            "file": "projects/12-video-analytics/frontend/src/components/RoiCanvasEditor.vue",
+            "branch": "Vùng tốc độ khác đúng 4 góc, đa giác dưới 3 điểm hoặc vạch đếm khác 2 điểm sẽ bị khóa nút Lưu và bị tầng Pydantic chặn lại."
+          }
+        ]
+      },
+      {
+        "title": "Phân tích nền đa chế độ (YOLO11s/m Hybrid · Pose · Face ONNX) & xuất H.264",
+        "summary": "Job chạy nền lấy mẫu theo Frame Stride, chạy đúng bộ động cơ theo chế độ, áp dụng luật hình học/tốc độ/tư thế/cảm xúc, chụp ảnh bằng chứng JPEG, chuyển mã H.264 và tóm tắt Llama 3.3 70B.",
+        "steps": [
+          {
+            "title": "Khởi chạy Job nền, tính Focus Crop & Lấy mẫu Frame Stride",
+            "actor": "JobManager + VideoAnalysisPipeline",
+            "input": "video_id, bộ động cơ (yolo_hybrid, yolo_hybrid_m, yolo_pose, face_onnx, yolo_bytetrack, motion_tracker), FPS mục tiêu, confidence và cờ focus_crop.",
+            "action": "Tạo bản ghi analysis_jobs ở trạng thái queued, tính vùng cắt Zoom vùng luật (compute_focus_crop) nếu bật, đẩy vòng xử lý Vision sang luồng nền asyncio.to_thread và cập nhật tiến độ % định kỳ về SQLite.",
+            "output": "API luôn phản hồi mượt tức thì trong khi giao diện hiển thị thanh tiến độ % xử lý từng khung hình.",
+            "why": "Suy luận AI và chuyển mã video là tác vụ nặng; tách luồng nền kết hợp Frame Stride và Focus Crop giúp vừa nhanh vừa bắt rõ xe/người ở xa.",
+            "file": "projects/12-video-analytics/backend/src/video_analytics/services/jobs.py",
+            "branch": "Nếu tác vụ lỗi giải mã -> cập nhật trạng thái failed kèm thông báo cụ thể thay vì treo mãi ở running."
+          },
+          {
+            "title": "Bám vết track_id & Đánh giá 5 loại luật (ROI, Tripwire, Speed, Fall, Face)",
+            "actor": "YoloByteTrackProvider + FaceAnalyticsSession + RuleEvaluationEngine",
+            "input": "Khung hình BGR đã lấy mẫu cùng danh sách luật của video.",
+            "action": "Chạy VelocityHybridMatcher (xe nhanh), YOLO11s-Pose (17 khớp xương + analyze_pose_posture), hoặc FaceAnalyticsSession (YuNet + HSEmotion cắt sát mặt + Age/Gender); bỏ phiếu ổn định lớp, tính Homography km/h, lọc Dwell Time (grace window 0.65s) + Cooldown và tổng hợp trung vị tuổi/cảm xúc chủ đạo.",
+            "output": "Danh sách sự kiện sạch (line_in, line_out, zone_intrusion, speed_violation, fall_detected, emotion_alert), tracks kèm tốc độ & face_meta và KPI tổng hợp.",
+            "why": "Tổng hợp theo track_id (bỏ phiếu lớp, EMA tốc độ, trung vị tuổi, cảm xúc chủ đạo) loại bỏ hiện tượng nhấp nháy nhãn ở từng khung hình rời.",
+            "file": "projects/12-video-analytics/backend/src/video_analytics/domain/rules.py",
+            "branch": "Track nhiễu chỉ xuất hiện 1–2 khung hình bị lọc khỏi thống kê tổng hợp; cảm xúc tiêu cực dưới ngưỡng tin cậy 0.48 không kích hoạt cảnh báo."
+          },
+          {
+            "title": "Chụp ảnh bằng chứng, chuyển mã H.264 & Tóm tắt ca trực Llama 3.3 70B",
+            "actor": "VideoIO + ShiftNarrator + Store",
+            "input": "Khung hình overlay (khung màu, quỹ đạo, km/h, xương 17 khớp, cảm xúc/tuổi, HUD), sự kiện kích hoạt và bảng metrics.",
+            "action": "Lưu ảnh JPEG khoanh nổi bật từng sự kiện, chạy FFmpeg chuyển mã H.264 (yuv420p + faststart), gọi Cloudflare AI Llama 3.3 70B qua lớp kiểm khớp số liệu thật rồi lưu nguyên tử vào SQLite.",
+            "output": "Video AI phát mượt trên trình duyệt, thẻ sự kiện bấm tua đúng giây, bảng thống kê tốc độ/cảm xúc-tuổi ẩn danh và tải báo cáo .md / .csv.",
+            "why": "Lớp kiểm khớp số liệu trong ShiftNarrator chặn hoàn toàn rủi ro LLM đếm nhầm số sự kiện mẫu thay vì tổng số liệu thực tế.",
+            "file": "projects/12-video-analytics/backend/src/video_analytics/providers/video_io.py",
+            "branch": "Khi mất mạng hoặc LLM trả sai số tổng -> tự động dùng bản tóm tắt xác định offline giữ đúng 100% số liệu thật."
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Giao diện Vue 3 & Canvas vẽ 5 loại luật",
+        "role": "Trạm giám sát 3 cột: lọc kho video theo 5 chế độ nghiệp vụ, upload MP4, xóa lẻ/xóa sạch video & lịch sử job, HTML5 Canvas giữ tỉ lệ vẽ 5 loại luật, trình phát Gốc ↔ AI Overlay, KPI tốc độ/té ngã/cảm xúc-tuổi và bấm sự kiện tua đúng mốc giây.",
+        "files": [
+          {
+            "path": "projects/12-video-analytics/frontend/src/components/RoiCanvasEditor.vue",
+            "lookFor": "Vẽ 5 loại luật chuẩn hóa [0..1] (có mũi tên IN cho vạch đếm và tứ giác 4 góc đo tốc độ Homography) giữ đúng tỉ lệ video ngang/dọc."
+          },
+          {
+            "path": "projects/12-video-analytics/frontend/src/components/EventTimelinePanel.vue",
+            "lookFor": "Hiển thị ảnh bằng chứng JPEG cho xâm nhập/vượt tốc/té ngã/cảm xúc tiêu cực, phát seek khi bấm và tab Tracks kèm tốc độ km/h & tuổi/cảm xúc."
+          },
+          {
+            "path": "projects/12-video-analytics/frontend/src/composables/useVisionWorkspace.ts",
+            "lookFor": "Quản lý 5 tab hồ sơ nghiệp vụ, updateProfile, xóa lẻ/xóa hết video & job, uploadCustomVideo, runAnalysis và pollJob."
+          }
+        ]
+      },
+      {
+        "name": "API FastAPI, JobManager & Video Pipeline",
+        "role": "Tiếp nhận upload MP4 theo chế độ, đổi profile, xóa lẻ/xóa hết, chạy phân tích nền bằng asyncio.to_thread, tính focus_crop, vẽ overlay đa chế độ và chuyển mã H.264 bằng FFmpeg.",
+        "files": [
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/services/jobs.py",
+            "lookFor": "JobManager.submit, _run_job cập nhật tiến độ % và gọi ShiftNarrator khi hoàn tất."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/services/pipeline.py",
+            "lookFor": "VideoAnalysisPipeline.run ghép detector/FaceAnalyticsSession + focus_crop + RuleEvaluationEngine + overlay + snapshot + FFmpeg H.264."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/api/routes.py",
+            "lookFor": "POST /videos/upload, PATCH /videos/{id}/profile, DELETE /videos & /jobs, /rules, /jobs, /media, /snapshot và /export."
+          }
+        ]
+      },
+      {
+        "name": "Bộ bám vết Vision, Face ONNX, VideoIO & Tóm tắt Llama 3.3 70B",
+        "role": "Chạy YOLO11s/m + VelocityHybridMatcher (Apple MPS GPU), YOLO11s-Pose (17 khớp xương), FaceAnalyticsSession ONNX (YuNet + HSEmotion + Age/Gender), MotionCentroidTracker và ShiftNarrator.",
+        "files": [
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/providers/detector.py",
+            "lookFor": "YoloByteTrackProvider, VelocityHybridMatcher (lap.lapjv), compute_focus_crop, _YoloPoseSession và MotionCentroidTracker."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/providers/face_analyzer.py",
+            "lookFor": "FaceAnalyticsSession chạy YuNet (>=20px), HSEmotion (khung cắt sát mặt pad_ratio=0.04) và Age/Gender GoogLeNet (pad_ratio=0.20) 100% offline."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/providers/video_io.py",
+            "lookFor": "draw_analytics_overlay (hộp, quỹ đạo, km/h, khung xương 17 khớp, nhãn cảm xúc/tuổi, HUD EMO_ALERTS/FALLS/OVER_SPD) và transcode_to_h264_mp4."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/providers/narrator.py",
+            "lookFor": "ShiftNarrator.summarize gọi Cloudflare Llama 3.3 70B kèm lớp kiểm khớp số liệu thật và build_deterministic_summary offline."
+          }
+        ]
+      },
+      {
+        "name": "Toán hình học, Homography, Pose Fall & SQLite Store (4 Migrations)",
+        "role": "HomographyCalibrator đo km/h, analyze_pose_posture phát hiện té ngã, RuleEvaluationEngine chống báo động giả & tổng hợp face_meta và lưu nguyên tử 5 bảng SQLite.",
+        "files": [
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/domain/geometry.py",
+            "lookFor": "bbox_footpoint, point_in_polygon, detect_line_crossing, compute_iou và HomographyCalibrator."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/domain/rules.py",
+            "lookFor": "analyze_pose_posture, TrackMemory (median_age, dominant_emotion, face_meta) và RuleEvaluationEngine.process_frame."
+          },
+          {
+            "path": "projects/12-video-analytics/backend/src/video_analytics/repositories/store.py",
+            "lookFor": "Store với BEGIN IMMEDIATE cho 5 bảng (migrations 0001–0004), cập nhật profile và xóa lẻ/xóa sạch video & job."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "Bảng videos & zone_rules (video_analytics.sqlite3 · Migrations 0001–0004)",
+        "content": "Metadata video kèm hồ sơ nghiệp vụ (analytics_profile) và tập 5 loại luật giám sát (tọa độ chuẩn hóa [0..1], kích thước mét & giới hạn tốc độ km/h).",
+        "lifecycle": "Tự seed 3 video mẫu khi khởi động; hỗ trợ xóa lẻ 1 video hoặc xóa hết kho video kèm dọn file đĩa, và nút Đặt lại khôi phục 3 mẫu sạch."
+      },
+      {
+        "name": "Bảng analysis_jobs, events & track_summaries (video_analytics.sqlite3)",
+        "content": "Tiến độ %, chỉ số KPI (vào/ra, xâm nhập, tốc độ TB/max, té ngã, face_summary), biểu đồ theo giây, tóm tắt ca trực, sự kiện kèm ảnh bằng chứng và tracks có avg_speed_kmh, peak_speed_kmh, face_meta_json.",
+        "lifecycle": "Cập nhật tiến độ liên tục khi chạy, chốt nguyên tử khi hoàn tất và hỗ trợ xóa lẻ hoặc xóa toàn bộ lịch sử job."
+      },
+      {
+        "name": "Kho tệp Media & Trọng số cục bộ (backend/runtime/)",
+        "content": "Video mẫu (samples/), video tải lên (uploads/), video AI overlay H.264 (annotated/), ảnh bằng chứng JPEG (snapshots/) và weights cục bộ (yolo11s.pt, yolo11m.pt, yolo11s-pose.pt và 4 model ONNX trong models/face/).",
+        "lifecycle": "Nằm hoàn toàn ngoài Git (.gitignore); tự dọn file media/snapshot liên quan khi người dùng xóa video hoặc xóa job."
+      }
+    ],
+    "ai": {
+      "role": "Hệ 6 bộ động cơ phân tích chuyên biệt theo chế độ: YOLO11s/m + VelocityHybridMatcher (xe nhanh), YOLO11s-Pose (17 khớp xương té ngã), FaceAnalyticsSession ONNX (YuNet + HSEmotion + Age/Gender ẩn danh), ByteTrack, MotionCentroidTracker và Cloudflare AI Llama 3.3 70B viết tóm tắt ca trực có lớp kiểm khớp số thật.",
+      "training": "Không huấn luyện lại model trong repo này; kết hợp các trọng số pre-trained chuẩn (YOLO11s/m COCO, YOLO11s-Pose COCO 17 keypoints, OpenCV YuNet, HSEmotion AffectNet 8 cảm xúc, Adience Age/Gender ONNX) cùng tầng hình học Homography, tư thế và lọc Dwell Time thuần Python.",
+      "inference": "Tự động tăng tốc Apple MPS GPU (hoặc CUDA) cho YOLO11s/m/Pose và chạy ONNX Runtime CPU ổn định (~6–12ms/khuôn mặt) cho 4 model khuôn mặt; Cloudflare AI Llama 3.3 70B chỉ dùng tùy chọn ở bước viết tóm tắt cuối kỳ (luôn có bản xác định offline).",
+      "available": "Chạy hoàn toàn cục bộ trên Apple M1 / máy cá nhân không cần GPU rời hay camera vật lý; hỗ trợ cả 3 video mẫu H.264 lẫn mọi video MP4 thực tế cho đủ 5 chế độ.",
+      "limits": [
+        "Hiện xử lý file video đã ghi (.mp4/.mov/.avi) theo từng job chứ chưa nối trực tiếp luồng camera IP RTSP/WebRTC chạy liên tục 24/7 (nằm ở mốc M6).",
+        "Age/Gender GoogLeNet (Adience) chính xác tốt ở cự ly gần/trung bình, nhưng khuôn mặt quá nhỏ/mờ ở cuối hành lang xa có thể lệch ±6–10 tuổi nếu chưa có Face Quality Gate.",
+        "Đo tốc độ Homography lấy điểm chân đế bbox (chưa bắt điểm tiếp đất bánh xe riêng) và nhận diện té ngã dùng quy tắc hình học từ 17 khớp xương (chưa thay thế chẩn đoán y tế đột quỵ)."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Đo tốc độ thực km/h & bám vết xe nhanh trên cao tốc nhiều làn",
+        "action": "Chọn tab 'Giao thông', mở video cao tốc nhiều làn, xem Vùng đo tốc độ 4 góc (speed_zone) trên Canvas, bật YOLO11s Hybrid + Zoom vùng luật rồi bấm Chạy phân tích.",
+        "observe": "Mỗi xe hiện nhãn tốc độ km/h trực tiếp, xe vượt ngưỡng chuyển màu cam kèm ảnh bằng chứng, và VelocityHybridMatcher giữ vững track_id kể cả khi xe chạy nhanh.",
+        "explanation": "HomographyCalibrator chiếu điểm chân đế mặt đường sang mét thực và làm mượt EMA; VelocityHybridMatcher dùng dự đoán vận tốc để nối tiếp ID ngay khi IoU = 0."
+      },
+      {
+        "title": "Phát hiện té ngã 17 khớp xương (kèm kiểm chứng 0 báo động giả khi ngồi ghế)",
+        "action": "Chuyển sang tab 'Té ngã', chạy YOLO11s-Pose trên 1 video té ngã thực tế và 1 video sinh hoạt/ngồi ghế bình thường.",
+        "observe": "Video té ngã vẽ khung xương 17 khớp, bật FALL ALERT màu đỏ đúng lúc ngã + bất động vượt ngưỡng và bấm thẻ sự kiện tua đúng giây ngã; video ngồi ghế báo 0 cảnh báo giả.",
+        "explanation": "analyze_pose_posture kiểm tra đồng thời góc nghiêng vai–hông và sụt chiều cao sát mặt sàn (bắt được cả ngã hướng thẳng vào camera) rồi lọc qua thời gian bất động trong fall_zone."
+      },
+      {
+        "title": "Phân tích cảm xúc, tuổi & giới tính đồng thời nhiều khuôn mặt offline ONNX",
+        "action": "Chuyển sang tab 'Cảm xúc', chọn video 'Lớp học nhiều học viên' hoặc 'Cặp đôi', chạy bộ động cơ 'Face ONNX' rồi xem video AI và bảng thống kê ẩn danh.",
+        "observe": "Nhiều khuôn mặt được khoanh màu đồng thời theo cảm xúc (Xanh lá Vui vẻ, Xanh dương Trung tính, Cam Tiêu cực), hiển thị giới tính M/F, trung vị tuổi ổn định và bảng phân bố độ tuổi/cảm xúc ẩn danh.",
+        "explanation": "YuNet bắt đồng thời các mặt >= 20px, HSEmotion cắt sát mặt (pad_ratio=0.04) để tránh nhiễu nền/áo, và TrackMemory lấy trung vị tuổi + bỏ phiếu cảm xúc chủ đạo theo từng track_id."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Chạy YOLO11s trên 3 video mẫu mô phỏng 2D ra ít hoặc 0 đối tượng",
+        "cause": "YOLO11 được huấn luyện trên ảnh quay thật (COCO), còn 3 video mẫu dựng bằng hình vẽ 2D phù hợp với Motion Tracker.",
+        "check": "Chọn 'Motion Tracker (video mẫu 2D)' cho 3 video mẫu và dùng 'YOLO11s/m Hybrid', 'YOLO11s-Pose' hoặc 'Face ONNX' cho video MP4 quay thật."
+      },
+      {
+        "symptom": "Tốc độ km/h đo ra cao hoặc thấp bất thường so với thực tế",
+        "cause": "Chiều dài hoặc chiều rộng đoạn đường (mét) nhập trong luật speed_zone chưa khớp tỉ lệ thật của 4 góc đã chấm trên ảnh.",
+        "check": "Vẽ lại 4 góc speed_zone theo đúng chiều xe chạy (Đỉnh 1–2 cạnh đầu làn, Đỉnh 3–4 cạnh cuối làn) và ước lượng chiều dài theo vạch kẻ đường chuẩn (mỗi đoạn vạch + khoảng trống thường 9–12m)."
+      },
+      {
+        "symptom": "Video kết quả không tua được hoặc cổng 8022/5186 bị chiếm",
+        "cause": "Thiếu FFmpeg (nên OpenCV ghi mp4v dự phòng) hoặc một phiên Mây Vision khác đang chạy nền.",
+        "check": "Cài FFmpeg bằng brew install ffmpeg và kiểm tra cổng bằng lsof -nP -iTCP:8022 -iTCP:5186 -sTCP:LISTEN."
+      }
+    ],
+    "intent": {
+      "problem": "Phân loại từng ảnh rời không thể giải quyết các bài toán vận hành camera thực tế như: đếm chính xác xe chạy nhanh nhiều làn, đo tốc độ km/h, bắt người té ngã bất động để kiểm tra khẩn cấp hay thống kê ẩn danh cảm xúc & nhóm tuổi của nhiều khách hàng cùng lúc.",
+      "manual": "Nhân viên vận hành phải căng mắt nhìn hàng chục màn hình camera nhiều giờ liền, dễ bỏ sót sự cố té ngã/vượt tốc và phải tua thủ công hàng giờ ghi hình mỗi khi cần tìm bằng chứng.",
+      "assisted": "Mây Vision tách rõ 5 chế độ nghiệp vụ chuyên biệt, tự bám vết đối tượng xuyên suốt khung hình, đo tốc độ km/h, phát hiện té ngã 17 khớp xương, thống kê cảm xúc & tuổi đa khuôn mặt offline ONNX, chụp ảnh bằng chứng bấm tua đúng giây và viết biên bản ca trực bám đúng số thật.",
+      "aiRole": "YOLO11s/m + VelocityHybridMatcher xử lý giao thông/an ninh trên Apple MPS GPU, YOLO11s-Pose bắt 17 khớp xương té ngã, FaceAnalyticsSession ONNX phân tích đa khuôn mặt ẩn danh, tầng toán hình học Homography & Dwell Time lọc báo động giả, và Cloudflare AI Llama 3.3 70B tóm tắt ca trực có lớp kiểm khớp số liệu.",
+      "learningGoal": "Nắm vững kiến trúc một hệ thống Video Analytics đa chế độ chuẩn thực chiến: tách hồ sơ nghiệp vụ, bám vết vận tốc cao không đứt ID khi IoU = 0, hiệu chuẩn phối cảnh Homography đo tốc độ, phân tích tư thế khung xương, suy luận batch ONNX đa khuôn mặt và quản trị vòng đời dữ liệu/video H.264.",
+      "comparison": {
+        "projectId": "04-image-classification-moderation",
+        "difference": "Repo 04 phân loại và kiểm duyệt từng ảnh tĩnh độc lập. Repo 12 xử lý trọn vẹn chuỗi chuyển động thời gian trong video qua 5 chế độ chuyên biệt: bám vết track_id xe nhanh, đo tốc độ Homography km/h, khung xương 17 khớp phát hiện té ngã, cảm xúc & tuổi đa khuôn mặt ONNX và tua video theo bằng chứng sự kiện."
+      }
+    },
+    "purposeStory": {
+      "title": "Vì sao một hệ thống Video AI thực tế phải tách chế độ nghiệp vụ thay vì dùng chung một mô hình cho mọi camera?",
+      "introduction": "Camera cao tốc có xe chạy 100 km/h vọt qua khung hình trong nửa giây, camera viện dưỡng lão cần biết một cụ già có bị ngã nằm bất động trên sàn hay không, còn camera cửa hàng/lớp học lại cần đọc sắc thái và nhóm tuổi của nhiều khuôn mặt cùng lúc — không một mô hình đơn lẻ nào giải quyết tốt cả ba nếu ép chung một cấu hình.",
+      "sections": [
+        {
+          "title": "Bám vết theo bản chất chuyển động và toán hình học gắn thế giới thực",
+          "paragraphs": [
+            "Với xe chạy nhanh trên cao tốc, hai khung hình liên tiếp có thể không còn giao nhau (IoU = 0); bộ bám vết phải kết hợp dự đoán vận tốc và chiếu điểm chân đế qua ma trận Homography 4 góc để vừa giữ đúng mã xe vừa quy đổi ra tốc độ km/h thực tế.",
+            "Với giám sát an toàn, chỉ đếm hộp đứng/nằm dễ nhầm khi người ngã hướng thẳng vào camera hoặc ngồi ghế; kết hợp 17 khớp xương (YOLO11s-Pose) với kiểm tra sụt chiều cao sát sàn và thời gian bất động giúp bắt đúng ca té ngã mà không báo động giả."
+          ]
+        },
+        {
+          "title": "Ổn định dự đoán theo track_id và giữ quyền riêng tư ẩn danh",
+          "paragraphs": [
+            "Trên luồng đa khuôn mặt, dự đoán từng khung hình rời rất dễ nhảy tuổi hoặc nhầm cảm xúc khi người hơi cúi đầu hay dính nền phía sau. Cắt sát mặt cho HSEmotion kết hợp lấy trung vị tuổi và bỏ phiếu cảm xúc chủ đạo theo track_id giúp kết quả ổn định và đáng tin hơn hẳn.",
+            "Mọi sự kiện quan trọng đều kèm ảnh bằng chứng JPEG và mốc giây tua nhanh, đồng thời thống kê khuôn mặt chỉ lưu nhóm tuổi/giới tính/cảm xúc ẩn danh, không lưu nhận dạng cá nhân."
+          ]
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Yêu cầu máy đã cài Python 3.10–3.12, FFmpeg (brew install ffmpeg) và Node.js >=22.12. Một lệnh duy nhất bên dưới sẽ tự chạy đủ 4 migration SQLite (0001–0004), dựng sẵn 3 video mẫu H.264 và bật đồng thời FastAPI (8022) + Vue 3 Mây Vision (5186).",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/12-video-analytics\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8022 5186; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8022 -iTCP:5186 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend Python 3.12 (11 tests) & Đánh giá 5 kịch bản video",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/12-video-analytics\nbackend/.venv/bin/python -m pytest backend/tests -q && backend/.venv/bin/python scripts/evaluate.py"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3 (5 chế độ & Canvas ROI Editor)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/12-video-analytics\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Vision · Video Analytics & Zone Monitoring (Repo 12)",
+          "url": "http://127.0.0.1:5186"
+        },
+        {
+          "label": "Swagger API (FastAPI)",
+          "url": "http://127.0.0.1:8022/api/docs"
+        }
+      ]
+    }
   }
 ]

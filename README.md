@@ -18,7 +18,9 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 
 Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
 
-**Đang học [repo 11 — Tổng đài AI đàm thoại 2 chiều (Mây Voice)](projects/11-voice-agent/README.md):** đàm thoại 2 chiều thời gian thực qua **LiveKit WebRTC** (`7880`), **Silero VAD** phía máy chủ ngắt lời tức thì, **Cloudflare Whisper v3 Turbo** + **Llama 3.3 70B** Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming; FastAPI `8020`, Vue `5185`. Xem [kiến trúc](projects/11-voice-agent/docs/ARCHITECTURE.md), [API & LiveKit](projects/11-voice-agent/docs/API.md) và [kế hoạch triển khai](projects/11-voice-agent/docs/IMPLEMENTATION_PLAN.md).
+**Đang học [repo 12 — Phân tích Video & Giám sát Khu vực AI (Mây Vision)](projects/12-video-analytics/README.md):** nhận diện & bám vết đa đối tượng bằng **YOLO11n + ByteTrack** và **Motion Centroid Tracker**, vẽ trực tiếp **Vùng cấm (ROI Polygon)** & **Vạch đếm 2 chiều (In/Out)** trên HTML5 Canvas, lọc báo động giả theo *Dwell Time* & *Cooldown*, cắt ảnh bằng chứng JPEG, xuất video overlay H.264 tua theo sự kiện và tóm tắt Cloudflare AI; FastAPI `8022`, Vue `5186`. Xem [kiến trúc](projects/12-video-analytics/docs/ARCHITECTURE.md), [API](projects/12-video-analytics/docs/API.md) và [kế hoạch triển khai](projects/12-video-analytics/docs/IMPLEMENTATION_PLAN.md).
+
+[Repo 11 — Tổng đài AI đàm thoại 2 chiều (Mây Voice)](projects/11-voice-agent/README.md): đàm thoại 2 chiều thời gian thực qua **LiveKit WebRTC** (`7880`), **Silero VAD** phía máy chủ ngắt lời tức thì, **Cloudflare Whisper v3 Turbo** + **Llama 3.3 70B** Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming; FastAPI `8020`, Vue `5185`.
 
 [Repo 10 — Agent thực hiện công việc](projects/10-task-agent/README.md): Order Support & Refund/Action Agent xử lý khiếu nại & đơn hàng có nguồn, kho đơn SQLite, 8 công cụ Cloudflare AI, điểm dừng duyệt sửa song song, checkpoint và biên nhận nguyên tử; cổng 8019/5184.
 

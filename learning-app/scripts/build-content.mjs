@@ -430,6 +430,16 @@ export async function buildContent() {
         architecturePath: "projects/11-voice-agent/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5185/",
       },
+      {
+        id: "12-video-analytics",
+        title: "Phân tích Video & Giám sát Khu vực AI",
+        icon: "BrainCircuit",
+        color: "orange",
+        tags: ["YOLO11s / Pose", "Homography km/h", "Face ONNX"],
+        introPath: "projects/12-video-analytics/README.md",
+        architecturePath: "projects/12-video-analytics/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5186/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

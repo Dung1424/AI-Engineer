@@ -7,11 +7,11 @@ import { projectGuides } from "./project-guides";
 const catalog = JSON.parse(
   readFileSync("public/content/catalog.json", "utf8"),
 ) as Catalog;
-it("cả 11 repo đều có trang khám phá riêng, không trùng hoặc thiếu", () => {
+it("cả 12 repo đều có trang khám phá riêng, không trùng hoặc thiếu", () => {
   expect(projectGuides.map((item) => item.id).sort()).toEqual(
     catalog.projects.map((item) => item.id).sort(),
   );
-  expect(new Set(projectGuides.map((item) => item.id)).size).toBe(11);
+  expect(new Set(projectGuides.map((item) => item.id)).size).toBe(12);
   for (const project of catalog.projects) {
     const guide = projectGuides.find((item) => item.id === project.id)!;
     expect(project.description).toBe(guide.purpose);

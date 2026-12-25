@@ -1,209 +1,249 @@
-# ⚙️ CÁC MÔ HÌNH HOẠT ĐỘNG CỦA HỆ THỐNG AI (HOW AI WORKS UNDER THE HOOD)
+# CÁCH HỆ THỐNG AI HOẠT ĐỘNG (HOW AI SYSTEMS WORK UNDER THE HOOD)
 
-> **Mục tiêu tài liệu:** Bóc tách bản chất kỹ thuật bên dưới nắp ca-pô (Under the hood): AI thực sự hoạt động như thế nào? Dữ liệu đi qua những đâu? Làm sao AI biết đọc tài liệu, biết gọi công cụ, và tự hành động như một Agent?
-
----
-
-## 📑 MỤC LỤC
-1. [Mô hình 1: Cơ chế cốt lõi của LLM (Từ chữ ➔ Vector ➔ Sinh từ tiếp theo)](#1-mô-hình-1-cơ-chế-cốt-lõi-của-llm-từ-chữ--vector--sinh-từ-tiếp-theo)
-2. [Mô hình 2: Vòng đời hình thành một mô hình AI (Pre-train ➔ SFT ➔ Alignment ➔ Reasoning)](#2-mô-hình-2-vòng-đời-hình-thành-một-mô-hình-ai-pre-train--sft--alignment--reasoning)
-3. [Mô hình 3: Cơ chế hoạt động của RAG (Tra cứu tài liệu động)](#3-mô-hình-3-cơ-chế-hoạt-động-của-rag-tra-cứu-tài-liệu-động)
-4. [Mô hình 4: Cơ chế Function Calling / Tool Use (Làm sao AI gọi được API bên ngoài?)](#4-mô-hình-4-cơ-chế-function-calling--tool-use-làm-sao-ai-gọi-được-api-bên-ngoài)
-5. [Mô hình 5: Cơ chế hoạt động của AI Agent & Vòng lặp ReAct](#5-mô-hình-5-cơ-chế-hoạt-động-của-ai-agent--vòng-lặp-react)
-6. [Mô hình 6: Cơ chế hoạt động của Fine-tuning & LoRA](#6-mô-hình-6-cơ-chế-hoạt-động-của-fine-tuning--lora)
+> **Mục tiêu tài liệu:** Mở nắp ca-pô của **10 kiến trúc hoạt động cốt lõi** mà một AI Engineer phải giải thích và tự tay xây dựng được — từ ML/DL cổ điển, lõi Transformer, RAG có trích dẫn, Bounded Agents có transaction cho tới Tổng đài thoại thời gian thực (Voice AI) và Phân tích Video/Webcam trực tiếp (Computer Vision).
 
 ---
 
-## 1. MÔ HÌNH 1: CƠ CHẾ CỐT LÕI CỦA LLM (TỪ CHỮ ➔ VECTOR ➔ SINH TỪ TIẾP THEO)
+## MỤC LỤC
 
-Bản chất tối thượng của mọi LLM (ChatGPT, Claude, Llama): **Nó là một cỗ máy dự đoán từ tiếp theo (Next-Token Prediction Engine)** dựa trên xác suất thống kê.
+1. [Mô hình 1: Quy trình ML & Deep Learning kiểm chứng được (Offline Train → Online Serve)](#1-mô-hình-1-quy-trình-ml--deep-learning-kiểm-chứng-được)
+2. [Mô hình 2: Cơ chế lõi của LLM (Token → Embedding → Causal Attention → Sampling)](#2-mô-hình-2-cơ-chế-lõi-của-llm)
+3. [Mô hình 3: Vòng đời huấn luyện một LLM hiện đại (Pre-train → SFT → Alignment → Reasoning)](#3-mô-hình-3-vòng-đời-huấn-luyện-một-llm-hiện-đại)
+4. [Mô hình 4: Hệ thống RAG có nguồn, đóng gói ngữ cảnh & biết từ chối](#4-mô-hình-4-hệ-thống-rag-có-nguồn-đóng-gói-ngữ-cảnh--biết-từ-chối)
+5. [Mô hình 5: Tool Calling an toàn (Model đề xuất — Server kiểm duyệt & thực thi)](#5-mô-hình-5-tool-calling-an-toàn)
+6. [Mô hình 6: Bounded Agent, Durable Workflow & Giao dịch nguyên tử](#6-mô-hình-6-bounded-agent-durable-workflow--giao-dịch-nguyên-tử)
+7. [Mô hình 7: Fine-tuning tiết kiệm với LoRA / QLoRA](#7-mô-hình-7-fine-tuning-tiết-kiệm-với-lora--qlora)
+8. [Mô hình 8: Tổng đài Voice AI 2 chiều & Ngắt lời tức thì (WebRTC / LiveKit)](#8-mô-hình-8-tổng-đài-voice-ai-2-chiều--ngắt-lời-tức-thì)
+9. [Mô hình 9: Phân tích Video & Webcam trực tiếp (Edge CV + ONNX + WebSocket)](#9-mô-hình-9-phân-tích-video--webcam-trực-tiếp)
+10. [Mô hình 10: Quan sát, Giám sát Drift & Vòng lặp cải thiện có bằng chứng](#10-mô-hình-10-quan-sát-giám-sát-drift--vòng-lặp-cải-thiện)
+
+---
+
+## 1. Mô hình 1: Quy trình ML & Deep Learning kiểm chứng được
+
+Đây là xương sống của **Chặng 3 (Machine Learning)** và **Chặng 4 (Deep Learning)** — mọi hệ thống học máy nghiêm túc đều tách cứng 2 thế giới **Offline (Huấn luyện & Đánh giá)** và **Online (Phục vụ API chỉ đọc)**:
+
+```mermaid
+flowchart TD
+    subgraph OFF["LUỒNG OFFLINE (Huấn luyện & Kiểm chứng)"]
+        D["Dữ liệu thô"] --> SP["Chia sạch Train / Val / Test<br/>(khóa split_manifest, không leakage)"]
+        SP --> TR["Huấn luyện trong Pipeline / Training Loop<br/>(zero_grad → forward → loss → backward → step)"]
+        TR --> VA["Chọn Model, Threshold & Best Checkpoint trên Val"]
+        VA --> TE["Mở Test ĐÚNG 1 LẦN + So Baseline + Error Analysis"]
+        TE --> ART["Đóng gói Artifact Bundle đồng bộ<br/>(weights/pipeline + preprocessing + classes + threshold + version)"]
+    end
+    subgraph ON["LUỒNG ONLINE (FastAPI Inference — KHÔNG fit lại!)"]
+        REQ["Request JSON / Upload Ảnh"] --> VAL["Validate Schema & Byte thật"]
+        VAL --> PRE["Dùng CHUNG module preprocessing"]
+        PRE --> INF["model.eval() + torch.inference_mode()"]
+        INF --> RES["Trả Score + Label + model_version"]
+    end
+    ART -.->|"Nạp 1 lần lúc startup"| INF
+```
+
+**3 quy tắc sống còn:**
+1. Tiền xử lý (`StandardScaler`, `SimpleImputer`, `TfidfVectorizer`, `Normalize`) chỉ `fit` trên tập Train; luồng Online **không bao giờ `fit` lại**.
+2. Giữ chung một module preprocessing giữa lúc train và lúc serve để triệt tiêu *Training–Serving Skew*.
+3. Luôn đóng gói `weights + preprocessing + classes/threshold + model_version` cùng nhau.
+
+---
+
+## 2. Mô hình 2: Cơ chế lõi của LLM
+
+Bản chất tầng lõi của mọi LLM (Gemini, Claude, GPT, Llama, Qwen) là **cỗ máy dự đoán phân phối xác suất cho token tiếp theo (Next-Token Prediction)**:
 
 ```mermaid
 flowchart LR
-    A["Văn bản: 'Hôm nay trời rất'"] --> B["1. Tokenizer\n[102, 455, 912]"]
-    B --> C["2. Embedding Layer\nChuyển token thành Vector nhiều chiều"]
-    C --> D["3. Transformer Layers\nSelf-Attention tính toán mối quan hệ"]
-    D --> E["4. Bảng phân phối xác suất\nđẹp: 85%\nmưa: 10%\nxanh: 4%"]
-    E --> F["5. Chọn 1 từ (Sampling)\n➔ 'đẹp'"]
-    F -. Ghép ngược lại đầu vào .-> A
+    A["Văn bản: 'Phí thẻ năm là'"] --> B["1. Tokenizer (BPE)<br/>[1420, 88, 9102, 25]"]
+    B --> C["2. Embedding + Vị trí (RoPE)<br/>Tensor [B, T, d_model]"]
+    C --> D["3. N × Transformer Blocks<br/>Causal Multi-Head Attention + FFN<br/>(KV-Cache tăng tốc sinh token)"]
+    D --> E["4. Logits / Temperature T → Softmax<br/>'120.000đ': 82% · 'miễn phí': 11%"]
+    E --> F["5. Chọn 1 token (Sampling)<br/>→ '120.000đ'"]
+    F -.->|"Nối vào cuối chuỗi (Autoregressive)"| A
 ```
 
-### Chi tiết 5 bước diễn ra bên trong:
-1. **Bước 1 - Tokenization (Băm chữ):** Máy tính không hiểu chữ cái. Câu `"Hôm nay trời rất"` được bộ Tokenizer băm thành các ID số nguyên: `[102, 455, 912]`.
-2. **Bước 2 - Embedding (Ánh xạ không gian):** Mỗi số ID được tra cứu trong một bảng từ điển khổng lồ để lấy ra một **Vector** (dãy 4096 số thực). Dãy số này đại diện cho "tọa độ ngữ nghĩa" của từ đó.
-3. **Bước 3 - Transformer & Self-Attention (Hiểu ngữ cảnh):** 
-   - Các vector đi qua hàng chục tầng nơ-ron (Layers).
-   - Cơ chế **Self-Attention** sẽ làm phép nhân ma trận giữa tất cả các từ với nhau. Nó tự hỏi: *"Từ 'rất' đang bổ nghĩa cho từ nào phía trước?"*, *"Chủ ngữ câu này là gì?"*. Nhờ vậy, tọa độ của các vector được cập nhật để mang trọn vẹn ngữ cảnh của cả câu.
-4. **Bước 4 - Tính xác suất từ tiếp theo (Logits & Softmax):** Ở tầng cuối cùng, mô hình xuất ra một bảng xác suất cho tất cả 100.000 từ có trong từ điển của nó:
-   - Chữ `"đẹp"`: 85%
-   - Chữ `"mưa"`: 10%
-   - Chữ `"xanh"`: 4%
-   - Chữ `"cơm"`: 0.0001%
-5. **Bước 5 - Chọn từ & Tự hồi quy (Autoregressive Loop):** 
-   - Dựa vào tham số `temperature`, mô hình bốc ngẫu nhiên một từ (ví dụ bốc được chữ `"đẹp"`).
-   - Nó lập tức nhét chữ `"đẹp"` này ngược trở lại câu đầu vào thành: `"Hôm nay trời rất đẹp"` và lặp lại toàn bộ chu trình để đoán từ tiếp theo (`"và"`). Cứ thế, từng chữ được bắn ra màn hình (Streaming).
+- **Causal Mask:** Khi xử lý vị trí $t$, mặt nạ tam giác trên gán $-\infty$ cho mọi vị trí tương lai ($> t$) để token không "nhìn trộm" đáp án phía trước.
+- **KV-Cache:** Khi sinh từng token mới, máy lưu lại `Key` và `Value` của các token cũ trong RAM/VRAM để không phải tính lại từ đầu — đây là lý do chạy LLM tốn nhiều bộ nhớ hơn kích thước tệp trọng số thuần.
+- **Temperature $T$:** Chia logits cho $T$ trước Softmax (`T = 0.0–0.2` cho RAG/JSON ổn định; `T = 0.7–1.0` cho viết sáng tạo).
+- **Giới hạn bản chất:** Một câu sinh ra nghe cực kỳ trôi chảy **không tự chứng minh đúng sự thật** (*hallucination*).
 
 ---
 
-## 2. MÔ HÌNH 2: VÒNG ĐỜI HÌNH THÀNH MỘT AI (TỪ DỮ LIỆU THÔ ĐẾN THÔNG MINH)
+## 3. Mô hình 3: Vòng đời huấn luyện một LLM hiện đại
 
-Làm sao từ một đống số vô tri mà AI biết nói chuyện như con người? Quá trình huấn luyện diễn ra qua 4 tầng:
-
+```text
+[Hàng nghìn tỷ token Internet & Code]
+          ↓
+  1. Pre-training (Next-token loss) ➔ Base Model (giàu kiến thức nhưng chưa biết hội thoại)
+          ↓
+  2. SFT (Supervised Fine-Tuning)   ➔ Instruct Model (biết đóng vai trợ lý trả lời câu hỏi)
+          ↓
+  3. Alignment (RLHF / DPO)         ➔ Safe & Helpful Model (an toàn, biết từ chối yêu cầu độc hại)
+          ↓
+  4. Reasoning RL (GRPO / Verifier) ➔ Thinking Model (tự nháp, tự kiểm lỗi trước khi trả lời)
 ```
-[Internet: Hàng nghìn tỷ từ] 
-         ↓
-  1. Pre-training (Tiền huấn luyện) ➔ Tạo ra Base Model (Chỉ biết điền từ tiếp theo)
-         ↓
-  2. SFT: Supervised Fine-Tuning ➔ Tạo ra Instruct Model (Biết trả lời câu hỏi)
-         ↓
-  3. Alignment: RLHF / DPO ➔ Tạo ra Safe Model (Ngoan ngoãn, không nói bậy)
-         ↓
-  4. Reasoning: GRPO / RL ➔ Tạo ra Thinking Model (Biết suy nghĩ nháp như DeepSeek-R1)
-```
-
-1. **Pre-training (Nuốt trọn Internet):**
-   - Đưa cho mô hình đọc hàng nghìn tỷ từ trên Wikipedia, báo chí, code GitHub, sách vở.
-   - Nhiệm vụ duy nhất lúc này: *"Đọc nửa câu trước, đoán nửa câu sau"*.
-   - **Kết quả:** Tạo ra **Base Model**. Model này cực kỳ uyên bác nhưng **chưa dùng được**. Nếu bạn hỏi nó: *"Thủ đô nước Pháp là gì?"*, nó có thể không trả lời mà lại tự viết tiếp: *"Thủ đô nước Ý là gì? Thủ đô nước Đức là gì?"* (vì nó tưởng bạn đang viết một đề thi trắc nghiệm).
-2. **SFT (Supervised Fine-Tuning - Dạy nghe lời):**
-   - Dạy mô hình bằng 100.000 cặp câu hỏi - câu trả lời chuẩn do con người viết:
-     - `User: Thủ đô nước Pháp là gì?` ➔ `Assistant: Thủ đô nước Pháp là Paris.`
-   - **Kết quả:** Biến Base Model thành **Instruct Model** (biết đóng vai trợ lý AI).
-3. **Alignment (Căn chỉnh đạo đức bằng RLHF / DPO):**
-   - Huấn luyện mô hình từ chối các yêu cầu độc hại (chế tạo vũ khí, chửi bậy, phân biệt đối xử) và ưu tiên câu trả lời hữu ích, trung thực.
-4. **Reasoning Post-Training (Huấn luyện tư duy sâu - Chuẩn mới 2025):**
-   - Sử dụng học tăng cường (RL / GRPO như DeepSeek-R1, OpenAI o1): Cho AI giải hàng vạn bài toán/code. 
-   - Nếu làm đúng thì được thưởng điểm, làm sai bị trừ điểm. AI tự học được thói quen: **Tự nháp, tự phản biện, tự sửa lỗi sai trong đầu trước khi đưa ra kết quả cuối cùng**.
 
 ---
 
-## 3. MÔ HÌNH 3: CƠ CHẾ HOẠT ĐỘNG CỦA RAG (TRA CỨU TÀI LIỆU ĐỘNG)
+## 4. Mô hình 4: Hệ thống RAG có nguồn, đóng gói ngữ cảnh & biết từ chối
 
-Doanh nghiệp không thể ném tài liệu nội bộ vào để train lại LLM (vừa đắt hàng tỷ đồng, vừa bị lộ dữ liệu). **RAG** giải quyết bằng 2 luồng hoạt động độc lập:
+Thay vì đụng vào trọng số LLM mỗi khi tài liệu nội bộ thay đổi, **RAG** (Chặng 5 · Repo 02 & 05) tách rõ luồng lập chỉ mục và luồng truy vấn, kèm 2 chốt chặn quan trọng: **Kiểm Citation ID** và **Abstention (Từ chối khi thiếu bằng chứng)**:
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Người dùng
-    participant App as Backend (FastAPI)
-    participant Embed as Embedding Model
-    participant VDB as Vector Database
-    participant LLM as Mô hình LLM
+    participant App as RAG Service (FastAPI)
+    participant Idx as Index / Vector Store
+    participant LLM as LLM Generator
 
-    Note over App,VDB: GIAI ĐOẠN 1: INGESTION (Nạp tài liệu sẵn từ trước)
-    App->>App: Đọc PDF ➔ Cắt khúc nhỏ (Chunking 300 từ)
-    App->>Embed: Gửi các đoạn text
-    Embed-->>App: Trả về các Vector số [0.12, -0.45, ...]
-    App->>VDB: Lưu trữ (Vector + Đoạn text gốc + Số trang)
+    Note over App,Idx: LUỒNG OFFLINE (Chạy khi tài liệu đổi → tạo index_fingerprint)
+    App->>App: Ingest + Parser giữ nguyên bảng/đơn vị → Chunk + Overlap + Metadata ACL
+    App->>Idx: Lập chỉ mục TF-IDF / Embedding (cùng 1 không gian vector!)
 
-    Note over User,LLM: GIAI ĐOẠN 2: RETRIEVAL & GENERATION (Hỏi đáp thời gian thực)
-    User->>App: "Quy định nghỉ phép năm của công ty là gì?"
-    App->>Embed: Vector hóa câu hỏi của người dùng
-    Embed-->>App: Trả về Query Vector
-    App->>VDB: Tìm kiếm các Vector gần nhất (Cosine Similarity)
-    VDB-->>App: Trả về 3 đoạn văn liên quan nhất
-    App->>LLM: Gửi Prompt: "Dựa vào đoạn văn [A, B] sau, hãy trả lời câu hỏi..."
-    LLM-->>App: Sinh câu trả lời chuẩn xác kèm trích dẫn
-    App-->>User: Hiển thị kết quả cho người dùng
+    Note over User,LLM: LUỒNG ONLINE (Mỗi câu hỏi — KHÔNG ingest/fit lại!)
+    User->>App: "Phí cấp lại thẻ thành viên bị mất?"
+    App->>Idx: Pre-filter quyền ACL → Hybrid Search (Lexical + Semantic) → Rerank
+    Idx-->>App: Top-k ứng viên kèm điểm tương đồng
+    App->>App: Lọc min_score + Greedy Context Packing trong budget
+    alt Không có đoạn đủ ngưỡng
+        App-->>User: Abstain có cấu trúc (HTTP 200, abstained=true)
+    else Có Context (gắn khung untrusted_data + ID)
+        App->>LLM: System (chỉ bám context + luật abstain) + Context đã đóng gói
+        LLM-->>App: JSON {answer, citations, abstained}
+        App->>App: Validate Schema + kiểm citation_id ∈ sent_context_ids
+        App-->>User: Trả lời có nguồn + index_fingerprint (tách riêng lỗi provider 5xx!)
+    end
 ```
 
-### Tại sao Vector Search lại tìm được đoạn văn liên quan?
-- **Phép toán Cosine Similarity (Độ tương đồng Cosine):** 
-  - Mỗi đoạn văn được coi như một mũi tên trong không gian nhiều chiều.
-  - Khi bạn hỏi, câu hỏi tạo thành mũi tên $\vec{A}$. Đoạn tài liệu tạo thành mũi tên $\vec{B}$.
-  - Máy tính tính góc $\theta$ giữa hai mũi tên: $\cos(\theta) = \frac{\vec{A} \cdot \vec{B}}{\|\vec{A}\| \|\vec{B}\|}$.
-  - Góc càng nhỏ ($\cos \approx 1$), nghĩa là hai đoạn văn càng có **ngữ nghĩa giống nhau**, bất kể chúng dùng từ ngữ khác nhau (ví dụ: *"nghỉ việc"* và *"thôi việc"* mũi tên sẽ chỉ gần như trùng nhau).
+- **Độ tương đồng Cosine:** $\cos(u, v) = \frac{u \cdot v}{\lVert u \rVert \lVert v \rVert}$. Nhớ rằng `score = 0.80` chỉ là độ gần tương đối — **không** có nghĩa câu trả lời chắc đúng 80%, và câu hỏi **gần miền không có đáp án** vẫn có thể vượt `min_score`!
 
 ---
 
-## 4. MÔ HÌNH 4: CƠ CHẾ FUNCTION CALLING (LÀM SAO AI GỌI ĐƯỢC API BÊN NGOÀI?)
+## 5. Mô hình 5: Tool Calling an toàn
 
-Rất nhiều người nhầm rằng: *"AI tự kết nối Internet và tự bấm nút gọi API"*. **Thực tế AI không có quyền hạn đó!** Toàn bộ là sự phối hợp ăn ý giữa LLM và Backend Code:
+LLM **không bao giờ tự chạy code hay tự truy cập Database của bạn**. Toàn bộ quyền thực thi nằm ở **Server / Ứng dụng Python**:
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor User as Khách hàng
-    participant App as Code Backend (Python/FastAPI)
-    participant LLM as Mô hình LLM
-    participant DB as Database / API ngoài
+    participant App as Backend (Allowlist + Schema + Trusted Context)
+    participant LLM as LLM Planner
+    participant Tool as Tool Handler / SQLite
 
-    User->>App: "Kiểm tra đơn hàng #DH123 hộ tôi"
-    App->>LLM: Gửi câu hỏi + Khai báo: "Tôi có hàm get_order(order_id)"
-    Note over LLM: LLM phân tích: Câu này không tự trả lời được,<br/>cần gọi hàm get_order với order_id='DH123'
-    LLM-->>App: Trả về JSON: {"tool": "get_order", "args": {"order_id": "DH123"}}
-    Note over App: Code Python chặn lại, đọc JSON,<br/>tự thực thi hàm truy vấn dữ liệu thật
-    App->>DB: SELECT * FROM orders WHERE id='DH123'
-    DB-->>App: {"status": "Đang giao", "shipper": "0912xxx"}
-    App->>LLM: Gửi lại: "Dữ liệu thực tế đây: Đang giao, shipper 0912xxx"
-    LLM-->>App: Sinh văn xuôi: "Đơn hàng #DH123 của bạn đang được giao..."
-    App-->>User: Hiển thị câu trả lời cuối cùng
+    User->>App: "Kiểm tra đơn ORD-901 và báo tổng doanh số"
+    App->>LLM: Gửi yêu cầu + chỉ các Schema trong Step Allowlist
+    LLM-->>App: JSON ĐỀ XUẤT {"tool": "lookup_order", "args": {"order_id": "ORD-901"}}
+    Note over App: Handler CHƯA CHẠY! Server kiểm:<br/>1. Có trong Step Allowlist?<br/>2. Pydantic Schema (cấm trường thừa)?<br/>3. Tiêm Trusted Context (user_id / snapshot_path)?
+    App->>Tool: Gọi hàm Python thật với Trusted Context
+    Tool-->>App: Tool Result (bằng chứng cấu trúc xác định, ví dụ Decimal("91.45"))
+    App->>LLM: Gửi Tool Result lại cho LLM diễn đạt
+    LLM-->>App: Văn bản trả lời cuối cùng
+    App->>App: Final Verification đối chiếu với Tool Result & DB
+    App-->>User: Phản hồi đáng tin cậy
 ```
-
-👉 **Bản chất kỹ thuật:** LLM thực chất chỉ đóng vai trò là **bộ não ra quyết định** (Decision Maker). Nó đọc câu hỏi và sinh ra một chuỗi JSON chứa tên hàm và tham số. **Code phần mềm của bạn mới là tay chân thực thi.**
 
 ---
 
-## 5. MÔ HÌNH 5: CƠ CHẾ HOẠT ĐỘNG CỦA AI AGENT & VÒNG LẶP ReAct
+## 6. Mô hình 6: Bounded Agent, Durable Workflow & Giao dịch nguyên tử
 
-Khác với Chatbot hỏi một câu đáp một câu, **AI Agent** là một **vòng lặp suy luận có trạng thái (Stateful Reasoning Loop)**. Nó tự chạy cho đến khi đạt được mục tiêu thì thôi.
+Khi bài toán có nhiều bước và có **tác dụng ghi/công bố** (Chặng 6 · Repo 10), ta không để Agent chạy tự do vô hạn mà bọc nó trong **Workflow có trạng thái và các chốt chặn kỹ thuật cứng**:
 
 ```mermaid
 flowchart TD
-    Start["Giao mục tiêu: 'Tìm giá vé máy bay rẻ nhất đi Đà Nẵng tuần sau và gửi email cho sếp'"] --> Loop
-    
-    subgraph ReAct_Loop["Vòng lặp ReAct (Reasoning + Acting)"]
-        Loop["1. Thought (Suy nghĩ)\nCần làm gì trước? Cần tìm ngày bay trước."] --> Action["2. Action (Hành động)\nGọi Tool: search_flights(destination='DAD')"]
-        Action --> Observe["3. Observation (Quan sát kết quả)\nTìm thấy chuyến bay 1.200.000đ của Vietjet"]
-        Observe --> Check{"4. Đã đạt mục tiêu chưa?"}
-    end
-    
-    Check -- "Chưa xong (Còn bước gửi email)" --> Loop
-    Check -- "Đã hoàn thành tất cả các bước" --> Finish["Kết thúc & Báo cáo kết quả"]
+    S["Input Snapshot bất biến + Idempotency-Key"] --> B["Bounded Loop (max_turns · max_tool_calls · deadline)"]
+    B -->|"Lỗi dữ liệu (trùng order_id)"| F["failed (không retry vô ích)"]
+    B -->|"Lỗi tạm thời (503) hết retry"| BLK["blocked (giữ nguyên step_count → resume sau)"]
+    B -->|"model_finished + Code Verification đạt"| REV{"awaiting_review<br/>(Duyệt đúng draft_hash & expected_version?)"}
+    REV -- "Lệch version / hash" --> C409["409 Conflict (đọc lại state mới nhất)"]
+    REV -- "Approve hợp lệ" --> TX["1 Transaction SQLite nguyên tử:<br/>INSERT publication + UPDATE completed + Outbox"]
+    TX --> EXT["Worker gửi tác dụng ngoài<br/>(At-least-once + Idempotency Key phía nhận)"]
 ```
 
-### 3 Thành phần sống còn của một AI Agent:
-1. **Planning (Lập kế hoạch):** Agent biết bẻ nhỏ mục tiêu lớn thành các việc con tuần tự (Step 1 ➔ Step 2 ➔ Step 3).
-2. **Memory (Bộ nhớ):**
-   - *Short-term memory:* Lịch sử các bước vừa làm trong phiên chạy (để không làm lại việc đã làm).
-   - *Long-term memory:* Lưu thông tin về sở thích của người dùng vào Vector DB/SQL để tháng sau vẫn nhớ.
-3. **Stop Condition (Điều kiện dừng):** AI Engineer phải quy định số bước tối đa (Max Iterations, ví dụ 10 bước). Nếu Agent bị kẹt trong vòng lặp vô hạn, hệ thống sẽ ngắt và báo lỗi thay vì đốt hết tiền API.
+- **Phân biệt dứt điểm:** `Workflow cố định` (cho quy trình đã rõ luật như duyệt báo cáo/hoàn tiền) vs `Bounded Agent` (cho khám phá mở nhưng vẫn khóa Allowlist, Budget và không tự cấp quyền `publish`).
+- **Tách Lock khỏi LLM Call:** Tuyệt đối không giữ khóa ghi SQLite trong lúc chờ gọi LLM nhiều giây; dùng khóa lạc quan `WHERE run_id = ? AND version = ?`.
 
 ---
 
-## 6. MÔ HÌNH 6: CƠ CHẾ HOẠT ĐỘNG CỦA FINE-TUNING & LoRA
+## 7. Mô hình 7: Fine-tuning tiết kiệm với LoRA / QLoRA
 
-Một mô hình 8 tỷ tham số (như Llama 3 8B) có nghĩa là có 8.000.000.000 con số trọng số ($W$) lưu trong file.
+Khi Prompt + RAG đã tối ưu nhưng bạn vẫn cần mô hình học sâu một **định dạng đầu ra, phong cách, ngôn ngữ chuyên ngành hoặc tác vụ hẹp** để chạy nhanh hơn trên model nhỏ (7B–14B):
 
-### Huấn luyện truyền thống (Full Fine-tuning) - Đắt đỏ:
-- Bạn phải cập nhật lại toàn bộ 8 tỷ con số này.
-- Cần hàng chục cụm card GPU A100/H100 cực khủng, tốn hàng trăm triệu đồng, file model lưu ra nặng hàng chục GB.
-
-### Huấn luyện hiện đại bằng LoRA (Low-Rank Adaptation) - Thông minh & Tiết kiệm:
-```
-           Trọng số gốc W₀ (ĐÓNG BĂNG 100%, KHÔNG CHẠM VÀO)
+```text
+           Trọng số gốc W_0 (ĐÓNG BĂNG 100%, giữ nguyên tri thức nền)
                                  +
-  ┌─────────────────────────────────────────────────────────────┐
-  │   Nhánh LoRA nhỏ bổ sung:                                   │
-  │   Ma trận A (nhỏ)  ×  Ma trận B (nhỏ)                       │
-  │   (Chỉ chiếm 0.1% số tham số - Chỉ train nhánh này)         │
-  └─────────────────────────────────────────────────────────────┘
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  Nhánh LoRA bổ sung: Ma trận A (d × r) × Ma trận B (r × d)      │
+  │  Với r = 8..32 ➔ chỉ train ~0.1% – 1% tham số, file nặng ~50MB  │
+  └─────────────────────────────────────────────────────────────────┘
 ```
 
-- **Nguyên lý toán học:** Thay vì sửa ma trận khổng lồ kích thước $(4096 \times 4096) = 16.7$ triệu tham số, LoRA phân rã thành tích của 2 ma trận nhỏ: $(4096 \times 16)$ và $(16 \times 4096) = 131.000$ tham số (giảm tải 128 lần!).
-- **Lợi ích thực tế:**
-  - Mô hình gốc được **giữ nguyên (Freeze)**, không sợ bị "hỏng" kiến thức cũ.
-  - Bạn có thể train trên một chiếc máy tính cá nhân hoặc thuê GPU giá rẻ ($0.5/giờ trên RunPod).
-  - File kết quả (LoRA adapter) chỉ nặng khoảng **50MB - 100MB** (thay vì 16GB), cực kỳ dễ dàng tải lên tải xuống và triển khai.
+- **QLoRA** kết hợp lượng tử hóa trọng số gốc xuống `4-bit (NF4)` trong lúc train nhánh LoRA ở `bfloat16`, giúp fine-tune model 8B–14B ngay trên 1 GPU tầm trung (~0.5 USD/giờ).
+- **Nhớ kỹ:** Fine-tuning dạy **cách làm / phong cách**, **không** thay thế RAG cho tri thức thay đổi hằng ngày!
 
 ---
 
-## 🎯 TỔNG KẾT: TẤT CẢ LIÊN KẾT VỚI NHAU NHƯ THẾ NÀO?
+## 8. Mô hình 8: Tổng đài Voice AI 2 chiều & Ngắt lời tức thì
 
-| Khi bạn cần... | Bạn sẽ dùng mô hình hoạt động nào? |
-| :--- | :--- |
-| Trả lời câu hỏi tổng quát, viết lách | **Mô hình 1 & 2** (LLM thuần qua Next-token prediction) |
-| Trả lời dựa trên dữ liệu riêng của công ty | **Mô hình 3** (RAG: Embedding ➔ Vector DB ➔ Prompt injection) |
-| Lấy dữ liệu trực tiếp từ SQL, thời tiết, tra cứu đơn hàng | **Mô hình 4** (Function Calling: LLM sinh JSON ➔ Backend chạy code) |
-| Tự động hóa công việc nhiều bước độc lập | **Mô hình 5** (AI Agent: ReAct Loop tuần tự) |
-| Dạy AI phong cách nói chuyện riêng, thuật ngữ nội bộ sâu | **Mô hình 6** (Fine-tuning với LoRA/QLoRA) |
+Kiến trúc thực tế đang chạy trong **Repo 11 (`projects/11-voice-support-agent` — Mây Voice)**:
+
+```mermaid
+flowchart LR
+    MIC["Micro khách hàng"] -->|"WebRTC Audio (LiveKit)"| VAD["1. Silero VAD<br/>Phát hiện bắt đầu / kết thúc câu"]
+    VAD -->|"Đang phát loa mà khách nói đè"| BI["Barge-in!<br/>Hủy audio đang phát tức thì"]
+    VAD -->|"Kết thúc câu"| STT["2. STT (Whisper / Deepgram)<br/>Âm thanh → Chữ tiếng Việt"]
+    STT --> CORE["3. DialogState + LLM + Tool DB<br/>(Tra đơn SQLite · Tạo phiếu chờ duyệt)"]
+    CORE --> NORM["4. Chuẩn hóa văn bản đọc<br/>('anh/chị' → 'anh chị', đọc số tiền)"]
+    NORM --> TTS["5. TTS (Edge-TTS / Streaming)<br/>Chữ → Giọng nói tổng đài"]
+    TTS -->|"WebRTC Track"| SPK["Loa khách hàng"]
+```
+
+- **Chìa khóa mượt như tổng đài thật:** Streaming theo từng cụm câu nhỏ, tách `DialogState` bền vững khỏi lịch sử chat thô để bot không hỏi lại thông tin đã biết, và xử lý ngắt lời (**barge-in**) ngay khi VAD kích hoạt.
+
+---
+
+## 9. Mô hình 9: Phân tích Video & Webcam trực tiếp
+
+Kiến trúc thị giác máy tính thời gian thực đang chạy trong **Repo 12 (`projects/12-video-analytics` — Mây Vision)**:
+
+```mermaid
+flowchart LR
+    SRC["Video MP4 / RTSP / Webcam"] -->|"Frame BGR (OpenCV / WebSocket)"| DET{"1. Engine theo chế độ"}
+    DET -- "Giao thông" --> TRF["YOLO11 + Tracker (ByteTrack)<br/>+ Ma trận Homography → đo km/h"]
+    DET -- "An toàn ngã" --> POSE["YOLO11s-Pose (17 khớp xương)<br/>→ Góc thân & độ hạ hông → Cảnh báo ngã"]
+    DET -- "Cảm xúc & Tuổi (Video & Webcam)" --> FACE["YuNet ONNX (tìm mặt)<br/>→ Tight Crop (pad=0.04) → HSEmotion & Age/Gender ONNX"]
+    TRF & POSE & FACE --> AGG["2. Gom sự kiện, lưu lịch sử & vẽ overlay"]
+    AGG --> UI["3. Trình phát kết quả / Live Webcam HUD"]
+```
+
+- **Bài học thực chiến từ Repo 12:** Tiền xử lý ảnh (**tight crop `pad_ratio=0.04`**, đúng thứ tự `RGB/BGR`, đúng `mean/std` của từng model ONNX) quyết định phần lớn độ chính xác, và chạy song song theo từng chế độ chuyên biệt giúp không bị xung đột logic giữa đếm xe nhanh, phát hiện ngã và đọc cảm xúc khuôn mặt.
+
+---
+
+## 10. Mô hình 10: Quan sát, Giám sát Drift & Vòng lặp cải thiện
+
+Đưa model lên production chỉ là **điểm bắt đầu**, không phải điểm kết thúc (xem **Repo 08 AIOps** & **Repo 09 Drift Monitor**):
+
+```mermaid
+flowchart LR
+    PROD["Hệ thống AI Production"] --> OBS["1. Observability<br/>Trace từng bước · Latency p95 · Chi phí token · Error rate"]
+    OBS --> DRIFT["2. Drift & Anomaly Monitor<br/>PSI / KS đầu vào · Tỷ lệ Abstain · Tỷ lệ Fallback"]
+    DRIFT --> ERR["3. Error Analysis theo lát cắt<br/>Đọc ca sai thật trên tập mẫu đủ cỡ n"]
+    ERR --> FIX["4. Sửa đúng gốc (Upstream first)<br/>Parser / Data / Feature / Prompt / Model"]
+    FIX --> EVAL["5. Chấm lại Gold Eval & Test tự động<br/>Chỉ phát hành khi vượt mốc cũ!"]
+    EVAL --> PROD
+```
+
+---
+
+## Tóm tắt nhanh: Chọn kiến trúc hoạt động nào cho bài toán nào?
+
+| Bài toán thực tế | Kiến trúc hoạt động phù hợp | Xem thực hành ở đâu? |
+| --- | --- | --- |
+| Dự báo số, phân loại dữ liệu bảng, phát hiện bất thường log | **Mô hình 1 & 10** (ML Pipeline + Drift Monitor) | Chặng 3 · Repo 08, 09 |
+| Phân loại ảnh, đếm xe/tốc độ, phát hiện ngã, webcam cảm xúc | **Mô hình 1 & 9** (CNN / Edge CV + ONNX + WebSocket) | Chặng 4 · Repo 04, 12 |
+| Hỏi đáp tài liệu nội bộ có nguồn & biết từ chối | **Mô hình 2 & 4** (RAG + Hybrid Search + Abstention) | Chặng 5 · Repo 02, 05 |
+| Trợ lý thao tác nghiệp vụ, duyệt báo cáo/khiếu nại | **Mô hình 5 & 6** (Tool Calling + Durable Workflow + HITL) | Chặng 6 · Repo 10 |
+| Tổng đài AI đàm thoại 2 chiều thời gian thực | **Mô hình 8** (WebRTC/LiveKit + VAD + STT + LLM + TTS) | Repo 11 |
+| Chuyên biệt hóa văn phong/format cho model tự host | **Mô hình 7** (LoRA / QLoRA) | Chặng 5 & Sổ tay thuật ngữ |

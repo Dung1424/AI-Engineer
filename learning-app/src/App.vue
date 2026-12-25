@@ -54,6 +54,7 @@ const activeCourse = computed(() =>
 const inKnowledge = computed(
   () =>
     route.name === "knowledge" ||
+    route.name === "library" ||
     (route.name === "reader" &&
       isReferenceDocument(String(route.params.path ?? ""))),
 );
@@ -72,12 +73,10 @@ const breadcrumb = computed(() =>
       : activeProject.value
         ? activeProject.value.title
         : inKnowledge.value
-          ? "Kiến thức mở rộng"
-          : route.name === "library"
-            ? "Thư viện tài liệu"
-            : route.name === "notebook"
-              ? "Sổ tay của tôi"
-              : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
+          ? "Kho kiến thức"
+          : route.name === "notebook"
+            ? "Sổ tay của tôi"
+            : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
 );
 function keyboard(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -144,9 +143,7 @@ onBeforeUnmount(() => {
             catalog.projects.length
           }}</span></RouterLink
         ><RouterLink to="/knowledge" :class="{ active: inKnowledge }"
-          ><AppIcon name="Compass" /><span>Kiến thức mở rộng</span></RouterLink
-        ><RouterLink to="/library" :class="{ active: route.name === 'library' }"
-          ><AppIcon name="BookOpen" /><span>Thư viện tài liệu</span></RouterLink
+          ><AppIcon name="BookOpen" /><span>Kho kiến thức</span></RouterLink
         ><RouterLink
           to="/notebook"
           :class="{ active: route.name === 'notebook' }"

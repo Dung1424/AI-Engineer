@@ -46,15 +46,6 @@ const featured: Record<string, ReferenceDetails> = {
     color: "orange",
     language: "Tiếng Anh",
   },
-  "docs/AI_Engineer_Cam_Nang_Hoc_Tap_Va_Kien_Truc.docx": {
-    title: "Cẩm nang học tập & kiến trúc AI Engineer",
-    description:
-      "Bản Word tổng hợp để lưu, đọc bằng ứng dụng trên máy hoặc dùng làm tài liệu đối chiếu.",
-    topic: "Cẩm nang tổng hợp",
-    icon: "Files",
-    color: "indigo",
-    language: "Tiếng Việt",
-  },
 };
 
 export const isReferenceDocument = (path: string) => path.startsWith("docs/");

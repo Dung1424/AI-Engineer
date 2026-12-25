@@ -49,8 +49,8 @@ const backLink = computed(() =>
     : course.value
       ? { path: "/learn/" + course.value.id, label: course.value.title }
       : current.value && isReferenceDocument(current.value.path)
-        ? { path: "/knowledge", label: "Kiến thức mở rộng" }
-        : { path: "/library", label: "Thư viện tài liệu" },
+        ? { path: "/knowledge", label: "Kho kiến thức" }
+        : { path: "/knowledge?tab=files", label: "Kho kiến thức" },
 );
 const reference = computed(() =>
   current.value && isReferenceDocument(current.value.path)
@@ -448,7 +448,7 @@ async function copyLink() {
     <AppIcon name="Files" :size="36" />
     <h1>Chưa tìm thấy tài liệu này</h1>
     <p>Đường dẫn có thể đã thay đổi. Mở thư viện hoặc tìm theo tên bài học.</p>
-    <RouterLink class="primary-button" to="/library"
+    <RouterLink class="primary-button" to="/knowledge?tab=files"
       >Mở thư viện tài liệu</RouterLink
     >
   </div>

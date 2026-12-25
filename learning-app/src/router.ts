@@ -34,8 +34,7 @@ export const router = createRouter({
     },
     {
       path: "/library",
-      name: "library",
-      component: () => import("./views/LibraryView.vue"),
+      redirect: { path: "/knowledge", query: { tab: "files" } },
     },
     {
       path: "/notebook",

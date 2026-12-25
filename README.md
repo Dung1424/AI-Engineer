@@ -60,6 +60,8 @@ Mở [00 Chuẩn bị môi trường](01-python-and-data/00-setup/README.md), th
 
 ## Tài liệu tham khảo
 
-Bản tổng hợp là [Cẩm nang học tập và kiến trúc AI Engineer](docs/AI_Engineer_Cam_Nang_Hoc_Tap_Va_Kien_Truc.docx).
-
-Các file khác trong `docs/` là tài liệu tham khảo đã có từ trước; thứ tự học hiện tại dùng bảng lộ trình ở trên.
+Các cẩm nang tổng hợp trong `docs/` (đọc trực tiếp tại mục **Kho kiến thức** trên App học):
+- [Bản đồ các mô hình AI](docs/AI_MODELS_GUIDE.md)
+- [Cách hệ thống AI hoạt động](docs/AI_OPERATING_MODELS.md)
+- [Sổ tay thuật ngữ AI Engineer](docs/GLOSSARY.md)
+- [Lộ trình AI Engineer mở rộng](docs/AI%20Engineer%20Roadmap.md)

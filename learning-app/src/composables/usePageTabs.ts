@@ -28,10 +28,10 @@ export function createPageTabs(
     },
     knowledge: {
       path: "/knowledge",
-      title: "Kiến thức mở rộng",
-      icon: "Compass",
+      title: "Kho kiến thức",
+      icon: "BookOpen",
     },
-    library: { path: "/library", title: "Thư viện tài liệu", icon: "BookOpen" },
+    library: { path: "/knowledge", title: "Kho kiến thức", icon: "BookOpen" },
     notebook: {
       path: "/notebook",
       title: "Sổ tay của tôi",

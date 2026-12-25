@@ -1,180 +1,218 @@
-# 📖 SỔ TAY THUẬT NGỮ AI ENGINEER (GLOSSARY)
+# SỔ TAY THUẬT NGỮ AI ENGINEER (GLOSSARY)
 
-> Cuốn cẩm nang tra cứu toàn diện các khái niệm, công nghệ và thuật ngữ cốt lõi dành cho AI Engineer thực chiến. Được biên soạn theo phong cách dễ hiểu, có ví dụ thực tế và giải thích bản chất kỹ thuật.  
-> ⚙️ **Cơ chế hoạt động:** Xem cách AI thực sự hoạt động bên trong (Under the hood) tại [Cơ chế hoạt động của AI (AI_OPERATING_MODELS.md)](./AI_OPERATING_MODELS.md)  
-> 🗺️ **Bản đồ các mô hình:** Xem cách phối hợp các mô hình thực tế tại [Bản đồ các mô hình AI thực chiến (AI_MODELS_GUIDE.md)](./AI_MODELS_GUIDE.md)
-
----
-
-## 📑 MỤC LỤC
-1. [Bản chất LLM & Xử lý Ngôn ngữ](#1-bản-chất-llm--xử-lý-ngôn-ngữ)
-2. [Kỹ thuật Prompt & Lập trình API](#2-kỹ-thuật-prompt--lập-trình-api)
-3. [RAG & Tìm kiếm Thông minh (Retrieval)](#3-rag--tìm-kiếm-thông-minh-retrieval)
-4. [AI Agents & Hệ thống Tự hành](#4-ai-agents--hệ-thống-tự-hành)
-5. [Đánh giá & Kiểm thử AI (Evaluation)](#5-đánh-giá--kiểm-thử-ai-evaluation)
-6. [Mô hình Mã nguồn mở, Fine-tuning & LLMOps](#6-mô-hình-mã-nguồn-mở-fine-tuning--llmops)
+> Cuốn từ điển tra cứu toàn diện các khái niệm cốt lõi từ **Chặng 1 tới Chặng 6** và **12 Repo AI thực chiến** — bao phủ đầy đủ Classical ML, Deep Learning, Thị giác máy tính, Voice AI, LLM, RAG, Agents, Durable Workflows và LLMOps.  
+> **Đọc kèm:** [Cách hệ thống AI hoạt động](./AI_OPERATING_MODELS.md) · [Bản đồ các mô hình AI](./AI_MODELS_GUIDE.md)
 
 ---
 
-## 1. BẢN CHẤT LLM & XỬ LÝ NGÔN NGỮ
+## MỤC LỤC
 
-### Token & Tokenizer
-- **Khái niệm:** Máy tính không xử lý văn bản theo từng chữ cái hay từng từ nguyên vẹn. **Tokenizer** là công cụ phân rã câu chữ thành các mảnh nhỏ gọi là **Tokens** (có thể là một từ, một phần của từ, hoặc ký tự đặc biệt).
-- **Ví dụ:** Từ `"ChatGPT"` thường được tách thành 2 tokens: `["Chat", "GPT"]`. Trong tiếng Việt có dấu, một từ có thể tốn từ 1 đến 3 tokens tùy theo bộ mã tokenizer của từng model.
-- **Tại sao cần biết:** Các nhà cung cấp API (OpenAI, Anthropic, Google) tính tiền theo số lượng token gửi vào (Input) và sinh ra (Output).
-
-### Context Window (Cửa sổ ngữ cảnh)
-- **Khái niệm:** Là dung lượng bộ nhớ tối đa (tính theo số tokens) mà một mô hình LLM có thể tiếp nhận và ghi nhớ trong một phiên xử lý duy nhất.
-- **Ví dụ:** Model GPT-4o có context window là 128k tokens (~300 trang sách), Gemini 1.5 Pro có context window lên tới 1 triệu tokens (vài cuốn tiểu thuyết hoặc 1 giờ video).
-- **Lưu ý:** Context window càng lớn thì chi phí càng cao và tốc độ phản hồi có thể chậm hơn.
-
-### Embedding (Vectơ hóa ngữ nghĩa)
-- **Khái niệm:** Là quá trình chuyển đổi một đoạn văn bản thành một **dãy số thực (Vector)** có số chiều cố định (ví dụ: 1536 chiều với OpenAI `text-embedding-3`).
-- **Bản chất:** Các đoạn văn bản có nội dung/ngữ nghĩa tương đồng sẽ có tọa độ không gian nằm gần nhau.
-  - *Ví dụ:* Tọa độ của *"chó"* sẽ gần *"mèo"* hơn là *"máy giặt"*.
-- **Ứng dụng:** Là nền tảng bắt buộc để thực hiện tìm kiếm thông minh (Semantic Search) trong hệ thống RAG.
-
-### Hallucination (Ảo giác / Bịa đặt)
-- **Khái niệm:** Hiện tượng LLM tạo ra các thông tin sai sự thật, không có thật trong dữ liệu nguồn nhưng được hành văn một cách cực kỳ mạch lạc, tự tin và trôi chảy.
-- **Giải pháp:** Sử dụng kỹ thuật RAG (cung cấp tài liệu làm căn cứ), hạ `temperature` về 0, áp dụng Guardrails và kỹ thuật kiểm tra chéo (Evaluation).
-
-### Temperature, Top-P, Seed
-- **Temperature (0.0 đến 2.0):** Tham số điều khiển độ sáng tạo / ngẫu nhiên của câu trả lời.
-  - `0.0`: Trả lời an toàn, nhất quán, logic (phù hợp cho trích xuất JSON, code, toán học, RAG).
-  - `0.7 – 1.0`: Trả lời tự nhiên, đa dạng (phù hợp cho viết lách, sáng tạo nội dung, chatbot trò chuyện).
-- **Top-P (Nucleus Sampling):** Giới hạn tập từ vựng tiềm năng theo tổng xác suất tích lũy. Thường khuyến nghị chỉ chỉnh một trong hai: hoặc `temperature` hoặc `top_p`.
-- **Seed:** Đặt số nguyên cố định để đảm bảo kết quả trả về giữa các lần gọi có tính lặp lại (hữu ích khi viết Unit Test).
-
-### Transformer & Attention Mechanism
-- **Transformer:** Kiến trúc mạng nơ-ron nền tảng làm nên cuộc cách mạng GenAI hiện đại (công bố năm 2017 bởi Google trong bài báo kinh điển *"Attention Is All You Need"*).
-- **Self-Attention:** Cơ chế giúp mô hình khi đọc một từ có thể "chú ý" đến các từ liên quan khác trong câu để hiểu đúng ngữ cảnh.
-  - *Ví dụ:* Trong câu *"Con vật không qua được đường vì **nó** quá mệt"*, cơ chế Attention giúp mô hình hiểu chữ **"nó"** đang chỉ **"con vật"** chứ không phải "con đường".
+1. [Nền tảng Machine Learning, Đánh giá & Dữ liệu](#1-nền-tảng-machine-learning-đánh-giá--dữ-liệu)
+2. [Deep Learning, Thị giác máy tính (CV) & Voice AI](#2-deep-learning-thị-giác-máy-tính-cv--voice-ai)
+3. [Bản chất LLM & Kiến trúc Transformer](#3-bản-chất-llm--kiến-trúc-transformer)
+4. [Prompt Engineering, Structured Output & Bảo mật](#4-prompt-engineering-structured-output--bảo-mật)
+5. [RAG & Tìm kiếm thông minh (Retrieval)](#5-rag--tìm-kiếm-thông-minh-retrieval)
+6. [AI Agents, Tool Calling, MCP & Durable Workflows](#6-ai-agents-tool-calling-mcp--durable-workflows)
+7. [Đánh giá & Kiểm thử hệ thống AI (Evaluation)](#7-đánh-giá--kiểm-thử-hệ-thống-ai-evaluation)
+8. [Triển khai, Tối ưu hóa, Fine-tuning & MLOps / LLMOps](#8-triển-khai-tối-ưu-hóa-fine-tuning--mlops--llmops)
 
 ---
 
-## 2. KỸ THUẬT PROMPT & LẬP TRÌNH API
+## 1. Nền tảng Machine Learning, Đánh giá & Dữ liệu
 
-### Prompt Engineering
-- **Khái niệm:** Kỹ thuật thiết kế câu lệnh đầu vào để hướng dẫn LLM trả về kết quả chính xác, đúng định dạng và tối ưu nhất.
-- **Các kỹ thuật thông dụng:**
-  - **Few-shot Prompting:** Đưa kèm 2–3 ví dụ mẫu (câu hỏi + câu trả lời mẫu) vào prompt để model bắt chước định dạng.
-  - **Chain-of-Thought (CoT):** Yêu cầu model "hãy suy nghĩ từng bước một" (Think step-by-step) trước khi đưa ra kết quả cuối cùng, giúp tăng độ chính xác trong các bài toán logic/toán học.
-  - **Role-based Prompting:** Gán vai trò cụ thể cho AI (ví dụ: *"Bạn là một luật sư lao động 10 năm kinh nghiệm..."*).
+### Train / Validation / Test Split & Split Manifest
+- **Khái niệm:** Tách dữ liệu thành 3 tập không giao nhau: `Train` để học tham số, `Validation` (`dev`) để chọn siêu tham số/ngưỡng/checkpoint, và `Test` khóa kín chỉ mở 1 lần để đo khách quan cuối cùng.
+- **`split_manifest.json`:** Tệp lưu danh sách ID từng tập giúp chứng minh giao nhau bằng rỗng (0 mẫu trùng giữa Train và Test).
 
-### Structured Output & Pydantic
-- **Khái niệm:** Kỹ thuật ép buộc mô hình LLM phải trả về dữ liệu tuân thủ 100% theo cấu trúc JSON định sẵn (thay vì văn bản tự do).
-- **Tại sao cần:** Trong lập trình phần mềm, backend không thể phân tích một đoạn văn xuôi tùy hứng. Bắt buộc phải có JSON chuẩn để lưu Database hoặc gọi API khác.
-- **Công cụ:** Pydantic (trong Python), OpenAI Structured Outputs, thư viện `instructor`.
+### Data Leakage (Rò rỉ dữ liệu)
+- **Khái niệm:** Thông tin từ tương lai hoặc từ tập Validation/Test lọt ngược vào quá trình huấn luyện (ví dụ: gọi `StandardScaler.fit()` trên cả tập dữ liệu trước khi chia, đưa cột chỉ có sau khi sự kiện kết thúc vào làm feature, hoặc chia ngẫu nhiên các frame của cùng một video vào cả Train lẫn Test).
+- **Cách chặn:** Bọc toàn bộ tiền xử lý vào `Pipeline` nằm trong từng fold của Cross-Validation và chia theo thời gian (`TimeSeriesSplit`) hoặc theo nhóm (`GroupKFold`).
 
-### Function Calling (Tool Use)
-- **Khái niệm:** Cơ chế cho phép LLM giao tiếp với thế giới bên ngoài. Khi người dùng hỏi một thông tin mà LLM không biết hoặc cần hành động thực tế, LLM sẽ sinh ra một lệnh gọi hàm chứa các tham số cần thiết để code phần mềm của bạn thực thi.
-- **Quy trình:**
-  1. Người dùng: *"Đơn hàng #8899 của tôi đang ở đâu?"*
-  2. LLM phát hiện cần dữ liệu ngoài ➔ trả về: `call get_order_status(order_id="8899")`.
-  3. Backend Python chạy hàm, truy vấn Database lấy kết quả: `{"status": "Đang giao", "shipper": "0987xxx"}`.
-  4. Backend gửi kết quả này lại cho LLM để nó tổng hợp câu trả lời tự nhiên cho khách.
+### Bias–Variance Tradeoff (Underfit vs Overfit)
+- **Underfit (High Bias):** Mô hình quá đơn giản nên điểm yếu ở **cả Train lẫn Validation**.
+- **Overfit (High Variance):** Mô hình học thuộc lòng nhiễu của tập Train nên Train rất cao nhưng Validation tụt mạnh.
+
+### Regularization (L1 / Lasso, L2 / Ridge, Weight Decay, Dropout)
+- **Khái niệm:** Các kỹ thuật phạt độ phức tạp của mô hình để chống Overfit. **Ridge (L2)** co đều trọng số nhỏ lại; **Lasso (L1)** có thể đẩy trọng số của feature nhiễu về đúng `0`; **Dropout** tạm tắt ngẫu nhiên một tỷ lệ neuron khi `train()`.
+
+### Confusion Matrix, Precision, Recall, F1 & PR-AUC
+- **4 ô kết quả:** `TP` (bắt đúng dương), `FP` (báo nhầm), `FN` (bỏ sót ca dương), `TN` (đoán đúng âm).
+- **Precision** $= \frac{TP}{TP + FP}$ (trong số báo động, bao nhiêu phần trăm là thật?).
+- **Recall** $= \frac{TP}{TP + FN}$ (trong số ca thật, hệ thống bắt được bao nhiêu phần trăm?).
+- **F1 & PR-AUC (`Average Precision`):** Thước đo bắt buộc khi dữ liệu **lệch lớp** (vì `Accuracy` dễ gây ảo giác khi lớp dương chỉ chiếm 2–5%).
+
+### Decision Threshold & Probability Calibration
+- **Decision Threshold:** Ngưỡng cắt biến điểm xác suất liên tục (`predict_proba`) thành hành động `0/1` — phải chọn trên tập `Validation` theo chi phí nghiệp vụ của FP vs FN, và lưu chung vào artifact bundle với pipeline.
+- **Calibration:** Mức độ xác suất mô hình dự đoán khớp với tần suất thực tế (ví dụ trong các ca dự báo `0.7`, có đúng ~70% thực sự là lớp dương không).
+
+### Data Drift, Concept Drift & PSI
+- **Data Drift:** Phân phối đặc trưng đầu vào $P(X)$ thay đổi theo thời gian (ví dụ khách hàng đổi hành vi, góc camera đổi ánh sáng). Đo phổ biến bằng **PSI (Population Stability Index)** hoặc kiểm định **KS**.
+- **Concept Drift:** Quy luật quan hệ giữa đầu vào và nhãn $P(Y \mid X)$ thay đổi (ví dụ chính sách duyệt thay đổi, gian lận đổi thủ đoạn).
+
+### Isolation Forest & Anomaly Detection
+- **Khái niệm:** Phát hiện các điểm dị biệt không cần nhãn lỗi bằng cách dựng cây cắt ngẫu nhiên — điểm bất thường đứng rìa nên bị cô lập sau rất ít nhát cắt. Nhãn `-1` chỉ nghĩa là khác phân bố thường gặp, không tự đồng nghĩa lỗi nhập liệu.
+
+---
+
+## 2. Deep Learning, Thị giác máy tính (CV) & Voice AI
+
+### Tensor, Shape (`NCHW` vs `HWC`) & Broadcasting
+- **Tensor:** Mảng đa chiều chạy trên CPU/GPU (`cpu`, `cuda`, `mps`) kèm kiểu dữ liệu (`float32` cho đặc trưng/trọng số; `torch.long` cho nhãn lớp của `CrossEntropyLoss`).
+- **`NCHW` vs `HWC`:** PyTorch dùng `[Batch, Channel, Height, Width]`, còn OpenCV/Pillow đọc ảnh `[Height, Width, Channel]`. Đổi trục bắt buộc dùng **`permute(2, 0, 1)`** (không dùng `reshape` vì sẽ trộn nát 3 kênh màu!).
+- **Broadcasting:** Tự mở rộng trục có kích thước `1` từ phải sang trái khi cộng/trừ tensor khác shape (chú ý tránh bẫy `[N, 1] - [N]` phình thành `[N, N]`).
+
+### Activation, Logits & Softmax
+- **Activation (`ReLU`, `GELU`, `SiLU`, `Sigmoid`, `Tanh`):** Phép biến đổi phi tuyến giúp xếp nhiều lớp mạng không sụp về một lớp tuyến tính duy nhất.
+- **Logits:** Điểm số thô đầu ra ở lớp cuối trước Softmax/Sigmoid. Luôn truyền **logits thô** vào `CrossEntropyLoss` hoặc `BCEWithLogitsLoss` (tránh áp Softmax/Sigmoid hai lần!).
+- **Softmax OOD trap:** Tổng xác suất Softmax luôn bằng `1.0` trên tập lớp đóng nên mô hình vẫn có thể tự tin `0.99` ngay cả với ảnh ngoài miền (Out-of-Distribution).
+
+### Backpropagation & Autograd
+- **Khái niệm:** Tính đạo hàm ngược qua đồ thị tính toán bằng quy tắc dây chuyền. Trong PyTorch phải gọi **`optimizer.zero_grad()`** mỗi bước (vì `.grad` mặc định cộng dồn), dùng `loss.item()` khi ghi log để tránh rò rỉ RAM, và `optimizer.step()` mới thực sự cập nhật trọng số.
+
+### `model.train()`, `model.eval()` & `torch.inference_mode()`
+- Hai công tắc độc lập: `model.eval()` tắt Dropout và khóa `running_mean/running_var` của BatchNorm; `torch.inference_mode()` (hoặc `no_grad()`) tắt Autograd để tiết kiệm bộ nhớ và tăng tốc suy luận. Khi phục vụ API hoặc Validation luôn bật **cả hai**.
+
+### CNN, Convolution (`Conv2d`), Padding, Stride & Pooling
+- **Conv2d:** Trượt một bộ lọc nhỏ (kernel) dùng chung trọng số khắp ảnh 2D để trích xuất đặc trưng cạnh, góc, hình khối mà tốn ít tham số hơn nhiều so với `Linear`.
+- **Transfer Learning (Freeze vs Fine-tune):** Tận dụng trọng số pretrained (như ResNet, YOLO, EfficientNet). Khi đóng băng backbone phải vừa tắt `requires_grad` vừa đặt BatchNorm ở `.eval()`; khi unfreeze cần tạo lại `optimizer` với `lr` nhỏ hơn cho các lớp backbone.
+
+### Object Detection, Tracking, Homography & Pose Estimation
+- **Detection (YOLO11, YuNet):** Tìm tọa độ khung bao `[x, y, w, h]` và nhãn của nhiều đối tượng trong một khung hình.
+- **Multi-Object Tracking (ByteTrack):** Gắn ID xuyên suốt các khung hình liên tiếp cho từng xe/người để đếm lượt qua vạch mà không đếm trùng.
+- **Homography:** Phép biến đổi phối cảnh ánh xạ tọa độ pixel 2D trên hình camera về tọa độ mét thực trên mặt đường để đo tốc độ (`km/h`).
+- **Pose Estimation (YOLO11-Pose):** Dự đoán tọa độ các khớp xương (`keypoints`) để phát hiện tư thế bất thường như té ngã.
+
+### ONNX Runtime
+- **Khái niệm:** Định dạng trao đổi mô hình trọng số chuẩn hóa (an toàn hơn `pickle`/`joblib`) và bộ thực thi tối ưu tốc độ suy luận trên CPU/GPU/Edge mà không cần mang theo toàn bộ framework huấn luyện cồng kềnh.
+
+### VAD, STT, TTS, WebRTC & Barge-in (Voice AI)
+- **VAD (Voice Activity Detection — ví dụ Silero VAD):** Phát hiện chính xác thời điểm người dùng bắt đầu và kết thúc lời nói.
+- **STT / TTS:** Chuyển giọng nói sang văn bản (`Whisper`, `Deepgram`) và tổng hợp văn bản sang giọng nói (`Edge-TTS`, `ElevenLabs`).
+- **WebRTC (LiveKit) & Barge-in:** Truyền tải âm thanh 2 chiều độ trễ thấp có khử vọng loa, cho phép người dùng **ngắt lời (barge-in)** ngay khi AI đang nói.
+
+---
+
+## 3. Bản chất LLM & Kiến trúc Transformer
+
+### Token & Tokenizer (BPE)
+- **Khái niệm:** Tokenizer tách văn bản thành mảnh nhỏ (**token**) rồi ánh xạ thành **Token ID** rời rạc. Độ dài `len(text)` ký tự không bằng số token (tiếng Việt có dấu thường tốn ~1.8–2.5× token so với cùng ý tiếng Anh); Token ID chỉ là số thứ tự từ điển, không mang quan hệ độ lớn.
+
+### Context Window & KV-Cache
+- **Context Window:** Dung lượng token tối đa LLM xử lý trong một lượt suy luận. Đưa tài liệu vào Context chỉ giúp đọc tạm thời, **không** cập nhật trọng số (`weights`).
+- **KV-Cache:** Bộ nhớ đệm lưu ma trận Key/Value của các token đã xử lý để sinh token kế tiếp nhanh chóng; chiếm phần lớn RAM/VRAM khi context dài hoặc nhiều người dùng đồng thời.
+
+### Transformer, Causal Self-Attention & Multi-Head
+- **Self-Attention:** Mỗi token tính tích vô hướng giữa `Query` của nó với `Key` các token khác, chia $\sqrt{d_k}$, qua Softmax để lấy trọng số trộn `Value`.
+- **Causal Mask:** Che các vị trí tương lai bằng $-\infty$ trong mô hình sinh ngôn ngữ (decoder-only).
+- **Multi-Head:** Chia `d_model` thành nhiều head song song để quan sát nhiều mối quan hệ ngữ cảnh cùng lúc.
+
+### Temperature, Top-k, Top-P & Seed
+- **Temperature ($T$):** Chia logits cho $T$ trước Softmax (`0.0–0.2` cho trích xuất/RAG ổn định; `0.7–1.0` cho viết đa dạng).
+- **Top-k / Top-P (Nucleus Sampling):** Giới hạn tập token ứng viên khi lấy mẫu để tránh bốc phải từ đuôi xác suất cực thấp gây lạc đề.
+
+### Reasoning Models, Chain-of-Thought (CoT) & MoE
+- **Reasoning Models (DeepSeek-R1, o3, Thinking):** Mô hình được huấn luyện thêm bằng học tăng cường (như **GRPO**) để tự sinh chuỗi suy luận nháp và tự phản biện trước khi đưa ra đáp án.
+- **MoE (Mixture of Experts):** Kiến trúc gồm nhiều mạng chuyên gia nhưng mỗi token chỉ kích hoạt một phần nhỏ (ví dụ 2/8 chuyên gia), giúp mô hình rất lớn nhưng chạy nhanh và rẻ.
+
+---
+
+## 4. Prompt Engineering, Structured Output & Bảo mật
+
+### System / User Roles & Few-shot Prompting
+- Tách bạch chỉ dẫn vai trò, ràng buộc và lối thoát từ chối (`system`) khỏi dữ liệu và câu hỏi đầu vào (`user`). **Few-shot** cung cấp 2–3 ví dụ mẫu định dạng, nhưng không bao giờ thay thế bộ đánh giá độc lập.
+
+### Structured Output & Schema Validation (Pydantic)
+- Ép LLM trả JSON đúng định dạng và kiểm tra lại bằng code (`Pydantic` với `extra="forbid"`). **Nhớ 3 tầng:** JSON đúng cú pháp ≠ Schema hợp lệ ≠ Nội dung đúng sự thật!
+
+### Hallucination & Abstention
+- **Hallucination:** Model sinh nội dung trôi chảy nhưng sai sự thật hoặc không có trong nguồn.
+- **Abstention (Chủ động từ chối):** Cơ chế cho phép và bắt buộc hệ thống trả `abstained: true` có cấu trúc khi kho tài liệu không chứa đủ bằng chứng — luôn tách biệt khỏi lỗi kỹ thuật của nhà cung cấp (`provider_timeout / 5xx`).
+
+### Prompt Injection (Direct & Indirect) & Trusted Context
+- **Indirect Prompt Injection:** Kẻ xấu giấu câu lệnh giả mạo bên trong tài liệu RAG, file CSV hay email khách hàng để đánh lừa LLM.
+- **Phòng thủ chuẩn:** Mọi nội dung tài liệu/người dùng đều là **untrusted data**, không có quyền ra lệnh. Các thông tin nhạy cảm (`user_id`, `snapshot_path`, quyền vai trò) phải do server cấp qua **`TrustedContext`**, không để LLM tự điền.
 
 ### Prompt Caching & Semantic Caching
-- **Prompt Caching:** Tính năng của các nhà cung cấp API (Claude, OpenAI, Gemini) tự động lưu vào bộ nhớ đệm những đoạn prompt dài được dùng lại nhiều lần (như System prompt, kho tài liệu mẫu). Giúp giảm đến 80% chi phí tiền token và tăng tốc độ trả về gấp 2–4 lần.
-- **Semantic Caching:** Kỹ thuật do lập trình viên tự cài đặt (dùng Redis/Vector DB). Khi người dùng hỏi một câu tương tự về mặt ý nghĩa với câu hỏi cũ trong quá khứ, hệ thống trả về kết quả lưu sẵn trong cache ngay lập tức (dưới 10ms) mà không tốn 1 xu gọi LLM.
+- **Prompt Caching:** Nhà cung cấp API cache lại tiền tố prompt dài (system prompt, tài liệu cố định) để giảm 50–80% chi phí và giảm độ trễ.
+- **Semantic Caching:** Ứng dụng tự cache câu trả lời theo câu hỏi tương tự ngữ nghĩa — **bắt buộc gắn khóa cache kèm quyền người dùng (`ACL roles`) và phiên bản dữ liệu (`index_fingerprint`)** để không rò rỉ tài liệu mật hoặc trả thông tin hết hạn!
 
 ---
 
-## 3. RAG & TÌM KIẾM THÔNG MINH (RETRIEVAL)
+## 5. RAG & Tìm kiếm thông minh (Retrieval)
 
-### RAG (Retrieval-Augmented Generation)
-- **Khái niệm:** Kiến trúc kết hợp giữa **Hệ thống tìm kiếm thông tin** (Retrieval) và **Mô hình sinh ngôn ngữ** (Generation).
-- **Cơ chế:** Khi có câu hỏi, hệ thống đi tìm các đoạn văn bản có liên quan trong kho dữ liệu nội bộ, sau đó "dán" các đoạn văn đó vào prompt làm căn cứ để LLM đọc và trả lời.
+### RAG (Retrieval-Augmented Generation) & Hai luồng Offline / Online
+- Tách riêng **Luồng Offline** (Ingest → Parser → Chunking → Indexing → lưu artifact + `index_fingerprint`) và **Luồng Online** (chỉ `transform` query, tuyệt đối không `fit` lại trên query!).
 
-### Chunking (Phân mảnh tài liệu)
-- **Khái niệm:** Kỹ thuật chia nhỏ tài liệu lớn (sách, PDF) thành các đoạn văn nhỏ có kích thước phù hợp (chunk size) kèm một phần gối đầu lên nhau (chunk overlap).
-- **Các chiến lược:**
-  - *Fixed-size:* Cắt đều mỗi đoạn 500 ký tự (đơn giản nhưng dễ cắt ngang câu).
-  - *Recursive:* Cắt theo dấu đoạn văn (`\n\n`), dấu xuống dòng (`\n`), dấu chấm câu (giữ trọn vẹn ngữ nghĩa câu).
-  - *Semantic Chunking:* Cắt dựa vào sự thay đổi ý nghĩa giữa các câu (dùng embedding để nhận biết).
+### Chunking, Overlap & Offset Provenance
+- Chia tài liệu dài thành các đoạn nhỏ kèm phần gối lặp (`overlap`) để không cắt đứt vế điều kiện ngoại lệ, lưu kèm `doc_id` và khoảng `[start, end)` để dẫn nguồn chính xác. Lưu ý `max_chars` (ký tự) khác với số `token`.
 
-### Vector Database
-- **Khái niệm:** Hệ quản trị cơ sở dữ liệu chuyên biệt để lưu trữ các Vector Embedding và hỗ trợ thuật toán tìm kiếm láng giềng gần nhất (ANN - Approximate Nearest Neighbors).
-- **Các hệ thống phổ biến:** Qdrant, ChromaDB, Milvus, Pinecone, hoặc extension `pgvector` trên PostgreSQL.
+### Embedding Space, Lexical (TF-IDF/BM25), Hybrid Search & Reranking
+- **Lexical (`TF-IDF`, `BM25`):** Mạnh với mã đơn, từ khóa chính xác.
+- **Dense Embedding (`BGE-M3`):** Mạnh với từ đồng nghĩa và diễn đạt tự nhiên. Luôn giữ query và document trong **cùng một không gian vector của cùng một model**!
+- **Hybrid Search (RRF) + Cross-Encoder Reranker:** Kết hợp từ khóa + ngữ nghĩa lấy Top-20 rồi dùng Reranker chọn lại Top-3–5 đoạn đắt giá nhất (nhớ: Reranker không cứu được đoạn đã bị sót ngoài Top-20!).
 
-### Dense Retrieval vs Sparse Retrieval & Hybrid Search
-- **Sparse Retrieval (Tìm kiếm thưa / từ khóa):** Sử dụng thuật toán đếm tần suất xuất hiện của từ (như TF-IDF, BM25). Rất mạnh khi tìm chính xác mã sản phẩm, số điện thoại, tên riêng, thuật ngữ kỹ thuật.
-- **Dense Retrieval (Tìm kiếm đặc / ngữ nghĩa):** Sử dụng Vector Embeddings để tìm kiếm theo ý nghĩa và từ đồng nghĩa.
-- **Hybrid Search (Tìm kiếm lai):** Kết hợp cả hai phương pháp trên lại với nhau để vừa không bỏ sót từ khóa kỹ thuật, vừa hiểu được ngữ nghĩa câu hỏi.
-
-### Re-ranking (Tái xếp hạng)
-- **Khái niệm:** Sau khi Hybrid Search tìm ra khoảng 20–50 tài liệu tiềm năng, một mô hình nhỏ chuyên biệt (Cross-Encoder như Cohere Rerank, BGE-Reranker) sẽ chấm điểm lại mối quan hệ giữa câu hỏi và từng đoạn văn, chọn ra top 3–5 đoạn văn đắt giá nhất.
-- **Lợi ích:** Tăng vọt độ chính xác của RAG và giảm lượng token rác đưa vào LLM.
-
-### HyDE (Hypothetical Document Embeddings)
-- **Khái niệm:** Khi câu hỏi của người dùng quá ngắn (ví dụ: *"nghỉ phép"*), tìm kiếm vector thường kém hiệu quả. Kỹ thuật HyDE sẽ yêu cầu LLM "bịa" ra một câu trả lời giả định. Sau đó dùng chính câu trả lời giả định này đi tìm kiếm trong kho tài liệu. Đoạn tài liệu thật thường sẽ có độ tương đồng rất cao với câu trả lời giả định.
+### Context Packing, ACL Pre-filtering & Lost in the Middle
+- **Context Packing:** Đóng gói các đoạn có điểm cao nhất trong giới hạn `budget` mà không cắt ngang điều kiện; model chỉ được phép trích dẫn các ID nằm trong context thực sự đã gửi.
+- **ACL Pre-filtering:** Lọc tài liệu theo quyền người dùng ngay trước khi xếp hạng tìm kiếm.
+- **Lost in the Middle:** Hiện tượng LLM dễ bỏ sót thông tin quan trọng nằm ở đoạn giữa khi nhồi context quá dài.
 
 ---
 
-## 4. AI AGENTS & HỆ THỐNG TỰ HÀNH
+## 6. AI Agents, Tool Calling, MCP & Durable Workflows
 
-### AI Agent
-- **Khái niệm:** Một chương trình AI có tính tự chủ, được trang bị:
-  1. **Khả năng suy luận (Reasoning/Planning):** Biết chia nhỏ mục tiêu phức tạp thành các bước.
-  2. **Công cụ (Tools):** Biết gọi API, duyệt web, truy vấn DB.
-  3. **Bộ nhớ (Memory):** Nhớ các thông tin trong quá khứ.
-  4. **Vòng lặp hành động (Action Loop):** Thực hiện ➔ Kiểm tra kết quả ➔ Nếu sai thì thử cách khác.
+### Function / Tool Calling (Model Proposes, App Executes)
+- LLM chỉ sinh JSON **đề xuất** tên hàm và tham số; ứng dụng mới kiểm tra **Step Allowlist**, validate Schema, tiêm `TrustedContext` và thực thi handler Python thật. **Tool result** là bằng chứng cấu trúc đáng tin, khác hẳn với đoạn văn diễn đạt lại của model.
 
-### ReAct Framework (Reason + Act)
-- **Khái niệm:** Mẫu thiết kế phổ biến nhất cho Agent: Mô hình liên tục lặp lại chu trình: **Thought** (Suy nghĩ xem cần làm gì) ➔ **Action** (Thực hiện hành động bằng công cụ) ➔ **Observation** (Quan sát kết quả trả về từ công cụ) ➔ Đưa ra quyết định tiếp theo.
+### Bounded Agent, ReAct Loop & Budget
+- Thay vì để Agent chạy tự do vô hạn, luôn áp **vòng lặp có giới hạn**: `max_turns`, `max_tool_calls` (nhớ 1 turn có thể gọi nhiều tool), `deadline_s`, và bước **Final Verification bằng code** sau khi `model_finished`.
 
-### LangGraph & Stateful Graph
-- **Khái niệm:** Framework của LangChain giúp xây dựng Agent dưới dạng **Đồ thị trạng thái tuần hoàn (Stateful Multi-Actor Graph)**.
-- **Ưu điểm vượt trội:** Thay vì để Agent chạy tự do không kiểm soát (dễ rơi vào vòng lặp vô tận hoặc tốn tiền vô ích), LangGraph định nghĩa rõ các Node (bước xử lý) và Edge (điều kiện rẽ nhánh), giúp hệ thống ổn định và dự đoán được (deterministic).
+### MCP (Model Context Protocol)
+- Giao thức mở chuẩn hóa cách ứng dụng AI khám phá và gọi công cụ/tài nguyên (`tools`, `resources`) từ các server bên ngoài. **MCP là giao thức kết nối tool — không phải là Agent Planner hay lớp phân quyền thay cho server của bạn.**
 
-### Human-in-the-loop (HITL)
-- **Khái niệm:** Cơ chế tạm dừng quy trình tự động của Agent tại các bước có rủi ro cao (chuyển tiền, xóa database, gửi email cho khách) để yêu cầu người dùng xác nhận hoặc chỉnh sửa trước khi Agent được phép tiếp tục.
+### State Machine, Snapshot & Human-in-the-loop (HITL)
+- Mô hình hóa quy trình nhiều bước bằng trạng thái và cạnh chuyển hợp lệ (`created → validated → drafted → awaiting_review → completed / rejected / blocked / failed`).
+- **Draft Hash Approval:** Lệnh duyệt của con người phải gửi kèm `draft_hash` và `expected_version` của đúng bản vừa xem để chống lỗi duyệt nhầm (*TOCTOU*).
 
----
+### Retry, Exponential Backoff & Client Timeout
+- Chỉ retry có giới hạn (`max_attempts`) với **lỗi tạm thời (`503`, `429`)** trên thao tác an toàn; không retry lỗi dữ liệu tất định (như trùng `order_id`).
+- **Client Timeout:** Chỉ có nghĩa client ngừng chờ — **không chứng minh thao tác ghi bên ngoài chưa xảy ra!**
 
-## 5. ĐÁNH GIÁ & KIỂM THỬ AI (EVALUATION)
-
-### Vibe Check vs Quantitative Evaluation
-- **Vibe Check (Đoán mò cảm tính):** Người lập trình tự gõ thử 3–5 câu, thấy trả lời trơn tru rồi cho rằng hệ thống đã hoàn thiện. Đây là nguyên nhân số 1 dẫn đến thất bại khi đưa AI vào sản xuất.
-- **Quantitative Evaluation (Đánh giá định lượng):** Chạy kiểm thử tự động trên một tập hợp hàng chục/hàng trăm câu hỏi mẫu và xuất ra các chỉ số phần trăm chính xác rõ ràng.
-
-### Ground Truth Test Set
-- **Khái niệm:** Bộ dữ liệu kiểm thử chuẩn gồm danh sách các câu hỏi thực tế, đi kèm tài liệu tham chiếu chuẩn xác và câu trả lời hoàn hảo do chuyên gia con người biên soạn để làm thước đo chấm điểm cho AI.
-
-### LLM-as-a-Judge
-- **Khái niệm:** Phương pháp sử dụng một mô hình LLM cao cấp (như GPT-4o, Claude 3.5 Sonnet) đóng vai trò giám khảo, đọc câu trả lời của hệ thống AI bạn viết và chấm điểm dựa trên một bộ tiêu chí nghiêm ngặt (Rubric).
-
-### Ragas Metrics (Bộ chỉ số đánh giá RAG)
-- **Faithfulness (Độ trung thực):** Đo xem có bao nhiêu thông tin trong câu trả lời bắt nguồn trực tiếp từ tài liệu tìm được (chống Hallucination).
-- **Answer Relevance (Độ liên quan):** Đo xem câu trả lời có đi thẳng vào trọng tâm câu hỏi của người dùng hay không.
-- **Context Precision:** Đo xem trong các đoạn văn mà bộ tìm kiếm lấy về, đoạn chứa đáp án có nằm ở vị trí đầu tiên hay không.
-- **Context Recall:** Đo xem bộ tìm kiếm có tìm đủ toàn bộ thông tin cần thiết để trả lời câu hỏi hay không.
-
-### Hit Rate & MRR (Mean Reciprocal Rank)
-- **Hit Rate:** Tỷ lệ phần trăm các lần tìm kiếm mà tài liệu đúng nằm trong Top K kết quả đầu tiên.
-- **MRR:** Chỉ số đo lường vị trí của tài liệu đúng (nằm ở vị trí thứ 1 điểm sẽ cao hơn nhiều so với nằm ở vị trí thứ 5).
+### Idempotency Key, Optimistic Locking (409), Transaction & Outbox
+- **Idempotency Key:** Mã duy nhất gắn cho mỗi ý định yêu cầu (giữ nguyên qua các lần retry) để chống tạo trùng; trùng key nhưng khác payload phải trả `409 Conflict`.
+- **Optimistic Concurrency Control (`expected_version`):** Cập nhật có điều kiện `WHERE id = ? AND version = ?` để ngăn hai request đồng thời ghi đè nhau (trả `409 stale version`).
+- **Atomic Transaction & Transactional Outbox:** Gom các ghi cục bộ (như `publication` + `completed` + sự kiện outbox) vào đúng 1 transaction DB; với tác dụng ngoài (gửi email/thanh toán), Outbox đảm bảo *at-least-once* và cần thêm idempotency key ở hệ thống ngoài.
 
 ---
 
-## 6. MÔ HÌNH MÃ NGUỒN MỞ, FINE-TUNING & LLMOPS
+## 7. Đánh giá & Kiểm thử hệ thống AI (Evaluation)
 
-### Open-source LLM
-- **Khái niệm:** Các mô hình ngôn ngữ lớn được công khai trọng số (weights) cho phép tải về và chạy tự do trên hạ tầng riêng mà không phụ thuộc vào OpenAI hay Google (Ví dụ: Llama 3 của Meta, Qwen của Alibaba, Mistral của Pháp).
+### Gold Dataset (`dev / test`) & Deterministic Assertions
+- Không đánh giá bằng cảm tính (*vibe check*). Dùng bộ kiểm thử chuẩn tách riêng `dev` (để tune ngưỡng/prompt) và `test` (khóa kín).
+- Mọi tiêu chí xác định (tổng tiền `Decimal("91.45")`, đúng schema, đúng 1 bản ghi `publication`, tỷ lệ abstain đúng) phải **chấm cứng bằng code** — không giao cho LLM Judge.
 
-### Ollama vs vLLM
-- **Ollama:** Công cụ đơn giản, đóng gói sẵn giúp người dùng chạy mô hình local trên macOS, Linux, Windows chỉ bằng 1 dòng lệnh (`ollama run llama3`). Rất tốt cho việc phát triển và thử nghiệm cục bộ.
-- **vLLM:** Thư viện phục vụ mô hình (Model Serving) hiệu năng cao cho môi trường Production, hỗ trợ kỹ thuật **PagedAttention** giúp tăng tốc độ xử lý đồng thời lên 10–20 lần trên máy chủ GPU.
+### Retrieval & RAG Metrics (`Recall@k`, `MRR`, `Faithfulness`)
+- **`Recall@k`:** Tỷ lệ tài liệu đúng lọt vào Top-k (cần phân biệt rõ Document-level vs Chunk-level).
+- **`MRR` (Mean Reciprocal Rank):** Trung bình nghịch đảo thứ hạng của tài liệu đúng đầu tiên.
+- **Giới hạn Metric Proxy:** Citation ID hợp lệ không tự chứng minh `Faithfulness`; `ROUGE` cao vẫn có thể sai số tiền hoặc mất từ phủ định; `Recall = 1.0` vẫn có thể đi kèm `Abstention` kém trên câu hỏi gần miền!
 
-### Fine-tuning, PEFT & LoRA
-- **Fine-tuning (Tinh chỉnh mô hình):** Huấn luyện tiếp một mô hình đã có sẵn với dữ liệu chuyên biệt để thay đổi phong cách hành văn hoặc học sâu vào một nghiệp vụ cụ thể.
-- **PEFT (Parameter-Efficient Fine-Tuning):** Kỹ thuật tinh chỉnh tham số hiệu quả, không cần cập nhật toàn bộ tham số của model.
-- **LoRA (Low-Rank Adaptation):** Phương pháp PEFT phổ biến nhất: Giữ nguyên trọng số gốc của mô hình, chỉ chèn thêm các ma trận nhỏ vào từng lớp để huấn luyện. Giúp bạn có thể fine-tune mô hình 8B–14B tham số trên một chiếc GPU tầm trung với chi phí cực thấp.
-
-### LLMOps & Observability (Giám sát)
-- **Khái niệm:** Tập hợp các công cụ và quy trình vận hành ứng dụng LLM trong môi trường thực tế (tương tự DevOps trong phần mềm).
-- **Tracing (Truy vết):** Ghi lại chi tiết từng bước: người dùng gửi prompt gì, hệ thống tìm ra tài liệu nào, gọi tool gì, tốn bao nhiêu token, phản hồi mất bao nhiêu giây (Công cụ phổ biến: LangSmith, Arize Phoenix, OpenTelemetry).
-- **AI Guardrails:** Các lớp phòng thủ tự động đặt ở đầu vào và đầu ra nhằm ngăn chặn tấn công Prompt Injection, Jailbreak hoặc chặn AI tiết lộ thông tin nhạy cảm (PII).
+### Fault Injection & LLM-as-a-Judge
+- **Fault Injection:** Chủ động tiêm lỗi mạng, Fake Clock (kiểm deadline 60s không cần `sleep`), và crash trước `commit` trong unit test để chứng minh đường phục hồi thực sự hoạt động.
+- **LLM-as-a-Judge:** Dùng LLM mạnh chấm theo Rubric rõ ràng cho các khía cạnh định tính (độ rõ ràng, mạch lạc, bám ý), luôn cần hiệu chuẩn so với nhãn người chấm.
 
 ---
 
-> 💡 **Mẹo học tập:** Khi gặp bất kỳ từ khóa nào trong quá trình làm bài tập thực tế, hãy quay lại tra cứu file này để nắm chắc bản chất trước khi bắt tay vào viết code!
+## 8. Triển khai, Tối ưu hóa, Fine-tuning & MLOps / LLMOps
+
+### Quantization (INT8, INT4, GGUF, AWQ)
+- Kỹ thuật giảm độ chính xác lưu trữ trọng số từ `16-bit` xuống `8-bit` hoặc `4-bit` để giảm 2–4× dung lượng RAM/VRAM và tăng tốc độ sinh token mà chất lượng giảm rất ít.
+
+### Ollama vs vLLM & PagedAttention
+- **Ollama:** Cực tiện để chạy và thử nghiệm mô hình open-weight cục bộ trên laptop/desktop.
+- **vLLM:** Động cơ phục vụ LLM chuẩn Production hỗ trợ **PagedAttention** (quản lý bộ nhớ KV-Cache theo trang không lãng phí) và Continuous Batching giúp tăng thông lượng gấp nhiều lần.
+
+### Fine-tuning, PEFT, LoRA & QLoRA
+- **LoRA / QLoRA:** Đóng băng trọng số gốc và chỉ huấn luyện hai ma trận hạng thấp bổ sung (~0.1%–1% tham số), tiết kiệm VRAM và tránh quên kiến thức nền.
+
+### Observability, Audit Trace & Guardrails
+- **Tracing (OpenTelemetry, LangSmith, Phoenix):** Ghi vết đầy đủ mọi bước (input, retrieval IDs, tool requested vs confirmed, latency từng chặng, số token & chi phí) — nhớ loại bỏ mật khẩu/PII trước khi ghi log.
+- **Guardrails:** Phòng thủ nhiều lớp bằng code ở cả đầu vào lẫn đầu ra (lọc nội dung cấm, kiểm schema, giới hạn ngân sách, Allowlist và Human-in-the-loop).

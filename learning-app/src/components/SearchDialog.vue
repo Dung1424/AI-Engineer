@@ -51,7 +51,7 @@ async function retrySearch() {
   }
 }
 function courseTitle(id: string | null, path: string) {
-  if (isReferenceDocument(path)) return "Kiến thức mở rộng";
+  if (isReferenceDocument(path)) return "Kho kiến thức";
   return (
     catalog.courses.find((course) => course.id === id)?.title ??
     "Tài nguyên & project"

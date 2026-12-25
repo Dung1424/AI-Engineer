@@ -21,8 +21,9 @@ const props = withDefaults(
     source: string;
     language?: string;
     snippetId?: number;
+    compact?: boolean;
   }>(),
-  { language: "python" },
+  { language: "python", compact: false },
 );
 const code = ref(""),
   stdin = ref(""),
@@ -370,8 +371,8 @@ const resultLabel = computed(() =>
 );
 </script>
 <template>
-  <section class="code-lab" :aria-label="title">
-    <header class="lab-heading">
+  <section class="code-lab" :class="{ compact }" :aria-label="title">
+    <header v-if="!compact" class="lab-heading">
       <div>
         <span class="lab-eyebrow">THỰC HÀNH NGAY TẠI ĐÂY</span>
         <h3>{{ title }}</h3>
@@ -411,21 +412,21 @@ const resultLabel = computed(() =>
     <div class="lab-actions">
       <div class="lab-actions-main">
         <button
-          v-if="runnable"
+          v-if="checkable"
           class="primary-button"
+          :disabled="running || !!activeRun || !!pending"
+          @click="run('check')"
+        >
+          <AppIcon name="ListChecks" :size="16" />Kiểm tra bài làm</button
+        ><button
+          v-if="runnable"
+          :class="checkable ? 'secondary-button' : 'primary-button'"
           :disabled="running || !!activeRun || !!pending"
           @click="run()"
         >
           <AppIcon name="Play" :size="15" />{{
             localPreview ? "Xem kết quả" : "Chạy code"
           }}</button
-        ><button
-          v-if="checkable"
-          class="secondary-button"
-          :disabled="running || !!activeRun || !!pending"
-          @click="run('check')"
-        >
-          <AppIcon name="ListChecks" :size="16" />Kiểm tra bài làm</button
         ><button v-if="activeRun" class="lab-stop" @click="stop">
           <AppIcon name="Square" :size="13" />Dừng chạy
         </button>
@@ -544,11 +545,11 @@ const resultLabel = computed(() =>
         <pre v-else>{{ artifact.content }}</pre>
       </div>
     </div>
-    <p v-else-if="checkable" class="lab-guidance">
+    <p v-else-if="checkable && !compact" class="lab-guidance">
       Viết phần TODO rồi bấm <strong>Kiểm tra bài làm</strong>. Chạy code chỉ
       thực thi file; chưa có nghĩa các hàm đã đúng.
     </p>
-    <p v-if="!localPreview && runnable" class="lab-runtime-note">
+    <p v-if="!localPreview && runnable && !compact" class="lab-runtime-note">
       {{
         language === "python"
           ? "Python chạy trên máy của bạn với NumPy, pandas, scikit-learn và PyTorch."

@@ -14,7 +14,7 @@ const current =
 describe("Hiển thị nội dung gốc an toàn và nhất quán", () => {
   it("bỏ dòng chuyển bài bị lặp trên web, giữ đoạn giải thích, đáp án và code ví dụ", () => {
     const result = renderMarkdown(
-      "Bạn có thể đối chiếu [đáp án](../solutions.py) sau khi thử.\n\n[Bài tiếp theo](02-variables-and-expressions.md)\n\n[Mục lục phần](../README.md) · [Bài trước](01-numbers-and-ratios.md) · [Bài tiếp](02-variables-and-expressions.md)\n\nĐọc [Bài tiếp](02-variables-and-expressions.md) để tìm hiểu thêm.\n\n```text\n[Bài tiếp](02-variables-and-expressions.md)\n```",
+      "Bạn có thể đối chiếu [đáp án](../../WORKBOOK_ANSWERS.md) sau khi thử.\n\n[Bài tiếp theo](02-variables-and-expressions.md)\n\n[Mục lục phần](../README.md) · [Bài trước](01-numbers-and-ratios.md) · [Bài tiếp](02-variables-and-expressions.md)\n\nĐọc [Bài tiếp](02-variables-and-expressions.md) để tìm hiểu thêm.\n\n```text\n[Bài tiếp](02-variables-and-expressions.md)\n```",
       current,
       catalog,
     );
@@ -120,5 +120,17 @@ describe("Hiển thị nội dung gốc an toàn và nhất quán", () => {
     );
     expect(result.html).toContain("mermaid-source");
     expect(result.html).toContain("<table>");
+  });
+  it("tự động thu gọn khối Đáp án ngắn vào details để ôn tập chủ động", () => {
+    const source =
+      "## Tự kiểm tra\n\n**01.01A.** Câu hỏi mẫu?\n\n**Đáp án ngắn:**\n\n- **01.01A:** Trả lời mẫu.\n\n## Tiếp theo\n\nĐoạn kết.";
+    const result = renderMarkdown(source, current, catalog);
+    expect(result.html).toContain('<details class="answer-spoiler">');
+    expect(result.html).toContain("Hiện đáp án gợi ý");
+    expect(result.html).toContain("Trả lời mẫu.");
+    expect(result.html).toContain("Đoạn kết.");
+    expect(
+      result.html.indexOf("</details>"),
+    ).toBeLessThan(result.html.indexOf("Đoạn kết."));
   });
 });

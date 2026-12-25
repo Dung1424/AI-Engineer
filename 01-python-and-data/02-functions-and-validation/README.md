@@ -69,6 +69,6 @@ Tiếp theo viết `separate_scores(values)`: gọi lại hàm trên, gom các �
 python check_exercises.py --lesson 02
 ```
 
-Bạn đạt bài khi phân biệt được trả về một giá trị hợp lệ với báo một lỗi, và giải thích vì sao không nên âm thầm đổi điểm sai thành 0. Có thể đối chiếu [đáp án](solutions.py) sau khi thử.
+Bạn đạt bài khi phân biệt được trả về một giá trị hợp lệ với báo một lỗi, và giải thích vì sao không nên âm thầm đổi điểm sai thành 0. Có thể đối chiếu **đáp án** (mở tab *Thực hành & đáp án* ngay trong bài) sau khi thử.
 
 [Bài tiếp theo CSV và JSON](../03-csv-and-json/README.md)

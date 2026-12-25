@@ -2,7 +2,7 @@
 
 Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.md)**. Mỗi chặng có thư mục riêng, đánh số theo lộ trình 36 tuần trong bản Word.
 
-**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ sáu chặng, bài đọc, tài liệu đồng hành và các project. Có thể viết và chạy code ngay trong bài, kiểm bài tập Python và xem biểu đồ/kết quả. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
+**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ bảy chặng (198 bài học), 7 khu thực nghiệm tương tác, bộ Flashcard ôn tập, chế độ nền tối (Dark Mode) và bảng điều khiển 12 repo ứng dụng. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
 
 ## Lộ trình đang học
 
@@ -14,9 +14,10 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 | 4 | [Deep Learning](04-deep-learning/README.md) | 17–22 |
 | 5 | [LLM và RAG](05-llm-and-rag/README.md) | 23–28 |
 | 6 | [Công cụ và workflow](06-tools-and-workflows/README.md) | 29–32 |
+| 7 | [Triển khai Production & MLOps](07-deployment-and-mlops/README.md) | 33–36 |
 | Tiếp theo | [Các repo ứng dụng AI](projects/README.md) | Học lần lượt theo project |
 
-Chặng 1–6 đã có bài đọc, ví dụ chạy được, bài tự làm, đáp án và bộ tự kiểm tra. Theo lựa chọn hiện tại, tạm dừng giáo trình chặng cuối để tập trung xây các repo ứng dụng, chạy local và có giao diện.
+Chặng 1–7 đã có đầy đủ bài đọc, ví dụ Python chạy được, bài tự làm, đáp án ẩn dạng Active Recall và khu mô phỏng tương tác. Song song đó là 12 repo ứng dụng AI hoàn chỉnh chạy local có giao diện.
 
 **Đang học [repo 12 — Phân tích Video & Giám sát Khu vực AI (Mây Vision)](projects/12-video-analytics/README.md):** nhận diện & bám vết đa đối tượng bằng **YOLO11n + ByteTrack** và **Motion Centroid Tracker**, vẽ trực tiếp **Vùng cấm (ROI Polygon)** & **Vạch đếm 2 chiều (In/Out)** trên HTML5 Canvas, lọc báo động giả theo *Dwell Time* & *Cooldown*, cắt ảnh bằng chứng JPEG, xuất video overlay H.264 tua theo sự kiện và tóm tắt Cloudflare AI; FastAPI `8022`, Vue `5186`. Xem [kiến trúc](projects/12-video-analytics/docs/ARCHITECTURE.md), [API](projects/12-video-analytics/docs/API.md) và [kế hoạch triển khai](projects/12-video-analytics/docs/IMPLEMENTATION_PLAN.md).
 

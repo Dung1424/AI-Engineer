@@ -60,6 +60,6 @@ Viết `mean_by_group(clean_df)` trả `{"A": 7.0, "B": 7.0}` cho bộ mẫu. N�
 python check_exercises.py --lesson 05
 ```
 
-Bạn đạt bài khi giải thích được thứ tự lọc rồi loại trùng, và cho thấy bảng đầu vào chưa bị sửa. Đối chiếu [đáp án](solutions.py) sau khi thử.
+Bạn đạt bài khi giải thích được thứ tự lọc rồi loại trùng, và cho thấy bảng đầu vào chưa bị sửa. Đối chiếu **đáp án** (mở tab *Thực hành & đáp án* ngay trong bài) sau khi thử.
 
 [Bài tiếp theo Dự án cuối chặng](../06-csv-pipeline/README.md)

@@ -11,11 +11,11 @@ const catalog = JSON.parse(
   readFileSync("public/content/catalog.json", "utf8"),
 ) as Catalog;
 describe("Không bỏ sót bài hoặc đưa dữ liệu runtime vào web", () => {
-  it("đủ sáu chặng và đúng 186 bài theo file thực tế", () => {
+  it("đủ bảy chặng và đúng 198 bài theo file thực tế", () => {
     expect(catalog.courses.map((course) => course.lessonPaths.length)).toEqual([
-      7, 34, 41, 40, 32, 32,
+      7, 34, 41, 40, 32, 32, 12,
     ]);
-    expect(catalog.stats.lessons).toBe(186);
+    expect(catalog.stats.lessons).toBe(198);
     for (const course of catalog.courses) {
       const expected =
         course.number === 1

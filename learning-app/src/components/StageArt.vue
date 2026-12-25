@@ -198,7 +198,12 @@ defineProps<{ variant: number }>();
       opacity=".65"
     />
   </svg>
-  <svg v-else viewBox="0 0 170 104" fill="none" aria-hidden="true">
+  <svg
+    v-else-if="variant === 6"
+    viewBox="0 0 170 104"
+    fill="none"
+    aria-hidden="true"
+  >
     <path
       d="M51 33h32v39h33M83 33h33"
       stroke="currentColor"
@@ -239,5 +244,50 @@ defineProps<{ variant: number }>();
       stroke-linecap="round"
       stroke-linejoin="round"
     />
+  </svg>
+  <svg v-else viewBox="0 0 170 104" fill="none" aria-hidden="true">
+    <rect
+      x="28"
+      y="20"
+      width="48"
+      height="64"
+      rx="9"
+      fill="var(--art-bg,#e7f8f1)"
+      stroke="currentColor"
+    />
+    <path
+      d="M38 36h28M38 48h20M38 60h24"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      opacity=".35"
+    />
+    <circle cx="42" cy="72" r="3" fill="currentColor" opacity=".75" />
+    <circle cx="52" cy="72" r="3" fill="currentColor" opacity=".35" />
+    <path
+      d="M76 52h24m-7-7 7 7-7 7"
+      stroke="currentColor"
+      stroke-width="2.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      opacity=".65"
+    />
+    <rect
+      x="104"
+      y="24"
+      width="42"
+      height="56"
+      rx="9"
+      fill="var(--art-bg,#e7f8f1)"
+      stroke="currentColor"
+    />
+    <path
+      d="m114 62 7-10 6 5 9-13"
+      stroke="currentColor"
+      stroke-width="2.3"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <circle cx="136" cy="44" r="3" fill="currentColor" />
   </svg>
 </template>

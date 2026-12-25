@@ -33,6 +33,11 @@ export const router = createRouter({
       component: () => import("./views/KnowledgeView.vue"),
     },
     {
+      path: "/practice",
+      name: "practice",
+      component: () => import("./views/PracticeView.vue"),
+    },
+    {
       path: "/library",
       redirect: { path: "/knowledge", query: { tab: "files" } },
     },
@@ -49,7 +54,7 @@ export const router = createRouter({
     if (to.hash)
       return {
         el: to.hash,
-        top: /^0[1-6]-/.test(String(to.params.path ?? "")) ? 220 : 145,
+        top: /^0[1-7]-/.test(String(to.params.path ?? "")) ? 220 : 145,
       };
     return { top: 0 };
   },

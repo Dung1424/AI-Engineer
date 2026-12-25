@@ -194,4 +194,4 @@ python 05-calculus/example.py
 python check_exercises.py --module 05
 ```
 
-Viết `finite_difference` và `linear_gradients` trong `exercises.py`; đối chiếu từng đạo hàm bằng sai phân. Đầu vào sai shape, không hữu hạn hoặc h không dương phải được từ chối theo docstring. [Đáp án code](../05-calculus/solutions.py) · [Tiếp bài 07 — Gradient descent](../06-optimization-and-ml/README.md).
+Viết `finite_difference` và `linear_gradients` trong `exercises.py`; đối chiếu từng đạo hàm bằng sai phân. Đầu vào sai shape, không hữu hạn hoặc h không dương phải được từ chối theo docstring. **Đáp án code** (mở tab *Thực hành & đáp án* ngay trong bài) · [Tiếp bài 07 — Gradient descent](../06-optimization-and-ml/README.md).

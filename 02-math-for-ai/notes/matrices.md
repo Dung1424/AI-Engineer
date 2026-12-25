@@ -138,4 +138,4 @@ python check_exercises.py --module 02
 
 Trong `exercises.py`, viết `matrix_product` và `batch_predict`, kiểm tra shape rồi dùng `@`. Bias là một số, weights là vector 1D, ma trận không rỗng và không sửa đầu vào. Hợp đồng đang xét đầu vào số hữu hạn; sai shape phải báo `ValueError`.
 
-[Đáp án code](../02-linear-algebra/matrix_solutions.py) · [Tiếp bài 04 — Thống kê](../03-statistics/README.md).
+**Đáp án code** (mở tab *Thực hành & đáp án* ngay trong bài) · [Tiếp bài 04 — Thống kê](../03-statistics/README.md).

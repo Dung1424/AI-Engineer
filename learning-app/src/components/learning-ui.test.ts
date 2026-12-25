@@ -89,11 +89,11 @@ describe("Chuyển bài ở mọi chặng", () => {
       expect(learning.state.value.completed).toEqual([]);
     },
   );
-  it("mở riêng exercises.py vẫn có chuyển bài và nút về bài học", async () => {
+  it("mở riêng file Python trong phần học vẫn có chuyển bài và nút về bài học", async () => {
     vi.mocked(loadText).mockReset().mockResolvedValue("print(42)");
     const router = await routerForTest();
     const course = catalog.courses[0]!;
-    await router.push("/read/01-python-and-data/01-python-basics/exercises.py");
+    await router.push("/read/01-python-and-data/06-csv-pipeline/run.py");
     const wrapper = mount(ReaderView, {
       global: {
         plugins: [router],
@@ -107,10 +107,10 @@ describe("Chuyển bài ở mọi chặng", () => {
     await flushPromises();
     const navigation = wrapper.get('[aria-label="Chuyển bài nhanh"]');
     expect(navigation.get(".lesson-return").attributes("href")).toBe(
-      "/read/" + course.lessonPaths[0],
+      "/read/" + course.lessonPaths[5],
     );
     expect(navigation.get(".lesson-step-next").attributes("href")).toBe(
-      "/read/" + course.lessonPaths[1],
+      "/read/" + course.lessonPaths[6],
     );
   });
 });
@@ -190,13 +190,11 @@ describe("Thao tác tìm và đối chiếu bài học", () => {
     expect(router.currentRoute.value.path).toContain(path);
     expect(wrapper.emitted("close")).toHaveLength(1);
   });
-  it("code đáp án chỉ hiện sau thao tác mở riêng; lời giải chọn đúng mã bài", async () => {
+  it("đáp án thử thách chỉ hiện sau thao tác mở riêng; lời giải tính tay chọn đúng mã bài", async () => {
     vi.mocked(loadText).mockImplementation(async (path) =>
       path.endsWith("WORKBOOK_ANSWERS.md")
         ? "# Đáp án\n\n## 01.01 — Tỷ lệ\n\nLời giải đúng bài đầu.\n\n## 01.02 — Biến\n\nLời giải bài khác."
-        : path.endsWith("solutions.py")
-          ? "def answer():\n    return 42"
-          : 'print("ví dụ")',
+        : 'print("ví dụ")',
     );
     const router = await routerForTest(),
       document = catalog.documents.find(
@@ -211,6 +209,10 @@ describe("Thao tác tìm và đối chiếu bài học", () => {
           [learningKey as symbol]: createLearning(catalog, null),
         },
         stubs: {
+          CodeEditor: {
+            props: ["modelValue"],
+            template: '<textarea :value="modelValue" />',
+          },
           MarkdownContent: {
             props: ["source"],
             template: '<div class="answer-preview">{{source}}</div>',
@@ -220,16 +222,18 @@ describe("Thao tác tìm và đối chiếu bài học", () => {
     });
     wrappers.push(wrapper);
     await flushPromises();
+    expect(wrapper.find(".ls-solution-box").exists()).toBe(false);
     const solutionButton = wrapper
-      .findAll(".practice-file-tabs button")
-      .find((button) => button.text() === "solutions.py")!;
+      .findAll(".ls-actions button")
+      .find((button) => button.text().includes("Xem đáp án"))!;
     await solutionButton.trigger("click");
     await flushPromises();
-    expect(wrapper.find(".practice-code").exists()).toBe(false);
-    expect(wrapper.get(".answer-gate").text()).toContain("Thử tự làm trước");
+    expect(wrapper.get(".answer-gate").text()).toContain("Thử tự viết trước");
     await wrapper.get(".answer-gate button").trigger("click");
     await flushPromises();
-    expect(wrapper.get(".practice-code").text()).toContain("return 42");
+    expect(wrapper.get(".ls-solution-box").text()).toContain("pct_change");
+    await wrapper.get(".lesson-answer button").trigger("click");
+    await flushPromises();
     expect(wrapper.get(".answer-preview").text()).toContain(
       "Lời giải đúng bài đầu",
     );

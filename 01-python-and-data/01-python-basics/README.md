@@ -58,6 +58,6 @@ python check_exercises.py --lesson 01
 
 ## Khi nào chuyển bài
 
-Bạn cần giải thích được vì sao biến tổng/đếm nằm trước vòng lặp, phân biệt `print` với `return`, và xử lý được danh sách rỗng (`[]` không bị lỗi chia cho `0`). Tự viết thêm một trường hợp kiểm tra cho mỗi hàm. Sau khi thử, có thể đối chiếu [đáp án](solutions.py).
+Bạn cần giải thích được vì sao biến tổng/đếm nằm trước vòng lặp, phân biệt `print` với `return`, và xử lý được danh sách rỗng (`[]` không bị lỗi chia cho `0`). Tự viết thêm một trường hợp kiểm tra cho mỗi hàm. Sau khi thử, có thể đối chiếu **đáp án** (mở tab *Thực hành & đáp án* ngay trong bài).
 
 [Bài tiếp theo Hàm và kiểm tra dữ liệu](../02-functions-and-validation/README.md)

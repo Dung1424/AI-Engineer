@@ -101,6 +101,21 @@ export const stageDefinitions = [
     outcome: "Xây workflow báo cáo có state, retry và kiểm soát hành động.",
     tags: ["Tool calling", "Workflow", "Agent"],
   },
+  {
+    id: "07-deployment-and-mlops",
+    number: 7,
+    title: "Triển khai & MLOps",
+    shortTitle: "Triển khai & MLOps",
+    eyebrow: "ĐƯA AI RA PRODUCTION",
+    description:
+      "Đóng gói Docker, CI/CD, Eval Gate, tối ưu FastAPI/VRAM, giám sát drift và chuẩn bị portfolio.",
+    icon: "Rocket",
+    color: "emerald",
+    duration: "4 tuần tham khảo",
+    outcome:
+      "Đóng gói, kiểm thử tự động, triển khai an toàn và thuyết trình hệ thống AI thực tế.",
+    tags: ["Docker", "CI/CD", "MLOps"],
+  },
 ];
 export const contentRoots = [
   ...stageDefinitions.map((stage) => stage.id),
@@ -462,12 +477,116 @@ export async function buildContent() {
     return { ...project, description: guide.purpose };
   });
   await buildProjectBlueprints({ appRoot, repositoryRoot, documents });
+  const flashcards = await buildFlashcards({
+    repositoryRoot,
+    courses,
+    documents,
+  });
   await writeFile(path.join(output, "catalog.json"), JSON.stringify(catalog));
   await writeFile(path.join(output, "search.json"), JSON.stringify(search));
+  await writeFile(
+    path.join(output, "flashcards.json"),
+    JSON.stringify(flashcards),
+  );
   console.log(
-    `Đã lập mục lục: ${courses.length} chặng · ${catalog.stats.lessons} bài chính · ${catalog.stats.markdown} tài liệu Markdown · ${documents.length} file.`,
+    `Đã lập mục lục: ${courses.length} chặng · ${catalog.stats.lessons} bài chính · ${catalog.stats.markdown} tài liệu Markdown · ${documents.length} file · ${flashcards.length} flashcard.`,
   );
   return catalog;
+}
+
+async function buildFlashcards({ repositoryRoot, courses, documents }) {
+  const cards = [];
+  const stageAnswers = new Map();
+  for (const course of courses) {
+    const answerFile = path.join(repositoryRoot, course.id, "WORKBOOK_ANSWERS.md");
+    try {
+      const content = await readFile(answerFile, "utf8");
+      const map = new Map();
+      const lines = content.split("\n");
+      for (const line of lines) {
+        const match = line.match(/^\*\*(\d+\.\d+[A-Z])\.\*\*\s+(.+)$/);
+        if (match) map.set(match[1], clean(match[2]));
+      }
+      stageAnswers.set(course.id, map);
+    } catch {
+      /* Chặng không có WORKBOOK_ANSWERS.md riêng thì dùng đáp án ngắn ngay trong bài. */
+    }
+  }
+
+  for (const course of courses) {
+    const fallbackAnswers = stageAnswers.get(course.id) ?? new Map();
+    for (const lessonPath of course.lessonPaths) {
+      const doc = documents.find((item) => item.path === lessonPath);
+      if (!doc) continue;
+      let text = "";
+      try {
+        text = await readFile(path.join(repositoryRoot, lessonPath), "utf8");
+      } catch {
+        continue;
+      }
+      const inlineAnswers = new Map();
+      for (const match of text.matchAll(/^-\s+\*\*(\d+\.\d+[A-Z]):\*\*\s+(.+)$/gm)) {
+        inlineAnswers.set(match[1], clean(match[2]));
+      }
+      for (const match of text.matchAll(/^\*\*(\d+\.\d+[A-Z])\.\*\*\s+(.+)$/gm)) {
+        const code = match[1];
+        const question = clean(match[2]);
+        const answer = inlineAnswers.get(code) ?? fallbackAnswers.get(code);
+        if (!question || !answer) continue;
+        cards.push({
+          id: `${course.id}:${code}`,
+          kind: "exercise",
+          code,
+          courseId: course.id,
+          groupLabel: `Chặng ${course.number} · ${course.shortTitle}`,
+          topic: doc.title,
+          question,
+          answer,
+          sourcePath: lessonPath,
+        });
+      }
+    }
+  }
+
+  try {
+    const glossaryPath = "docs/GLOSSARY.md";
+    const glossary = await readFile(
+      path.join(repositoryRoot, glossaryPath),
+      "utf8",
+    );
+    const sections = glossary.split(/^###\s+/m).slice(1);
+    let idx = 0;
+    for (const section of sections) {
+      const [headerLine, ...restLines] = section.split("\n");
+      const term = clean(headerLine ?? "");
+      if (!term) continue;
+      const bodyLines = [];
+      for (const line of restLines) {
+        if (/^##\s+/.test(line)) break;
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("---")) continue;
+        bodyLines.push(clean(trimmed.replace(/^[-*]\s+/, "")));
+      }
+      const answer = bodyLines.join(" ").trim();
+      if (!answer) continue;
+      idx++;
+      cards.push({
+        id: `glossary:${idx}`,
+        kind: "glossary",
+        code: `T-${String(idx).padStart(2, "0")}`,
+        courseId: "glossary",
+        groupLabel: "Sổ tay thuật ngữ AI",
+        topic: term,
+        question: `Giải thích khái niệm: ${term}`,
+        answer,
+        sourcePath: glossaryPath,
+      });
+    }
+  } catch {
+    /* Bỏ qua nếu chưa có docs/GLOSSARY.md */
+  }
+
+  return cards;
 }
 if (
   process.argv[1] &&

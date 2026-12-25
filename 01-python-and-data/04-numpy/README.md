@@ -59,6 +59,6 @@ Trong `exercises.py`, viết `column_statistics(X)`, `standardize(X, mean, std)`
 python check_exercises.py --lesson 04
 ```
 
-Bạn đạt bài khi tính tay được một hàng, giải thích shape đầu ra và xử lý một cột không đổi. Sau khi thử, xem [đáp án](solutions.py).
+Bạn đạt bài khi tính tay được một hàng, giải thích shape đầu ra và xử lý một cột không đổi. Sau khi thử, xem **đáp án** (mở tab *Thực hành & đáp án* ngay trong bài).
 
 [Bài tiếp theo pandas](../05-pandas/README.md)

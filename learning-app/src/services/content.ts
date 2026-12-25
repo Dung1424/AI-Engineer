@@ -1,4 +1,4 @@
-import type { Catalog, SearchEntry } from "../types";
+import type { Catalog, Flashcard, SearchEntry } from "../types";
 
 export const readerPath = (path: string) =>
   "/read/" + path.split("/").map(encodeURIComponent).join("/");
@@ -59,6 +59,15 @@ export function loadSearch() {
     .then((response) => response.json())
     .catch((error) => {
       searchPromise = undefined;
+      throw error;
+    }));
+}
+let flashcardsPromise: Promise<Flashcard[]> | undefined;
+export function loadFlashcards(): Promise<Flashcard[]> {
+  return (flashcardsPromise ??= fetchChecked("/content/flashcards.json")
+    .then((response) => response.json())
+    .catch((error) => {
+      flashcardsPromise = undefined;
       throw error;
     }));
 }

@@ -148,4 +148,4 @@ python 03-statistics/example.py
 python check_exercises.py --module 03
 ```
 
-Tự viết bốn hàm trong `exercises.py` bằng Python thường. Median không sửa list gốc; từ chối đầu vào rỗng, mẫu số sai và tương quan không xác định theo docstring. [Đáp án code](../03-statistics/solutions.py) · [Tiếp bài 05 — Xác suất](../04-probability/README.md).
+Tự viết bốn hàm trong `exercises.py` bằng Python thường. Median không sửa list gốc; từ chối đầu vào rỗng, mẫu số sai và tương quan không xác định theo docstring. **Đáp án code** (mở tab *Thực hành & đáp án* ngay trong bài) · [Tiếp bài 05 — Xác suất](../04-probability/README.md).

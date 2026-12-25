@@ -11,7 +11,7 @@ const catalog = JSON.parse(
 const documentAt = (path: string) =>
   catalog.documents.find((document) => document.path === path)!;
 
-it("toàn bộ 186 bài của sáu chặng chuyển đúng thứ tự, kể cả ranh giới giữa các phần", () => {
+it("toàn bộ 198 bài của bảy chặng chuyển đúng thứ tự, kể cả ranh giới giữa các phần", () => {
   let count = 0;
   for (const course of catalog.courses) {
     for (const [position, path] of course.lessonPaths.entries()) {
@@ -29,7 +29,7 @@ it("toàn bộ 186 bài của sáu chặng chuyển đúng thứ tự, kể cả
       count++;
     }
   }
-  expect(count).toBe(186);
+  expect(count).toBe(198);
 });
 
 it("bài cuối dẫn sang chặng kế; chặng cuối dẫn về ôn tập", () => {
@@ -49,7 +49,7 @@ it("bài cuối dẫn sang chặng kế; chặng cuối dẫn về ôn tập", (
   });
 });
 
-it("tổng quan → chuẩn bị → bài đầu cho cả sáu chặng", () => {
+it("tổng quan → chuẩn bị → bài đầu cho cả bảy chặng", () => {
   for (const course of catalog.courses) {
     const intro = lessonNavigation(
       catalog,

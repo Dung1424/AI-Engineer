@@ -11,6 +11,7 @@ import {
 import { useRoute } from "vue-router";
 import { catalogKey, learningKey } from "./context";
 import { createLearning, type LearningStore } from "./composables/useLearning";
+import { useTheme } from "./composables/useTheme";
 import { loadCatalog, readerPath } from "./services/content";
 import { isReferenceDocument } from "./services/references";
 import type { Catalog } from "./types";
@@ -23,6 +24,7 @@ const catalog = shallowRef<Catalog>(),
   error = ref(""),
   searchOpen = ref(false),
   sidebarOpen = ref(false);
+const { theme, toggleTheme } = useTheme();
 const route = useRoute();
 // Dependencies được provide bằng object ổn định trước khi khởi tạo các trang con.
 async function initialize() {
@@ -74,9 +76,11 @@ const breadcrumb = computed(() =>
         ? activeProject.value.title
         : inKnowledge.value
           ? "Kho kiến thức"
-          : route.name === "notebook"
-            ? "Sổ tay của tôi"
-            : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
+          : route.name === "practice"
+            ? "Luyện thi & Phỏng vấn"
+            : route.name === "notebook"
+              ? "Sổ tay của tôi"
+              : (activeCourse.value?.title ?? "Tài liệu tham khảo"),
 );
 function keyboard(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -145,13 +149,17 @@ onBeforeUnmount(() => {
         ><RouterLink to="/knowledge" :class="{ active: inKnowledge }"
           ><AppIcon name="BookOpen" /><span>Kho kiến thức</span></RouterLink
         ><RouterLink
+          to="/practice"
+          :class="{ active: route.name === 'practice' }"
+          ><AppIcon name="ClipboardCheck" /><span>Luyện thi &amp; Phỏng vấn</span></RouterLink
+        ><RouterLink
           to="/notebook"
           :class="{ active: route.name === 'notebook' }"
           ><AppIcon name="NotebookPen" /><span>Sổ tay của tôi</span></RouterLink
         >
       </nav>
       <div class="sidebar-section-label path-label">
-        LỘ TRÌNH HỌC <span>6 CHẶNG</span>
+        LỘ TRÌNH HỌC <span>{{ catalog.courses.length }} CHẶNG</span>
       </div>
       <nav aria-label="Các chặng học" class="stage-nav">
         <RouterLink
@@ -213,6 +221,22 @@ onBeforeUnmount(() => {
             <AppIcon name="Search" :size="17" /><span
               >Tìm bài học, kiến thức…</span
             ><kbd>⌘ K</kbd></button
+          ><button
+            type="button"
+            class="icon-button theme-toggle-btn"
+            :aria-label="
+              theme === 'dark'
+                ? 'Chuyển sang giao diện sáng'
+                : 'Chuyển sang giao diện tối'
+            "
+            :title="
+              theme === 'dark'
+                ? 'Chuyển sang giao diện sáng'
+                : 'Chuyển sang giao diện tối'
+            "
+            @click="toggleTheme"
+          >
+            <AppIcon :name="theme === 'dark' ? 'Sun' : 'Moon'" :size="18" /></button
           ><span class="topbar-divider"></span
           ><span class="avatar" title="Tiến độ lưu trên trình duyệt này"
             ><AppIcon name="GraduationCap" :size="20"

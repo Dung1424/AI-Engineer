@@ -138,7 +138,7 @@ const shortcuts = [
     <section id="learning-path" class="path-section">
       <div class="section-heading">
         <div>
-          <h2>Lộ trình học của bạn <span class="count-badge">6 chặng</span></h2>
+          <h2>Lộ trình học của bạn <span class="count-badge">{{ catalog.courses.length }} chặng</span></h2>
           <p>Nền tảng trước, ứng dụng sau. Bạn luôn có thể quay lại để ôn.</p>
         </div>
         <span class="section-caption"

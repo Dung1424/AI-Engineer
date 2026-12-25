@@ -164,6 +164,9 @@ export function renderMarkdown(
   // Renderer nhận token ở vị trí index, không mặc định token đầu tiên của tài liệu.
   md.renderer.rules.math_inline = (tokens, index) =>
     math(tokens[index]!.content, false);
+  md.renderer.rules.answer_spoiler_open = () =>
+    `<details class="answer-spoiler"><summary><span>Hiện đáp án gợi ý</span><small>Tự trả lời trước khi mở</small></summary><div class="answer-spoiler-body">`;
+  md.renderer.rules.answer_spoiler_close = () => `</div></details>`;
   md.renderer.rules.fence = (tokens, index) => {
     const token = tokens[index]!,
       language = token.info.trim().split(/\s+/)[0] ?? "";
@@ -303,5 +306,46 @@ export function renderMarkdown(
   }
   if (tokens[0]?.type === "heading_open" && tokens[0].tag === "h1")
     tokens.splice(0, 3);
+  // Tự động gom khối "**Đáp án ngắn:**" vào thẻ <details> để người học tự nghĩ trước khi đối chiếu.
+  for (let index = 0; index < tokens.length - 2; index++) {
+    const opening = tokens[index],
+      inline = tokens[index + 1],
+      closing = tokens[index + 2];
+    if (
+      opening?.type !== "paragraph_open" ||
+      opening.level !== 0 ||
+      inline?.type !== "inline" ||
+      closing?.type !== "paragraph_close"
+    )
+      continue;
+    const labelText = normalize(
+      (inline.children ?? []).map((child) => child.content).join("").trim(),
+    );
+    const labelMatch = labelText.match(/^dap an (?:ngan|goi y)\s*:\s*(.*)$/);
+    if (!labelMatch) continue;
+    let bodyEnd = index + 3;
+    let depth = 0;
+    while (bodyEnd < tokens.length) {
+      const token = tokens[bodyEnd]!;
+      if (depth === 0 && (token.type === "heading_open" || token.type === "hr"))
+        break;
+      depth += token.nesting;
+      bodyEnd++;
+    }
+    if (bodyEnd === index + 3 && !labelMatch[1]) continue;
+    const onlyHeadingLabel = !labelMatch[1];
+    const TokenCtor = new md.core.State("", md, {}).Token;
+    const openToken = new TokenCtor("answer_spoiler_open", "details", 1);
+    const closeToken = new TokenCtor("answer_spoiler_close", "details", -1);
+    if (onlyHeadingLabel) {
+      const inner = tokens.slice(index + 3, bodyEnd);
+      tokens.splice(index, bodyEnd - index, openToken, ...inner, closeToken);
+      index += inner.length + 1;
+    } else {
+      const inner = tokens.slice(index, bodyEnd);
+      tokens.splice(index, bodyEnd - index, openToken, ...inner, closeToken);
+      index += inner.length + 1;
+    }
+  }
   return { html: md.renderer.render(tokens, md.options, {}), headings };
 }

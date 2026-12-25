@@ -61,6 +61,17 @@ export interface SearchEntry {
   courseId: string | null;
   text: string;
 }
+export interface Flashcard {
+  id: string;
+  kind: "exercise" | "glossary";
+  code: string;
+  courseId: string;
+  groupLabel: string;
+  topic: string;
+  question: string;
+  answer: string;
+  sourcePath: string;
+}
 export interface LearningState {
   version: 1;
   completed: string[];

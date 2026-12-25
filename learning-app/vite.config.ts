@@ -1,11 +1,13 @@
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
 import { codeRunnerPlugin } from "./server/runner";
+import { projectsManagerPlugin } from "./server/projects";
 
 export default defineConfig({
   plugins: [
     vue(),
     codeRunnerPlugin(),
+    projectsManagerPlugin(),
     {
       name: "ai-path-local-health",
       configureServer(server) {

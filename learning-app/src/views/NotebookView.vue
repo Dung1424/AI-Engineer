@@ -1,13 +1,26 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useCatalog, useLearning } from "../context";
 import { readerPath } from "../services/content";
 import AppIcon from "../components/AppIcon.vue";
 const catalog = useCatalog(),
   learning = useLearning(),
-  tab = ref("notes"),
+  route = useRoute(),
+  router = useRouter(),
+  tab = ref(route.query.tab === "bookmarks" ? "bookmarks" : "notes"),
   message = ref(""),
   fileInput = ref<HTMLInputElement>();
+if (route.query.tab === "flashcards") {
+  router.replace("/practice?tab=drills");
+}
+function selectTab(next: "notes" | "bookmarks") {
+  tab.value = next;
+  router.replace({
+    path: "/notebook",
+    query: next === "notes" ? {} : { tab: next },
+  });
+}
 const notes = computed(() =>
   Object.entries(learning.state.value.notes)
     .filter(([, text]) => text.trim())
@@ -109,7 +122,7 @@ function stageName(id: string | null) {
         role="tab"
         :aria-selected="tab === 'notes'"
         :class="{ active: tab === 'notes' }"
-        @click="tab = 'notes'"
+        @click="selectTab('notes')"
       >
         <AppIcon name="NotebookPen" :size="17" />Ghi chú<span>{{
           notes.length
@@ -118,7 +131,7 @@ function stageName(id: string | null) {
         role="tab"
         :aria-selected="tab === 'bookmarks'"
         :class="{ active: tab === 'bookmarks' }"
-        @click="tab = 'bookmarks'"
+        @click="selectTab('bookmarks')"
       >
         <AppIcon name="Bookmark" :size="17" />Bài đã lưu<span>{{
           bookmarks.length

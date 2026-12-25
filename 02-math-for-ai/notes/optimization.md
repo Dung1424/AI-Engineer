@@ -181,4 +181,4 @@ Tại sao trừ số âm lại giúp tăng tham số đúng hướng? Vượt qu
 
 Làm bài 07 trong [WORKBOOK.md](../WORKBOOK.md), tính lại bước đầu không nhìn bảng. Sau đó thử `--learning-rate 0.005 --steps 20`, ghi loss trước/sau và so với mặc định. Chỉ thay một yếu tố mỗi lần. Dữ liệu và learning rate có thể khiến loss tăng; không sửa lịch sử để nó trông như đang giảm.
 
-Bạn hoàn thành khi tự giải thích được cả bước toán lẫn file kết quả. [Đáp án code](../06-optimization-and-ml/solutions.py) · [Chặng 3 — Machine Learning](../../03-machine-learning/README.md).
+Bạn hoàn thành khi tự giải thích được cả bước toán lẫn file kết quả. **Đáp án code** (mở tab *Thực hành & đáp án* ngay trong bài) · [Chặng 3 — Machine Learning](../../03-machine-learning/README.md).

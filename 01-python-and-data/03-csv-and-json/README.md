@@ -59,6 +59,6 @@ Hoàn thành ba hàm trong `exercises.py`. Bài này chỉ dùng `scores_clean.c
 python check_exercises.py --lesson 03
 ```
 
-Bạn đạt bài khi tự đọc được file JSON vừa ghi, kiểm tra con số từ CSV và giải thích được lỗi đường dẫn. Sau khi thử, xem [đáp án](solutions.py) nếu cần.
+Bạn đạt bài khi tự đọc được file JSON vừa ghi, kiểm tra con số từ CSV và giải thích được lỗi đường dẫn. Sau khi thử, xem **đáp án** (mở tab *Thực hành & đáp án* ngay trong bài) nếu cần.
 
 [Bài tiếp theo NumPy](../04-numpy/README.md)

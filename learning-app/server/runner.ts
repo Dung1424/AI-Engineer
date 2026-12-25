@@ -59,6 +59,7 @@ const stages = [
   "04-deep-learning",
   "05-llm-and-rag",
   "06-tools-and-workflows",
+  "07-deployment-and-mlops",
 ];
 const allowedArtifacts = new Set([
   ".png",

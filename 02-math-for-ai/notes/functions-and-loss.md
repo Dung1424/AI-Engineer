@@ -148,6 +148,6 @@ python 06-optimization-and-ml/loss_example.py
 python check_exercises.py --module 06
 ```
 
-Tự viết `linear_predict`, `mean_absolute_error`, `mean_squared_error` trong `exercises.py`. List chứa số hữu hạn, phải cùng độ dài và không rỗng; vi phạm báo `ValueError`. Xem [solutions.py](../06-optimization-and-ml/loss_solutions.py) sau khi thử.
+Tự viết `linear_predict`, `mean_absolute_error`, `mean_squared_error` trong `exercises.py`. List chứa số hữu hạn, phải cùng độ dài và không rỗng; vi phạm báo `ValueError`. Xem **solutions.py** (mở tab *Thực hành & đáp án* ngay trong bài) sau khi thử.
 
 Bạn đạt bài khi tự dựng được bảng sai số và giải thích tác động của w,b cùng sự khác nhau giữa MAE/MSE. [Tiếp bài 02 — Vector](../02-linear-algebra/README.md).

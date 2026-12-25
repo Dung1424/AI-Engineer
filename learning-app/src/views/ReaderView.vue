@@ -24,6 +24,7 @@ import DlPlayground from "../components/DlPlayground.vue";
 import LlmRagPlayground from "../components/LlmRagPlayground.vue";
 import WorkflowPlayground from "../components/WorkflowPlayground.vue";
 import PythonDataPlayground from "../components/PythonDataPlayground.vue";
+import DeploymentPlayground from "../components/DeploymentPlayground.vue";
 import PracticePanel from "../components/PracticePanel.vue";
 import LessonNavigation from "../components/LessonNavigation.vue";
 const CodeLab = defineAsyncComponent(
@@ -288,6 +289,10 @@ async function copyLink() {
             />
             <WorkflowPlayground
               v-else-if="current.kind === 'markdown' && current.path.startsWith('06-tools-and-workflows/')"
+              :path="current.path"
+            />
+            <DeploymentPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('07-deployment-and-mlops/')"
               :path="current.path"
             />
             <MarkdownContent

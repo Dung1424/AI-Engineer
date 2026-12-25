@@ -201,7 +201,7 @@ const kindLabels: Record<string, string> = {
         <p class="eyebrow">TRA CỨU NHANH · CẨM NANG · KHO TÀI LIỆU</p>
         <h1>Kho kiến thức<span class="heading-dot">.</span></h1>
         <p>
-          Gom gọn cẩm nang tổng quan, tra cứu thuật ngữ tức thì, bộ bài tập–đáp án 6 chặng và kho mã nguồn vào một nơi.
+          Gom gọn cẩm nang tổng quan, tra cứu thuật ngữ tức thì, bộ bài tập–đáp án {{ catalog.courses.length }} chặng và kho mã nguồn vào một nơi.
         </p>
       </div>
       <div class="knowledge-tabs" role="tablist" aria-label="Phân mục kho kiến thức">
@@ -266,8 +266,9 @@ const kindLabels: Record<string, string> = {
         </div>
         <p v-else class="glossary-empty">
           Chưa khớp trong 12 thuật ngữ nổi bật — mở
-          <RouterLink :to="readerPath('docs/GLOSSARY.md')">Sổ tay thuật ngữ đầy đủ</RouterLink>
-          hoặc nhấn <strong>⌘ K</strong> để tìm toàn bộ 186 bài.
+          <RouterLink :to="readerPath('docs/GLOSSARY.md')">Sổ tay thuật ngữ đầy đủ</RouterLink>,
+          <RouterLink to="/practice">Luyện thi &amp; Phỏng vấn</RouterLink>
+          hoặc nhấn <strong>⌘ K</strong> để tìm toàn bộ {{ catalog.stats.lessons }} bài.
         </p>
       </section>
 

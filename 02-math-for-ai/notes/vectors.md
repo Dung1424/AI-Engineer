@@ -146,6 +146,6 @@ python 02-linear-algebra/example.py
 python check_exercises.py --module 02
 ```
 
-Tự viết `dot_product`, `vector_norm`, `cosine_similarity` trong `exercises.py`. Dùng vòng lặp/sum và `math.sqrt`, không gọi hàm dot/norm có sẵn để làm hộ. Từ chối list rỗng, sai chiều và cosine với norm=0 theo docstring. Xem [solutions.py](../02-linear-algebra/solutions.py) sau khi thử.
+Tự viết `dot_product`, `vector_norm`, `cosine_similarity` trong `exercises.py`. Dùng vòng lặp/sum và `math.sqrt`, không gọi hàm dot/norm có sẵn để làm hộ. Từ chối list rỗng, sai chiều và cosine với norm=0 theo docstring. Xem **solutions.py** (mở tab *Thực hành & đáp án* ngay trong bài) sau khi thử.
 
 [Tiếp bài 03 — Ma trận](../02-linear-algebra/README.md).

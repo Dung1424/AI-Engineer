@@ -186,4 +186,4 @@ python 04-probability/example.py
 python check_exercises.py --module 04
 ```
 
-Hoàn thành `conditional_probability`, `bayes_posterior`, `binomial_probability`. Kiểm tra miền đầu vào theo docstring; không gán kết quả tùy ý khi mẫu số bằng 0. [Đáp án code](../04-probability/solutions.py) · [Tiếp bài 06 — Đạo hàm](../05-calculus/README.md).
+Hoàn thành `conditional_probability`, `bayes_posterior`, `binomial_probability`. Kiểm tra miền đầu vào theo docstring; không gán kết quả tùy ý khi mẫu số bằng 0. **Đáp án code** (mở tab *Thực hành & đáp án* ngay trong bài) · [Tiếp bài 06 — Đạo hàm](../05-calculus/README.md).

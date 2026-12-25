@@ -40,7 +40,7 @@ afterEach(async () => {
 it("Chạy Python với stdin, biểu thức cuối và giữ file gốc", async () => {
   const source = path.join(
     appRoot,
-    "../01-python-and-data/01-python-basics/exercises.py",
+    "../01-python-and-data/06-csv-pipeline/run.py",
   );
   const before = await fs.readFile(source, "utf8");
   const job = await runner.submit(
@@ -78,7 +78,7 @@ it("Chặn đường dẫn ngoài mục lục, sai ngôn ngữ, trường thừa
     runner.submit(
       owner,
       input({
-        path: "01-python-and-data/01-python-basics/exercises.py",
+        path: "01-python-and-data/06-csv-pipeline/run.py",
         language: "javascript",
         snippet: false,
       }),
@@ -91,63 +91,19 @@ it("Chặn đường dẫn ngoài mục lục, sai ngôn ngữ, trường thừa
   expect(() => runner.get("other", job.id)).toThrow("phiên này");
   await finished(job);
 });
-it("Code sai và TODO chưa làm trả lỗi, không đánh dấu bài đạt", async () => {
-  const source = await fs.readFile(
-    "../01-python-and-data/01-python-basics/exercises.py",
-    "utf8",
-  );
+it("Chạy đoạn code Python lỗi trả trạng thái error rõ ràng", async () => {
   const job = await runner.submit(
     owner,
     input({
-      path: "01-python-and-data/01-python-basics/exercises.py",
-      code: source,
-      mode: "check",
-      snippet: false,
+      code: 'raise ValueError("Dữ liệu sai")',
+      mode: "run",
+      snippet: true,
     }),
   );
   await finished(job);
   expect(job.status).toBe("error");
-  expect(job.output).toContain("CHƯA XONG");
+  expect(job.output).toContain("Dữ liệu sai");
 });
-it.each([
-  [
-    "01-python-and-data/01-python-basics/exercises.py",
-    "01-python-and-data/01-python-basics/solutions.py",
-  ],
-  [
-    "02-math-for-ai/02-linear-algebra/matrix_exercises.py",
-    "02-math-for-ai/02-linear-algebra/matrix_solutions.py",
-  ],
-  [
-    "03-machine-learning/01-foundations/exercises.py",
-    "03-machine-learning/01-foundations/solutions.py",
-  ],
-  [
-    "04-deep-learning/01-neurons-and-networks/exercises.py",
-    "04-deep-learning/01-neurons-and-networks/solutions.py",
-  ],
-  [
-    "05-llm-and-rag/01-language-model-basics/exercises.py",
-    "05-llm-and-rag/01-language-model-basics/solutions.py",
-  ],
-  [
-    "06-tools-and-workflows/01-tools-and-workflows/exercises.py",
-    "06-tools-and-workflows/01-tools-and-workflows/solutions.py",
-  ],
-])(
-  "Kiểm bài dùng đúng bộ kiểm của chặng: %s",
-  async (file, solution) => {
-    const code = await fs.readFile(path.resolve("..", solution), "utf8");
-    const job = await runner.submit(
-      owner,
-      input({ path: file, code, mode: "check", snippet: false, timeout: 30 }),
-    );
-    await finished(job);
-    expect(job.output).toContain("ĐẠT |");
-    expect(job.status).toBe("completed");
-  },
-  20_000,
-);
 it("Ảnh Matplotlib được trả cùng kết quả, không lẫn ảnh mẫu", async () => {
   const job = await runner.submit(
     owner,

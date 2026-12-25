@@ -1,8 +1,19 @@
 # Chặng 5 — LLM và RAG từ token tới hỏi đáp có nguồn
 
-**Bắt đầu ở [01.01 Language model học gì?](01-language-model-basics/lessons/01-what-a-language-model-learns.md).** Đọc bằng ví dụ nhỏ trước khi chạy project. Chưa cần tải model lớn hoặc có API key để bắt đầu.
+**Bắt đầu ở [01.01 Language model học gì?](01-language-model-basics/lessons/01-what-a-language-model-learns.md).** Bạn có thể kéo thử ngay **Phòng thí nghiệm LLM & RAG tương tác** và bấm **Chạy thử** code Python ngay trong từng bài học trước khi cài môi trường chạy project cục bộ. Chưa cần tải model lớn hoặc có API key để bắt đầu.
 
-Chặng có **8 phần, 32 bài nhỏ, 64 câu luyện có đáp án riêng, 8 lab và 12 hàm tự viết**. Có thêm một Transformer ký tự cực nhỏ để quan sát training thật, cùng project hỏi đáp tài liệu tách rõ retrieval, context, generation và kiểm tra nguồn.
+Chặng có **8 phần, 32 bài nhỏ, 64 câu luyện có đáp án riêng**, **Phòng thí nghiệm LLM & RAG 6 chế độ tương tác**, **8 lab và 12 hàm tự viết**. Có thêm một Transformer ký tự cực nhỏ để quan sát training thật, cùng project hỏi đáp tài liệu tách rõ retrieval, context, generation và kiểm tra nguồn.
+
+## Phòng thí nghiệm LLM & RAG tương tác ngay trong App học
+
+Mở bất kỳ bài học nào của Chặng 5 trên App học, thanh **Phòng thí nghiệm LLM & RAG** cung cấp 6 mô phỏng trực tiếp:
+
+1. **Token & Sampling T:** gõ thử tiếng Việt có dấu để so `len(text)` vs UTF-8 bytes vs ước lượng BPE, kéo **Temperature `T`** (`0.2..2.5`) và **Top-k** để xem phân phối Softmax phẳng hay nhọn.
+2. **Attention & Mask:** bật tắt **Causal Mask** trên ma trận 3×3 và kéo score để xem trọng số Attention tự động chặn token tương lai.
+3. **TF-IDF & Cosine:** thử 3 nhóm câu hỏi (khớp từ khóa, đồng nghĩa khác từ, ngoài miền) giữa **Lexical TF-IDF**, **Semantic Cosine** và **Hybrid**, kèm thanh kéo ngưỡng `min_score`.
+4. **Chunk & Overlap:** đổi độ dài tài liệu, `max_chars` và `overlap` để nhìn trực quan các dải chunk gối lên nhau trên trục ký tự.
+5. **Context & Abstain:** kéo `budget` cho Greedy Context Packer và bật thử ca **Prompt Injection** để thấy ranh giới dữ liệu không tin cậy.
+6. **Recall@k & MRR:** tự đảo thứ tự xếp hạng tài liệu và kéo `k` để thấy `Recall@k` và `Reciprocal Rank` đổi số ngay lập tức.
 
 ## Thứ tự học
 
@@ -21,9 +32,9 @@ Chặng có **8 phần, 32 bài nhỏ, 64 câu luyện có đáp án riêng, 8 l
 
 ## Mỗi buổi học
 
-Đọc một bài, tự tính ví dụ rồi trả lời hai câu. Khi tới lab, dự đoán đầu ra trước khi chạy. Viết `exercises.py` theo docstring; `solutions.py` để đối chiếu sau khi thử. Mỗi bài có mốc cần hiểu và đường sang bài tiếp.
-
-Sau [00-setup](00-setup/README.md), từ thư mục chặng:
+1. Kéo thử mô phỏng trên **Phòng thí nghiệm LLM & RAG** để nắm trực giác bằng mắt.
+2. Đọc bài học ngắn, tự tính ví dụ số, bấm **Chạy thử** khối code Python ngay trong bài rồi trả lời hai câu tự kiểm tra.
+3. Chạy lab cục bộ và viết `exercises.py` theo docstring (`solutions.py` chỉ để đối chiếu sau khi tự thử):
 
 ```bash
 python 01-language-model-basics/example.py
@@ -44,9 +55,9 @@ Hình attention/mask, chunk overlap và giới hạn metric nằm trong các bà
 
 Môi trường kiểm chứng hiện chưa có Ollama server. Adapter đã có kiểm tra hợp đồng bằng MockTransport; chưa có báo cáo chất lượng generation/semantic retrieval với model thật. Hướng dẫn kết nối nằm trong [project README](project/README.md). Không tự tải model lớn hoặc âm thầm fallback khi provider lỗi.
 
-## Project xuyên suốt
+## Project xuyên suốt & Cầu nối tới 12 Repo AI
 
-[Thư viện Mây giả lập](data/README.md) có tám tài liệu Markdown ngắn và 15 câu dev/test, có cả câu không có đáp án. Dữ liệu hoàn toàn được biên soạn cho bài học, không là chính sách của thư viện thật.
+[Thư viện Mây giả lập](data/README.md) có tám tài liệu Markdown ngắn và 15 câu dev/test, có cả câu không có đáp án. Dữ liệu hoàn toàn được biên soạn cho bài học, không là chính sách của thư viện thật. Các khái niệm trong Chặng 5 kết nối thẳng với **Repo 02 (`02-rag-knowledge-base`)**, **Repo 05 (`05-semantic-search`)**, **Repo 10 (`10-ops-copilot-agent`)** và **Repo 11 (`11-voice-support-agent`)**.
 
 ```mermaid
 flowchart TD
@@ -87,4 +98,4 @@ Bạn giải thích được token→embedding→attention→logits, phân biệ
 
 Core chưa là parser PDF/OCR, vector database nhiều người dùng, hội thoại nhiều lượt, hybrid/reranker, bộ kiểm chứng mọi claim hoặc agent tự thực hiện hành động. Các khái niệm liên quan được đặt đúng vị trí để mở rộng sau khi có nhu cầu và cách đo. Chặng 6 sẽ tiếp tools/workflow.
 
-[Bài luyện](WORKBOOK.md) · [Đáp án](WORKBOOK_ANSWERS.md) · [Từ vựng](GLOSSARY.md) · [Tiến độ](PROGRESS.md) · [Nguồn](SOURCES.md) · [Môi trường](ENVIRONMENT.md)
+[Bài luyện](WORKBOOK.md) · [Đáp án](WORKBOOK_ANSWERS.md) · [Từ vựng](GLOSSARY.md) · [Tiến độ](PROGRESS.md) · [Nguồn chính thức](SOURCES.md) · [Môi trường đối chiếu](ENVIRONMENT.md)

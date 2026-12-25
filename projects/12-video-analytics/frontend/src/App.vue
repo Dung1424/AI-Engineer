@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import EventTimelinePanel from "./components/EventTimelinePanel.vue";
+import LiveFaceWebcamPanel from "./components/LiveFaceWebcamPanel.vue";
 import RoiCanvasEditor from "./components/RoiCanvasEditor.vue";
 import { useVisionWorkspace } from "./composables/useVisionWorkspace";
 import { api } from "./services/api";
@@ -138,6 +139,16 @@ function seekVideoTo(seconds: number) {
       </div>
 
       <div class="top-actions">
+        <button
+          type="button"
+          class="btn-live-webcam"
+          :class="{ active: ws.stageTab.value === 'webcam' }"
+          @click="ws.stageTab.value = ws.stageTab.value === 'webcam' ? 'player' : 'webcam'"
+        >
+          <span class="live-dot-sm" />
+          {{ ws.stageTab.value === "webcam" ? "Quay lại Video" : "Đo Webcam trực tiếp" }}
+        </button>
+
         <div class="status-anchor">
           <button
             type="button"
@@ -363,11 +374,12 @@ function seekVideoTo(seconds: number) {
         </div>
       </aside>
 
-      <!-- Cột giữa: Video Player / Canvas vẽ ROI + Cấu hình chạy + KPI + Tóm tắt AI -->
+      <!-- Cột giữa: Video Player / Canvas vẽ ROI / Webcam trực tiếp + Cấu hình chạy + KPI + Tóm tắt AI -->
       <section class="center-stage">
-        <div v-if="ws.selectedVideo.value" class="stage-controls">
+        <div v-if="ws.selectedVideo.value || ws.stageTab.value === 'webcam'" class="stage-controls">
           <div class="stage-tabs">
             <button
+              v-if="ws.selectedVideo.value"
               type="button"
               class="btn-tab"
               :class="{ active: ws.stageTab.value === 'player' }"
@@ -376,6 +388,7 @@ function seekVideoTo(seconds: number) {
               Xem Video &amp; Kết quả
             </button>
             <button
+              v-if="ws.selectedVideo.value"
               type="button"
               class="btn-tab"
               :class="{ active: ws.stageTab.value === 'editor' }"
@@ -383,9 +396,17 @@ function seekVideoTo(seconds: number) {
             >
               Vẽ Vùng cấm / Vạch đếm ({{ ws.selectedVideo.value.rules.length }})
             </button>
+            <button
+              type="button"
+              class="btn-tab btn-tab-webcam"
+              :class="{ active: ws.stageTab.value === 'webcam' }"
+              @click="ws.stageTab.value = 'webcam'"
+            >
+              Webcam trực tiếp (Cảm xúc &amp; Tuổi)
+            </button>
           </div>
 
-          <div class="run-controls">
+          <div v-if="ws.selectedVideo.value && ws.stageTab.value !== 'webcam'" class="run-controls">
             <label>
               Mô hình &amp; Bám vết
               <select v-model="ws.selectedEngine.value" :disabled="ws.jobRunning.value">
@@ -464,18 +485,25 @@ function seekVideoTo(seconds: number) {
         <div v-if="ws.errorMessage.value" class="alert error">{{ ws.errorMessage.value }}</div>
         <div v-else-if="ws.noticeMessage.value" class="alert notice">{{ ws.noticeMessage.value }}</div>
 
-        <div v-if="!ws.selectedVideo.value" class="empty-stage">
+        <div v-if="!ws.selectedVideo.value && ws.stageTab.value !== 'webcam'" class="empty-stage">
           <h3>Kho video đang trống</h3>
-          <p>Bạn có thể tải lên video CCTV `.mp4` mới hoặc khôi phục lại 3 kịch bản mẫu.</p>
+          <p>Bạn có thể tải lên video CCTV `.mp4` mới, đo trực tiếp bằng Webcam hoặc khôi phục lại 3 kịch bản mẫu.</p>
           <div class="empty-stage-actions">
             <button type="button" class="btn-primary" @click="triggerUpload">+ Tải video MP4</button>
+            <button type="button" class="btn-live-webcam" @click="ws.stageTab.value = 'webcam'">
+              Đo Webcam trực tiếp
+            </button>
             <button type="button" class="btn-ghost" :disabled="ws.busy.value" @click="ws.resetAll">
               Khôi phục 3 video mẫu
             </button>
           </div>
         </div>
 
-        <div v-if="ws.selectedVideo.value" class="stage-scroll">
+        <div v-if="ws.stageTab.value === 'webcam'" class="stage-scroll">
+          <LiveFaceWebcamPanel />
+        </div>
+
+        <div v-else-if="ws.selectedVideo.value" class="stage-scroll">
           <!-- Tab 1: Player -->
           <div v-if="ws.stageTab.value === 'player'" class="player-wrap">
             <div class="player-bar">

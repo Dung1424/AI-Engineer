@@ -1,37 +1,63 @@
 # Bài 01.03 — Hồi quy, phân loại và học không giám sát
 
-## Đầu ra quyết định loại bài toán
+## 1. Hiểu nhanh: Chọn đúng "họ bài toán" trước khi chọn thuật toán
 
-Dự báo 35.7 suất ăn là hồi quy: đầu ra là một lượng số. Dự đoán ticket cần theo dõi hay không là phân loại nhị phân: đầu ra thuộc hai lớp đã định nghĩa. Nhận diện ba loại hoa là phân loại đa lớp, mỗi mẫu chọn một trong ba nhãn.
+Chỉ cần trả lời 2 câu hỏi là bạn định vị đúng loại bài toán ML ngay lập tức:
 
-Nhãn có thể được mã hóa 0,1,2 nhưng các mã đó không biến bài toán thành hồi quy. Khoảng cách giữa hai mã không tự mang nghĩa số học. Nếu một ảnh có thể đồng thời chứa mèo và xe, đó là nhiều nhãn cho một mẫu, khác chọn đúng một trong nhiều lớp.
+```mermaid
+flowchart TD
+    Q1{"Dữ liệu có sẵn nhãn đáp án y không?"}
+    Q1 -->|Có · Học có giám sát| Q2{"Đầu ra cần đoán là số liên tục hay nhóm/nhãn?"}
+    Q1 -->|Không · Học không giám sát| U["Phân cụm (KMeans/DBSCAN), Giảm chiều (PCA), Phát hiện bất thường"]
+    Q2 -->|Số liên tục| R["Hồi quy (Regression): giá nhà, số suất ăn, tải giờ tới (Repo 09)"]
+    Q2 -->|Nhóm / Nhãn| C["Phân loại (Classification): spam/thường, cảm xúc 8 lớp (Repo 12), ticket gấp"]
+```
 
-## Khi không có nhãn sẵn
+## 2. So sánh nhanh 3 nhóm chính
 
-Phân cụm tìm nhóm theo các đặc trưng mà không nhận nhãn đúng từng mẫu. Với khách hàng, thuật toán có thể gom các kiểu hành vi gần nhau; các số cụm 0,1,2 không phải ba loại khách đã được xác nhận trước.
+| Nhóm bài toán | Đầu ra là gì? | Thước đo phổ biến | Ví dụ trong 12 Repo AI |
+| --- | --- | --- | --- |
+| **Hồi quy (Regression)** | Một con số thực (phút, VND, km/h, số đơn) | MAE, RMSE, $R^2$ | Dự báo `next_hour_tickets` trong **Repo 09** |
+| **Phân loại (Classification)** | Nhãn rời rạc (`0/1`, hoặc nhiều lớp `A/B/C`) | Precision, Recall, F1, ROC-AUC | Kiểm duyệt ảnh **Repo 04**, 8 cảm xúc **Repo 12** |
+| **Không giám sát (Unsupervised)** | Số cụm (`Cluster 0, 1, 2`), điểm bất thường | Silhouette, kiểm tra thực tế | `IsolationForest` bắt giờ bất thường **Repo 09** |
 
-PCA tạo một biểu diễn ít chiều giữ nhiều phương sai theo quy tắc toán học của nó. Phát hiện bất thường chấm mức khác biệt theo một mô hình dữ liệu. Các công cụ này không tự hiểu “có giá trị kinh doanh” hay “lỗi thật”. Cần cách diễn giải/đánh giá riêng.
+## 3. Chạy thử ngay bằng Python
 
-## Phân biệt model với chức năng sản phẩm
+```python
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.cluster import KMeans
+import numpy as np
 
-Một chức năng có thể kết hợp nhiều bài toán: lấy nhóm ticket, phân loại mức cần theo dõi, rồi xếp hàng xử lý. Không nên chọn thuật toán trước rồi cố ép mọi yêu cầu vào nó.
+X = np.array([[1.0], [2.0], [3.0], [8.0], [9.0], [10.0]])
+y_num = np.array([2.0, 4.0, 6.0, 16.0, 18.0, 20.0])  # Hồi quy (số)
+y_cls = np.array([0, 0, 0, 1, 1, 1])                 # Phân loại (nhãn)
 
-Bắt đầu bằng câu: đầu vào là gì, đầu ra cần dạng nào, có nhãn hay không và đo kết quả tốt ra sao? Với câu hỏi đó mới chọn được metric và cách chia dữ liệu phù hợp.
+reg = LinearRegression().fit(X, y_num)
+clf = LogisticRegression().fit(X, y_cls)
+km = KMeans(n_clusters=2, n_init=10, random_state=42).fit(X)
 
-## Phạm vi chặng này
+print("Hồi quy đoán x=5   :", round(float(reg.predict([[5.0]])[0]), 2))
+print("Phân loại đoán x=5 :", int(clf.predict([[5.0]])[0]), "| xác suất:", np.round(clf.predict_proba([[5.0]])[0], 2))
+print("KMeans gán cụm     :", km.labels_.tolist())
+```
 
-Học chắc hồi quy và phân loại dữ liệu bảng, sau đó làm quen phân cụm, PCA và bất thường. Reinforcement Learning, mạng nơ ron sâu và mô hình ngôn ngữ có bài toán/cách học khác; không cần học hết chúng để hoàn thành project bảng của chặng này.
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Tự gắn nhãn nghiệp vụ cho số cụm KMeans:** KMeans chỉ gán số thứ tự cụm `0, 1, 2` tùy ý (lần chạy sau có thể đảo `0 ↔ 2`). Cụm `2` **không tự mang nghĩa** *"khách VIP"* cho đến khi con người soi đặc trưng từng cụm và kiểm chứng.
+- **Nhầm bài toán hồi quy với phân loại:** "Đoán số phút chờ" (12 phút, 37 phút) là **Hồi quy**; "Đoán có chờ quá 30 phút không" (Có/Không) là **Phân loại** — khác cả hàm Loss lẫn cách đánh giá!
 
 ## Tự làm
 
-**01.03A.** Dự đoán số phút chờ và dự đoán nhãn chờ lâu/không lâu là cùng loại bài toán không?
+**01.03A.** Dự đoán *số phút chờ* và dự đoán nhãn *chờ lâu / không lâu* là cùng loại bài toán không?
 
-**01.03B.** KMeans cho cụm 2 có nghĩa là nhãn thật “khách quan trọng” không?
+**01.03B.** KMeans cho cụm `2` có nghĩa là nhãn thật “khách quan trọng” không?
+
+> **Mẹo kiểm nhanh:** Câu A nhìn đầu ra (con số liên tục vs 2 nhãn rời rạc); câu B nhớ KMeans học **không có nhãn thật**.
 
 [Lời giải: tìm mã 01.03](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Chọn được loại bài toán từ đầu ra và không nhầm mã nhãn/cụm với một đại lượng số có nghĩa.
+Phân loại đúng bất kỳ yêu cầu nghiệp vụ nào vào Hồi quy, Phân loại hay Không giám sát và chọn đúng nhóm metric tương ứng.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-foundations/lessons/02-samples-features-and-targets.md) · [Bài tiếp](../../01-foundations/lessons/04-fit-predict-and-parameters.md)

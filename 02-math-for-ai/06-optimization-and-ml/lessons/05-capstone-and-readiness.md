@@ -1,28 +1,58 @@
 # Bài 06.05 — Bài tổng hợp và mốc đủ để đi tiếp
 
-## Sản phẩm cần tự làm
+## 1. Nhìn lại bức tranh lớn: Bạn đã nắm đủ Toán lõi của toàn bộ AI hiện đại!
 
-Dùng `linear_samples.csv` để tự viết predict, MSE và fit trong `exercises.py`. Không gọi sklearn hoặc PyTorch để fit hộ. `run.py` mặc định gọi bài tự làm; `--source solutions` chỉ để đối chiếu tham khảo sau khi thử.
+Nhiều người nghĩ phải học hết toán cao cấp đại học mới hiểu được Deep Learning và LLM. Nhìn bảng ánh xạ dưới đây, bạn sẽ thấy **mọi khối toán trong 12 Repo AI và Transformer/LLM thực ra chỉ là lắp ghép đúng 6 phần bạn vừa học**:
 
-Chương trình cần xuất tham số, MSE train/test, dự đoán tại x=6, lịch sử từng bước và hai hình. Với 800 bước, η=0.05 trên bộ đơn giản, tham số gần 2,1 và prediction x=6 gần 13. Loss rất nhỏ là kết quả của dữ liệu đúng một đường thẳng tự tạo, không phải thành tích trên một dự án thực tế.
+| Kiến thức Toán Chặng 2 | Xuất hiện trực tiếp ở đâu trong Chặng 3–6 & 12 Repo AI? |
+| --- | --- |
+| **Dot Product & Cosine** (Phần 02) | Tìm tài liệu giống câu hỏi nhất trong **Repo 02 (RAG)** & **Repo 05 (Semantic Search)** |
+| **Ma trận `X @ W + b` & Biến đổi tuyến tính** (Phần 02) | Lớp `nn.Linear` trong PyTorch, **Homography `3×3` đo `km/h` ở Repo 12** |
+| **Z-score, Phương sai & Trung vị** (Phần 03) | Chip giải thích lệch chuẩn **`+4.2σ` (Repo 09)**, làm mượt **trung vị tuổi (Repo 12)** |
+| **Bayes & Kỳ vọng `p @ v`** (Phần 04) | Giảm báo động giả sự kiện hiếm (té ngã **Repo 12**), tính tuổi kỳ vọng từ xác suất |
+| **Chain Rule & Gradient Check** (Phần 05) | Cơ chế **`loss.backward()` (Backpropagation)** huấn luyện mọi mạng Neural |
+| **Gradient Descent & Softmax / Cross-Entropy** (Phần 06) | Tối ưu trọng số, phân loại ảnh/cảm xúc và công thức **Self-Attention trong LLM**: $\operatorname{Softmax}\!\left(\frac{QK^T}{\sqrt{d}}\right)V$! |
 
-## Thử nghiệm có câu hỏi
+> **Bí mật của Transformer Attention:** Nhìn công thức $\operatorname{Softmax}(QK^T / \sqrt{d})\,V$ tưởng rất đáng sợ, nhưng tách ra chỉ gồm đúng **3 món bạn vừa làm chủ**: (1) Nhân ma trận Dot Product `Q @ K.T`, (2) Chia căn `sqrt(d)` để giữ phương sai ổn định, (3) Đưa qua `Softmax` ra trọng số xác suất rồi tính kỳ vọng có trọng số với `V`!
 
-Chạy η=0.005, steps=20 rồi so với cấu hình mặc định. Giữ nguyên dữ liệu để biết khác biệt do cấu hình nào. Thử bước lớn với ít cập nhật, xem loss có tăng không. Ghi điều mình dự đoán trước khi chạy và điều thật sự xảy ra.
+## 2. Sản phẩm chốt chặng cần tự hoàn thiện
 
-Tiếp theo chạy `case_study.py` trên dữ liệu suất ăn. Tham số gần 2.5,1/3 và train loss còn lớn hơn 0 vì ba điểm theo riêng số bàn không thẳng hàng. Hai bộ dữ liệu làm rõ vì sao không mong mọi bài train đều về 0.
+Mở `06-optimization-and-ml/exercises.py` và tự viết `predict`, `mse`, `fit` bằng NumPy thuần trên `data/linear_samples.csv` (không gọi `sklearn` hay `PyTorch` fit hộ), sau đó chạy:
 
-## Đủ để áp dụng nghĩa là gì
+```bash
+cd 02-math-for-ai
+python 06-optimization-and-ml/run.py
+python check_exercises.py --all
+```
 
-Bạn đọc được đầu vào, tham số và đầu ra; tự tính một loss và gradient nhỏ; viết được code tương ứng; kiểm tra kết quả bằng một cách khác; giải thích được điều kiện và một trường hợp thất bại. Chỉ chạy đáp án không đo được các năng lực đó.
+Thử thêm 2 thí nghiệm nhỏ rồi tự ghi nhận xét vào `PROGRESS.md`:
+1. Đổi `η = 0.005`, `steps = 20` (quá ít bước) so với mặc định `η = 0.05`, `steps = 800`.
+2. Chạy `python 06-optimization-and-ml/case_study.py` trên dữ liệu suất ăn để thấy vì sao dữ liệu thực có nhiễu thì `train loss` không bao giờ về đúng `0`.
 
-Với tìm kiếm vector/RAG, có thể bắt đầu ứng dụng các kiến thức đại số nền, vector, phép đo và đánh giá kết quả mà chưa tự train model. Với ML học bằng gradient, cần thêm đạo hàm và tối ưu của phần này. Với mạng nơ ron, tiếp tục luyện chain rule, ma trận và autograd ở chặng Deep Learning.
+## 3. Thử nhanh phép tính Self-Attention mini bằng chính kiến thức Chặng 2
 
-## Những mục học theo nhu cầu về sau
+```python
+import numpy as np
 
-Trị riêng/SVD/PCA hữu ích khi giảm chiều hoặc phân tích cấu trúc dữ liệu. Khoảng tin cậy, kiểm định và A/B testing cần khi so thay đổi có xét bất định. Hessian và các bộ tối ưu nâng cao cần khi đi sâu tối ưu. Chứng minh epsilon–delta, tích phân kỹ thuật dài và toán nghiên cứu chưa phải rào cản để bắt đầu bài ứng dụng hiện tại.
+# 3 token biểu diễn bởi vector 2 chiều -> Attention = Softmax(Q @ K.T / sqrt(d)) @ V
+Q = np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]])
+K = Q.copy()
+V = np.array([[10.0, 0.0], [0.0, 20.0], [5.0, 5.0]])
 
-Nếu chưa đạt một mốc, quay lại đúng bài nhỏ thay vì học lại toàn chặng. Ghi phép tính bị vướng trong PROGRESS.md, giữ tên biến tiếng Anh và lời giải thích tiếng Việt.
+scores = (Q @ K.T) / np.sqrt(Q.shape[1])
+shifted = scores - np.max(scores, axis=1, keepdims=True)
+weights = np.exp(shifted) / np.sum(np.exp(shifted), axis=1, keepdims=True)
+output = weights @ V
+
+print("Trọng số Attention (mỗi hàng tổng = 1):\n", np.round(weights, 3))
+print("Đầu ra ngữ cảnh (weights @ V):\n", np.round(output, 2))
+```
+
+## 4. Phần mở rộng học sau khi cần (chưa vội học trước)
+
+- **Eigen / SVD / PCA:** mở lại khi làm giảm chiều dữ liệu hoặc nén ma trận (LoRA trong LLM).
+- **Khoảng tin cậy & A/B testing:** mở khi làm thống kê đánh giá chuyển đổi sản phẩm.
+- **Adam / Momentum / Hessian:** mở sâu hơn ở Chặng 4 (Deep Learning) khi cần tối ưu mạng nhiều lớp.
 
 ## Tự làm
 
@@ -30,10 +60,12 @@ Nếu chưa đạt một mốc, quay lại đúng bài nhỏ thay vì học lạ
 
 **06.05B.** Nếu cosine trả điểm hợp lệ cho mọi tài liệu, đã đủ kết luận chức năng tìm kiếm tốt chưa? Cần kiểm tra thêm gì?
 
+> **Mẹo kiểm nhanh:** Câu A nghĩ tới 3 năng lực: tự tính tay bước 1, tự kiểm gradient bằng sai phân và dự đoán được điều gì xảy ra khi tăng/giảm `η`; câu B phân biệt **chạy không lỗi** với **trả về đúng tài liệu liên quan**.
+
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Hoàn thành code, giải thích được một kết quả tốt và một thất bại, biết phần toán nào cần mở rộng theo mục tiêu.
+Hoàn thành `check_exercises.py --all`, giải thích được bản chất vòng học, hiểu đường nối sang Softmax/Attention và sẵn sàng bước sang **Chặng 3 — Machine Learning**!
 
 [Mục lục phần](../README.md) · [Bài trước](../../06-optimization-and-ml/lessons/04-evaluation-and-inference.md)

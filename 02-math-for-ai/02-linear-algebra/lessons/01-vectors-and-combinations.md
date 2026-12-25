@@ -1,39 +1,62 @@
 # Bài 02.01 — Vector: tọa độ và tổ hợp tuyến tính
 
-## Một đối tượng có nhiều đặc trưng
+> **Thử kéo hai mũi tên `a` và `b` ở khung Mô phỏng tương tác phía trên** để nhìn trực giác vector vừa là tọa độ dữ liệu vừa là mũi tên có hướng!
 
-Một ngày có 3 bàn đặt trước và 1 đơn giao. Viết [3,1] theo thứ tự `[table_count, delivery_order_count]` để giữ cả hai thông tin. Vector hai chiều có hai tọa độ, không phải hai mẫu. Ba ngày sẽ là ba vector.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Trên mặt phẳng, [3,1] cũng là mũi tên đi từ (0,0) sang phải 3, lên 1. Cùng dãy số có hai cách nhìn: dữ liệu có thứ tự và dịch chuyển có hướng. Giữ hai cách nhìn giúp hiểu phép toán thay vì chỉ nhớ thao tác list.
+Một **vector** đơn giản là một **danh sách số có thứ tự cố định** mô tả một đối tượng:
 
-## Cộng và nhân một số
+- Một ngôi nhà: `[diện_tích, số_phòng, khoảng_cách_trung_tâm] = [80, 3, 4.5]` (vector 3 chiều).
+- Một đoạn văn trong **Repo 02 (RAG)** hay **Repo 05 (Semantic Search)**: mô hình Embedding biến cả đoạn văn thành một **vector 768 chiều** (768 con số).
+- Một ngày bán hàng: `[số_bàn, số_đơn_giao] = [3, 1]` (vector 2 chiều = **1 mẫu có 2 đặc trưng**, không phải 2 mẫu!).
 
-[3,1]+[1,2]=[4,3]. Trong dữ liệu, cộng cùng loại ở cùng vị trí; trong hình học, đi theo mũi tên đầu rồi thêm mũi tên sau. Nhân 2 với [3,1] được [6,2], kéo dài gấp đôi mà giữ hướng. Nhân −1 đảo hướng thành [−3,−1].
+## 2. Hai phép toán cơ bản: Cộng & Nhân vô hướng
 
-Không thể đổi [3,1] thành [1,3] mà vẫn giữ ý nghĩa cũ. Khi ghép hai nguồn dữ liệu, cần thống nhất tên, thứ tự và đơn vị đặc trưng trước khi tính.
+| Phép toán | Ví dụ số | Ý nghĩa hình học (mũi tên từ `(0,0)`) |
+| --- | --- | --- |
+| **Cộng vector** | `[3, 1] + [1, 2] = [4, 3]` | Đi hết mũi tên đầu rồi nối tiếp mũi tên sau |
+| **Nhân số dương `2`** | `2 × [3, 1] = [6, 2]` | Kéo dài gấp đôi, **giữ nguyên hướng** |
+| **Nhân số âm `-1`** | `-1 × [3, 1] = [-3, -1]` | Giữ nguyên độ dài, **đảo ngược 180°** |
 
-## Tổ hợp tuyến tính tạo gì
+## 3. Tổ hợp tuyến tính & Hướng độc lập
 
-Chọn u=[1,0], v=[0,1]. 3u+2v=[3,2]: nhân mỗi vector với một số rồi cộng, gọi là tổ hợp tuyến tính. Thay hai hệ số có thể tới mọi vị trí trên mặt phẳng. Hai vector u,v vì thế là một cơ sở quen thuộc để mô tả tọa độ 2D.
+Lấy hai vector cơ sở `u = [1, 0]` (đi ngang) và `v = [0, 1]` (đi dọc):
+- Kết hợp `3u + 2v = [3, 2]` — phép **nhân số rồi cộng** này gọi là **tổ hợp tuyến tính**.
+- Thay đổi 2 hệ số `(a, b)`, bạn đi tới được **mọi điểm** trên mặt phẳng 2D vì `u` và `v` độc lập nhau.
+- Ngược lại, nếu chọn `u = [1, 2]` và `v = [2, 4]`: vì `v = 2u` nằm đè lên cùng 1 đường thẳng, mọi tổ hợp `au + bv` chỉ chạy qua lại trên đúng đường thẳng đó (phụ thuộc tuyến tính — thừa thông tin!).
 
-Nếu chọn u=[1,2], v=[2,4], v đã bằng 2u. Mọi tổ hợp au+bv=(a+2b)u chỉ đi trên một đường, không đi khắp mặt phẳng. Đây là trực giác về phụ thuộc tuyến tính; chưa cần học định nghĩa không gian vector trừu tượng.
+## 4. Chạy thử ngay bằng Python
 
-## Áp dụng
+```python
+import numpy as np
 
-Luồng biểu diễn dữ liệu là chọn đặc trưng, cố định thứ tự/đơn vị, biến mỗi đối tượng thành vector, rồi mới dùng các phép đo hoặc model. Số tọa độ khác nhau hoặc cùng số nhưng khác ý nghĩa đều phải được phát hiện trước phép tính.
+a = np.array([3, 1])
+b = np.array([1, 2])
+print("Cộng vector NumPy:", a + b)
+print("Nhân vô hướng 2*a:", 2 * a)
+print("Tổ hợp 2*a - b   :", 2 * a - b)
 
-Trong NumPy, `np.array([3,1])` có shape (2,). Cộng hai list Python bằng `+` chỉ nối list, nên `[3,1]+[1,2]` trong Python thường cho bốn phần tử. Dùng NumPy hoặc tự cộng từng cặp để thực hiện phép toán vector.
+# Cẩn thận: list Python dùng dấu + sẽ NỐI list chứ không cộng vector!
+print("List Python [3,1] + [1,2] =", [3, 1] + [1, 2])
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Dùng list Python `+` thay vì NumPy:** `[3, 1] + [1, 2]` ra `[3, 1, 1, 2]` (4 phần tử) chứ không phải `[4, 3]`.
+- **Đổi nhầm thứ tự cột đặc trưng:** `[3, 1]` (*3 bàn, 1 đơn*) khác hoàn toàn `[1, 3]` (*1 bàn, 3 đơn*) dù cùng là mảng 2 số.
 
 ## Tự làm
 
-**02.01A.** Tính 2[1,2]−[3,1] và diễn giải từng tọa độ.
+**02.01A.** Tính `2[1,2]−[3,1]` và diễn giải từng tọa độ.
 
-**02.01B.** Hai vector [1,1] và [2,2] có cung cấp hai hướng độc lập trên mặt phẳng không?
+**02.01B.** Hai vector `[1,1]` và `[2,2]` có cung cấp hai hướng độc lập trên mặt phẳng không?
+
+> **Mẹo kiểm nhanh:** Câu A nhân `2` vào `[1,2]` trước thành `[2,4]` rồi trừ từng vị trí với `[3,1]`; câu B kiểm tra xem `[2,2]` có phải bội số của `[1,1]` không.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Phân biệt mẫu với đặc trưng, thực hiện cộng/nhân vector và nhận ra một cặp vector cùng phương.
+Phân biệt số mẫu với số chiều đặc trưng, cộng/nhân đúng bằng NumPy và nhận ra ngay cặp vector cùng phương.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-algebra-and-functions/lessons/06-sums-and-indices.md) · [Bài tiếp](../../02-linear-algebra/lessons/02-dot-product.md)

@@ -1,31 +1,52 @@
 # Bài 01.04 — Tool đọc, tạo nháp và có tác dụng ghi
 
-## Không phải mọi call đều có cùng hậu quả
+## 1. Phân loại 3 cấp độ rủi ro của Tool (Effect Taxonomy)
 
-Đọc dữ liệu hoặc tính tổng thường có thể chạy lại mà không đổi dữ liệu nghiệp vụ. Tạo nháp trong bộ nhớ cũng khác công bố một bản ghi. Gửi email, trừ tiền hoặc ghi hệ bên ngoài có tác dụng cần hợp đồng chống lặp và quyền riêng.
+Không phải mọi tool đều giống nhau! Trước khi cho phép bất kỳ vòng lặp tự động hay retry nào chạm vào tool, kỹ sư AI phải phân nó vào đúng 1 trong 3 nhóm rủi ro:
 
-Project chỉ cho executor chạy effect read/draft. Publication là bản ghi SQLite cục bộ qua engine/repository, gated bởi review; không được expose cho agent demo. Không có gửi email, chuyển tiền hoặc hành động đối ngoại.
+| Cấp độ Tool | Ví dụ | Chạy lại (Retry) có an toàn không? | Quyền mặc định cho Agent |
+| --- | --- | --- | --- |
+| **1. Read-only / Thuần túy** | Cộng tổng, đọc snapshot, tra chính sách | **Rất an toàn** (chạy 10 lần không đổi thế giới bên ngoài) | Cho phép trong allowlist |
+| **2. Draft / Ghi nháp cục bộ** | Tạo bản nháp báo cáo, tạo phiếu chờ duyệt | An toàn nếu gắn **idempotency key** & phiên bản | Cho phép tạo nháp, không tự kích hoạt tác dụng cuối |
+| **3. Side-effect / Công bố & Ghi ngoài** | **Gửi email**, hoàn tiền, xóa dữ liệu, **`publish_report`** | **NGUY HIỂM!** Không thể retry ngây thơ như phép cộng thuần — dễ gửi trùng 3 email hoặc trừ tiền 2 lần! | **KHÔNG cấp trực tiếp cho Agent demo** — phải qua duyệt (review) và transaction/idempotency |
 
-## Độ tin cậy không đến từ tên tool
+## 2. Tại sao Tool gửi email KHÔNG thể retry giống phép cộng thuần?
 
-Tool có thể đọc nhãn sai, trả dữ liệu lỗi hoặc gặp timeout. Cần schema đầu ra và kiểm tra đối chiếu. Với tổng theo nhóm, phải cộng các nhóm khớp tổng chung và giữ đúng currency/đơn vị.
+Với phép cộng `2 + 3`, dù bị gián đoạn giữa chừng và gọi lại 5 lần, kết quả vẫn chỉ là `5` và không gây tác dụng phụ.
 
-Một lời mô tả “an toàn” không biến tool ghi thành có thể retry tùy ý. Ranh giới effect phải được thiết kế ở code và storage/provider, không chỉ trong prompt.
+Với **tool gửi email**: giả sử server của bạn gửi yêu cầu tới dịch vụ email, email **đã được gửi tới hộp thư khách hàng thành công**, nhưng đúng lúc trả về phản hồi thì rớt mạng (timeout). Nếu bạn tự động retry giống phép cộng thuần → khách hàng sẽ nhận **2 hoặc 3 email giống hệt nhau** (và email đã gửi thì không thể `rollback`!).
 
-## Áp dụng
+Và trong **Agent demo của Chặng 6 (`report_flow.agent_demo`)**: Agent **KHÔNG có quyền `publish` báo cáo!** Nó chỉ được đọc, tính toán và tạo nháp — việc công bố (`publish`) luôn nằm sau chốt chặn duyệt của con người.
 
-Gắn loại effect, đầu ra và chính sách retry khi viết registry. Khi thêm tool mới, nêu nó đọc/ghi gì và điều kiện nào phải đúng trước/sau, để người đọc hiểu phạm vi quyền.
+## 3. Thực hành chạy thử bằng Python
 
-## Tự làm
+Đoạn mã dưới đây gắn nhãn cấp độ tác dụng (`effect_level`) cho từng tool và tự động quyết định chính sách retry & quyền agent:
+
+```python
+TOOLS = [
+    {"name": "aggregate_sales", "effect": "read_only", "agent_allowed": True, "auto_retry_safe": True},
+    {"name": "create_draft", "effect": "local_draft", "agent_allowed": True, "auto_retry_safe": False},
+    {"name": "publish_report", "effect": "publish_commit", "agent_allowed": False, "auto_retry_safe": False},
+    {"name": "send_email", "effect": "external_side_effect", "agent_allowed": False, "auto_retry_safe": False},
+]
+
+for t in TOOLS:
+    print(
+        f"{t['name']:16s} | cấp={t['effect']:20s} | agent được gọi={str(t['agent_allowed']):5s} | retry thuần={t['auto_retry_safe']}"
+    )
+```
+
+## 4. Tự kiểm tra
 
 **01.04A.** Tool gửi email có thể retry giống phép cộng thuần mà không nghĩ thêm không?
 
 **01.04B.** Agent demo của chặng có quyền publish báo cáo không?
 
-[Lời giải theo mã 01.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Phân loại effect và thiết kế ranh giới quyền trước khi chạy.
+- **01.04A:** **Không.** Gửi email là tác dụng phụ bên ngoài không thể hoàn tác; retry mù quáng khi timeout có nguy cơ gửi trùng nhiều email nếu không có cơ chế chống trùng/đối soát ở phía nhận.
+- **01.04B:** **Không.** Agent demo chỉ có quyền đọc dữ liệu, tính toán và tạo nháp; quyền công bố (`publish`) được giữ tách biệt sau bước review có kiểm soát.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-tools-and-workflows/lessons/03-workflow-versus-agent.md) · [Bài tiếp](../../02-contracts-and-permissions/lessons/01-input-schemas.md)

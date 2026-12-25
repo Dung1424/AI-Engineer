@@ -1,41 +1,60 @@
 # Bài 06.01 — Một agent loop có thể đọc hết
 
-## Lặp có kiểm soát
+## 1. Giải phẫu một vòng lặp Agent gọn gàng dưới 40 dòng code
 
-Planner nhận messages và tools schemas, trả assistant tool_calls. App kiểm từng proposal qua executor, chạy handler hợp lệ, append tool result rồi gọi planner tiếp. Dừng khi có final text hoặc hết budget.
+Đừng để các framework hào nhoáng làm bạn nghĩ "Agent" là phép màu. Toàn bộ lõi của một **Bounded Agent** chỉ là một vòng `for` có chặn trần:
 
-Agent demo chỉ có validate_sales và aggregate_sales read-only. Context validated/facts chỉ đổi từ tool result hợp lệ, không do một câu model tự nhận đã tính xong.
+```mermaid
+flowchart LR
+    T["Bắt đầu Turn (turn ≤ max_turns)"] --> PL["1. Planner đề xuất<br/>(Tool calls HOẶC Final text)"]
+    PL -->|"Có Tool calls"| EX["2. Ứng dụng kiểm Allowlist + Schema<br/>→ Chạy Handler → Cập nhật Trusted Context"]
+    EX -->|"Gửi Tool Result lại cho Planner"| T
+    PL -->|"Không gọi tool nữa (model_finished)"| VER["3. Ứng dụng TỰ XÁC MINH mục tiêu cuối<br/>(dựa trên Trusted Context, KHÔNG tin lời model!)"]
+```
 
-## Scripted và model thật
+## 2. Hai ranh giới phân tách phải cực kỳ rõ ràng
 
-ScriptedPlanner có thứ tự do code đặt để kiểm loop offline. OllamaPlanner mới gọi model thật khi runtime/model hỗ trợ tools đã cấu hình. MockTransport kiểm giao thức, không đo chất lượng chọn tool của model.
+1. **`ScriptedPlanner` KHÔNG phải là LLM thật!**
+   - Trong `report_flow.agent_demo`, `ScriptedPlanner` là một bộ lập kế hoạch viết sẵn bằng code Python trả ra các đề xuất cố định theo từng lượt.
+   - Nó dùng để **học và kiểm thử tự động toàn bộ cơ chế vòng lặp, allowlist, budget, và xác minh cuối** mà không cần bật Ollama hay tốn tiền API — hoàn toàn không phải bằng chứng về khả năng suy luận của LLM thật!
+2. **Model KHÔNG ĐƯỢC phép tự gán `context.aggregate` bằng câu trả lời văn bản của nó!**
+   - `context.aggregate` (kết quả tính tổng doanh số `91.45 USD`) là trường dữ liệu tin cậy (**Trusted State**) — chỉ có **Python handler thật của `aggregate_sales`** mới được ghi giá trị vào đó sau khi thực thi thành công!
+   - Nếu cho phép câu chữ của LLM tự ghi đè vào state, model có thể bịa tổng doanh số mà không cần chạy tool nào cả.
 
-Final model_text được giữ tách facts. Nếu text nói tổng khác91.45, cần chấm lỗi đó; không tự dùng text để công bố. Core báo cáo vẫn là graph cố định và không cần LLM.
+## 3. Thực hành chạy thử bằng Python
 
-## Đọc theo từng lượt
+Chạy đoạn mã sau để đọc trọn vẹn một vòng Agent nhỏ chạy với `ScriptedPlanner`, thấy rõ chỉ tool handler mới cập nhật `trusted_state["aggregate"]`:
 
-Tìm proposal, handler thật, kết quả và context cập nhật. Một message có tool_calls chưa có nghĩa call đã chạy. Budget phải kiểm trước mỗi handler, chứ không chỉ trước request model đầu tiên.
+```python
+scripted_turns = [
+    {"type": "tool_call", "tool": "aggregate_sales", "args": {}},
+    {"type": "final", "text": "Bản nháp xong, tổng doanh số là 91.45 USD."},
+]
 
-## Đọc trace ba lượt mặc định
+trusted_state = {"aggregate": None}
 
-| Lượt planner | Đề xuất | App làm gì? | Facts sau lượt |
-| --- | --- | --- | --- |
-| 1 | validate_sales | Kiểm allowlist/schema, kiểm CSV | Chưa có tổng |
-| 2 | aggregate_sales | Tính từ validated rows | total=91.45 |
-| 3 | Không tool, trả text | Kết thúc vòng lặp | Giữ facts do tool tạo |
+for turn_idx, proposal in enumerate(scripted_turns, start=1):
+    if proposal["type"] == "tool_call":
+        # Chỉ handler Python thật mới được ghi vào trusted_state!
+        trusted_state["aggregate"] = {"total_usd": "91.45"}
+        print(f"Turn {turn_idx}: Chạy handler '{proposal['tool']}' -> trusted_state = {trusted_state}")
+    else:
+        print(f"Turn {turn_idx}: Planner dừng (model_finished): '{proposal['text']}'")
+        verified = trusted_state["aggregate"] is not None
+        print("Kiểm chứng cuối từ trusted_state (không tin lời model):", verified)
+```
 
-Nếu lượt 1 đòi publish, executor từ chối và trả tool error. Model không có quyền thêm tên mới vào allowlist. Mỗi proposal, kể cả bị chặn, vẫn tiêu ngân sách call để tránh lặp yêu cầu sai không giới hạn.
-
-## Tự làm
+## 4. Tự kiểm tra
 
 **06.01A.** ScriptedPlanner có là LLM thật không?
 
 **06.01B.** Model được tự gán context.aggregate bằng câu trả lời không?
 
-[Lời giải theo mã 06.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Theo được loop và tách proposal/model text khỏi facts.
+- **06.01A:** **Không.** `ScriptedPlanner` chỉ là kịch bản viết sẵn bằng code để học và kiểm thử cơ chế vòng lặp tool calling ổn định, không phải LLM thật.
+- **06.01B:** **Không.** Chỉ tool handler Python đáng tin cậy sau khi thực thi thật mới được cập nhật `context.aggregate`; văn bản trả lời của model không có quyền ghi vào state tin cậy.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-idempotency-and-transactions/lessons/04-concurrency-and-versions.md) · [Bài tiếp](../../06-bounded-agents/lessons/02-budgets-and-final-verification.md)

@@ -18,6 +18,12 @@ import { type Heading } from "../services/markdown";
 import { isReferenceDocument, referenceDetails } from "../services/references";
 import AppIcon from "../components/AppIcon.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
+import MathPlayground from "../components/MathPlayground.vue";
+import MlPlayground from "../components/MlPlayground.vue";
+import DlPlayground from "../components/DlPlayground.vue";
+import LlmRagPlayground from "../components/LlmRagPlayground.vue";
+import WorkflowPlayground from "../components/WorkflowPlayground.vue";
+import PythonDataPlayground from "../components/PythonDataPlayground.vue";
 import PracticePanel from "../components/PracticePanel.vue";
 import LessonNavigation from "../components/LessonNavigation.vue";
 const CodeLab = defineAsyncComponent(
@@ -260,6 +266,30 @@ async function copyLink() {
         </div>
         <template v-else
           ><div v-if="tab === 'read'" class="article-content">
+            <PythonDataPlayground
+              v-if="current.kind === 'markdown' && current.path.startsWith('01-python-and-data/')"
+              :path="current.path"
+            />
+            <MathPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('02-math-for-ai/')"
+              :path="current.path"
+            />
+            <MlPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('03-machine-learning/')"
+              :path="current.path"
+            />
+            <DlPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('04-deep-learning/')"
+              :path="current.path"
+            />
+            <LlmRagPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('05-llm-and-rag/')"
+              :path="current.path"
+            />
+            <WorkflowPlayground
+              v-else-if="current.kind === 'markdown' && current.path.startsWith('06-tools-and-workflows/')"
+              :path="current.path"
+            />
             <MarkdownContent
               v-if="current.kind === 'markdown'"
               :key="current.path"

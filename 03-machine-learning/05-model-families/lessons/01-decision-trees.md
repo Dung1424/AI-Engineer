@@ -1,37 +1,63 @@
 # Bài 05.01 — Cây quyết định: chia dữ liệu bằng những câu hỏi
 
-## Một nhánh là một điều kiện
+> **Kéo thanh trượt `max_depth` ở khung Mô phỏng “Underfit / Overfit” phía trên** từ `1` lên `10` để nhìn trực tiếp cây quá nông thì học chưa tới, còn cây quá sâu thì thuộc lòng nhiễu của Train!
 
-Một cây có thể hỏi previous_contacts≤1 không, rồi hỏi message_length≤200 ở một nhánh. Mẫu mới đi theo các điều kiện tới lá; lá cho phân bố lớp hoặc giá trị dự đoán đã học. Các điều kiện được chọn từ train, không phải người dùng luôn viết tay từng nhánh.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Với classification, một tiêu chí phổ biến là Gini=1−sum(p_class²). Nút có nửa dương/nửa âm cho 1−0.5²−0.5²=0.5. Nút toàn một lớp có Gini=0.
+**Cây quyết định (Decision Tree)** là mô hình dễ giải thích nhất: nó tự động tìm chuỗi **câu hỏi Có/Không** chia dữ liệu thành các nhóm càng ngày càng "thuần" (chỉ chứa 1 nhãn).
 
-## Một phép chia có lợi thế nào
+- **Thước đo độ lẫn lộn — Gini Impurity:**
 
-Có 8 mẫu, 4 dương/4 âm. Chia thành trái 3 dương/0 âm và phải 1 dương/4 âm. Gini trái=0, phải=1−0.2²−0.8²=0.32. Gini sau chia có trọng số=(3/8)×0+(5/8)×0.32=0.2. Mức giảm 0.3 so nút gốc là một tín hiệu để chọn split.
+$$
+\text{Gini} = 1 - \sum_k p_k^2
+$$
 
-Thuật toán thử các ngưỡng/đặc trưng theo tiêu chí và giới hạn đã đặt. Với regression, lá có thể dự đoán mean và criterion khác như squared error; không lấy Gini làm mục tiêu mặc định cho mọi cây.
+| Nút dữ liệu | Tỷ lệ dương / âm | Tính Gini | Ý nghĩa |
+| --- | --- | ---: | --- |
+| 4 dương, 0 âm | `1.0` / `0.0` | `1 - (1² + 0²) = 0.000` | **Thuần 100%** (tốt nhất, dừng chia) |
+| 3 dương, 1 âm | `0.75` / `0.25` | `1 - (0.75² + 0.25²) = 0.375` | Khá thuần |
+| 2 dương, 2 âm | `0.50` / `0.50` | `1 - (0.5² + 0.5²) = 0.500` | Lẫn lộn tối đa |
 
-## Cây sâu dễ nhớ cả nhiễu
+## 2. Ưu điểm & Nhược điểm chí mạng của 1 cây đơn lẻ
 
-Một cây không giới hạn có thể tạo lá rất nhỏ để khớp gần mọi nhãn train. max_depth và min_samples_leaf hạn chế cách phân chia, cần được chọn bằng validation/CV. Lá có hai mẫu không cho cùng độ tin cậy như một nhóm lớn chỉ vì cùng tỷ lệ lớp.
+- **Ưu điểm:** Không cần chuẩn hóa `StandardScaler`, tự bắt được quan hệ phi tuyến (`if chờ > 30p and kênh == phone`), dễ vẽ cây giải thích cho sếp.
+- **Nhược điểm:** Rất dễ **Overfit** nếu thả tự do (`max_depth=None`) — chỉ cần đổi vài mẫu Train là cả cấu trúc cây đổi khác hoàn toàn! Vì vậy thực tế thường khống chế `max_depth`, `min_samples_leaf`, hoặc gom nhiều cây thành **Random Forest** (bài 05.02) và **Boosting** (bài 05.03).
 
-Cây dựa vào ngưỡng theo cột thường không cần scale giống KNN hoặc SVM. Nhưng vẫn cần đúng cột, kiểu dữ liệu, missing-value policy và cách chia. Không tự suy ra cây an toàn với mọi dữ liệu chỉ vì nó không cần chuẩn hóa.
+## 3. Chạy thử ngay bằng Python
 
-## Áp dụng
+```python
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
 
-Đọc một đường từ gốc tới lá để giải thích prediction, rồi so score train/validation khi đổi độ sâu. Một điều kiện cây tìm thấy là quy tắc dự đoán trong dữ liệu, chưa phải chứng minh nhân quả.
+# 1. Tính Gini cho nút có 3 dương, 1 âm
+p_pos, p_neg = 3 / 4, 1 / 4
+print("Gini(3 dương, 1 âm) =", round(1 - (p_pos**2 + p_neg**2), 4))
+
+# 2. Thử độ sâu max_depth từ 1 đến 12
+X, y = make_classification(n_samples=300, n_features=6, random_state=42)
+X_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.3, random_state=42)
+for depth in [1, 3, 5, 12]:
+    tree = DecisionTreeClassifier(max_depth=depth, random_state=42).fit(X_tr, y_tr)
+    print(f"depth={depth:>2} -> Train Acc={tree.score(X_tr, y_tr):.3f} | Val Acc={tree.score(X_va, y_va):.3f}")
+```
+
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Chọn cây sâu nhất vì Train Accuracy đạt 100%:** Cây sâu tới từng lá chỉ chứa 1 mẫu sẽ đạt 100% trên Train nhưng Validation tụt mạnh — luôn chọn `max_depth` bằng Validation/CV.
 
 ## Tự làm
 
-**05.01A.** Tính Gini của nút có 3 dương,1 âm.
+**05.01A.** Tính Gini của nút có `3` dương, `1` âm.
 
-**05.01B.** Vì sao tăng max_depth làm train score tốt hơn chưa đủ để chọn cây sâu nhất?
+**05.01B.** Vì sao tăng `max_depth` làm train score tốt hơn chưa đủ để chọn cây sâu nhất?
+
+> **Mẹo kiểm nhanh:** Câu A nhìn ngay bảng Mục 1 (`0.375`); câu B giải thích hiện tượng **Overfitting** khi cây nhớ vẹt nhiễu Train.
 
 [Lời giải: tìm mã 05.01](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự tính một tiêu chí chia nhỏ và theo được một mẫu qua các nhánh đến lá.
+Tính được Gini Impurity, đọc được luật phân nhánh của cây quyết định và biết kiểm soát `max_depth` / `min_samples_leaf`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../04-classification/lessons/05-probability-and-calibration.md) · [Bài tiếp](../../05-model-families/lessons/02-random-forests.md)

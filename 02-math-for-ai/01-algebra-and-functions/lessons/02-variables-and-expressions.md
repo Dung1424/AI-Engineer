@@ -1,39 +1,69 @@
 # Bài 01.02 — Biến và biểu thức: đọc công thức thành thao tác
 
-## Tên đại lượng giúp không phải viết lại cùng phép tính
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Một dịch vụ có phí cố định 10 đơn vị và phí sử dụng 4 đơn vị cho mỗi giờ. Dùng x cho số giờ và c cho tổng phí: c=4x+10. Với x=3, làm phép nhân 4×3 trước rồi cộng 10, được c=22.
+Một mô hình AI đơn giản nhất thực chất chỉ là một **biểu thức có đầu vào và tham số**:
 
-Biến là tên cho đại lượng; biểu thức là cách kết hợp các giá trị bằng phép toán. `4x+10` chưa phải một số cụ thể cho tới khi biết x. Trong toán 4x nghĩa là 4 nhân x; Python phải viết `4 * x`.
+$$
+c = 4x + 10
+$$
 
-Khi dùng quy tắc cho nhiều người, x đổi theo từng người nhưng 4 và 10 vẫn giữ nguyên. Sau này ta gọi những hệ số có thể lựa chọn của quy tắc là tham số. Phân biệt việc đổi đầu vào với việc đổi quy tắc ngay từ đây.
+- **`x` (Biến đầu vào / Feature):** Thay đổi theo từng khách hàng hoặc từng mẫu dữ liệu (ví dụ: số giờ sử dụng, số lượng sản phẩm).
+- **`4` và `10` (Tham số / Parameters):** Cố định trong quy tắc hiện tại. Khi huấn luyện AI (Chặng 3–4), máy tính sẽ **tự tìm bộ tham số `w, b` tốt nhất** từ dữ liệu.
 
-## Biến đổi biểu thức là giữ nguyên giá trị
+| Ký hiệu toán | Cách đọc thành thao tác | Code Python tương ứng |
+| --- | --- | --- |
+| `4x + 10` | Lấy `x` nhân `4`, rồi cộng `10` | `4 * x + 10` |
+| `3(x + 2)` | Cộng `x + 2` trước, rồi nhân `3` | `3 * (x + 2)` |
+| `x = 3` (toán) vs Python | Toán là đẳng thức; Python `=` là gán, `==` là so sánh | `x = 3` và `x == 3` |
 
-3(x+2)=3x+6 vì mỗi phần trong tổng đều được nhân 3. Thử x=4: vế trái 3×6=18; vế phải 12+6=18. Đây là tính phân phối, không phải mẹo tùy ý di chuyển số.
+## 2. Biến đổi biểu thức là giữ nguyên giá trị
 
-Tương tự, 2x+3x=(2+3)x=5x vì cả hai cùng là số lần lấy x. Nhưng x+x² không gộp thành 2x²: x và x² là hai lượng khác nhau. Với x=3, x+x²=12, còn 2x²=18.
+Hai quy tắc vàng bạn dùng suốt trong giải tích và tối ưu:
 
-Dấu bằng trong một đẳng thức nói hai vế cùng giá trị. Trong Python, `x = 3` là gán tên x cho giá trị 3; `x == 3` mới là kiểm tra bằng nhau. Hai cách viết có mục đích khác nhau.
+1. **Nhân phân phối:** `3(x + 2) = 3x + 6`. Thử `x = 4`: vế trái `3 × 6 = 18`, vế phải `12 + 6 = 18`.
+2. **Chỉ gộp các số hạng cùng bậc:**
+   - `2x + 3x = 5x` (cùng bậc `x` → gộp được).
+   - `x + x²` **không** gộp thành `2x²` (thử `x = 3`: `3 + 9 = 12`, còn `2 × 9 = 18`).
 
-## Giữ đơn vị khi thay số
+## 3. Giữ đồng nhất đơn vị (Lỗi chết người khi đưa dữ liệu vào AI)
 
-Trong ví dụ, x đo bằng giờ, hệ số 4 đo bằng đơn vị phí/giờ, nên 4x đo bằng đơn vị phí và cộng được với phí cố định 10. Nếu đổi x sang phút, hệ số phải đổi thành 4/60 đơn vị phí/phút. Giữ nguyên 4 rồi đưa số phút vào sẽ làm kết quả sai gấp 60 lần phần biến đổi.
+Giả sử phí dùng theo giờ là `4 đơn vị/giờ` và phí nền `10`:
+- Nếu `x` tính bằng **giờ**: `c = 4 * x + 10` (2 giờ → `18`).
+- Nếu ai đó truyền `x` bằng **phút** (`120` phút) mà quên đổi hệ số: `4 * 120 + 10 = 490` — **sai gấp 60 lần phần biến đổi!** Phải đổi hệ số thành `4 / 60` hoặc quy `x` về giờ trước.
 
-## Áp dụng vào chương trình
+## 4. Chạy thử ngay bằng Python
 
-Nhận `duration_hours`, kiểm tra đơn vị, tính `hourly_rate * duration_hours + base_fee`, rồi trả kết quả có nhãn đơn vị. Công thức gọn giúp chương trình dùng cùng một quy tắc nhiều lần. Một công thức được viết bằng code chưa có nghĩa đã huấn luyện AI; ở đây hệ số do người chọn.
+```python
+def compute_fee(duration_hours: float, hourly_rate: float = 4.0, base_fee: float = 10.0) -> float:
+    return hourly_rate * duration_hours + base_fee
+
+for hours in [0, 1.5, 3]:
+    print(f"x = {hours} giờ -> phí = {compute_fee(hours)}")
+
+# Kiểm chứng tính phân phối với x = 4
+x = 4
+print("3(x+2) == 3x+6 ?", 3 * (x + 2) == 3 * x + 6)
+print("x + x^2 =", x + x**2, "| 2*x^2 =", 2 * x**2)
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Lẫn lộn đơn vị đầu vào:** Trong Repo 12 (đo tốc độ xe), chỉ cần trộn `pixel/frame` với `mét/giây` là tốc độ `km/h` lập tức sai hoàn toàn.
+- **Tưởng viết công thức bằng Python là đã "train AI":** Khi tham số `4, 10` do người tự gõ, đó mới là **quy tắc cứng (rule-based)**; AI chỉ bắt đầu khi hệ số được học từ dữ liệu.
 
 ## Tự làm
 
-**01.02A.** Rút gọn 2(x+3)+x và tính tại x=4.
+**01.02A.** Rút gọn `2(x+3)+x` và tính tại `x=4`.
 
-**01.02B.** Quy tắc y=5x+2 đang nhận x theo giờ. Nếu đầu vào là phút, hệ số nhân với số phút phải là bao nhiêu?
+**01.02B.** Quy tắc `y=5x+2` đang nhận `x` theo giờ. Nếu đầu vào là phút, hệ số nhân với số phút phải là bao nhiêu?
+
+> **Mẹo kiểm nhanh:** Câu A nhân mở ngoặc `2x + 6 + x` trước rồi mới thay `x = 4`; câu B chia hệ số theo giờ cho `60`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Thay số và rút gọn biểu thức mà vẫn giữ đúng ý nghĩa, thứ tự tính và đơn vị.
+Thay số, rút gọn biểu thức đúng bậc và kiểm soát chặt đơn vị đầu vào trước khi đưa vào công thức.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-algebra-and-functions/lessons/01-numbers-and-ratios.md) · [Bài tiếp](../../01-algebra-and-functions/lessons/03-solving-equations.md)

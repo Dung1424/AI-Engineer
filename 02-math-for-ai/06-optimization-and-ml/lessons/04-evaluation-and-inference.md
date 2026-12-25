@@ -1,39 +1,67 @@
 # Bài 06.04 — Fit, đánh giá và inference là ba công việc
 
-## Chia vai trò dữ liệu trước khi thử cấu hình
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Train dùng tính gradient và fit tham số. Validation giúp so lựa chọn như đặc trưng hoặc learning rate. Khi đã chốt lựa chọn, test giữ riêng giúp đánh giá cuối theo thiết kế. Không chỉnh liên tục theo test rồi vẫn coi nó độc lập với lựa chọn.
+Một sai lầm rất phổ biến khi mới làm AI là gom chung huấn luyện với đánh giá. Thực tế sản phẩm AI (như **Repo 09** & **Repo 12**) tách rạch ròi **3 giai đoạn** và **3 phần dữ liệu**:
 
-Với dữ liệu có thời gian, giữ những ngày sau để đánh giá có thể phù hợp hơn trộn tùy tiện tương lai vào quá khứ; cách chia cần theo bài toán. CSV suất ăn dùng ba ngày train, một validation, hai test để nhìn rõ vai trò, chưa đủ số lượng cho kết luận thực tế.
+```mermaid
+flowchart LR
+    TR["Train (Học)"] -->|"Tính gradient & cập nhật w, b"| VAL["Validation (Chấm để chọn cấu hình)"]
+    VAL -->|"Chốt 1 model duy nhất"| TEST["Test (Thi thật 1 lần — giữ kín!)"]
+    TEST -->|"Đạt chuẩn → đóng băng w, b"| INF["Inference (Chạy phục vụ khách, KHÔNG cần nhãn y)"]
+```
 
-## Một model cụ thể để đọc số
+| Giai đoạn | Cần nhãn thật `y`? | Có cập nhật `w, b`? | Vai trò |
+| --- | :---: | :---: | --- |
+| **Train (Fit)** | Có | **Có** | Tính gradient và điều chỉnh tham số |
+| **Validation** | Có | Không | So sánh các lựa chọn (learning rate, loại model, đặc trưng) |
+| **Test** | Có | Không | Đánh giá khách quan cuối cùng **sau khi đã chốt model** |
+| **Inference (Production)** | **Không** | **Không** | Chạy công thức cố định dự đoán cho đầu vào mới |
 
-Fit model chỉ dùng số bàn trên train (1,3),(2,5),(3,8). Với ví dụ vòng học cố định, hệ số tiến gần w=2.5,b=1/3. Prediction train gần [2.833333,5.333333,7.833333], MSE≈0.055556.
+## 2. Đọc số liệu thật từ một vòng fit tuyến tính
 
-Validation x=4,y=10 cho prediction≈10.333333, MSE≈0.111111. Test x=[5,6], y=[13,15] cho prediction≈[12.833333,15.333333], MSE≈0.069444. Test metric nhỏ hơn validation ở đây không mâu thuẫn vì hai tập rất nhỏ và khác điểm.
+Fit model chỉ dùng 1 đặc trưng (số bàn) trên train `[(1,3), (2,5), (3,8)]` → hệ số hội tụ về `w ≈ 2.5, b ≈ 0.333`:
+- **Train MSE:** `≈ 0.056` (3 điểm không thẳng hàng tuyệt đối nên MSE > 0 là hoàn toàn bình thường!).
+- **Validation (`x=4, y=10`):** dự đoán `10.333` → `MSE ≈ 0.111`.
+- **Test (`x=[5,6], y=[13,15]`):** dự đoán `[12.833, 15.333]` → `MSE ≈ 0.069`.
+- **Inference ngày mới (`x=7`, chưa có `y`):** dự đoán `2.5 × 7 + 1/3 ≈ 17.833` suất — **không tính gradient, không sửa `w, b`**!
 
-## Inference không cần nhãn thật
+## 3. Chạy thử ngay bằng Python
 
-Với 7 bàn mới, giữ tham số, tính 2.5×7+1/3≈17.833333 suất. Không cần y để tạo dự báo, không tính gradient, không cập nhật w,b. Nhãn thật chỉ cần sau đó để chấm lỗi.
+```python
+import numpy as np
 
-Nếu model đã fit với chuẩn hóa, đầu vào mới phải transform bằng thống kê train. Trong thí nghiệm này dùng số đếm thô để tiện tính, nên không đưa vector z từ bài thống kê vào cùng bộ hệ số đó.
+w, b = 2.5, 1.0 / 3.0  # Tham số đã đóng băng sau khi fit
 
-## Áp dụng
+def predict(x: np.ndarray) -> np.ndarray:
+    return w * x + b
 
-Một chức năng dự đoán nhận đầu vào, xử lý theo quy tắc đã lưu, chạy model và trả kết quả. Một công việc huấn luyện nhận dữ liệu có nhãn và tạo một phiên bản model mới. Phân biệt hai luồng giúp biết chính xác toán nào đang hoạt động trong hệ thống.
+def mse(x: np.ndarray, y: np.ndarray) -> float:
+    return float(np.mean((predict(x) - y) ** 2))
 
-Tăng số bước không giúp model phản ứng với thông tin nó không nhận: model chỉ dùng số bàn không thấy số đơn giao. Phân tích lỗi có thể dẫn đến bổ sung đặc trưng, sửa dữ liệu hoặc đổi model, không chỉ chỉnh learning rate.
+print("Train MSE:", round(mse(np.array([1, 2, 3]), np.array([3, 5, 8])), 4))
+print("Val   MSE:", round(mse(np.array([4]), np.array([10])), 4))
+print("Test  MSE:", round(mse(np.array([5, 6]), np.array([13, 15])), 4))
+print("Inference (x=7, chưa biết y):", round(float(predict(np.array([7.0]))[0]), 3))
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Dùng dữ liệu chuỗi thời gian mà trộn ngẫu nhiên (shuffle):** Sẽ làm dữ liệu ngày mai lọt vào train để dự đoán ngày hôm qua — trong **Repo 09** ta luôn chia theo thứ tự thời gian có khoảng bỏ cách (*purged split*).
+- **Chạy thêm bước học mà vẫn không giảm lỗi:** Nếu model chỉ nhận mỗi cột `số bàn` mà không có cột `số đơn giao`, tăng từ `800` lên `80.000` bước cũng không bao giờ giúp nó thấy thông tin thiếu!
 
 ## Tự làm
 
-**06.04A.** Model y_hat=2.5x+1/3 nhận x=4 khi chưa có y. Có dự đoán được không, có tính được loss không?
+**06.04A.** Model `y_hat=2.5x+1/3` nhận `x=4` khi chưa có `y`. Có dự đoán được không, có tính được loss không?
 
 **06.04B.** Nếu dùng nhãn test để cập nhật gradient dù chỉ một bước, test còn được giữ riêng như ban đầu không?
+
+> **Mẹo kiểm nhanh:** Câu A đối chiếu bảng 4 giai đoạn ở Mục 1; câu B nhớ nguyên tắc **"tập Test là đề thi thật — đã nhìn đáp án để học thì không còn là đề thi độc lập nữa"**.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Chỉ đúng dữ liệu và phép tính của fit, validation/test và inference; giữ cùng giao ước tiền xử lý.
+Phân tách rạch ròi Train / Validation / Test / Inference và biết khi nào cần thêm đặc trưng/sửa dữ liệu thay vì chỉ tăng số bước train.
 
 [Mục lục phần](../README.md) · [Bài trước](../../06-optimization-and-ml/lessons/03-training-loop.md) · [Bài tiếp](../../06-optimization-and-ml/lessons/05-capstone-and-readiness.md)

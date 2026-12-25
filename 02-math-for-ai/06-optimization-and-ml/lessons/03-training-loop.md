@@ -1,41 +1,74 @@
 # Bài 06.03 — Ghép các bước thành vòng huấn luyện
 
-## Cái gì giữ nguyên, cái gì thay đổi
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Train x,y giữ nguyên trong thí nghiệm này. Tham số w,b đổi sau mỗi bước. Mỗi bộ tham số mới tạo dự đoán, sai số và gradient mới; không dùng mãi gradient của bước đầu.
+Một **vòng huấn luyện (Training Loop)** — dù là 10 dòng NumPy ở bài này hay code huấn luyện GPT/Llama — đều quay đúng **4 bước cố định** dưới đây:
 
-Khởi tạo w=b=0, lưu loss trước học. Mỗi bước: prediction=w*x+b; errors=prediction−y; tính hai gradient từ errors; cập nhật cả hai; tính loss mới và lưu. Nếu chạy 800 cập nhật, lịch sử có 801 giá trị gồm bước 0.
+```mermaid
+flowchart LR
+    F["1. Forward: pred = w·x + b"] --> L["2. Loss: MSE(pred, y)"]
+    L --> B["3. Backward: tính grad_w, grad_b"]
+    B --> U["4. Update: w -= η·grad_w, b -= η·grad_b"]
+    U -->|"Lặp lại N bước (giữ nguyên x, y)"| F
+```
 
-## Tính một bước để kiểm tra vòng lặp
+- **Thứ giữ nguyên:** Dữ liệu huấn luyện `(x, y)` và tốc độ học `η`.
+- **Thứ đổi sau mỗi bước:** Tham số `(w, b)` → tạo `pred`, `errors`, `gradient` và `Loss` mới (không bao giờ dùng lại gradient cũ!).
 
-Bộ đường thẳng đơn giản có x=[0,1,2,3], y=[1,3,5,7]. Ban đầu prediction đều 0, errors=[−1,−3,−5,−7], MSE=(1+9+25+49)/4=21.
+## 2. Kiểm tra bước đầu tiên bằng tay (Mốc chống bug kinh điển)
 
-Tổng error*x=−34 nên grad_weight=2×(−34)/4=−17. Tổng error=−16 nên grad_bias=−8. η=0.05 cho w=0.85,b=0.4. Tính lại MSE được 7.05875. Đây là mốc kiểm tra để phát hiện sai dấu, quên chia n hoặc cập nhật lệch điểm.
+Với bộ dữ liệu `x = [0, 1, 2, 3]`, `y = [1, 3, 5, 7]` (đáp án đúng là `y = 2x + 1`), khởi tạo `w = 0, b = 0`:
 
-## Batch, bước và epoch
+| Bước | `w` | `b` | `errors = pred - y` | `grad_w`, `grad_b` | `MSE` |
+| :---: | ---: | ---: | --- | --- | ---: |
+| `0` *(trước học)* | `0.00` | `0.00` | `[-1, -3, -5, -7]` | `-17.0`, `-8.0` | **`21.000`** |
+| `1` *(với `η=0.05`)* | `0.85` | `0.40` | `[-0.6, -1.75, -2.9, -4.05]` | … | **`7.059`** |
 
-Bài dùng toàn bộ train cho mỗi gradient, gọi là batch gradient descent. Một epoch là một lượt đi qua toàn bộ train; ở bài này mỗi bước là một epoch. Khi chia mini batch, một epoch sẽ gồm nhiều bước. Đừng dùng hai từ thay nhau trong mọi ngữ cảnh.
-
-Đồ thị loss theo bước cho biết chất lượng dọc đường đã đi, không phải toàn bộ bề mặt loss. Hình bên trái dưới đây là các cặp tham số, hình phải là loss theo thứ tự bước.
+> **Phân biệt `Step` vs `Epoch`:**
+> - **Epoch:** 1 lượt mô hình đi qua **hết toàn bộ** tập train.
+> - **Step (bước cập nhật):** 1 lần cập nhật trọng số. Nếu chia dữ liệu thành 10 mini-batch thì `1 epoch = 10 steps` (còn ở bài này dùng toàn bộ train mỗi lần nên `1 epoch = 1 step`).
 
 ![Không gian tham số và lịch sử loss](../../figures/loss_landscape.png)
 
-## Áp dụng
+## 3. Chạy thử ngay toàn bộ vòng huấn luyện bằng Python
 
-Viết hàm fit trả tham số và lịch sử, rồi dùng `run.py` để xuất báo cáo, CSV và hai đồ thị. Số bước là ngân sách tính đã chọn, không tự chứng minh đã tìm được giải pháp tốt. Dùng loss, gradient và dữ liệu đánh giá để hiểu kết quả.
+```python
+import numpy as np
 
-Một mẫu x=2,y=5 có vô số cặp thỏa 2w+b=5. Train loss 0 chưa đủ xác định đường thẳng hoặc khả năng dự đoán ngoài mẫu. Bài tiếp theo tách cách học với cách chấm độc lập.
+x = np.array([0.0, 1.0, 2.0, 3.0])
+y = np.array([1.0, 3.0, 5.0, 7.0])
+w, b, lr = 0.0, 0.0, 0.05
+history = [float(np.mean((w * x + b - y) ** 2))]
+
+for step in range(1, 201):
+    errors = (w * x + b) - y
+    grad_w = float(2 * np.mean(errors * x))
+    grad_b = float(2 * np.mean(errors))
+    w -= lr * grad_w
+    b -= lr * grad_b
+    history.append(float(np.mean((w * x + b - y) ** 2)))
+    if step in (1, 10, 50, 200):
+        print(f"Bước {step:>3}: w={w:.4f}, b={b:.4f}, MSE={history[-1]:.6f}")
+
+print("Tổng số điểm trong lịch sử (gồm bước 0):", len(history))
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Train Loss = 0 chưa có nghĩa model giỏi ngoài đời:** Nếu chỉ có 1 điểm `x = 2, y = 5`, có vô số đường thẳng đi qua (`2w + b = 5`, ví dụ `w=2, b=1` hoặc `w=1, b=3`) đều cho `train loss = 0` nhưng đoán lệch hoàn toàn ở `x = 3`!
 
 ## Tự làm
 
-**06.03A.** Nếu chạy 20 bước, lịch sử có bao nhiêu giá trị khi lưu cả loss trước học?
+**06.03A.** Nếu chạy `20` bước, lịch sử có bao nhiêu giá trị khi lưu cả loss trước học?
 
-**06.03B.** Nêu hai cặp w,b khác nhau đều khớp x=2,y=5. Dự đoán tại x=3 của chúng có giống nhau không?
+**06.03B.** Nêu hai cặp `w, b` khác nhau đều khớp `x=2, y=5`. Dự đoán tại `x=3` của chúng có giống nhau không?
+
+> **Mẹo kiểm nhanh:** Câu A đếm từ bước `0` tới bước `20` (`20 + 1 = 21`); câu B chọn thử `w=2, b=1` và `w=1, b=3` rồi thay `x=3`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Viết được vòng lặp, đối chiếu bước đầu và đọc được lịch sử mà không nhầm train loss với khả năng tổng quát hóa.
+Tự viết hoàn chỉnh vòng huấn luyện 4 bước bằng NumPy, đối chiếu được bước đầu bằng tay và phân biệt rõ `step` với `epoch`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../06-optimization-and-ml/lessons/02-gradient-descent-step.md) · [Bài tiếp](../../06-optimization-and-ml/lessons/04-evaluation-and-inference.md)

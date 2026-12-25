@@ -1,39 +1,69 @@
 # Bài 02.02 — Dot product: cộng các đóng góp có trọng số
 
-## Từ hai đặc trưng tới một điểm
+> **Thử kéo hai vector ở khung Mô phỏng tương tác phía trên** và bấm nút **“Dài gấp đôi”** để thấy ngay Dot Product tăng gấp đôi khi vector dài ra!
 
-Một ngày có vector x=[3,1]. Quy tắc dự báo coi mỗi bàn đóng góp 2 suất, mỗi đơn giao 1 suất. Bộ hệ số w=[2,1]. Tính riêng 3×2=6 và 1×1=1, rồi cộng 7. Thêm mức nền b=1 thì dự báo 8 suất.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Phần “nhân từng cặp rồi cộng” gọi là dot product: x·w=7. Hai vector đi vào, một số đi ra. Mỗi đặc trưng được ghép đúng với hệ số của nó; vì vậy số chiều và thứ tự phải khớp.
+**Dot Product (tích vô hướng)** là phép toán xuất hiện nhiều nhất trong toàn bộ ngành AI — thực chất chỉ là **"nhân từng cặp rồi cộng hết lại"**:
 
 $$
-x\cdot w=\sum_{j=1}^{d}x_jw_j.
+x \cdot w = \sum_{j=1}^{d} x_j w_j = x_1 w_1 + x_2 w_2 + \dots + x_d w_d
 $$
 
-Với d=2, công thức chỉ là x₁w₁+x₂w₂. Không có thao tác nào mới ngoài tổng theo chỉ số của phần 01.
+- **Vào:** 2 vector cùng độ dài. **Ra:** đúng **1 con số duy nhất**.
+- **Dùng ở đâu trong AI?**
+  - **1 Nơ-ron trong Mạng Neural:** lấy đặc trưng `x` dot với trọng số `w` rồi cộng `bias` → `y = x · w + b`.
+  - **Self-Attention trong LLM (Transformer):** lấy vector Query `Q` dot với vector Key `K` để chấm xem 2 từ trong câu liên quan đến nhau mạnh cỡ nào!
 
-## Dấu và độ lớn có ý nghĩa
+## 2. Tính tay từng bước bằng bảng
 
-Cho a=[1,−2,3], b=[4,0,−1]. Ba đóng góp là 4,0,−3; dot bằng 1. Kết quả nhỏ có thể do các đóng góp trái dấu bù nhau, không phải do mọi tọa độ đều nhỏ.
+Giả sử một ngày có đặc trưng `x = [3, 1]` (*3 bàn, 1 đơn giao*) và bộ trọng số `w = [2, 1]` (*mỗi bàn 2 suất, mỗi đơn 1 suất*), mức nền `b = 1`:
 
-Giữ b=[1,2] và a=[3,4], dot=11. Đổi a thành 2a=[6,8], dot=22. Dot bị ảnh hưởng bởi độ lớn vector. Vì vậy nếu dùng nó để xếp hạng, một đối tượng dài hơn có thể được điểm lớn hơn dù hướng không đổi.
+| Đặc trưng | Giá trị `x_j` | Trọng số `w_j` | Đóng góp `x_j × w_j` |
+| --- | ---: | ---: | ---: |
+| Số bàn | `3` | `2` | `6` |
+| Số đơn giao | `1` | `1` | `1` |
+| **Dot product `x · w`** | | | **`6 + 1 = 7`** |
+| **Dự báo `x · w + b`** | | `b = 1` | **`7 + 1 = 8` suất** |
 
-## Áp dụng vào model và tìm kiếm
+## 3. Dấu và độ lớn nói lên điều gì?
 
-Trong model tuyến tính, dot gom đóng góp đặc trưng thành một dự đoán trước bias. Trong một số hệ thống tìm kiếm, dot là điểm tương hợp giữa hai biểu diễn. Cần hiểu model tạo biểu diễn có coi độ lớn là thông tin hữu ích không; bài cosine sẽ cho cách so hướng sau khi loại ảnh hưởng độ dài.
+- **Triệt tiêu dấu:** Với `a = [1, -2, 3]` và `b = [4, 0, -1]`, các đóng góp là `4`, `0`, `-3` → tổng `a · b = 1`. Dot nhỏ có thể do các số trái dấu bù nhau chứ không phải các tọa độ đều nhỏ.
+- **Nhạy với độ dài:** Với `a = [3, 4]`, `b = [1, 2]` → `dot = 11`. Kéo dài `2a = [6, 8]` → `dot = 22`. Vì Dot thưởng cho vector dài, khi muốn so **hướng thuần túy** ta sẽ dùng **Cosine** ở bài 02.04.
 
-Ở mức này, tự ghi bảng ba cột: giá trị đặc trưng, hệ số, tích. Cộng cột tích rồi đối chiếu `np.dot` hoặc toán tử `@`. Đừng chỉ nhìn một số cuối, vì sai thứ tự cột có thể cho một số vẫn hợp lệ về kiểu dữ liệu.
+## 4. Chạy thử ngay bằng Python
+
+```python
+import numpy as np
+
+x = np.array([3, 1])
+w = np.array([2, 1])
+b = 1
+dot_val = x @ w  # tương đương np.dot(x, w)
+print(f"Đóng góp từng phần: {x * w} -> dot = {dot_val} -> dự báo = {dot_val + b}")
+
+a = np.array([1, -2, 3])
+c = np.array([4, 0, -1])
+print("Ví dụ trái dấu a @ c =", a @ c)
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Lệch thứ tự đặc trưng:** Nếu đảo `x` thành `[1, 3]` mà giữ nguyên `w = [2, 1]`, Python vẫn chạy ra số `5` không báo lỗi nhưng **sai hoàn toàn ý nghĩa nghiệp vụ**!
+- **Nhầm `x * w` với `x @ w`:** `x * w` nhân từng phần tử trả về một **mảng** `[6, 1]`, còn `x @ w` cộng tổng lại trả về **1 con số** `7`.
 
 ## Tự làm
 
-**02.02A.** Tính dot của [2,3] và [−1,4], ghi từng đóng góp.
+**02.02A.** Tính dot của `[2,3]` và `[−1,4]`, ghi từng đóng góp.
 
-**02.02B.** Với weights=[2,1], bias=1, dự báo cho [0,3]. Đổi thứ tự đặc trưng có còn cùng ý nghĩa không?
+**02.02B.** Với `weights=[2,1]`, `bias=1`, dự báo cho `[0,3]`. Đổi thứ tự đặc trưng có còn cùng ý nghĩa không?
+
+> **Mẹo kiểm nhanh:** Câu A tính `2×(-1) + 3×4`; câu B tính `0×2 + 3×1 + 1`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính được dot nhiều chiều và giải thích từng tích đóng góp gì vào kết quả số.
+Tự tính được dot nhiều chiều, phân biệt rõ `x * w` với `x @ w` và biết vì sao dot chịu ảnh hưởng bởi độ dài vector.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-linear-algebra/lessons/01-vectors-and-combinations.md) · [Bài tiếp](../../02-linear-algebra/lessons/03-length-and-distance.md)

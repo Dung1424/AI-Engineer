@@ -1,40 +1,64 @@
 # Bài 03.04 — Tương quan: đo xu hướng tuyến tính, không chứng minh nguyên nhân
 
-## Cần giữ đúng các cặp quan sát
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-x=[1,2,3], y=[2,4,6] là ba cặp (1,2),(2,4),(3,6). x tăng thì y tăng theo một đường thẳng. Nếu trộn thứ tự riêng y, bạn sẽ tạo ra các cặp dữ liệu khác.
-
-Pearson correlation lấy hai vector sau khi trừ mean, rồi tính cosine. Với x, mean=2 nên dx=[−1,0,1]. Với y, mean=4 nên dy=[−2,0,2]. Dot=4, hai norm √2 và √8, r=4/(√2×√8)=1.
+Công thức **Tương quan Pearson ($r$)** nhìn có vẻ dài, nhưng thực ra bạn **đã học rồi ở Phần 02** — nó chính là **Cosine Similarity của 2 vector sau khi đã trừ đi trung bình**!
 
 $$
-r=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}
-{\sqrt{\sum_i(x_i-\bar x)^2}\sqrt{\sum_i(y_i-\bar y)^2}}.
+r = \frac{\sum_i (x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum_i (x_i - \bar{x})^2}\sqrt{\sum_i (y_i - \bar{y})^2}}
+= \operatorname{cosine}(x - \bar{x},\; y - \bar{y})
 $$
 
-Trừ mean bỏ mức nền, mẫu số bỏ độ lớn. Cộng một hằng số vào mọi y không đổi các độ lệch nên không đổi r. Nếu một dãy hằng thì norm sau trừ mean bằng 0, r không xác định.
+| Giá trị `r` | Ý nghĩa hình học | Ví dụ |
+| --- | --- | --- |
+| **`r ≈ +1`** | Hai biến cùng tăng theo **đường thẳng** | `x = [1, 2, 3]`, `y = [2, 4, 6]` → `r = +1.0` |
+| **`r ≈ -1`** | Biến này tăng thì biến kia giảm theo **đường thẳng** | `x = [1, 2, 3]`, `y = [6, 4, 2]` → `r = -1.0` |
+| **`r = 0`** | **Không có xu hướng đường thẳng** *(nhưng vẫn có thể có đường cong!)* | `x = [-1, 0, 1]`, `y = x² = [1, 0, 1]` → `r = 0.0`! |
 
-## Dấu của r nói gì
+- **Trong AI:** Dùng trong bước khảo sát dữ liệu (EDA) để tìm đặc trưng nào đi cùng target, phát hiện 2 cột trùng thông tin (như trong **Repo 08 & Repo 09**).
 
-r gần 1 gắn với quan hệ tuyến tính tăng; gần −1 gắn với tuyến tính giảm. Với y=[6,4,2], dy=[2,0,−2] ngược hướng dx nên r=−1. Độ lớn r không tự xác định bên nào gây ra bên nào.
+## 2. Hai hiểu lầm kinh điển nhất về Tương quan
 
-Ví dụ người mua kem và số người đi bơi cùng tăng khi trời nóng. Chỉ nhìn tương quan giữa hai lượng không chứng minh mua kem làm người ta đi bơi; có thể có biến khác tác động cả hai.
+1. **Tương quan cao ≠ Nhân quả (Correlation ≠ Causation):** Doanh số bán kem và số người đi bơi tăng mạnh cùng nhau (`r ≈ +0.9`), nhưng ăn kem không làm người ta đi bơi — **biến ẩn "nhiệt độ mùa hè"** mới tác động lên cả hai!
+2. **`r = 0` ≠ Độc lập:** Với `x = [-1, 0, 1]` và `y = x² = [1, 0, 1]`, `y` phụ thuộc hoàn toàn 100% vào `x` theo đường parabol nhưng vì đối xứng trái-phải nên Pearson trả đúng **`r = 0`**!
 
-## r=0 vẫn có thể có quan hệ
+## 3. Chạy thử ngay bằng Python
 
-x=[−1,0,1], y=[1,0,1] thỏa y=x². Mean_x=0, mean_y=2/3. Tử số Pearson bằng (−1)(1/3)+0(−2/3)+1(1/3)=0, dù y hoàn toàn được xác định bởi x.
+```python
+import numpy as np
 
-Vì vậy hãy vẽ các cặp điểm để tìm hình dạng, rồi mới dùng một con số tóm tắt. Tương quan hỗ trợ khảo sát đặc trưng, không thay thế kiểm tra dữ liệu, giả định và mục tiêu dự đoán.
+x = np.array([1.0, 2.0, 3.0])
+y_up = np.array([2.0, 4.0, 6.0])
+y_down = np.array([6.0, 4.0, 2.0])
+
+# Chứng minh Pearson == Cosine sau khi trừ trung bình
+dx, dy = x - x.mean(), y_up - y_up.mean()
+r_manual = (dx @ dy) / (np.linalg.norm(dx) * np.linalg.norm(dy))
+print(f"Tuyến tính tăng: r = {r_manual:.3f} | Giảm: r = {np.corrcoef(x, y_down)[0, 1]:.3f}")
+
+# Phản ví dụ parabol: phụ thuộc hoàn toàn nhưng r = 0!
+xp = np.array([-1.0, 0.0, 1.0])
+yp = xp ** 2
+print("Parabol y = x^2 -> Pearson r =", round(float(np.corrcoef(xp, yp)[0, 1]), 3))
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Dãy hằng (`[2, 2, 2]`):** Độ lệch sau khi trừ trung bình toàn là `0`, mẫu số bằng `0` nên NumPy/pandas trả `NaN` — nghĩa là không xác định, không phải tương quan bằng `0`.
+- **Trộn thứ tự riêng 1 cột:** Phải luôn giữ nguyên cặp `(x_i, y_i)` cùng hàng.
 
 ## Tự làm
 
-**03.04A.** Tính dấu và giá trị r của x=[1,2,3], y=[10,20,30].
+**03.04A.** Tính dấu và giá trị `r` của `x=[1,2,3]`, `y=[10,20,30]`.
 
-**03.04B.** Vì sao không tính Pearson cho x=[2,2,2]? Một thư viện trả nan nên được hiểu thế nào?
+**03.04B.** Vì sao không tính Pearson cho `x=[2,2,2]`? Một thư viện trả `nan` nên được hiểu thế nào?
+
+> **Mẹo kiểm nhanh:** Câu A trừ trung bình `dx = [-1, 0, 1]`, `dy = [-10, 0, 10]` (cùng hướng hoàn toàn!); câu B kiểm tra mẫu số sau khi trừ trung bình.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính Pearson từ các độ lệch và nêu được phản ví dụ cho cả suy luận nhân quả lẫn suy luận độc lập từ r=0.
+Tính được Pearson từ độ lệch, nhớ mẹo `Pearson = Cosine sau khi trừ mean` và không bao giờ nhầm tương quan với quan hệ nhân quả.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-statistics/lessons/03-sampling-and-estimation.md) · [Bài tiếp](../../03-statistics/lessons/05-standardization.md)

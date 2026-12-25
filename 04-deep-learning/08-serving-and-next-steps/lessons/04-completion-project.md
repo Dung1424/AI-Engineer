@@ -1,33 +1,72 @@
 # Bài 08.04 — Tự hoàn thành một vòng Deep Learning
 
-## Bài thực hành cuối chặng
+## 1. Quy tắc vàng khi quyết định có giữ một thay đổi hay không
 
-Tự viết lại hợp đồng bài toán và sơ đồ hai luồng trước khi mở source. Chạy train từ môi trường của mình, ghi cấu hình/seed/phiên bản. Đọc report và xem ít nhất vài ảnh sai bằng ID, giải thích một giả thuyết có thể kiểm tra từ lỗi đó.
+Trong quá trình cải tiến mô hình (đổi kiến trúc, tăng số lớp, chỉnh `lr`, thêm augmentation), bạn sẽ rất hay gặp tình huống:
 
-Sau đó xuất ảnh mẫu, dự đoán offline, chạy API và so kết quả. Thử một đầu vào sai kiểu/định dạng và một tình huống model chưa có. Tự tắt server bằng Ctrl+C sau khi thử.
+- Thay đổi mới làm **`train_loss` giảm mạnh hơn**,
+- **NHƯNG `validation_loss` / `validation_acc` lại XẤU ĐI!**
 
-## Một thay đổi nhỏ có chủ đích
+**Quyết định dứt khoát: KHÔNG giữ thay đổi đó!** Train loss thấp hơn trong khi Validation xấu hơn là dấu hiệu kinh điển của **overfitting mạnh hơn** — mô hình chỉ đang học thuộc lòng tập Train giỏi hơn chứ tổng quát hóa kém hơn. Mọi quyết định giữ hay bỏ thay đổi đều phải dựa trên bằng chứng cải thiện **Validation** (và chi phí/độ ổn định hợp lý).
 
-Chọn một thay đổi như số kênh hoặc dropout, giải thích vì sao nó có thể giúp. Đọc shape/số tham số và thử trên train/validation. Ghi cả trường hợp không cải thiện; không giữ mỗi lần có số tốt hơn.
+## 2. Không chỉ "chạy lệnh train ra kết quả" — 5 điều bạn PHẢI giải thích được
 
-Nếu bạn đã dùng test để hướng dẫn thay đổi, ghi rõ đó là quá trình học/phát triển. Muốn một kết luận cuối độc lập, cần giữ/tạo protocol kiểm chứng mới phù hợp, không dùng lại chữ “test chưa xem” cho cùng bộ cũ.
+Chạy thành công `digit-dl-train` chỉ mất 10 giây. Điều biến bạn thành một **AI Engineer thực thụ** là khả năng giải thích rõ ràng các trụ cột sau ngoài việc lệnh chạy không lỗi:
 
-## Mốc hoàn thành
+```mermaid
+flowchart TD
+    OK["Chạy lệnh train thành công"] --> E1["1. Hợp đồng dữ liệu & Split sạch<br/>(tại sao chia như vậy, giới hạn domain là gì)"]
+    OK --> E2["2. Đường đi Shape & Training Loop<br/>(zero_grad → forward → loss → backward → step)"]
+    OK --> E3["3. Tiêu chí chọn Checkpoint trên Validation<br/>(so sánh với Baseline, giữ Test cho bước cuối)"]
+    OK --> E4["4. Phân tích lỗi cụ thể<br/>(Confusion Matrix, vì sao hay nhầm cặp số đó)"]
+    OK --> E5["5. Nhất quán Artifact & API<br/>(cùng preprocessing, model.eval + inference_mode, test khớp offline↔HTTP)"]
+```
 
-Bạn tự tính neuron/gradient nhỏ, đọc tensor, viết loop, giải thích eval/inference_mode, tính shape CNN, phân biệt pretrained/fine-tune, chọn checkpoint đúng và truy ảnh qua API. Không cần chứng minh mọi định lý hoặc train model khổng lồ để đạt mốc này.
+## 3. Tự chạy trọn vòng nghiệm thu Chặng 4
 
-Bài tự viết có checker để hỗ trợ; các câu giải thích vẫn cần tự trả lời. Chạy solutions pass không đánh dấu bạn hoàn thành. Cần khả năng thay một số/điều kiện và giải thích điều gì phải đổi theo.
+Tại thư mục `04-deep-learning/`, chạy đủ bộ 4 lệnh để tự xác minh toàn bộ chặng:
 
-## Tự làm
+```bash
+# 1. Kiểm tra toàn bộ 14 hàm bài tập của 8 phần
+python check_exercises.py --all
+
+# 2. Huấn luyện TinyCNN + Baseline và xuất artifact
+digit-dl-train
+digit-dl-export
+
+# 3. Chạy bộ kiểm thử tự động của project và API
+python -m pytest project/tests -q
+
+# 4. (Tùy chọn) Mở API cục bộ và thử upload ảnh tại /docs
+python -m uvicorn digit_dl.api:app --host 127.0.0.1 --port 8002
+```
+
+Hoặc chạy thử nhanh bộ quyết định giữ/bỏ thí nghiệm dưới đây ngay trong bài học:
+
+```python
+runs = [
+    {"name": "baseline_cnn", "train_loss": 0.14, "val_loss": 0.18, "val_acc": 0.955},
+    {"name": "deeper_no_reg", "train_loss": 0.02, "val_loss": 0.31, "val_acc": 0.931},
+    {"name": "cnn_with_aug", "train_loss": 0.11, "val_loss": 0.13, "val_acc": 0.972},
+]
+
+best = min(runs, key=lambda r: r["val_loss"])
+for r in runs:
+    decision = "GIỮ (Val tốt nhất)" if r["name"] == best["name"] else "LOẠI"
+    print(f"{r['name']:15s} | train_loss={r['train_loss']:.2f} | val_loss={r['val_loss']:.2f} | val_acc={r['val_acc']:.1%} -> {decision}")
+```
+
+## 4. Tự kiểm tra
 
 **08.04A.** Một thay đổi làm train loss thấp hơn nhưng validation xấu hơn có đủ lý do giữ không?
 
 **08.04B.** Nêu ba điều bạn phải giải thích được ngoài việc chạy lệnh train thành công.
 
-[Lời giải theo mã 08.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Tự chạy và bảo vệ được một vòng từ dữ liệu tới API trong phạm vi đã nêu.
+- **08.04A:** **Không.** Đó là dấu hiệu overfit nặng hơn; không có lý do gì để giữ một thay đổi làm giảm khả năng tổng quát hóa trên validation.
+- **08.04B:** Có thể nêu bất kỳ ba điều nào trong số: (1) hợp đồng dữ liệu, cách chia train/val/test và giới hạn phạm vi áp dụng; (2) cơ chế chọn checkpoint bằng validation và so sánh với baseline; (3) phân tích các ca lỗi chính từ confusion matrix; (4) cách giữ đồng bộ preprocessing/classes giữa train và API kèm bài test khớp offline–online.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-serving-and-next-steps/lessons/03-tests-and-serving-consistency.md) · [Bài tiếp](../../08-serving-and-next-steps/lessons/05-architecture-map-and-next-stage.md)

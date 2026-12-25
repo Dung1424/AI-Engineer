@@ -1,53 +1,81 @@
 # Bài 02.04 — nn.Module và forward của một mạng
 
-## Module là nơi giữ cấu trúc và trạng thái
+## 1. Cấu trúc chuẩn của mọi mạng PyTorch (`nn.Module`)
 
-Một class kế thừa `nn.Module` gọi `super().__init__()`, tạo các lớp trong `__init__`, rồi mô tả cách nối chúng trong `forward`. Khi gọi `model(features)`, PyTorch chạy cơ chế của Module và forward; nên dùng cách gọi này thay vì gọi thẳng forward trong luồng bình thường.
+Trong PyTorch, dù là mạng 2 lớp nhỏ hay một LLM hàng tỷ tham số, tất cả đều kế thừa từ `nn.Module` với đúng 2 phương thức cốt lõi:
 
-Ví dụ `nn.Sequential(nn.Linear(2,3),nn.ReLU(),nn.Linear(3,2))` nhận [batch,2] và trả [batch,2]. Cấu trúc có thể ngắn bằng Sequential hoặc linh hoạt hơn bằng class; chọn theo việc cần hiểu/chỉnh, không theo số file nhiều hay ít.
-
-```python
-import torch
-from torch import nn
-
-class SmallNetwork(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.layers = nn.Sequential(nn.Linear(2, 3), nn.ReLU(), nn.Linear(3, 2))
-
-    def forward(self, features):
-        return self.layers(features)
-
-model = SmallNetwork()
-features = torch.tensor([[1.0, 2.0], [3.0, 4.0]])
-logits = model(features)
-print("Shape đầu ra:", logits.shape)
+```mermaid
+flowchart LR
+    INIT["__init__(self)<br/>Khai báo & đăng ký các lớp<br/>(nn.Linear, nn.Conv2d, ...)"] --> PARAMS["model.parameters()<br/>Optimizer nhìn thấy & cập nhật trọng số"]
+    FWD["forward(self, x)<br/>Định nghĩa đường đi dữ liệu<br/>từ đầu vào x → logits"] --> LOSS["loss_fn(logits, target)<br/>Target đi vào LOSS, không đi vào model"]
 ```
 
-Kết quả shape [2,2]: hai mẫu, mỗi mẫu hai logits. Tên `features`/`logits` nêu ý nghĩa; con số cụ thể thay đổi theo weights khởi tạo. Đoạn này chỉ kiểm tra forward, chưa có bước học.
+Hai nguyên tắc vàng không được phá vỡ:
 
-## Tham số phải được đăng ký
+1. **Tất cả các lớp có tham số PHẢI được khai báo một lần trong `__init__`:**
+   - Nếu bạn lỡ viết `nn.Linear(4, 3)(x)` ngay bên trong `forward()`, mỗi lần gọi `model(x)` nó sẽ **tạo mới một lớp với trọng số ngẫu nhiên hoàn toàn**, đồng thời `optimizer` **không hề biết** lớp đó tồn tại nên mạng vĩnh viễn không học được gì!
+2. **Trong luồng cơ bản, `model(x)` chỉ nhận đầu vào `x` và trả về `logits`; còn `target` (nhãn) được đưa vào hàm `loss_fn(logits, target)`:**
+   - Nhờ tách biệt này, khi đưa ra API phục vụ thực tế (lúc đó không có nhãn `target`), bạn vẫn gọi đúng một hàm `model(x)` mà không cần sửa kiến trúc.
 
-Đặt các lớp vào thuộc tính Module hoặc ModuleList để framework quản lý. Một list Python chứa layer có thể không đăng ký như bạn tưởng. Nếu optimizer không thấy tham số, forward vẫn có thể chạy nhưng việc học/lưu/device không đúng ý.
+## 2. Gọi `model(x)` thay vì `model.forward(x)`
 
-Không tạo lại một lớp Linear ngẫu nhiên bên trong forward ở mỗi request: như vậy weights mới liên tục xuất hiện và không phải bộ đang được optimizer quản lý theo cấu trúc đã định.
+Hãy luôn gọi `logits = model(x)`, **đừng** gọi trực tiếp `model.forward(x)`. Lý do: `model(x)` kích hoạt `__call__` của `nn.Module`, nơi PyTorch chạy đầy đủ các hook quan trọng (gradient hooks, profiling, phân tán đa GPU) trước và sau `forward()`.
 
-## Luồng một batch
+## 3. Thực hành chạy thử bằng Python
 
-DataLoader đưa features và target. Model chỉ nhận features, trả logits. Hàm loss nhận logits và target. Optimizer nhìn parameters đã đăng ký để cập nhật sau backward. Nhãn không phải tham số của forward trừ khi thiết kế bài toán đặc biệt yêu cầu; ví dụ cơ bản này tách chúng rõ ràng.
+Đoạn mã dưới đây minh họa kiến trúc tách bạch giữa `__init__` (giữ trọng số bền vững) và `forward` (chỉ tính đường đi từ `x` tới `logits`):
 
-Dùng số mẫu nhỏ để kiểm tra shape trước khi chạy nhiều epoch. Việc một batch chạy được là kiểm tra cấu trúc, còn việc model học và tổng quát hóa cần kiểm tra tiếp.
+```python
+import numpy as np
 
-## Tự làm
+
+class TinyMLP:
+    """Mô phỏng tinh thần nn.Module: tạo tham số 1 lần ở __init__, chỉ tính ở forward."""
+
+    def __init__(self, in_dim: int, hidden_dim: int, num_classes: int, seed: int = 42):
+        rng = np.random.default_rng(seed)
+        self.W1 = rng.normal(scale=0.3, size=(in_dim, hidden_dim))
+        self.b1 = np.zeros(hidden_dim)
+        self.W2 = rng.normal(scale=0.3, size=(hidden_dim, num_classes))
+        self.b2 = np.zeros(num_classes)
+
+    def forward(self, x: np.ndarray) -> np.ndarray:
+        h = np.maximum(0.0, x @ self.W1 + self.b1)
+        return h @ self.W2 + self.b2  # trả logits thô
+
+    def __call__(self, x: np.ndarray) -> np.ndarray:
+        return self.forward(x)
+
+
+model = TinyMLP(in_dim=4, hidden_dim=8, num_classes=3)
+batch_x = np.ones((2, 4))
+logits_1 = model(batch_x)
+logits_2 = model(batch_x)
+
+print("Logits shape:", logits_1.shape)
+print("Cùng đầu vào, 2 lần gọi khớp nhau 100%:", np.allclose(logits_1, logits_2))
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Project chữ số cuối Chặng 4 (`TinyCNN`):** Toàn bộ `conv1`, `conv2`, `pool`, `fc` được đăng ký gọn trong `__init__`. Khi lưu checkpoint bằng `model.state_dict()`, PyTorch chỉ lưu những lớp đã được đăng ký là thuộc tính của `nn.Module` trong `__init__`.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Lưu danh sách các lớp vào `list` Python thường (`self.layers = [nn.Linear(...), ...]`):** PyTorch không quét được `list` thường nên `model.parameters()` bị rỗng! Phải bọc bằng **`nn.ModuleList(...)`** hoặc **`nn.Sequential(...)`**.
+- **Nhầm `super().__init__()`:** Quên gọi `super().__init__()` ở dòng đầu của `__init__` sẽ gây lỗi `AttributeError: cannot assign module before Module.__init__() call`.
+
+## 6. Tự kiểm tra
 
 **02.04A.** Vì sao không tạo nn.Linear mới trong forward mỗi lần gọi?
 
 **02.04B.** Trong luồng cơ bản, target được đưa vào model hay vào loss?
 
-[Lời giải theo mã 02.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Viết được Module nhỏ và truy được tham số nào được optimizer quản lý.
+- **02.04A:** Vì mỗi lần gọi `forward` sẽ tạo ra trọng số ngẫu nhiên mới toanh, xóa sạch mọi thứ vừa học và `optimizer` không đăng ký/cập nhật được các tham số đó.
+- **02.04B:** `target` được đưa vào **hàm `loss`** (`loss_fn(logits, target)`), còn `model` chỉ nhận đầu vào `x` và xuất ra dự đoán/`logits`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-tensors-and-pytorch/lessons/03-matmul-and-linear.md) · [Bài tiếp](../../02-tensors-and-pytorch/lessons/05-dataset-and-dataloader.md)

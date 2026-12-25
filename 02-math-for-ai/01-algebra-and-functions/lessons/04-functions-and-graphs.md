@@ -1,39 +1,77 @@
 # Bài 01.04 — Hàm số và đồ thị: cùng một quy tắc ở hai cách nhìn
 
-## Một đầu vào hợp lệ cho một đầu ra
+> **Thử kéo thanh trượt `w`, `b`, `x` ở khung Mô phỏng tương tác phía trên** để nhìn trực tiếp đường thẳng đổi độ dốc và dịch lên xuống trước khi đọc công thức!
 
-f(x)=2x+1 nói rằng lấy x nhân 2 rồi cộng 1. f(0)=1, f(1)=3, f(2)=5. Ký hiệu f(2) là giá trị của hàm tại đầu vào 2, không phải f nhân 2.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Một hàm gắn mỗi đầu vào trong miền xác định với đúng một đầu ra. Hàm số không bắt buộc là đường thẳng: g(x)=x² cũng là một hàm. Với x=−2 và x=2, g đều cho 4; nhiều đầu vào cùng đầu ra vẫn hợp lệ.
+Một **hàm số** giống như một **cỗ máy biến đổi**: đưa một đầu vào hợp lệ `x`, máy luôn trả ra **đúng một** đầu ra `f(x)`:
 
-Miền xác định là các giá trị được phép đưa vào. Với 1/x phải loại x=0. Với căn bậc hai thực của x phải có x≥0. Trong ứng dụng còn có giới hạn nghiệp vụ, chẳng hạn số bàn là số nguyên không âm.
+- Ký hiệu `f(2) = 5` đọc là *"giá trị của hàm `f` tại `x = 2` bằng `5`"* (không phải `f × 2`).
+- **Trong AI:** Mọi mô hình Machine Learning, từ hồi quy tuyến tính `y = wx + b` đến mạng Neural sâu 100 lớp, đều là **một hàm số** (hoặc chuỗi nhiều hàm nối tiếp nhau — gọi là **hàm hợp**).
 
-## Đồ thị là tập các cặp đầu vào và đầu ra
+## 2. Đọc ý nghĩa của `w` (độ dốc) và `b` (mức nền)
 
-Trục ngang ghi x, trục dọc ghi f(x). Điểm (2,5) nói x=2 cho đầu ra 5. Đặt các điểm (0,1), (1,3), (2,5) sẽ thấy chúng nằm trên một đường thẳng.
+Xét quy tắc dự báo đường thẳng `y = wx + b`:
 
-Khi x tăng từ 1 lên 3, đầu ra tăng từ 3 lên 7. Độ dốc bằng thay đổi đầu ra chia thay đổi đầu vào: (7−3)/(3−1)=2. Với đường thẳng y=wx+b, độ dốc là w, còn b là giá trị tại x=0.
+| Tham số | Vai trò hình học trên đồ thị | Ý nghĩa thực tế |
+| --- | --- | --- |
+| **`w` (độ dốc / weight)** | `x` tăng thêm `1` đơn vị thì `y` thay đổi bao nhiêu | `w > 0`: đi lên; `w < 0`: đi xuống; `|w|` càng lớn đường càng dốc |
+| **`b` (mức nền / bias)** | Điểm đường thẳng cắt trục dọc tại `x = 0` | Giá trị nền mặc định khi đầu vào bằng `0` |
 
-Giữ b=1 và đổi w từ 2 sang 3: điểm tại x=0 vẫn là 1, đường dốc hơn. Giữ w=2 và đổi b từ 1 sang 4: mọi đầu ra tăng 3, độ dốc không đổi. Vẽ ba điểm cho mỗi quy tắc để tự nhìn ra sự khác biệt.
+Công thức đo độ dốc từ 2 điểm `(x₁, y₁)` và `(x₂, y₂)`:
 
-## Nối các hàm với nhau
+$$
+w = \frac{y_2 - y_1}{x_2 - x_1}
+$$
 
-Nếu f(x)=2x+1 và g(t)=t², nối chúng được g(f(x))=(2x+1)². Với x=2: f cho 5, rồi g cho 25. Đổi thứ tự thành f(g(2)) thì g cho 4, f cho 9. Hàm hợp là việc lấy đầu ra phép này làm đầu vào phép sau; thứ tự có ý nghĩa.
+Ví dụ đi qua `(1, 3)` và `(3, 7)` thì độ dốc `w = (7 - 3) / (3 - 1) = 2`.
 
-## Áp dụng vào dự báo
+## 3. Hàm hợp — Cốt lõi của Mạng Neural nhiều lớp
 
-Biết 4 bàn đặt trước, quy tắc 2x+1 dự báo 9 suất. Dự báo là kết quả của quy tắc đang chọn, không phải số suất thực tế đã biết. Bài này chỉ cần đọc và thay đổi quy tắc. Cách chấm sai số và học hệ số sẽ học ở phần 06, khi bạn đã có các công cụ cần thiết.
+Nối hai hàm `f(x) = 2x + 1` và `g(t) = t²` nghĩa là lấy **đầu ra hàm trước làm đầu vào hàm sau**:
+
+```mermaid
+flowchart LR
+    X["x = 2"] -->|"f(x) = 2x + 1"| H["Đầu ra lớp 1: t = 5"]
+    H -->|"g(t) = t²"| Y["Đầu ra lớp 2: 25"]
+```
+
+**Thứ tự cực kỳ quan trọng:**
+- `g(f(2)) = (2×2 + 1)² = 5² = 25`
+- `f(g(2)) = 2×(2²) + 1 = 2×4 + 1 = 9` (đổi thứ tự cho kết quả khác hẳn!).
+
+## 4. Chạy thử ngay bằng Python
+
+```python
+def f(x: float) -> float:
+    return 2 * x + 1
+
+def g(t: float) -> float:
+    return t ** 2
+
+for x in [0, 1, 2, 3]:
+    print(f"x={x} -> f(x)={f(x)} -> g(f(x))={g(f(x))}")
+
+print("So sánh thứ tự tại x=2: g(f(2)) =", g(f(2)), "| f(g(2)) =", f(g(2)))
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Quên miền xác định:** `1 / x` cấm `x = 0`; `sqrt(x)` cấm `x < 0` trên số thực — đưa giá trị ngoài miền vào sẽ sinh `NaN` hoặc `inf` làm hỏng toàn bộ quá trình train.
+- **Đánh đồng dự báo với sự thật:** `f(4) = 9` là dự báo của quy tắc hiện tại, chưa chắc khớp thực tế (phần 06 sẽ đo sai số bằng hàm Loss).
 
 ## Tự làm
 
-**01.04A.** Với f(x)=−x+4, tính tại x=0,2,5; giải thích dấu của độ dốc.
+**01.04A.** Với `f(x)=−x+4`, tính tại `x=0, 2, 5`; giải thích dấu của độ dốc.
 
-**01.04B.** Với f(x)=x+2, g(t)=3t, tính g(f(1)) và f(g(1)).
+**01.04B.** Với `f(x)=x+2`, `g(t)=3t`, tính `g(f(1))` và `f(g(1))`.
+
+> **Mẹo kiểm nhanh:** Câu A có `w = -1 < 0` nên `x` càng tăng thì `f(x)` càng giảm; câu B tính từ **trong ngoặc ra ngoài**.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Đọc và vẽ được vài điểm của một hàm, giải thích độ dốc/phần nền và tính được hàm hợp đơn giản.
+Đọc được độ dốc `w`, mức nền `b` trên đồ thị và tính đúng thứ tự của một hàm hợp 2 lớp.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-algebra-and-functions/lessons/03-solving-equations.md) · [Bài tiếp](../../01-algebra-and-functions/lessons/05-powers-roots-and-logarithms.md)

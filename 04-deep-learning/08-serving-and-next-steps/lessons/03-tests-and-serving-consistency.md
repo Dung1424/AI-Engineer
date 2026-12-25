@@ -1,33 +1,65 @@
 # Bài 08.03 — Test để biết các lớp nối đúng với nhau
 
-## Những kiểm tra có ý nghĩa
+## 1. Tại sao kiểm tra mỗi `assert response.status_code == 200` là QUÁ YẾU?
 
-Tập chia phải rời nhau và phủ đúng ID. Ảnh PNG xuất từ dataset qua API phải tạo cùng tensor với dataset. evaluate không đổi weights/buffers. train step phải đổi tham số. Quy tắc chọn checkpoint phải khôi phục đúng epoch validation tốt nhất, không giữ tham chiếu bị thay sau đó.
+Một API có thể trả `HTTP 200` rất đẹp trong khi bên trong bị **sai nghiêm trọng**:
+- Trả về `NaN`, thiếu trường `model_version`, tổng xác suất không bằng `1`,
+- Tiền xử lý trong API bị lệch so với lúc train khiến kết quả online khác hẳn dự đoán offline,
+- Hoặc thậm chí đang hardcode trả luôn chữ số `"0"` cho mọi bức ảnh!
 
-Artifact sai classes/preprocessing/version phải bị phát hiện. API phải trả cùng kết quả với service offline trên cùng bytes, không thay file model sau nhiều request, và trả đúng lỗi khi dữ liệu không hợp lệ.
+Do đó, bộ kiểm thử tự động (`python -m pytest project/tests -q`) của một dịch vụ Deep Learning chuyên nghiệp phải kiểm tra đủ **4 tầng**:
 
-## Không chỉ kiểm tra một score đẹp
+| Tầng test | Kiểm tra điều gì? |
+| --- | --- |
+| **1. Unit test tiền xử lý & model** | Shape tensor đầu ra `[N, 1, 8, 8]`, `logits` shape `[N, 10]`, không `NaN/inf` |
+| **2. Consistency test (Offline ↔ HTTP)** | Cùng một bức ảnh: kết quả gọi trực tiếp `service/model` offline phải **khớp sát nút** với JSON trả về từ `POST /predict` |
+| **3. Contract & Error test** | Upload ảnh hợp lệ ra `200` đủ schema; upload tệp text giả `.png` hoặc tệp rỗng phải ra `400/422` (không `500`) |
+| **4. Smoke test huấn luyện nhanh** | Chạy 1–2 epoch trên tập con rất nhỏ để xác nhận luồng train + export + reload không bị gãy |
 
-Test đường học có thể dùng mô hình nhỏ/ngẫu nhiên và dữ liệu nhỏ để xác minh hành vi, không train đủ 12 epoch cho mọi test. Việc model cuối có chất lượng bao nhiêu được ghi trong report của thí nghiệm, không cần hard-code accuracy 0.96 vào test rồi cấm mọi thay đổi hợp lệ.
+## 2. Tại sao KHÔNG bắt mọi bài test tự động phải train 12 epoch và khớp từng chữ số accuracy?
 
-Freeze test còn so cả BatchNorm buffers, vì chỉ so head/weights không đủ phát hiện một số thay đổi trạng thái backbone. API test dùng client trong tiến trình, không cần mở một cổng server thật.
+Nếu bạn viết unit test bắt CI mỗi lần commit đều phải train đủ 12 epoch và `assert test_acc == 0.967`:
+1. **Quá chậm:** làm chậm toàn bộ quy trình phát triển (CI chạy hàng chục phút thay vì vài giây).
+2. **Dễ vỡ ngẫu nhiên (flaky test):** như đã học ở Bài 04.05, chỉ cần đổi máy (CPU Mac vs CI Linux) hoặc nâng cấp phiên bản PyTorch nhỏ là accuracy có thể nhích từ `0.967` sang `0.964` khiến test báo đỏ dù code hoàn toàn đúng!
 
-## Áp dụng
+**Giải pháp chuẩn công nghiệp:** Tách rõ:
+- **Unit / Integration test (chạy nhanh trong CI vài giây):** dùng checkpoint mẫu hoặc train 1–2 bước nhanh, kiểm tra shape, contract, error handling và khớp offline–online.
+- **Evaluation job (chạy định kỳ hoặc khi đổi model/data):** train đầy đủ, chấm Validation/Test và kiểm tra chất lượng theo **ngưỡng tối thiểu hợp lý** (ví dụ `val_acc >= 0.90` thay vì ép cứng bằng đúng 1 con số cố định).
 
-Từ thư mục chặng chạy `python -m pytest project/tests -q`. Nếu test báo sai, đọc hành vi mong đợi và nguyên nhân trước khi sửa assertion cho qua. Khi đổi giao ước có chủ đích, cập nhật đồng thời code, test và tài liệu.
+## 3. Thực hành chạy thử bằng Python
 
-Test pass hỗ trợ tính đúng của đường thực thi đã kiểm tra; không chứng nhận model công bằng, hiệu chuẩn hoặc bền trên mọi ảnh đời thực. Các câu hỏi đó cần dữ liệu/protocol đánh giá riêng.
+Đoạn mã dưới đây minh họa một bài kiểm tra Consistency offline vs online chuẩn xác với sai số dung sai `1e-6`:
 
-## Tự làm
+```python
+import numpy as np
+
+
+def check_offline_online_consistency(offline_probs: np.ndarray, online_probs: np.ndarray, tol: float = 1e-6) -> None:
+    assert offline_probs.shape == online_probs.shape == (10,), "Sai số lượng lớp!"
+    assert np.isfinite(online_probs).all(), "Kết quả chứa NaN/inf!"
+    assert abs(float(online_probs.sum()) - 1.0) < 1e-5, "Tổng xác suất lệch 1.0!"
+    max_diff = float(np.max(np.abs(offline_probs - online_probs)))
+    assert max_diff < tol, f"Lệch offline vs online quá lớn: {max_diff}"
+    assert int(offline_probs.argmax()) == int(online_probs.argmax()), "Lệch nhãn dự đoán!"
+    print(f"PASS consistency test! Sai lệch lớn nhất = {max_diff:.2e}, nhãn khớp = {int(online_probs.argmax())}")
+
+
+p_off = np.array([0.01, 0.02, 0.01, 0.88, 0.01, 0.02, 0.01, 0.01, 0.02, 0.01])
+p_on = p_off + np.array([0.0, 0.0, 0.0, -1e-7, 1e-7, 0.0, 0.0, 0.0, 0.0, 0.0])
+check_offline_online_consistency(p_off, p_on)
+```
+
+## 4. Tự kiểm tra
 
 **08.03A.** Vì sao so API chỉ bằng status 200 chưa đủ?
 
 **08.03B.** Có nên bắt mọi test train 12 epoch và đạt đúng accuracy của một lần chạy không?
 
-[Lời giải theo mã 08.03](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Chọn được test kiểm chứng luồng và hiểu giới hạn của test pass.
+- **08.03A:** Vì `status 200` không kiểm tra được nội dung JSON có hợp lệ không, có khớp với dự đoán offline không, có lệch preprocessing hay trả giá trị rác/hardcode không.
+- **08.03B:** **Không.** Làm vậy vừa khiến bộ test chạy rất chậm vừa cực kỳ dễ vỡ (flaky) khi đổi phần cứng/backend/phiên bản thư viện; nên tách riêng fast unit/integration tests với quy trình đánh giá chất lượng đầy đủ theo ngưỡng hợp lý.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-serving-and-next-steps/lessons/02-input-errors-and-limits.md) · [Bài tiếp](../../08-serving-and-next-steps/lessons/04-completion-project.md)

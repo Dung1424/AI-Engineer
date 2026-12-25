@@ -13,6 +13,7 @@ export default defineConfig({
       "/api": {
         target: apiUrl,
         changeOrigin: true,
+        ws: true,
       },
     },
   },

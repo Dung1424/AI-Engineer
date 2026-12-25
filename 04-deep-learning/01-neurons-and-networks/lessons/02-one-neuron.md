@@ -1,33 +1,76 @@
 # Bài 01.02 — Một neuron: nhân, cộng rồi kích hoạt
 
-## Một phép tính nhìn được từng số
+## 1. Giải phẫu một neuron nhân tạo trong 10 giây
 
-Giả sử một mẫu có hai đặc trưng `features=[2,3]`, `weights=[0.5,-1]`, `bias=1`. Neuron tính `z=2*0.5+3*(-1)+1=-1`. Nếu activation là ReLU thì đầu ra `a=max(0,z)=0`.
+Đừng để tên gọi "nơ-ron nhân tạo" làm bạn thấy bí hiểm. Về bản chất, **một neuron chỉ làm đúng 2 phép tính cơ bản**:
 
-Đầu vào là dữ liệu của mẫu; weights và bias là tham số dùng chung cho nhiều mẫu. Khi gặp mẫu mới, bạn đổi features chứ không tạo một bộ trọng số tùy ý mới. Sau khi học, những trọng số này thể hiện một phép biến đổi phù hợp mục tiêu train trong phạm vi dữ liệu đã đánh giá.
+1. **Tổ hợp tuyến tính (Linear):** nhân từng đặc trưng đầu vào với trọng số tương ứng, cộng lại rồi cộng thêm độ lệch (bias):
+   $$z = w_1 x_1 + w_2 x_2 + \dots + w_d x_d + b = w \cdot x + b$$
+2. **Kích hoạt phi tuyến (Activation):** đưa $z$ qua một hàm như $\text{ReLU}(z) = \max(0, z)$ để ra đầu ra $a$.
 
-## Thay một yếu tố để hiểu vai trò
+> **Kéo thử trực tiếp ở Phòng thí nghiệm Deep Learning bên trên:** mở tab **Neuron & Activation**, thử đặt `w1 = 2`, `w2 = -1`, `b = 1` với `x = [1, 2]` để xem $z$ và $\text{ReLU}(z)$ nhảy số ngay trước mắt.
 
-Giữ weights/bias nhưng đổi mẫu thành [4,1]: z=4*0.5−1+1=2, ReLU cho 2. Cùng neuron có đầu ra khác vì dữ liệu khác. Nếu đổi bias từ 1 thành 2 trên mẫu đầu, z đi từ −1 tới 0; bias dịch mức nền của phép tính trước activation.
+```mermaid
+flowchart LR
+    X1["x₁"] -->|"× w₁"| SUM(("∑ + b"))
+    X2["x₂"] -->|"× w₂"| SUM
+    B["bias b"] --> SUM
+    SUM -->|"z"| ACT["ReLU(z) = max(0, z)"]
+    ACT --> OUT["Đầu ra a"]
+```
 
-Hai đầu vào và một đầu ra có 2 trọng số + 1 bias = 3 tham số. Không có một “ô nhớ đáp án” riêng cho mỗi hàng train. Số tham số phụ thuộc kiến trúc, còn số mẫu là lượng ví dụ dùng để học/đánh giá.
+## 2. Tự tính tay và đếm tham số của 1 neuron
 
-## Khi nào cách nhìn này hữu ích
+- **Ví dụ tính tay:** Cho $x = [1, 2]$, $w = [2, -1]$, $b = 1$:
+  - $z = (2)(1) + (-1)(2) + 1 = 2 - 2 + 1 = 1$.
+  - $\text{ReLU}(1) = \max(0, 1) = 1$.
+- **Đếm tham số của 1 neuron nhận $d$ đặc trưng (có bias):**
+  - Cần $d$ trọng số $w_1, \dots, w_d$ + **1** tham số bias $b$ → tổng cộng **$d + 1$ tham số**.
+  - Ví dụ: nhận 5 đặc trưng có bias → $5 + 1 = \mathbf{6}$ tham số.
 
-Dùng để đọc lớp Linear và tự kiểm tra dấu, thứ tự đặc trưng hoặc số tham số. Ví dụ trên minh họa số học, chưa là bộ dự đoán hữu ích: trọng số được chọn tay và chưa có loss/dữ liệu kiểm chứng.
+## 3. Thực hành chạy thử bằng Python
 
-Neuron trong mạng máy tính là đối tượng toán học đơn giản hóa. Không cần gán cho từng neuron một ý nghĩa nghiệp vụ chắc chắn chỉ vì tên gọi giống neuron sinh học.
+Chạy đoạn mã sau để đối chiếu đúng phép tính tay phía trên và thử thay `b = -2` để thấy khi nào ReLU tắt neuron về `0`:
 
-## Tự làm
+```python
+import numpy as np
+
+
+def single_neuron(x: np.ndarray, w: np.ndarray, b: float) -> tuple[float, float]:
+    z = float(np.dot(w, x) + b)
+    a = max(0.0, z)  # ReLU
+    return z, a
+
+
+x = np.array([1.0, 2.0])
+w = np.array([2.0, -1.0])
+b = 1.0
+
+z, a = single_neuron(x, w, b)
+print(f"z = {z:.2f}, ReLU(z) = {a:.2f}")
+print(f"Số tham số của neuron 5 đầu vào (có bias): {5 + 1}")
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- Một lớp phân loại cuối cùng (classification head) trong **Repo 04 (`projects/04-image-classifier`)** hay **Repo 12 (`projects/12-video-analytics`)** thực chất chỉ là tập hợp $K$ neuron song song (một neuron cho mỗi nhãn cảm xúc hoặc vật thể) dùng chung vector đặc trưng đầu vào.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Quên cộng bias khi đếm tham số:** Nhiều người chỉ lấy số đầu vào $d$ mà quên `+ 1` cho bias (trừ khi cố tình đặt `bias=False`, ví dụ ngay trước lớp `BatchNorm`).
+- **Tưởng trọng số khởi tạo toàn `0` là tốt:** Nếu khởi tạo mọi $w = 0$ trong mạng nhiều neuron, mọi neuron tính ra giá trị giống hệt nhau và nhận gradient giống hệt nhau (mất phá vỡ đối xứng — symmetry breaking) nên mạng không học được nhiều đặc trưng khác nhau.
+
+## 6. Tự kiểm tra
 
 **01.02A.** Tính z và ReLU với x=[1,2], w=[2,-1], b=1.
 
 **01.02B.** Một neuron nhận 5 đặc trưng và có bias có bao nhiêu tham số?
 
-[Lời giải theo mã 01.02](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Tự tính một neuron và phân biệt dữ liệu với tham số.
+- **01.02A:** $z = 2\cdot 1 + (-1)\cdot 2 + 1 = \mathbf{1}$ và $\text{ReLU}(1) = \mathbf{1}$.
+- **01.02B:** $5 + 1 = \mathbf{6}$ tham số (5 trọng số $w$ và 1 bias $b$).
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-neurons-and-networks/lessons/01-from-ml-to-deep-learning.md) · [Bài tiếp](../../01-neurons-and-networks/lessons/03-activation-functions.md)

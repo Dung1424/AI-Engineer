@@ -1,37 +1,61 @@
 # Bài 02.04 — Chia train, validation, test và stratify
 
-## Ba tập phục vụ ba việc
+> **Thử kéo thanh chia tỉ lệ ở khung Mô phỏng “Split & Leakage” phía trên** để thấy rõ cách tách 60 / 20 / 20 và vai trò riêng biệt của từng tập!
 
-Train dùng fit các tham số và tiền xử lý. Validation dùng lựa chọn như ngưỡng hoặc phương án. Test chỉ dùng để chấm phương án đã chốt theo thiết kế. Nếu liên tục sửa model khi thấy test chưa đẹp, tập đó đã tham gia lựa chọn.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Project chia 960 ticket IID thành 576 train, 192 validation, 192 test. Lấy 20% test trước, rồi 25% của 80% còn lại làm validation: 0.25×0.8=0.2 tổng. Như vậy train còn 60%.
+Một sai lầm phổ biến nhất của người mới là chỉ chia `Train / Test` rồi thử 20 mô hình + 50 ngưỡng trên `Test` → lúc đó `Test` đã bị biến thành tập luyện đề, điểm báo cáo bị thổi phồng!
 
-## Tại sao stratify theo nhãn
+Quy chuẩn luôn tách **3 tập riêng biệt**:
 
-Khi lớp dương ít hơn, một lần chia ngẫu nhiên nhỏ có thể làm tỷ lệ lớp lệch mạnh. Stratify cố giữ tỷ lệ nhãn gần nhau giữa các tập. Nó không tự giải quyết dữ liệu trùng, cùng khách hàng hoặc thông tin tương lai.
+| Tập dữ liệu | Tỉ lệ phổ biến (trên 1.000 mẫu) | Được phép làm gì? |
+| --- | --- | --- |
+| **Train (`60%`)** | `600` mẫu | `fit()` tiền xử lý, `fit()` trọng số model, chạy K-Fold CV |
+| **Validation (`20%`)** | `200` mẫu | So sánh các model, chỉnh siêu tham số, **chọn ngưỡng threshold** |
+| **Test (`20%`)** | `200` mẫu | **Khóa kín!** Chỉ chấm **1 lần cuối cùng** sau khi đã chốt mọi lựa chọn |
 
-`random_state` làm phép chia có thể lặp lại trong bối cảnh dữ liệu/môi trường đã giữ. Seed không làm model đúng hơn hoặc tạo bảo đảm kết quả tốt; nó giúp kiểm chứng sự khác biệt do thay đổi cấu hình.
+**Cách tách `60/20/20` bằng 2 bước `train_test_split`:**
+1. Tách `20%` làm **Test** → còn lại `80%` (`800` mẫu).
+2. Tách `25%` của phần `80%` còn lại làm **Validation** (`0.25 × 0.80 = 20%` tổng = `200` mẫu) → còn đúng `60%` (`600` mẫu) làm **Train**!
 
-## Giữ các ID để kiểm tra
+## 2. Tại sao cần `stratify=y` và `random_state`?
 
-Lưu danh sách ticket_id cho từng tập. Kiểm tra giao các ID rỗng và tổng số hàng không mất/nhân đôi. Khi xem lỗi, truy ngược được lỗi thuộc mẫu nào và tập nào thay vì chỉ có một score cuối.
+- **`stratify=y`:** Với bài toán phân loại có lớp hiếm (ví dụ chỉ `10%` ticket gấp), chia ngẫu nhiên thuần có thể vô tình đẩy hết lớp hiếm vào Train khiến Test gần như không có ca dương! `stratify=y` ép tỷ lệ lớp dương ở cả 3 tập đều ~`10%`.
+- **`random_state=42`:** Cố định hạt giống ngẫu nhiên để lần chạy sau chia **y hệt tập cũ** — giúp so sánh công bằng khi đổi model (seed không làm model thông minh hơn!).
 
-Một mẫu đã dùng để chỉnh ngưỡng không còn là mẫu test độc lập. Vì vậy project chọn họ model bằng CV train, chọn ngưỡng bằng validation và không refit sau khi đọc test.
+## 3. Chạy thử ngay bằng Python
 
-## Luồng áp dụng
+```python
+import numpy as np
+from sklearn.model_selection import train_test_split
 
-Xác định đơn vị độc lập và mục tiêu phục vụ trước; chọn cách chia phù hợp; lưu manifest; fit chỉ trên vai trò được phép. Các tỷ lệ 60/20/20 ở đây đủ để thực hành, không phải tỷ lệ bắt buộc cho mọi kích thước hoặc bài toán.
+rng = np.random.default_rng(42)
+X = rng.normal(size=(1000, 4))
+y = (rng.random(1000) < 0.15).astype(int)  # 15% lớp dương
+
+X_dev, X_test, y_dev, y_test = train_test_split(X, y, test_size=0.20, stratify=y, random_state=42)
+X_train, X_val, y_train, y_val = train_test_split(X_dev, y_dev, test_size=0.25, stratify=y_dev, random_state=42)
+
+for name, yt in [("Train", y_train), ("Val  ", y_val), ("Test ", y_test)]:
+    print(f"{name}: {len(yt):>4} mẫu | tỷ lệ lớp 1 = {yt.mean():.1%}")
+```
+
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Báo điểm trên chính Validation sau khi đã chọn ngưỡng trên Validation:** Điểm đó bị lạc quan vì bạn vừa "chọn cái cao nhất trên chính tập ấy" — đánh giá khách quan bắt buộc phải đo lại trên tập **Test giữ kín**.
 
 ## Tự làm
 
-**02.04A.** Có 1,000 hàng, tách 20% test rồi 25% phần còn lại làm validation. Kích thước ba tập là bao nhiêu?
+**02.04A.** Có `1,000` hàng, tách `20%` test rồi `25%` phần còn lại làm validation. Kích thước ba tập là bao nhiêu?
 
 **02.04B.** Dùng validation để chọn threshold rồi báo score trên validation như một đánh giá độc lập cuối có đúng không?
+
+> **Mẹo kiểm nhanh:** Câu A đối chiếu ngay output khối Python phía trên (`600 / 200 / 200`); câu B nhớ tập đã tham gia chọn cấu hình không còn độc lập.
 
 [Lời giải: tìm mã 02.04](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự chia và kiểm tra các tập, giải thích stratify/seed và ghi đúng vai trò của từng tập.
+Tự chia đúng `Train / Validation / Test` có `stratify=y`, kiểm tra không trùng ID giữa các tập và giữ tuyệt đối sạch tập Test.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-data-and-splitting/lessons/03-missing-values-and-encoding.md) · [Bài tiếp](../../02-data-and-splitting/lessons/05-leakage-time-and-groups.md)

@@ -173,6 +173,10 @@ class VelocityHybridMatcher:
         self._next_id = 1
         self._tracks: Dict[int, _HybridTrackState] = {}
 
+    def reset(self) -> None:
+        self._next_id = 1
+        self._tracks.clear()
+
     @staticmethod
     def _solve_assignment(
         track_ids: List[int],
@@ -482,6 +486,24 @@ class YoloByteTrackProvider:
                 "motion_tracker",
             ],
         }
+
+    def create_live_face_session(self):
+        """Khởi tạo phiên Webcam trực tiếp (YuNet + HSEmotion + Age/Gender ONNX trong RAM)."""
+        from video_analytics.providers.face_analyzer import (
+            FaceAnalyticsSession,
+            LiveFaceStreamSession,
+        )
+
+        spec = get_profile_spec("face_analytics")
+        face_dir = self._models_dir / "face"
+        face_sess = FaceAnalyticsSession(
+            models_dir=face_dir,
+            matcher=VelocityHybridMatcher(
+                track_buffer=int(spec["track_buffer"]),
+                max_dist_norm=float(spec["max_dist_norm"]),
+            ),
+        )
+        return LiveFaceStreamSession(face_sess)
 
     def create_session(
         self,

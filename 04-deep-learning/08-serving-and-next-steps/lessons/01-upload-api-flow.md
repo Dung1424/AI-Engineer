@@ -1,33 +1,67 @@
 # Bài 08.01 — Từ upload ảnh tới kết quả API
 
-## Khởi động và request là hai thời điểm
+## 1. Hành trình trọn vẹn của 1 bức ảnh gửi lên `POST /predict`
 
-Khi API khởi động, lifespan nạp checkpoint thành PredictionService một lần. Mỗi POST /predict nhận file ảnh qua multipart; không tạo model mới, không đọc lại dataset và không chạy train trong request.
+Khi khởi chạy API cục bộ (`python -m uvicorn digit_dl.api:app --host 127.0.0.1 --port 8002`) và upload một tệp PNG/JPEG, dữ liệu đi qua đúng 5 bước gọn gàng:
 
-Service giải mã ảnh, gọi cùng prepare_image, thêm trục batch [1,1,32,32], chạy TinyCNN trong eval/inference_mode. Logits qua softmax dim=1, chọn argmax và ánh xạ classes. Response gồm label, predicted_probability, probabilities của 10 lớp và model_version.
+```mermaid
+flowchart LR
+    U["1. Upload PNG/JPEG<br/>(multipart/form-data)"] --> V["2. Kiểm tra kích thước<br/>& giải mã ảnh thật (Pillow)"]
+    V --> P["3. Preprocessing dùng chung<br/>(Grayscale 8×8, Normalize)"]
+    P --> M["4. Model đã nạp sẵn 1 lần<br/>(model.eval + inference_mode)"]
+    M --> R["5. Softmax → Top label,<br/>scores & model_version"]
+```
 
-## Đọc score đúng nghĩa
+## 2. Hai nguyên tắc cốt lõi khi vận hành Inference Service
 
-Ví dụ label='3', score lớn nhất 0.8 chỉ là ước lượng của model theo phân bố đã học. Chưa kiểm tra calibration hoặc ngoài miền, không hứa mỗi ảnh loại này đúng 80%. Một ảnh mèo vẫn có thể bị ép vào một trong 10 chữ số; API hiện không có lớp “không phải số”.
+1. **Service TUYỆT ĐỐI KHÔNG train lại khi nhận ảnh mới!**
+   - Trọng số được nạp **đúng một lần lúc khởi động server**, đặt cố định ở `model.eval()` và chỉ chạy trong `with torch.inference_mode():`.
+   - Nếu một ngày cần cải thiện mô hình trên dữ liệu mới, ta thu thập ảnh, gán nhãn kiểm chứng, chạy lại luồng **train offline**, kiểm tra vượt baseline rồi mới phát hành phiên bản artifact mới.
+2. **Tổng 10 xác suất Softmax gần bằng `1.0` KHÔNG chứng minh ảnh là một chữ số!**
+   - Nhắc lại bài học cốt lõi từ Bài 05.04: `sum(softmax) == 1.0` là **tính chất đại số cứng của hàm Softmax** trên tập đóng 10 lớp — dù bạn gửi ảnh bức tường trắng, ảnh con mèo hay ảnh chữ `A`, tổng 10 xác suất vẫn luôn bằng `1.0`!
 
-Muốn hỗ trợ từ chối ảnh lạ, cần dữ liệu, tiêu chí và đánh giá riêng. Không thêm một threshold tùy ý rồi coi đã giải quyết out-of-distribution.
+## 3. Thực hành chạy thử bằng Python
 
-## Áp dụng
+Đoạn mã dưới đây mô phỏng luồng đóng gói JSON trả về từ một request upload hợp lệ (gồm `predicted_label`, `confidence`, `top_3`, `sum_probs` và `model_version`):
 
-Dùng /docs hoặc curl gửi cùng ảnh đã dự đoán offline, so cả score và nhãn. Nếu chênh, kiểm tra bytes ảnh, mode/device, preprocessing, checkpoint và thứ tự lớp trước khi đoán do server.
+```python
+import numpy as np
 
-Đường infer không thay state model. Nếu có nhãn mới từ người dùng, đó là đầu vào cho quy trình thu thập/đánh giá/train lại riêng, không tự học ngay sau mỗi lần upload.
 
-## Tự làm
+def format_prediction_response(logits: np.ndarray, classes: list[str], model_version: str) -> dict:
+    shifted = logits - np.max(logits)
+    probs = np.exp(shifted) / np.sum(np.exp(shifted))
+    top_idx = np.argsort(probs)[::-1][:3]
+    best = int(top_idx[0])
+    return {
+        "model_version": model_version,
+        "predicted_label": classes[best],
+        "confidence": round(float(probs[best]), 4),
+        "top_3": [{"label": classes[int(i)], "score": round(float(probs[int(i)]), 4)} for i in top_idx],
+        "sum_probs": round(float(probs.sum()), 6),
+    }
+
+
+logits_sample = np.array([-1.2, 0.3, -0.5, 4.1, -2.0, 0.8, -1.5, 0.1, 1.9, -0.4])
+resp = format_prediction_response(logits_sample, [str(i) for i in range(10)], "digit-cnn-v1.0.0")
+print("JSON response từ API:", resp)
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 04 (`projects/04-image-classifier`) & Repo 12 (`projects/12-video-analytics`):** Cả hai Repo đều áp dụng đúng mô hình này: nạp ONNX/PyTorch một lần lúc startup (`lifespan`), kiểm tra byte đầu vào hợp lệ trước khi tiền xử lý, và trả kèm `confidence` + `model_version` để frontend hiển thị minh bạch cho người dùng.
+
+## 5. Tự kiểm tra
 
 **08.01A.** Service có cần train lại khi nhận mỗi ảnh mới không?
 
 **08.01B.** Tổng 10 softmax gần 1 có chứng minh ảnh chắc thuộc một chữ số không?
 
-[Lời giải theo mã 08.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Theo được request qua decode, transform, forward, mapping và response.
+- **08.01A:** **Không.** Service chỉ nạp artifact đã huấn luyện sẵn một lần lúc khởi động và thực hiện suy luận (`eval` + `inference_mode`), không bao giờ train lại trên từng request.
+- **08.01B:** **Không.** Tổng 10 xác suất bằng `1` chỉ là hệ quả toán học tất yếu của hàm Softmax trên tập đóng 10 lớp; mọi bức ảnh kể cả ảnh ngoài miền (không phải chữ số) đều có tổng xác suất bằng `1`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../07-image-project/lessons/05-artifacts-and-reloading.md) · [Bài tiếp](../../08-serving-and-next-steps/lessons/02-input-errors-and-limits.md)

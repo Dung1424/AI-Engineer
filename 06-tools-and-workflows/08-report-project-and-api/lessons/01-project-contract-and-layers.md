@@ -1,31 +1,60 @@
 # Bài 08.01 — Hợp đồng và các lớp project
 
-## Phạm vi bài thực hành
+## 1. Kiến trúc phân lớp sạch của `report_flow`
 
-Đọc snapshot dataset từ catalog, kiểm CSV, tính USD, tạo Markdown, review đúng hash, lưu publication local. Không có upload file tùy ý, đọc URL, email, payment hoặc DB nghiệp vụ bên ngoài.
+Project cuối Chặng 6 (**Workflow Báo cáo Doanh số**) chứng minh bạn có thể xây một hệ thống AI nhiều bước **chạy hoàn toàn không cần Ollama cài sẵn ở phần Core**, trong đó mọi luật chuyển trạng thái nghiệp vụ được bảo vệ tách biệt khỏi tầng HTTP:
 
-Giá/đơn vị/regions là dữ liệu giả lập để học, không là báo cáo tài chính thật. Output phải truy được snapshot và công thức code.
+```mermaid
+flowchart TD
+    CLI["CLI (report_flow.cli)"] --> SVC["Workflow Service / Engine<br/>(Chứa máy trạng thái, chuyển bước, kiểm hash/version, retry)"]
+    API["FastAPI Routes (api.py)<br/>(Chỉ parse HTTP, gọi Service, map mã lỗi 200/409/422)"] --> SVC
+    SVC --> TOOLS["Domain Tools & Validation<br/>(CSV Snapshot, Decimal Aggregate, Draft Hash)"]
+    SVC --> REPO["SQLite Store / Repository<br/>(Atomic Transaction: runs, publications, idempotency, trace)"]
+    AG["Agent Demo (Scripted / Ollama tùy chọn)"] -.->|"Chỉ đề xuất qua Allowlist"| TOOLS
+```
 
-## Tách trách nhiệm
+## 2. Hai nguyên tắc tổ chức dự án cốt lõi
 
-schemas giữ input/output; datasets cấp snapshot; tools tính/kiểm dữ liệu; executor kiểm allowlist/schema/retry/deadline. engine giữ graph/policy; repository giữ state/events/publication. api/cli lo giao thức. agent_demo là nhánh read-only riêng.
+1. **Phần Core chạy hoàn chỉnh kể cả khi CHƯA cài Ollama!**
+   - Toàn bộ luồng chính (tạo run từ snapshot CSV, kiểm tra dữ liệu, tính tổng `91.45 USD` bằng `Decimal`, tạo nháp + hash, duyệt, lưu publication + completed nguyên tử, kiểm thử lỗi và `ScriptedPlanner` demo) đều chạy 100% cục bộ bằng Python + SQLite.
+   - Adapter Ollama chỉ là nhánh tùy chọn mở rộng để quan sát model thật chọn tool trong đúng cùng khung giới hạn.
+2. **Lớp giữ chuyển trạng thái (State Transitions) nằm ở tầng Domain / Workflow Service — KHÔNG nằm rải rác trong HTTP Route!**
+   - Nhờ tách bạch này, dù bạn điều khiển quy trình qua **CLI**, qua **FastAPI HTTP**, hay qua **Automated Tests**, tất cả đều đi qua **đúng một bộ luật chuyển trạng thái duy nhất** — không bao giờ có chuyện CLI chặn nhảy cóc `awaiting_review` còn API lại lỡ cho qua!
 
-Model không sửa trực tiếp status/approval/publication. Cơ chế vẫn kiểm thử được khi không có LLM, giúp tách tính đúng số học/trạng thái khỏi hành vi model.
+## 3. Thực hành chạy thử bằng Python
 
-## Đọc kiến trúc
+Đoạn mã dưới đây minh họa cách cả CLI lẫn HTTP Route cùng gọi đúng một hàm `WorkflowService.advance(...)` và chỉ khác nhau ở tầng trình bày đầu ra:
 
-Mở project README, chọn request và tìm lớp tạo/đổi từng trường. Cấu trúc này được chọn cho phạm vi nhỏ để dễ học, không là bộ tên file bắt buộc cho mọi hệ AI.
+```python
+class WorkflowService:
+    def advance(self, status: str) -> tuple[bool, str]:
+        if status == "awaiting_review":
+            return False, "Phải duyệt bản nháp trước khi công bố."
+        return True, "validated"
 
-## Tự làm
+
+svc = WorkflowService()
+
+# Cả CLI và HTTP API đều dùng CHUNG 1 WorkflowService!
+ok_cli, res_cli = svc.advance("awaiting_review")
+ok_api, res_api = svc.advance("awaiting_review")
+http_code = 200 if ok_api else 409
+
+print("CLI nhận từ Service:", ok_cli, "|", res_cli)
+print("API map từ Service: ", f"HTTP {http_code} | {res_api}")
+```
+
+## 4. Tự kiểm tra
 
 **08.01A.** Core có chạy khi chưa cài Ollama không?
 
 **08.01B.** Lớp nào giữ chuyển trạng thái khác HTTP?
 
-[Lời giải theo mã 08.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Theo được trách nhiệm từng lớp và phạm vi dữ liệu/effect.
+- **08.01A:** **Có.** Toàn bộ workflow lõi (validate, tính Decimal, review, SQLite transaction, CLI, API và `ScriptedPlanner` demo) chạy hoàn chỉnh cục bộ mà không cần cài Ollama.
+- **08.01B:** Lớp **Workflow Engine / Service (tầng nghiệp vụ / domain)** giữ các quy tắc chuyển trạng thái; tầng HTTP (`api.py`) chỉ lo nhận request, gọi service và ánh xạ kết quả sang mã trạng thái HTTP.
 
 [Mục lục phần](../README.md) · [Bài trước](../../07-tracing-and-evaluation/lessons/04-evaluate-an-agent.md) · [Bài tiếp](../../08-report-project-and-api/lessons/02-cli-review-and-publication.md)

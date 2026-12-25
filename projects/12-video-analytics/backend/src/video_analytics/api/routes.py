@@ -1,8 +1,19 @@
 """REST API cho Mây Vision: workspace, upload video, luật ROI/vạch đếm, phân tích nền, media/snapshot và xuất báo cáo."""
 
+import asyncio
+import json
 from pathlib import Path
 
-from fastapi import APIRouter, File, Form, Query, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    File,
+    Form,
+    Query,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from video_analytics.domain.errors import AppError
@@ -174,3 +185,50 @@ def get_event_snapshot(event_id: str, request: Request):
     if not ev["snapshot_path"] or not path.is_file():
         raise AppError("snapshot_missing", "Không tìm thấy ảnh bằng chứng sự kiện.", 404)
     return FileResponse(path, media_type="image/jpeg")
+
+
+@router.websocket("/live/face-ws")
+async def live_face_websocket(websocket: WebSocket):
+    """Kênh WebSocket đo Cảm xúc, Tuổi & Giới tính đa khuôn mặt trực tiếp từ Webcam trong RAM (không lưu ảnh)."""
+    await websocket.accept()
+    try:
+        session = await asyncio.to_thread(
+            websocket.app.state.service.detector.create_live_face_session
+        )
+    except Exception as exc:
+        await websocket.send_json({"type": "error", "message": str(exc)})
+        await websocket.close(code=1011)
+        return
+
+    confidence = 0.50
+    await websocket.send_json({"type": "ready", "engine": "face_onnx"})
+
+    try:
+        while True:
+            message = await websocket.receive()
+            if message.get("type") == "websocket.disconnect":
+                break
+            raw_bytes = message.get("bytes")
+            if raw_bytes:
+                result = await asyncio.to_thread(
+                    session.process_jpeg_bytes, raw_bytes, confidence
+                )
+                await websocket.send_json(result)
+                continue
+            raw_text = message.get("text")
+            if raw_text:
+                try:
+                    cmd = json.loads(raw_text)
+                except json.JSONDecodeError:
+                    continue
+                ctype = cmd.get("type")
+                if ctype == "reset":
+                    session.reset()
+                    await websocket.send_json({"type": "reset_ok"})
+                elif ctype == "config":
+                    try:
+                        confidence = max(0.35, min(0.85, float(cmd.get("confidence", 0.50))))
+                    except (TypeError, ValueError):
+                        pass
+    except WebSocketDisconnect:
+        pass

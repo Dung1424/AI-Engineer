@@ -1,31 +1,56 @@
 # Bài 08.03 — Kết nối model và embeddings thật
 
-## Mặc định không tải model
+## 1. Kiến trúc Module hóa: ghép tự do Retriever và Generator theo nhu cầu
 
-Core chạy TF-IDF và trích đoạn offline, không cần key. Muốn model thật, cài/chạy Ollama riêng, xem các model đã có rồi cấu hình OLLAMA_CHAT_MODEL. Không có một tag model bắt buộc cho mọi máy; chọn theo RAM, ngôn ngữ, license và kết quả thử.
+Vì tầng **Retrieval** và tầng **Generation** được tách hoàn toàn độc lập, bạn không hề bị ép phải "đổi cả hai cùng lúc"! Bốn tổ hợp sau đều hoàn toàn hợp lệ:
 
-Giữ index TF-IDF và chọn generator=ollama là một cấu hình hợp lệ: lexical retrieval kết hợp LLM thật. Muốn semantic retrieval, cấu hình OLLAMA_EMBED_MODEL và lập index backend ollama riêng, giữ cùng model cho query.
+| Cấu hình | Tầng Retrieval | Tầng Generation | Khi nào rất hợp lý? |
+| --- | --- | --- | --- |
+| 1. Offline chuẩn | TF-IDF | `offline_extractive` | Học luồng, debug nhanh, chạy CI 0 chi phí |
+| **2. TF-IDF + LLM thật** | **TF-IDF** | **Ollama / Cloud LLM thật** | **Hoàn toàn hợp lệ!** Khi kho tài liệu nhỏ, từ khóa rõ, chỉ cần LLM tổng hợp ngôn ngữ tự nhiên & biết từ chối câu gần miền |
+| 3. Semantic + Extractive | Embedding model thật | Trích đoạn nguyên văn | Khi cần tìm đồng nghĩa tốt nhưng yêu cầu câu trả lời 100% nguyên văn không biên tập |
+| 4. Full Neural RAG | Hybrid (TF-IDF + Embedding) | LLM thật | Hệ thống sản xuất hoàn chỉnh cho kho tri thức lớn |
 
-## Điều kiện phải đo
+```mermaid
+flowchart LR
+    Q["Câu hỏi"] --> R["TF-IDF Retriever<br/>(nhanh, khớp chính xác từ khóa)"]
+    R -->|"Context chunks + ID"| G["LLM Generator thật (Ollama / Cloud)<br/>(tổng hợp tự nhiên + phát hiện câu gần miền để abstain)"]
+    G --> V["Kiểm Schema + Citation IDs"]
+```
 
-Hai endpoint /api/chat và /api/embed có hợp đồng khác. Test MockTransport chỉ chứng minh adapter tạo/đọc đúng dữ liệu. Trong môi trường hiện tại chưa có Ollama server, nên chưa đo chất lượng generation/semantic retrieval thực; báo cáo ghi đúng phạm vi.
+## 2. Quy tắc trung thực về bằng chứng: Test Adapter giả ≠ Đo Model thật!
 
-Không dùng tiny character LM làm chatbot thay thế: lab đó có 12,168 tham số trên dữ liệu lặp, minh họa next-token training chứ không là LLM pretrained dùng được.
+Khi dự án dùng `httpx.MockTransport` trong `pytest` để kiểm thử Ollama adapter:
+- Bộ test đó chứng minh code Python của bạn **gửi đúng URL, đúng JSON payload, xử lý đúng timeout/HTTP 500 và parse đúng cấu trúc phản hồi**.
+- **Nó KHÔNG BAO GIỜ thay thế được phép đo chất lượng trên model thật!** Chỉ khi bạn thực sự chạy `library-rag-evaluate` nối với model Ollama/Cloud đang sống (ghi rõ tên model, bản lượng tử hóa, `temperature`, prompt version) thì bạn mới có bằng chứng thật về tỷ lệ trả lời đúng, độ bám nguồn (faithfulness) và độ trễ thực tế.
 
-## Áp dụng
+## 3. Thực hành chạy thử bằng Python
 
-Sau khi model thật sẵn sàng, chạy dev trước, đọc answer/evidence và mới chốt để test. Ghi model version/digest, prompt, index và ngưỡng; đừng giữ ngưỡng lexical như bảo đảm cho embedding model mới.
+Đoạn mã dưới đây kiểm tra bảng cấu hình tổ hợp hợp lệ giữa Retriever và Generator, kèm nhãn minh bạch loại bằng chứng mà mỗi lần chạy tạo ra:
 
-## Tự làm
+```python
+combos = [
+    ("tfidf", "offline_extractive", "Kiểm chứng luồng RAG & rule (không đo LLM)"),
+    ("tfidf", "ollama_real_llm", "Hợp lệ! Kết hợp tìm từ khóa nhanh + LLM thật tổng hợp & abstain"),
+    ("ollama_embed", "ollama_real_llm", "Đầy đủ semantic retrieval + LLM thật (cần reindex & tune lại threshold)"),
+    ("tfidf", "mock_transport", "Chỉ kiểm hợp đồng HTTP adapter — KHÔNG thay phép đo model thật!"),
+]
+
+for ret, gen, meaning in combos:
+    print(f"[{ret:12s} + {gen:18s}] -> {meaning}")
+```
+
+## 4. Tự kiểm tra
 
 **08.03A.** TF-IDF retrieval + LLM generator thật có hợp lệ không?
 
 **08.03B.** Test adapter giả có thay phép đo model thật không?
 
-[Lời giải theo mã 08.03](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Kết nối đúng hai vai trò và phân biệt hợp đồng với chất lượng thực tế.
+- **08.03A:** **Có, hoàn toàn hợp lệ.** Tầng retrieval và tầng generation độc lập nhau; TF-IDF tìm đoạn nhanh kèm LLM thật tổng hợp và kiểm tra căn cứ là một cấu hình thực tế rất phổ biến để bắt đầu.
+- **08.03B:** **Không.** Test adapter giả (mock HTTP) chỉ xác minh hợp đồng kỹ thuật của code gọi mạng/parse dữ liệu, hoàn toàn không đo được khả năng hiểu ngữ cảnh, độ trung thực hay độ trễ của model thật.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-rag-project-and-api/lessons/02-run-index-ask-and-api.md) · [Bài tiếp](../../08-rag-project-and-api/lessons/04-completion-and-next-stage.md)

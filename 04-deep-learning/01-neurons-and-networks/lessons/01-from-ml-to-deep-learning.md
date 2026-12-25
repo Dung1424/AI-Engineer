@@ -1,33 +1,81 @@
 # Bài 01.01 — Từ Machine Learning sang Deep Learning
 
-## Điều gì được giữ lại từ chặng trước
+## 1. Deep Learning khác gì với Machine Learning ở Chặng 3?
 
-Bạn đã học cặp đầu vào/nhãn, train/validation/test và metric. Deep Learning vẫn là một nhánh của Machine Learning: model có tham số, học bằng dữ liệu và cần kiểm chứng trên trường hợp chưa dùng để lựa chọn. Một mạng nơ ron không được miễn các lỗi leakage hoặc overfit.
+Ở Chặng 3, bạn phải tự tay thiết kế đặc trưng (feature engineering): tách cột `response_minutes`, tính tỷ lệ SLA, mã hóa TF-IDF rồi đưa vào Logistic Regression hay Random Forest. Cách đó rất mạnh với **dữ liệu bảng (tabular)**, nhưng lại bó tay khi đầu vào là **ảnh (hàng nghìn pixel), âm thanh, hay văn bản dài**.
 
-Ở ML bảng, bạn có thể tự chọn độ dài tin nhắn, số lần liên hệ. Với ảnh, đầu vào ban đầu là các giá trị pixel. Nhiều lớp của mạng biến chúng thành biểu diễn trung gian rồi thành điểm số cho từng nhãn. Các phép biến đổi này có tham số được học cùng mục tiêu cuối, thay vì mỗi đặc trưng đều do người viết code định nghĩa tay.
+**Deep Learning** giải quyết bằng cách xếp nhiều lớp phép tính nối tiếp nhau để mô hình **tự học tầng đặc trưng (representation learning)** từ thô đến tinh:
 
-## Ví dụ nối với công thức đã biết
+```mermaid
+flowchart LR
+    A["Ảnh pixel thô<br/>(8×8 hoặc 224×224)"] --> B["Lớp đầu:<br/>Học cạnh, góc, độ sáng"]
+    B --> C["Lớp giữa:<br/>Học nét cong, hình khối"]
+    C --> D["Lớp cuối:<br/>Nhận diện chữ số / vật thể"]
+```
 
-`prediction = w*x + b` là một phép biến đổi tuyến tính đơn giản. Một neuron thêm activation vào đầu ra đó. Một mạng ghép nhiều phép biến đổi; nhiều lớp tuyến tính nhưng không có activation phi tuyến vẫn có thể gộp thành một phép tuyến tính tương đương.
+| Tiêu chí | Machine Learning truyền thống | Deep Learning (Mạng nơ-ron) |
+| --- | --- | --- |
+| Dữ liệu mạnh nhất | Dữ liệu bảng (CSV, SQL) ít–vừa | Ảnh, âm thanh, video, văn bản, chuỗi lớn |
+| Thiết kế đặc trưng | Kỹ sư làm thủ công nhiều | Mạng tự học đặc trưng phân tầng |
+| Khối xây dựng | Cây quyết định, mô hình tuyến tính | Các lớp tuyến tính + **hàm kích hoạt phi tuyến (activation)** |
+| Kỷ luật đánh giá | Chia Train / Val / Test, so baseline | **Giữ nguyên 100%!** Tuyệt đối KHÔNG được bỏ qua chia Train/Test |
 
-“Deep” nói tới nhiều lớp biến đổi, không phải nhãn bảo đảm chất lượng. Với 100 hàng dữ liệu bảng, model đơn giản có thể hợp lý hơn một mạng lớn. Với ảnh có cấu trúc không gian, CNN là một cách đưa giả định về vùng lân cận và chia sẻ tham số vào model.
+## 2. Tại sao ghép hai lớp tuyến tính KHÔNG có activation vẫn chỉ là 1 lớp?
 
-## Chặng này dùng để làm gì
+Giả sử lớp 1 tính $h = W_1 x + b_1$, lớp 2 tính $y = W_2 h + b_2$ (không có activation ở giữa). Thay $h$ vào $y$:
 
-Bạn sẽ tự tính một neuron và một bước cập nhật, đọc tensor theo shape, viết training loop rồi xây CNN nhận ảnh chữ số. Cuối cùng, lưu chính checkpoint được chọn bằng validation và đưa vào API. Model pretrained ở phần 06 là một luồng riêng, được gọi đúng là transfer learning khi thật sự dùng trọng số đã học.
+$$y = W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2) = W_{\text{eff}} x + b_{\text{eff}}$$
 
-Chưa cần biết Transformer để bắt đầu. Nếu còn lẫn vai trò train/test hoặc gradient, ôn đúng phần liên quan ở chặng 3 và chặng toán rồi quay lại.
+Dù bạn xếp **100 lớp tuyến tính** liên tiếp mà thiếu activation phi tuyến (như `ReLU`), cả mạng sụp gọn lại thành **đúng 1 phép biến đổi tuyến tính duy nhất** — không bao giờ học được các đường cong hay bài toán phi tuyến như `XOR`!
 
-## Tự làm
+## 3. Thực hành chạy thử bằng Python
+
+Chạy đoạn mã sau để thấy trực tiếp tích hai ma trận tuyến tính tương đương hoàn toàn với một lớp tuyến tính duy nhất:
+
+```python
+import numpy as np
+
+x = np.array([1.0, 2.0])
+W1 = np.array([[2.0, -1.0], [0.5, 1.5]])
+b1 = np.array([0.5, -0.5])
+W2 = np.array([[1.0, 2.0]])
+b2 = np.array([0.2])
+
+# Hai lớp tuyến tính nối tiếp KHÔNG có activation
+h = W1 @ x + b1
+y_two_layers = W2 @ h + b2
+
+# Gộp thành 1 lớp tuyến tính duy nhất
+W_eff = W2 @ W1
+b_eff = W2 @ b1 + b2
+y_one_layer = W_eff @ x + b_eff
+
+print("Đầu ra 2 lớp tuyến tính:", y_two_layers)
+print("Đầu ra 1 lớp gộp lại:   ", y_one_layer)
+print("Sai khác tối đa:", np.max(np.abs(y_two_layers - y_one_layer)))
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 04 (`projects/04-image-classifier`) & Repo 12 (`projects/12-video-analytics`):** Mạng YOLO, YuNet và HSEmotion đều tự trích xuất đặc trưng từ ảnh pixel thô thay vì bắt kỹ sư tự đo tọa độ mắt, miệng bằng tay.
+- **Vẫn phải so với Baseline:** Trong project cuối Chặng 4, ta vẫn chạy một **Logistic Regression baseline** trên ảnh chữ số 8×8 để kiểm chứng CNN thực sự mang lại giá trị đo được.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Ngộ nhận "Deep Learning hiện đại nên khỏi cần chia Train/Val/Test":** Mạng nơ-ron có hàng triệu tham số nên **dễ học thuộc lòng (overfit) gấp nhiều lần** mô hình ML truyền thống. Bỏ qua tập Validation/Test là tự đánh lừa mình.
+- **Dùng mạng sâu cho bảng CSV 500 dòng:** Với dữ liệu bảng nhỏ, Logistic Regression hoặc Gradient Boosting thường vừa nhanh hơn, vừa chính xác hơn, vừa dễ giải thích hơn.
+
+## 6. Tự kiểm tra
 
 **01.01A.** Deep Learning có bỏ qua bước chia train/test được không?
 
 **01.01B.** Ghép hai lớp tuyến tính liên tiếp không có activation có tự tạo quan hệ phi tuyến không?
 
-[Lời giải theo mã 01.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Giải thích được DL thuộc ML, học biểu diễn và vẫn cần quy trình đánh giá.
+- **01.01A:** **Không.** Kỷ luật tách `train / validation / test` giữ nguyên hoàn toàn trong Deep Learning (thậm chí càng quan trọng hơn vì mạng nơ-ron rất dễ overfit).
+- **01.01B:** **Không.** Hợp của hai phép biến đổi tuyến tính $W_2(W_1 x + b_1) + b_2$ vẫn chỉ là một phép biến đổi tuyến tính $W_{\text{eff}} x + b_{\text{eff}}$; bắt buộc phải có activation phi tuyến ở giữa.
 
 [Mục lục phần](../README.md) · [Bài tiếp](../../01-neurons-and-networks/lessons/02-one-neuron.md)

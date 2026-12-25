@@ -1,37 +1,92 @@
 # Bài 06.01 — Underfit, overfit và khoảng cách train/validation
 
-## Hai cách một model có thể chưa phù hợp
+## 1. Trực giác trước khi vào chi tiết
 
-Underfit là model/quy trình chưa nắm được cấu trúc hữu ích, thường thể hiện cả train và validation chưa tốt theo metric phù hợp. Overfit là khớp những chi tiết của train không giúp tốt trên dữ liệu mới; có thể thấy train rất tốt nhưng validation yếu hơn đáng kể.
+Hãy tưởng tượng hai cách ôn thi:
 
-Đây là cách chẩn đoán cần dữ liệu, không chỉ một nhãn gắn cho tên thuật toán. Một model đơn giản vẫn có thể overfit nếu dữ liệu ít hoặc đặc trưng được chọn theo nhãn; một model phức tạp có thể phù hợp khi đủ tín hiệu và regularization.
+- **Underfit (học vẹt quá sơ sài):** chỉ nhớ đúng 1 quy tắc "hễ thấy ticket có chữ lỗi là ưu tiên cao". Cả đề ôn (train) lẫn đề thi thử (validation) đều đạt điểm thấp.
+- **Overfit (học thuộc lòng đề cũ):** ghi nhớ từng dấu phẩy của 500 ticket cũ. Đề ôn đạt 100 điểm, nhưng gặp ticket mới viết khác một chút thì tụt điểm thê thảm.
 
-## Một bảng nhỏ để đọc
+> **Kéo thử trực tiếp ở Phòng thí nghiệm ML bên trên:** mở tab **Underfit / Overfit**, tăng dần độ phức tạp mô hình để thấy đường cong ôm sát điểm nhiễu và khoảng cách `Train vs Validation` giãn rộng ngay trước mắt.
 
-Giả sử cùng một split cho ba cây: depth=1 có train F1=0.55,val=0.53; depth=4 có 0.78,0.72; không giới hạn có 1.00,0.60. Cây cuối khớp train nhất nhưng không phải lựa chọn tốt nhất theo validation F1 của lần thử này.
+```mermaid
+flowchart LR
+    A["Độ phức tạp thấp<br/>(depth=1)"] -->|"Train yếu & Val yếu"| B["Underfit<br/>(High Bias)"]
+    C["Độ phức tạp vừa<br/>(depth=4)"] -->|"Train tốt & Val tốt nhất"| D["Vùng cân bằng<br/>(Good Fit)"]
+    E["Độ phức tạp quá cao<br/>(depth không giới hạn)"] -->|"Train 1.00 & Val tụt"| F["Overfit<br/>(High Variance)"]
+```
 
-Score có dao động do mẫu/cách chia, nên không suy ra một độ sâu phổ quát từ bảng. Kiểm tra thêm CV, độ ổn định và số lượng mẫu trước khi kết luận.
+## 2. Đọc bảng so sánh Train vs Validation
 
-## Bias và variance như trực giác
+Giả sử bạn thử ba cấu hình cây quyết định (`DecisionTreeClassifier`) trên cùng bộ phân loại ticket:
 
-Một quy tắc quá cứng có thể bỏ qua quan hệ thật; đó là trực giác về bias mô hình. Một quy tắc thay đổi mạnh theo mẫu train có variance cao theo nghĩa bất ổn giữa các lần lấy mẫu. Trade-off này giúp đặt câu hỏi, nhưng không thay kiểm tra bằng metric và dữ liệu cụ thể.
+| Cấu hình mô hình | Train F1 | Validation F1 | Khoảng cách (Gap) | Chẩn đoán nhanh |
+| --- | ---: | ---: | ---: | --- |
+| `max_depth = 1` | 0.55 | 0.53 | 0.02 | **Underfit**: mô hình quá đơn giản để bắt quy luật |
+| `max_depth = 4` | 0.78 | 0.72 | 0.06 | **Cân bằng tốt nhất** trong 3 phương án |
+| `max_depth = None` (không giới hạn) | 1.00 | 0.60 | 0.40 | **Overfit nặng**: thuộc lòng nhiễu tập train |
 
-## Luồng áp dụng
+Ba nguyên tắc khi nhìn bảng:
 
-Bắt đầu baseline, đọc train/validation cùng metric, thay một yếu tố hợp lý như độ sâu hoặc regularization, rồi đo lại theo quy trình đã xác định. Nếu cả hai yếu, xem lại đặc trưng/nhãn/mục tiêu chứ không chỉ giảm regularization. Nếu gap lớn, xem độ phức tạp, dữ liệu và cách chia.
+1. **Không bao giờ chọn mô hình chỉ vì Train cao.** Một cây không giới hạn độ sâu hầu như luôn đạt Train F1 gần `1.00`, nhưng vô dụng trên dữ liệu mới.
+2. **Khoảng cách lớn (`Train - Val = 0.40`) báo hiệu High Variance.** Cách sửa thường là siết regularization (`max_depth`, `min_samples_leaf`, tăng `C` ngược lại thành nhỏ hơn với Logistic/SVM), giảm feature nhiễu hoặc thu thêm dữ liệu.
+3. **Train và Val cùng yếu (`0.55` vs `0.53`) báo hiệu High Bias — nhưng CHƯA đủ để kết luận thiếu dữ liệu.** Có thể bạn đang thiếu feature quan trọng, chọn họ mô hình quá yếu (tuyến tính cho bài toán phi tuyến), regularization quá gắt, hoặc nhãn bị nhiễu.
 
-Learning curves theo kích thước train có thể giúp biết thêm dữ liệu có vẻ còn ích không. Chúng là bằng chứng chẩn đoán trong bối cảnh đó, không phải bảo đảm thu thêm dữ liệu sẽ luôn cải thiện.
+## 3. Thực hành chạy thử bằng Python
 
-## Tự làm
+Đoạn mã dưới đây quét `max_depth` từ `1` đến `12` trên dữ liệu giả lập có nhiễu và in ra khoảng cách `train_f1 - val_f1`:
+
+```python
+import numpy as np
+from sklearn.datasets import make_classification
+from sklearn.metrics import f1_score
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+
+X, y = make_classification(
+    n_samples=600,
+    n_features=12,
+    n_informative=5,
+    n_redundant=3,
+    flip_y=0.12,
+    random_state=42,
+)
+X_train, X_val, y_train, y_val = train_test_split(
+    X, y, test_size=0.3, stratify=y, random_state=42
+)
+
+print(f"{'depth':>6} | {'train_f1':>8} | {'val_f1':>8} | {'gap':>6}")
+print("-" * 38)
+for depth in [1, 2, 4, 6, 10, None]:
+    clf = DecisionTreeClassifier(max_depth=depth, random_state=42)
+    clf.fit(X_train, y_train)
+    train_f1 = f1_score(y_train, clf.predict(X_train))
+    val_f1 = f1_score(y_val, clf.predict(X_val))
+    label = str(depth) if depth is not None else "None"
+    print(f"{label:>6} | {train_f1:8.3f} | {val_f1:8.3f} | {train_f1 - val_f1:6.3f}")
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 08 (`projects/08-aiops-log-anomaly`) & Repo 09 (`projects/09-ml-drift-monitor`):** Khi model overfit theo khung giờ hoặc một nhóm server cũ, chỉ số trên tập huấn luyện rất đẹp nhưng ra thực tế sẽ báo giả liên tục khi traffic đổi nhịp.
+- **Repo 12 (`projects/12-video-analytics`):** Nếu tinh chỉnh ngưỡng vận tốc hay góc ngã khớp đúng 100% với 1 clip mẫu (overfit theo 1 góc camera), sang camera góc rộng khác hệ thống sẽ bỏ sót ngay.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Cắm đầu đi thu thêm dữ liệu khi đang Underfit:** Nếu mô hình chỉ là cây `depth=1`, có tăng gấp 10 lần số dòng thì đường biên vẫn chỉ cắt đúng 1 nhát — kết quả gần như đứng yên.
+- **Nhầm lẫn "nhìn Validation nhiều lần" là an toàn:** Nếu bạn thử 200 cấu hình trên cùng một tập Validation nhỏ, chính bạn đã làm mô hình *overfit vào Validation*. Đó là lý do bài tiếp theo ta cần **Cross-Validation**.
+
+## 6. Tự kiểm tra
 
 **06.01A.** Trong bảng trên, cây nào được chọn nếu chỉ tối đa validation F1 trong ba phương án?
 
 **06.01B.** Train và validation cùng yếu có đủ để kết luận chắc chắn thiếu dữ liệu không?
 
-[Lời giải: tìm mã 06.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Đọc được train/validation để đặt giả thuyết về underfit/overfit mà không xem đó là kết luận tự động.
+- **06.01A:** Chọn cây `max_depth = 4` vì đạt Validation F1 cao nhất (`0.72` so với `0.53` và `0.60`), đồng thời khoảng cách train–val nhỏ (`0.06`).
+- **06.01B:** **Không.** Cả hai cùng yếu mới cho thấy hiện tượng underfit / thiếu tín hiệu học được; nguyên nhân có thể là mô hình quá đơn giản, thiếu feature hữu ích, regularization quá mạnh, hoặc nhãn bị nhiễu — thu thêm dữ liệu chưa chắc giải quyết được.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-model-families/lessons/06-naive-bayes.md) · [Bài tiếp](../../06-validation-and-tuning/lessons/02-cross-validation.md)

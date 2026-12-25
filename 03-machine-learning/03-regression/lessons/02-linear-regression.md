@@ -1,43 +1,59 @@
 # Bài 03.02 — Hồi quy tuyến tính: hệ số được tìm như thế nào
 
-## Một đường để mô tả quan hệ
+> **Kéo thanh trượt `w`, `b` và bấm “Tự tìm w, b tối ưu” ở khung Mô phỏng phía trên** để nhìn các đoạn sai số màu cam (residual) co ngắn hết cỡ!
 
-Với một đặc trưng, prediction=w*x+b. Chọn w,b để giảm tổng bình phương sai số hoặc trung bình tương ứng trên cùng tập sẽ có cùng nghiệm tối ưu. OLS là tên cho cách khớp bình phương tối thiểu này.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Với x=[1,2,3], y=[3,5,7], đường 2x+1 khớp cả ba điểm. Nếu y cuối thành 8, không có đường thẳng đi qua cả ba. Model cân bằng các sai lệch theo mục tiêu đã chọn, không tùy ý ưu tiên một điểm.
+**Hồi quy tuyến tính (Linear Regression)** đi tìm một đường thẳng $\hat{y} = wx + b$ sao cho **tổng bình phương sai số (MSE)** trên tập Train là nhỏ nhất (phương pháp bình phương tối thiểu **OLS**):
 
-## Tự thấy một bước làm loss giảm
+- **Ý nghĩa trực quan của hệ số:** Với $\hat{y} = 2x + 5$, khi $x$ tăng thêm **`1` đơn vị** (ví dụ từ `3` lên `4`), dự đoán tăng đúng **`+2` đơn vị** (từ `11` lên `13`).
+- **Residual vs Error:**
+  - `residual = y_thật - y_đoán`
+  - `error = y_đoán - y_thật`
+  - Hai đại lượng ngược dấu nhau (`-3` vs `+3`), nên khi bình phương lên `(-3)² = (+3)² = 9` → **cho cùng một giá trị MSE 100%!**
 
-Tạm chỉ có một mẫu x=2,y=5 và khởi đầu w=1,b=0. Dự đoán bằng 2, error=2−5=−3, loss=error²=9. Với loss của đúng một mẫu này, gradient theo w là 2×error×x=−12, theo b là 2×error=−6.
+## 2. Hai cách máy tính tìm ra `(w, b)`
 
-Chọn learning rate 0.05 và cập nhật **đồng thời từ tham số cũ**: w mới = 1−0.05×(−12)=1.6; b mới = 0−0.05×(−6)=0.3. Dự đoán mới = 1.6×2+0.3=3.5, loss mới = (3.5−5)²=2.25. Đây là một bước học có hướng để giảm mục tiêu trên mẫu đang dùng; nó chưa chứng minh dự đoán tốt trên mẫu khác.
+| Cách tìm | Khi nào dùng? | Trong `scikit-learn` |
+| --- | --- | --- |
+| **Nghiệm đóng (Closed-form OLS)** | Bảng vừa phải (hàng nghìn → trăm nghìn dòng, ít cột) — ra nghiệm chính xác ngay lập tức | `LinearRegression` |
+| **Lặp từng bước (Gradient Descent / SGD)** | Dữ liệu rất lớn hàng triệu dòng hoặc mạng Neural không có công thức nghiệm đóng | `SGDRegressor` / PyTorch |
 
-Với nhiều mẫu, tính trung bình đóng góp gradient của các mẫu trong batch rồi cập nhật. Learning rate quá lớn có thể làm loss tăng. Ôn [phần tối ưu của chặng toán](../../../02-math-for-ai/06-optimization-and-ml/README.md) nếu muốn tự viết vòng lặp trước khi dùng thư viện.
+## 3. Chạy thử ngay bằng Python
 
-## Liên hệ với toán chặng trước
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
 
-Bạn đã tự viết gradient descent để tìm w,b. `LinearRegression` của scikit-learn có cách giải tuyến tính phù hợp dữ liệu thay vì bắt buộc dùng vòng gradient descent bạn vừa viết. Vì vậy đừng mặc định mọi estimator đều có learning_rate hoặc phải chạy epoch.
+X = np.array([[1.0], [2.0], [3.0], [4.0]])
+y = np.array([7.1, 8.9, 11.2, 12.8])
 
-Hệ số w biểu diễn thay đổi của dự đoán khi x tăng một đơn vị, giữ các đặc trưng khác cố định nếu có nhiều cột. Intercept là mức dự đoán tại đầu vào 0; mức đó có thể nằm ngoài vùng dữ liệu quan sát nên cần thận trọng khi diễn giải.
+model = LinearRegression().fit(X, y)
+pred = model.predict(X)
+residual = y - pred
+error = pred - y
 
-## Đọc kết quả thay vì chỉ gọi fit
+print(f"w = {model.coef_[0]:.3f}, b = {model.intercept_:.3f}")
+print("MSE từ residual:", round(float(np.mean(residual ** 2)), 4),
+      "| MSE từ error:", round(float(np.mean(error ** 2)), 4))
+```
 
-Xem coef_, intercept_, dự đoán và residual. Trong phần này quy ước residual = giá trị thật − dự đoán, ngược dấu với error = dự đoán − thật đã dùng khi tính gradient. Bình phương không đổi, nhưng khi nói dự báo cao/thấp phải giữ đúng quy ước.
+## 4. Cạm bẫy hay gặp ngoài thực tế
 
-## Áp dụng
-
-Dự báo số suất từ reservations là một quan hệ số đơn giản để thử. Dữ liệu giả lập có thêm delivery_orders và nhiễu; nếu chỉ dùng reservations, một phần biến thiên bị bỏ qua. Xem việc thêm cột có cải thiện trên validation không. Model tuyến tính có thể là baseline mạnh, nhưng không tự khớp mọi quan hệ phi tuyến hoặc mọi vùng ngoài dữ liệu train.
+- **Bị 1 điểm ngoại lệ (Outlier) kéo nghiêng cả đường thẳng:** Hãy bấm **“+ Thêm điểm ngoại lệ”** rồi bấm **“Tự tìm w, b tối ưu”** ở khung Mô phỏng phía trên để thấy MSE bình phương lỗi lớn làm đường thẳng bị kéo lệch rõ rệt!
 
 ## Tự làm
 
-**03.02A.** Với w=2,b=5, x tăng từ 3 lên 4 làm dự đoán thay đổi bao nhiêu?
+**03.02A.** Với `w=2, b=5`, `x` tăng từ `3` lên `4` làm dự đoán thay đổi bao nhiêu?
 
-**03.02B.** Residual thật−dự đoán và error dự đoán−thật có cho MSE khác nhau không?
+**03.02B.** `Residual = thật − dự đoán` và `error = dự đoán − thật` có cho `MSE` khác nhau không?
+
+> **Mẹo kiểm nhanh:** Câu A chỉ cần nhìn ngay độ dốc `w = 2`; câu B nhớ $(-e)^2 = e^2$.
 
 [Lời giải: tìm mã 03.02](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Đọc và diễn giải được hệ số, hiểu mục tiêu fit và phân biệt cách giải của thư viện với vòng học tự viết.
+Giải thích được ý nghĩa độ dốc `w`, mức nền `b`, residual và biết khi nào OLS bị ảnh hưởng bởi điểm ngoại lệ.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-regression/lessons/01-baselines.md) · [Bài tiếp](../../03-regression/lessons/03-multiple-features-and-residuals.md)

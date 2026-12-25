@@ -1,35 +1,51 @@
-# Bài 03.01 — Baseline: điểm bắt đầu trước model phức tạp
+# Bài 03.01 — Baseline hồi quy: mốc tối thiểu phải vượt qua
 
-## Một phương án đơn giản để so sánh
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Nếu chưa dùng đặc trưng, có thể luôn dự đoán một hằng số. Với y_train=[3,5,7], mean=5. Dự báo mọi mẫu là 5 cho train MSE=(4+0+4)/3=8/3. Với loss bình phương, mean train là hằng số khớp train tốt nhất.
+Một con số lỗi đứng một mình (ví dụ *"MAE = 4.8 đơn/giờ"*) **chưa nói lên model giỏi hay dở**! Bạn bắt buộc phải đặt nó cạnh một **Baseline ngây thơ (Dummy Model)** — một quy tắc siêu đơn giản không cần học máy:
 
-Nếu mục tiêu MAE, median train là một lựa chọn tối ưu cho dự đoán hằng. Mean và median có thể khác khi phân bố lệch. Chọn baseline phải phù hợp metric và thông tin thực sự có sẵn.
+| Loại Baseline hồi quy | Quy tắc đoán | Phù hợp với metric nào? | Ví dụ thực tế |
+| --- | --- | --- | --- |
+| **Mean Baseline** | Mọi mẫu mới đều đoán bằng **trung bình `y_train`** | Tối ưu MSE (lỗi bình phương) | `DummyRegressor(strategy="mean")` |
+| **Median Baseline** | Mọi mẫu mới đều đoán bằng **trung vị `y_train`** | Tối ưu MAE (ít bị số ngoại lệ kéo) | `DummyRegressor(strategy="median")` |
+| **Seasonal Naive** | Lấy chính **giá trị giờ/ngày liền trước** làm dự báo | Chuỗi thời gian có chu kỳ (**Repo 09**!) | Mốc đối thủ thực sự khó vượt trên tải hệ thống |
 
-## Baseline cũng phải fit đúng chỗ
+> **Luật sắt của kỹ sư ML:** Nếu một mô hình phức tạp (XGBoost, Neural Net) còn không vượt nổi Baseline đơn giản trên Validation → **dừng ngay và xem lại dữ liệu**, không cần tinh chỉnh siêu tham số vô ích!
 
-DummyRegressor(strategy='mean') học hằng số từ train. Khi predict validation/test, giữ hằng số đó. Không lấy mean của chính y_test để tạo dự báo, vì lúc phục vụ y mới chưa tồn tại.
+## 2. Chạy thử ngay bằng Python
 
-Một baseline theo mùa hoặc giá trị gần nhất có thể phù hợp chuỗi thời gian, nhưng phải thiết kế theo dữ liệu biết trước. Không chỉ chọn baseline yếu nhất để model của mình trông tốt.
+```python
+import numpy as np
+from sklearn.dummy import DummyRegressor
+from sklearn.metrics import mean_absolute_error
 
-## So trên cùng các mẫu
+X_train = np.array([[1], [2], [3]])
+y_train = np.array([2.0, 4.0, 9.0])
+X_val = np.array([[4], [5]])
+y_val = np.array([6.0, 8.0])
 
-Giả sử hai nhãn test là [4,8], baseline train mean=5. Sai số [1,−3], MAE=2, MSE=5. Model khác dự báo [4,7] có MAE=0.5,MSE=0.5 trên cùng hai mẫu. Đây là cải thiện theo hai metric của ví dụ, chưa phải kết luận đủ ổn định ngoài thực tế.
+for strategy in ("mean", "median"):
+    base = DummyRegressor(strategy=strategy).fit(X_train, y_train)
+    pred = base.predict(X_val)
+    print(f"Baseline {strategy:6}: đoán = {np.round(pred, 2)} | MAE val = {mean_absolute_error(y_val, pred):.3f}")
+```
 
-## Áp dụng
+## 3. Cạm bẫy hay gặp ngoài thực tế
 
-Trong lab hồi quy, fit DummyRegressor và LinearRegression trên cùng train; giữ validation/test như nhau; báo metric cả hai. Sau đó xem model cải thiện bao nhiêu và lỗi còn tập trung ở đâu. Nếu model không hơn baseline, bắt đầu điều tra mục tiêu, đặc trưng, cách chia và cấu hình thay vì chỉ tăng độ phức tạp.
+- **Dùng `mean(y_test)` làm baseline chấm trên tập Test:** Sai nghiêm trọng! Baseline cũng là một mô hình phải **fit trên `y_train`**, rồi mới mang giá trị trung bình của `y_train` đi dự đoán cho `X_test`. Dùng `mean(y_test)` là gian lận nhìn đáp án Test.
 
 ## Tự làm
 
-**03.01A.** Train y=[2,4,9], tính dự đoán baseline mean và median.
+**03.01A.** Train `y=[2,4,9]`, tính dự đoán baseline `mean` và `median`.
 
-**03.01B.** Có nên dùng mean y_test làm baseline test không?
+**03.01B.** Có nên dùng `mean y_test` làm baseline test không?
+
+> **Mẹo kiểm nhanh:** Câu A: `(2+4+9)/3 = 5`, số nằm giữa là `4`; câu B nhớ baseline chỉ được biết `y_train`.
 
 [Lời giải: tìm mã 03.01](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Xây được baseline hợp lệ và so model trên cùng dữ liệu/metric thay vì chỉ báo một score model.
+Luôn chạy `DummyRegressor` (hoặc Seasonal Naive) làm mốc so sánh đầu tiên và fit baseline hoàn toàn trên `y_train`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-data-and-splitting/lessons/05-leakage-time-and-groups.md) · [Bài tiếp](../../03-regression/lessons/02-linear-regression.md)

@@ -1,12 +1,23 @@
 # Chặng 6 — Tool, workflow và agent có giới hạn
 
-**Bắt đầu tại [Bài 01.01 — Từ hàm Python tới một tool](01-tools-and-workflows/lessons/01-functions-as-tools.md).** Chặng này học cách biến yêu cầu nhiều bước thành chương trình có kiểm tra, lưu tiến độ và phục hồi khi lỗi. Chưa cần framework agent để hiểu luồng.
+**Bắt đầu tại [Bài 01.01 — Từ hàm Python tới một tool](01-tools-and-workflows/lessons/01-functions-as-tools.md).** Chặng này học cách biến yêu cầu nhiều bước thành chương trình có kiểm tra, lưu tiến độ và phục hồi khi lỗi. Bạn có thể bấm thử ngay **Phòng thí nghiệm Tool & Workflow tương tác** và chạy từng đoạn code Python ngay trong bài mà chưa cần framework agent hay cài Ollama.
 
-Ví dụ xuyên suốt là báo cáo doanh số: đọc CSV → kiểm dữ liệu → tính bằng Python → tạo nháp → xem/duyệt đúng bản → lưu kết quả vào SQLite. Bạn sẽ biết phần nào giao cho model chọn, phần nào ứng dụng phải quyết định và kiểm chứng.
+Ví dụ xuyên suốt là báo cáo doanh số: đọc CSV → kiểm dữ liệu → tính chính xác bằng Python `Decimal` (`91.45 USD`) → tạo nháp gắn hash → xem/duyệt đúng bản → lưu kết quả vào SQLite trong một transaction nguyên tử. Bạn sẽ nắm chắc phần nào giao cho model đề xuất, phần nào ứng dụng phải quyết định và kiểm chứng.
+
+## Phòng thí nghiệm Tool, Workflow & Agent tương tác ngay trong App học
+
+Mỗi bài học Chặng 6 đi kèm thanh **Phòng thí nghiệm Tool & Workflow** gồm 6 mô phỏng tương tác trực tiếp:
+
+1. **Tool & Allowlist:** thử 4 đề xuất JSON từ model (hợp lệ, chèn `file_path`, đòi `publish_report`, sai miền giá trị) để thấy cổng Allowlist, Schema và Trusted Context chặn ngay lập tức.
+2. **State & Review:** bấm tiến bước qua đồ thị trạng thái (`created → validated → drafted → awaiting_review`), thử nhảy cóc và thử duyệt khi lệch `draft_hash` (`409 CONFLICT`).
+3. **Retry & Timeout:** đổi loại lỗi (`503` vs trùng `order_id`), đổi loại tool (`read_only` vs `send_email`) và chỉnh `max_attempts`.
+4. **Idempotency & Lock:** kiểm chứng trùng key cùng payload (replay an toàn), trùng key khác payload (`409`), và 2 request cùng `expected_version = 0`.
+5. **Agent Budget Loop:** bấm chạy từng turn gọi nhiều tool, xem trần `max_turns` / `max_tool_calls` và bước xác minh cuối độc lập.
+6. **Trace & Đối chiếu:** đối chiếu tổng Golden `24.00 + 41.95 + 25.50 = 91.45 USD` và bật thử **crash trước commit** để thấy SQLite rollback sạch.
 
 ## Học xong làm được gì?
 
-Bạn tự viết được một tool có schema, ghép thành workflow, đọc state/trace để tìm lỗi, xử lý request lặp và chạy tiếp sau khi mở lại chương trình. Sau đó bạn thử một vòng lặp tool calling có ngân sách, rồi dùng API điều khiển project báo cáo có các lớp rõ ràng.
+Bạn tự viết được một tool có schema, ghép thành workflow, đọc state/trace để tìm lỗi, xử lý request lặp và chạy tiếp sau khi mở lại chương trình. Sau đó bạn thử một vòng lặp tool calling có ngân sách, rồi dùng API điều khiển project báo cáo có các lớp rõ ràng — kết nối thẳng tới **Repo 10 (`10-ops-copilot-agent`)** và **Repo 11 (`11-voice-support-agent`)**.
 
 **8 phần, 32 bài, 64 câu luyện, 8 lab và 12 hàm tự viết.** Mỗi phần có bài đọc theo thứ tự, `example.py`, `exercises.py` và đáp án riêng `solutions.py`.
 
@@ -23,7 +34,9 @@ Bạn tự viết được một tool có schema, ghép thành workflow, đọc 
 
 ## Cách học mỗi buổi
 
-Đọc một bài và tự trả lời hai câu ở cuối trước. Chạy lab của phần sau khi đoán đầu ra; đổi một đầu vào rồi giải thích điều gì thay đổi. Viết hàm trong `exercises.py`, chạy checker và chỉ mở đáp án sau khi đã thử. [START_HERE.md](START_HERE.md) có một buổi mẫu đi từng bước.
+1. Kéo/bấm thử mô phỏng liên quan trên **Phòng thí nghiệm Tool & Workflow** để thấy cơ chế bằng mắt trước.
+2. Đọc bài học ngắn, bấm **Chạy thử** khối code Python ngay trong bài rồi tự trả lời hai câu cuối.
+3. Chạy lab của phần, tự viết hàm trong `exercises.py` và chạy checker ([START_HERE.md](START_HERE.md) có một buổi mẫu đi từng bước).
 
 [Chuẩn bị môi trường](00-setup/README.md) dùng venv riêng của chặng. Từ thư mục chặng, sau khi cài:
 

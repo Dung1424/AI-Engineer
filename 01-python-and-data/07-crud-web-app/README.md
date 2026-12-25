@@ -2,7 +2,18 @@
 
 **Sản phẩm của bài học:** ứng dụng quản lý sản phẩm chạy trên máy, có thêm, xem, sửa, xóa, tìm theo tên và phân trang. Dữ liệu được lưu trong SQLite; giao diện gọi API thật bằng `fetch`.
 
-Đây là project độc lập nằm trong repo học tập, có dependency, cấu hình, frontend, backend và tests riêng. Có thể tách nguyên thư mục này thành một repository sau. Bài học dùng kiến trúc phân lớp phù hợp với CRUD nhỏ; cách tổ chức này là một phương án tham chiếu, không phải kiến trúc duy nhất cho mọi dự án.
+Đây là project độc lập nằm trong repo học tập, có dependency, cấu hình, frontend, backend và tests riêng — đồng thời là **bản thiết kế phân lớp tiêu chuẩn** bạn sẽ tái sử dụng xuyên suốt các API AI ở Chặng 3, 4, 5, 6 và cả 12 Repo AI thực chiến!
+
+> **Bấm thử trực tiếp ở Phòng thí nghiệm Python & Dữ liệu bên trên:** chọn tab **Luồng FastAPI CRUD**, bấm từng nút **`POST`**, **`GET`**, **`PATCH`**, **`DELETE`** để theo dõi đường đi request qua đủ 4 lớp `Schema → Router → Service → Repository → SQLite`!
+
+```mermaid
+flowchart LR
+    UI["Frontend (HTML/JS fetch)"] --> RT["Router (FastAPI)<br/>app/api/routes/products.py"]
+    RT --> SC["Schema (Pydantic)<br/>Validate body & response"]
+    SC --> SV["Service<br/>Luật nghiệp vụ & commit/rollback"]
+    SV --> RP["Repository (SQLAlchemy)<br/>Truy vấn bảng Product"]
+    RP --> DB[("SQLite<br/>data/products.db")]
+```
 
 ## Chạy lần đầu trên Mac
 
@@ -43,11 +54,33 @@ Lần khởi động đầu tự tạo bảng còn thiếu trong `data/products.
 
 Đọc [Giải thích kiến trúc](docs/architecture.md), sau đó theo một thao tác thêm sản phẩm từ `app.js` xuống repository rồi trở lại giao diện. Không cần hiểu toàn bộ code trước khi chạy thử.
 
+## Thực hành chạy thử vòng CRUD SQLite nhỏ ngay trong bài
+
+```python
+import sqlite3
+
+conn = sqlite3.connect(":memory:")
+conn.execute("CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, price_vnd INTEGER, stock INTEGER)")
+
+with conn:
+    cur = conn.execute("INSERT INTO products (name, price_vnd, stock) VALUES (?, ?, ?)", ("Sổ tay", 35000, 12))
+    pid = cur.lastrowid
+
+print("Sau POST (201):", conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone())
+with conn:
+    conn.execute("UPDATE products SET price_vnd = ? WHERE id = ?", (45000, pid))
+print("Sau PATCH (200):", conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone())
+with conn:
+    conn.execute("DELETE FROM products WHERE id = ?", (pid,))
+print("Sau DELETE -> GET lại:", conn.execute("SELECT * FROM products WHERE id = ?", (pid,)).fetchone(), "(trả 404)")
+conn.close()
+```
+
 ## Một vòng CRUD để kiểm chứng
 
-Thêm “Sổ tay” với giá 35000, tồn kho 12. Sản phẩm phải xuất hiện trong bảng. Bấm Sửa để nạp lại thông tin từ API, đổi giá thành 45000 rồi lưu. Tải lại trang: giá mới phải còn. Bấm Xóa và xác nhận: sản phẩm biến mất; API GET theo mã cũ trả 404.
+Thêm “Sổ tay” với giá `35000`, tồn kho `12`. Sản phẩm phải xuất hiện trong bảng. Bấm Sửa để nạp lại thông tin từ API, đổi giá thành `45000` rồi lưu. Tải lại trang: giá mới phải còn. Bấm Xóa và xác nhận: sản phẩm biến mất; API GET theo mã cũ trả `404`.
 
-Các trường code/JSON dùng tiếng Anh: `id`, `name`, `description`, `price_vnd`, `stock`. Giá là số nguyên đồng Việt Nam, không dùng float để biểu diễn tiền trong bài này. Hướng dẫn, nhãn form và thông báo ứng dụng bằng tiếng Việt.
+Các trường code/JSON dùng tiếng Anh: `id`, `name`, `description`, `price_vnd`, `stock`. Giá là số nguyên đồng Việt Nam, không dùng `float` để biểu diễn tiền trong bài này. Hướng dẫn, nhãn form và thông báo ứng dụng bằng tiếng Việt.
 
 ## Chạy kiểm thử
 

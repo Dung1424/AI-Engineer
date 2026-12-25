@@ -1,37 +1,73 @@
 # Bài 05.04 — Hai request cùng version: xử lý cạnh tranh
 
-## Hai người cùng advance
+## 1. Khóa lạc quan (*Optimistic Concurrency Control*) bằng `expected_version`
 
-Cả hai giữ expected_version0. Core BEGIN IMMEDIATE, đọc/so version trong transaction. Request đầu commit validated/version1. Request sau vẫn kỳ vọng0 sẽ conflict trước handler.
+Điều gì xảy ra khi **2 tab trình duyệt (hoặc 2 worker)** cùng lúc gửi lệnh `POST /runs/run-1/advance` với cùng `expected_version = 0`?
 
-Test hai thread xác minh một validated, một conflict và chỉ một validate attempt. Không âm thầm coi hai request cũ là cho phép chạy hai bước tiếp nhau.
+```sql
+UPDATE runs
+SET status = 'validated', version = version + 1
+WHERE run_id = 'run-1' AND version = 0;
+```
 
-## Lock có giới hạn sử dụng
+- **Request A đến trước:** thấy `version = 0` khớp → `rowcount = 1` → **THẮNG**, nâng `version` từ `0` lên **`1`**.
+- **Request B đến sau (dù chỉ 1 mili-giây):** vẫn tìm `version = 0` nhưng lúc này DB đã là `1` → **`rowcount = 0`** → server lập tức trả về **`409 Conflict (stale version)`**!
 
-Core giữ writer lock khi chạy bước CPU ngắn với tối đa1000 dòng. Không đặt LLM call60 giây hoặc dịch vụ mạng dài vào lock này rồi coi như kiến trúc production tốt. Task dài cần queue/lease/checkpoint/effect policy phù hợp.
+Do đó, **hai request cùng `expected_version = 0` KHÔNG BAO GIỜ cùng `advance` thành công!** Chỉ đúng một request thắng, request còn lại bị chặn sạch để tránh chạy trùng bước hoặc ghi đè trạng thái mới bằng trạng thái cũ (*lost update*).
 
-Revision/version chống state cũ khác workflow_version định danh graph/schema. Đổi graph cần tương thích/migration; core chặn version workflow không khớp, chưa tự migrate.
+> **Thử tận mắt ở Phòng thí nghiệm Tool & Workflow bên trên:** chọn tab **Idempotency & Lock**, bấm **`2 Request cùng version=0`** để xem Request #1 thắng nâng version `0 → 1` còn Request #2 nhận `409 STALE VERSION`!
 
-## Khi gặp conflict
+## 2. Tại sao KHÔNG ĐƯỢC giữ `SQLite lock` trong suốt một lời gọi LLM dài?
 
-Đọc run mới rồi quyết định lại. Đừng chỉ thay expected_version để ép một review cũ qua bản nội dung mới chưa xem. Cả version và hash đều có ý nghĩa.
+SQLite chỉ cho phép **1 writer tại một thời điểm** (và giữ write lock chặn mọi yêu cầu ghi khác trên toàn bộ file DB).
 
-## Hai caller cùng đọc version 0
+Nếu bạn mở `BEGIN IMMEDIATE` giữ khóa SQLite trong khi chờ gọi LLM mất **5–15 giây**:
+- Mọi request khác (`/health` ghi log, người dùng khác tạo run, người duyệt bấm Approve) đều bị **đóng băng và báo lỗi `database is locked`!**
+- **Mẫu đúng chuẩn:**
+  1. Đọc snapshot + `version` hiện tại rồi **đóng transaction đọc ngay** (mất < 1ms).
+  2. Gọi LLM / tính toán lâu **bên ngoài DB transaction** (không giữ lock!).
+  3. Khi có kết quả, mở transaction ghi ngắn (< 2ms) với điều kiện **`WHERE run_id = ? AND version = ?`** (khóa lạc quan) để lưu kết quả và nâng `version + 1`!
 
-A và B đều thấy created/version 0. A lấy writer lock, kiểm version 0, validate và commit version 1. B chờ khóa rồi load thấy version 1; expected 0 không khớp nên nhận conflict. B phải đọc state mới để quyết định bước tiếp, không coi thao tác A chưa chạy.
+## 3. Thực hành chạy thử bằng Python
 
-Engine kiểm version bên trong `BEGIN IMMEDIATE`, không kiểm ngoài rồi mới mở transaction. Nếu kiểm ở ngoài, hai caller đều có thể vượt qua cổng trước khi một bên ghi state. Lab dùng hai thread để kiểm đường tranh chấp này; chưa phải benchmark tải lớn.
+Chạy đoạn mã sau với SQLite thật để kiểm chứng hai cập nhật cùng `expected_version = 0`: đúng 1 cái `rowcount == 1`, cái thứ hai `rowcount == 0` (`409 Conflict`):
 
-## Tự làm
+```python
+import sqlite3
+
+conn = sqlite3.connect(":memory:")
+conn.execute("CREATE TABLE runs (run_id TEXT PRIMARY KEY, status TEXT, version INTEGER)")
+conn.execute("INSERT INTO runs VALUES ('run-1', 'created', 0)")
+conn.commit()
+
+
+def try_advance(run_id: str, expected_version: int, next_status: str) -> tuple[int, str]:
+    with conn:
+        cur = conn.execute(
+            "UPDATE runs SET status = ?, version = version + 1 WHERE run_id = ? AND version = ?",
+            (next_status, run_id, expected_version),
+        )
+    if cur.rowcount == 1:
+        return 200, f"THẮNG: nâng version {expected_version} -> {expected_version + 1}"
+    return 409, f"STALE VERSION: expected_version={expected_version} không còn khớp DB!"
+
+
+print("Request A (expected_version=0):", try_advance("run-1", 0, "validated"))
+print("Request B (expected_version=0):", try_advance("run-1", 0, "validated"))
+conn.close()
+```
+
+## 4. Tự kiểm tra
 
 **05.04A.** Hai request expected_version0 có cùng được advance thành công không?
 
 **05.04B.** Có nên giữ SQLite lock qua một LLM call dài không?
 
-[Lời giải theo mã 05.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Theo được concurrency và phân biệt revision với version graph.
+- **05.04A:** **Không.** Nhờ điều kiện cập nhật nguyên tử `WHERE run_id = ? AND version = 0`, chỉ đúng 1 request cập nhật được (`rowcount = 1`) và nâng version lên 1; request còn lại có `rowcount = 0` và nhận lỗi `409 Conflict`.
+- **05.04B:** **Không.** Giữ write lock SQLite trong suốt một lời gọi mạng/LLM dài nhiều giây sẽ chặn toàn bộ thao tác ghi khác và gây lỗi `database is locked`; phải thực hiện gọi LLM bên ngoài transaction rồi mới ghi nhanh bằng optimistic lock (`expected_version`).
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-idempotency-and-transactions/lessons/03-external-effects-and-outbox.md) · [Bài tiếp](../../06-bounded-agents/lessons/01-tool-calling-loop.md)

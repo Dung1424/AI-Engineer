@@ -526,3 +526,73 @@ def test_delete_single_and_bulk_videos_and_jobs(tmp_path):
         assert del_all_vids.json()["deleted_videos"] == 2
         assert len(del_all_vids.json()["workspace"]["videos"]) == 0
         assert len(del_all_vids.json()["workspace"]["jobs"]) == 0
+
+
+def test_live_face_stream_session_smoothing_and_websocket(tmp_path):
+    import cv2
+    import numpy as np
+    from video_analytics.providers.face_analyzer import LiveFaceStreamSession
+
+    class FakeFaceSession:
+        def __init__(self):
+            self.calls = 0
+
+        def track_frame(self, frame, confidence_threshold=0.5):
+            self.calls += 1
+            return [
+                TrackedDetection(
+                    1,
+                    "person",
+                    0.93,
+                    (120.0, 60.0, 260.0, 220.0),
+                    face_attrs={
+                        "age": 24.0 + self.calls,
+                        "gender": "male",
+                        "emotion": "happiness",
+                        "emotion_conf": 0.86,
+                        "sentiment": "positive",
+                        "emotion_probs": {
+                            "anger": 0.01,
+                            "contempt": 0.01,
+                            "disgust": 0.01,
+                            "fear": 0.01,
+                            "happiness": 0.86,
+                            "neutral": 0.07,
+                            "sadness": 0.01,
+                            "surprise": 0.02,
+                        },
+                    },
+                )
+            ]
+
+    app = build_test_app(tmp_path)
+    app.state.service.detector.create_live_face_session = lambda: LiveFaceStreamSession(
+        FakeFaceSession()
+    )
+    blank = np.zeros((360, 640, 3), dtype=np.uint8)
+    ok, encoded = cv2.imencode(".jpg", blank)
+    assert ok
+    jpg_bytes = encoded.tobytes()
+
+    with TestClient(app) as client:
+        with client.websocket_connect("/api/live/face-ws") as ws:
+            ready = ws.receive_json()
+            assert ready["type"] == "ready"
+
+            ws.send_bytes(jpg_bytes)
+            r1 = ws.receive_json()
+            assert r1["type"] == "result"
+            assert len(r1["faces"]) == 1
+            assert r1["faces"][0]["gender"] == "male"
+            assert r1["faces"][0]["emotion"] == "happiness"
+            assert r1["faces"][0]["emotion_vi"] == "Vui vẻ"
+            assert r1["faces"][0]["age"] == 25.0
+
+            ws.send_bytes(jpg_bytes)
+            r2 = ws.receive_json()
+            assert r2["faces"][0]["age"] == 25.5
+            assert r2["faces"][0]["samples_count"] == 2
+
+            ws.send_json({"type": "reset"})
+            rst = ws.receive_json()
+            assert rst["type"] == "reset_ok"

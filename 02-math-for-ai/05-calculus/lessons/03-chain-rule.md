@@ -1,43 +1,76 @@
 # Bài 05.03 — Chain rule: truyền độ nhạy qua các bước
 
-## Đầu ra phép trước là đầu vào phép sau
+> **Nhìn chuỗi 3 ô `x → h → f` ở khung Mô phỏng phía trên** khi bạn kéo `x`: bạn đang thấy tận mắt cơ chế **Forward (tính xuôi) & Backward (nhân ngược độ nhạy)** — chính là trái tim của `Backpropagation` trong Deep Learning!
 
-Đặt h(x)=2x+1, g(t)=t². Hàm cuối f(x)=g(h(x))=(2x+1)². Với x=1, giá trị trung gian h=3, đầu ra f=9. Muốn biết f nhạy với x thế nào, cần đi qua cả hai mắt xích.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Khi x tăng δ nhỏ, h tăng 2δ. Tại h=3, g có đạo hàm 2h=6, nên g tăng xấp xỉ 6×(2δ)=12δ. Đạo hàm cuối tại x=1 bằng 12.
+Nếu **đạp ga thêm `1mm`** làm **vòng tua máy tăng gấp `2`**, và vòng tua tăng `1` đơn vị làm **tốc độ xe tăng gấp `6`**, thì tổng độ nhạy từ chân ga tới tốc độ xe là **`6 × 2 = 12`**!
 
-## Viết thành quy tắc
+Đó chính xác là toàn bộ **Chain Rule (quy tắc dây chuyền)** cho hàm hợp $f(x) = g(h(x))$:
 
 $$
-f'(x)=g'(h(x))h'(x).
+\frac{df}{dx} = \frac{df}{dh} \cdot \frac{dh}{dx} = g'(h(x)) \cdot h'(x)
 $$
 
-Đọc: lấy độ nhạy hàm ngoài **tại giá trị trung gian hiện tại**, nhân độ nhạy hàm trong. Với ví dụ, f'=2(2x+1)×2=4(2x+1).
+```mermaid
+flowchart LR
+    X["x = 1"] -->|"h = 2x + 1 (nhạy ×2)"| H["h = 3"]
+    H -->|"f = h² (nhạy ×2h = ×6)"| F["f = 9"]
+    F -.->|"Truyền ngược: df/dx = 6 × 2 = 12"| X
+```
 
-Kiểm tra bằng cách khai triển f=4x²+4x+1, đạo hàm 8x+4. Hai biểu thức bằng nhau. Cách kiểm tra độc lập giúp tránh lỗi quên hệ số của hàm trong.
+## 2. Áp thẳng vào 1 bước học của AI (sai số 1 mẫu)
 
-## Bài toán sai số một mẫu
+Xét một mô hình dự đoán đi qua 3 mắt xích nối tiếp để tính Loss theo trọng số `w`:
 
-Giả sử prediction=wx+b, error=prediction−y, loss=error². Giữ x,y,b cố định và chỉ đổi w. Prediction nhạy theo w bằng x; error nhạy theo prediction bằng 1; loss nhạy theo error bằng 2error. Nhân dọc chuỗi được 2error×1×x.
+```mermaid
+flowchart LR
+    W["Trọng số w"] -->|"pred = w·x + b (nhạy: x)"| P["pred"]
+    P -->|"error = pred - y (nhạy: 1)"| E["error"]
+    E -->|"L = error² (nhạy: 2·error)"| L["Loss L"]
+```
 
-Bạn chưa cần học toàn bộ thuật toán backpropagation. Đây là một đường truyền độ nhạy đơn giản để chuẩn bị đạo hàm riêng. Nếu một biến góp vào đầu ra qua nhiều nhánh, tổng đóng góp các nhánh phải được cộng.
+Nhân dọc 3 độ nhạy từ cuối về đầu:
 
-## Áp dụng
+$$
+\frac{\partial L}{\partial w} = (2 \cdot \text{error}) \times 1 \times x = 2 \cdot \text{error} \cdot x
+$$
 
-Trong chương trình, ghi giá trị trung gian khi tính xuôi, rồi dùng các độ nhạy tương ứng khi tính ngược. Nối các lớp model cũng là nối các hàm. Điều quan trọng là nhận đúng hàm ngoài/hàm trong, thứ tự xử lý và giá trị tại đó đạo hàm được đánh giá.
+> **Đây chính là cách PyTorch `loss.backward()` hoạt động!** Khi chạy xuôi (`forward`), mạng lưu lại các giá trị trung gian (`pred`, `error`, `h`); khi gọi `backward()`, nó nhân ngược các độ nhạy cục bộ qua từng lớp theo đúng Chain Rule.
 
-Thử một số nhỏ bằng khai triển hoặc sai phân trước khi tin một công thức dài. Chain rule phải là công cụ giải thích tác động qua nhiều bước, không chỉ là một dòng cần học thuộc.
+## 3. Chạy thử ngay bằng Python
+
+```python
+# Kiểm chứng Chain Rule cho f(x) = (2x + 1)^2 tại x = 1
+x = 1.0
+h = 2 * x + 1           # Forward bước 1 -> h = 3
+f = h ** 2              # Forward bước 2 -> f = 9
+
+df_dh = 2 * h           # Backward bước 2 -> 6
+dh_dx = 2.0             # Backward bước 1 -> 2
+df_dx = df_dh * dh_dx   # Chain Rule      -> 12
+
+# Đối chiếu với khai triển (2x+1)^2 = 4x^2 + 4x + 1 -> đạo hàm 8x + 4
+print(f"Forward: h={h}, f={f} | Chain Rule df/dx = {df_dx} | Khai triển 8x+4 = {8*x + 4}")
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Quên nhân độ nhạy hàm trong (`h'(x)`):** Rất hay gặp khi tính đạo hàm `(3x + 2)²` hay `exp(2x)` — quên nhân hệ số `3` hoặc `2` bên trong!
+- **Quên đánh giá hàm ngoài tại giá trị trung gian `h(x)`:** Không viết $2x \cdot 2$ mà phải là $2 \cdot h(x) \cdot 2 = 2(2x+1)\cdot 2$.
 
 ## Tự làm
 
-**05.03A.** Tính đạo hàm (3x+2)² tại x=0 bằng chain rule.
+**05.03A.** Tính đạo hàm `(3x+2)²` tại `x=0` bằng chain rule.
 
-**05.03B.** Tính đạo hàm exp(2x) theo quy tắc hàm hợp. Vì sao không chỉ là exp(2x)?
+**05.03B.** Tính đạo hàm `exp(2x)` theo quy tắc hàm hợp. Vì sao không chỉ là `exp(2x)`?
+
+> **Mẹo kiểm nhanh:** Câu A đặt `h = 3x + 2` (tại `x=0` thì `h=2`), rồi nhân `(2h) × 3`; câu B đặt `h = 2x` nên có thêm thừa số `h'(x) = 2`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự vẽ hoặc ghi chuỗi giá trị trung gian và tính độ nhạy một hàm hợp nhỏ.
+Vẽ được sơ đồ mắt xích xuôi/ngược cho hàm hợp 2–3 bước và suy ra gọn công thức $2\cdot\text{error}\cdot x$ bằng Chain Rule.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-calculus/lessons/02-basic-derivative-rules.md) · [Bài tiếp](../../05-calculus/lessons/04-partial-derivatives-and-gradients.md)

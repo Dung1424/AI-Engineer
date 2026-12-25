@@ -1,37 +1,96 @@
 # Bài 08.04 — Lưu pipeline, ngưỡng và phiên bản cùng nhau
 
-## Một classifier rời chưa đủ
+## 1. Vì sao không bao giờ chỉ lưu mỗi bộ trọng số `clf`?
 
-Nếu chỉ lưu LogisticRegression mà quên imputer/scaler/encoder, lúc phục vụ có thể tạo một không gian đặc trưng khác. Bundle của project lưu cả pipeline,threshold,features,model_version và sklearn_version.
+Một mô hình ML đưa vào sử dụng không chỉ là cái `LogisticRegression` hay `RandomForest`. Để kết quả dự đoán trên API **khớp từng chữ số thập phân** với báo cáo đánh giá offline, bạn phải đóng gói thành một **Artifact Bundle thống nhất**:
 
-Khi nạp, kiểm tra tên/thứ tự đặc trưng và phiên bản thư viện theo giao ước minh họa. API lấy threshold từ bundle, không viết một số mới 0.5 trong route rồi vô tình đổi hành vi đã chấm test.
+```mermaid
+flowchart LR
+    B["Artifact Bundle<br/>(v1.0.0)"] --> P["1. Pipeline đầy đủ<br/>(Imputer + Scaler + OneHot + TF-IDF + Classifier)"]
+    B --> T["2. Threshold đã chốt<br/>(ví dụ: 0.37)"]
+    B --> M["3. Metadata phiên bản<br/>(model_version, feature_names, sklearn_version, trained_at)"]
+```
 
-## Artifact đáng tin và môi trường tương thích
+Điều gì xảy ra nếu bạn giữ nguyên `pipeline` đã lưu, nhưng trong code API lại quên nạp `threshold` từ bundle và để mặc định `0.5`?
 
-joblib dựa trên cơ chế pickle, việc load có thể thực thi code. Chỉ nạp file do project/nguồn tin cậy tạo; API không nhận upload đường dẫn/model của khách để load. Đây là điều kiện vận hành cụ thể của cách lưu đã chọn.
+- Dù `predict_proba` giống nhau 100%, **quyết định nhị phân (`0` hay `1`) đổi hàng loạt** cho mọi ticket có xác suất nằm giữa `0.37` và `0.50`!
+- Kết quả: Precision, Recall và F1 thực tế của API **khác hoàn toàn** với bảng report đã nghiệm thu, khiến đội vận hành mất niềm tin vào hệ thống.
 
-Lưu phiên bản Python/thư viện, seed, dataset hash và cấu hình giúp đối chiếu. Seed một mình không bảo đảm mọi môi trường/phiên bản cho đúng từng bit. requirements xác định miền hoặc phiên bản chính, lock/snapshot ghi môi trường đã chạy thử.
+## 2. Bảo mật cực kỳ quan trọng với tệp `joblib` / `pickle`
 
-## Chạy lại một thí nghiệm
+Trong Python, `joblib.load()` bên dưới dùng cơ chế giải tuần tự hóa (`pickle`) có khả năng **thực thi mã Python tùy ý ngay trong lúc mở tệp!**
 
-Dùng cùng CSV, splitseed và cấu hình; ghi output sang thư mục mới. So report, manifest và dự đoán trên một số mẫu. Nếu cần đổi phiên bản thư viện, chạy lại kiểm chứng thay vì nạp artifact cũ và mặc định tương thích.
+> **Quy tắc bảo mật tuyệt đối:** **KHÔNG BAO GIỜ** mở endpoint cho phép người dùng hoặc client tải lên một tệp `.joblib` / `.pkl` bất kỳ rồi server gọi `joblib.load()` trực tiếp! Đó là lỗ hổng thực thi mã từ xa (**Remote Code Execution — RCE**) mức nghiêm trọng nhất.
 
-## Áp dụng và phạm vi
+Cách làm an toàn ngoài production:
 
-Trong checkout học tập, đường dẫn mặc định suy ra từ mã nguồn. Khi đóng gói/chuyển máy, truyền đường dẫn dữ liệu/output phù hợp; API có biến môi trường TICKET_ML_ARTIFACT để chỉ artifact đã chọn. Đừng phụ thuộc máy triển khai có nguyên đường dẫn Downloads của người biên soạn.
+- Tệp `joblib` chỉ được sinh ra bởi pipeline CI/CD tin cậy, lưu trong kho artifact nội bộ (có kiểm tra checksum `SHA-256` và quyền đọc-ghi chặt chẽ).
+- Khi cần trao đổi mô hình đa nền tảng an toàn hơn, cân nhắc xuất sang định dạng trọng số thuần túy như **ONNX** (như YuNet/HSEmotion trong Repo 12) hoặc **safetensors** (cho Deep Learning).
 
-Version model là tên định danh; một chuỗi v1 không tự mô tả hết điều kiện học. Cần đi cùng báo cáo và dữ liệu/giao ước đã ghi để người khác thực sự kiểm chứng được.
+## 3. Thực hành chạy thử bằng Python
 
-## Tự làm
+Đoạn mã dưới đây minh họa cách lưu bundle kèm `threshold`, `version`, và tự động kiểm tra tính toàn vẹn bằng mã băm `SHA-256` trước khi nạp:
+
+```python
+import hashlib
+import io
+import joblib
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+
+rng = np.random.default_rng(42)
+X = rng.normal(size=(100, 3))
+y = (X[:, 0] + 0.5 * X[:, 1] > 0.2).astype(int)
+
+pipe = Pipeline([("scaler", StandardScaler()), ("clf", LogisticRegression())]).fit(X, y)
+bundle = {
+    "pipeline": pipe,
+    "threshold": 0.37,
+    "model_version": "ticket-ml-2026.01",
+    "feature_order": ["f1", "f2", "f3"],
+}
+
+# Ghi vào bộ nhớ đệm (tương tự lưu ra ổ đĩa) và tạo checksum SHA-256
+buffer = io.BytesIO()
+joblib.dump(bundle, buffer)
+raw_bytes = buffer.getvalue()
+digest = hashlib.sha256(raw_bytes).hexdigest()
+
+# Khi nạp lại: xác minh checksum rồi kiểm tra khớp offline vs online
+assert hashlib.sha256(raw_bytes).hexdigest() == digest, "Artifact bị thay đổi!"
+loaded = joblib.load(io.BytesIO(raw_bytes))
+
+sample = np.array([[0.35, 0.1, -0.2]])
+prob = float(loaded["pipeline"].predict_proba(sample)[0, 1])
+label_bundle = int(prob >= loaded["threshold"])
+label_default = int(prob >= 0.50)
+
+print(f"SHA-256 hợp lệ: {digest[:16]}... | version={loaded['model_version']}")
+print(f"Xác suất={prob:.4f} -> theo bundle (th={loaded['threshold']}): {label_bundle} | nếu nhầm th=0.50: {label_default}")
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 12 (`projects/12-video-analytics`):** Các mô hình nhận diện khuôn mặt và cảm xúc đều dùng định dạng **ONNX** cục bộ tải từ nguồn xác định trước và lưu cấu hình ngưỡng cắt (`pad_ratio`, `conf_threshold`) tập trung trong code quản lý phiên bản, không bao giờ nhận tệp `pickle` từ trình duyệt người dùng.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Nâng cấp `scikit-learn` giữa máy train và server phục vụ:** Train bằng `scikit-learn 1.5` rồi nạp `joblib` trên server cài `1.3` có thể báo lỗi hoặc âm thầm sai kết quả. Luôn lưu `sklearn_version` trong metadata và khóa phiên bản thư viện trong `pyproject.toml` / `requirements.txt`.
+- **Quên thứ tự cột đầu vào:** Khi phục vụ bằng mảng NumPy thay vì DataFrame có tên cột, chỉ cần đảo vị trí 2 cột là toàn bộ dự đoán biến thành rác.
+
+## 6. Tự kiểm tra
 
 **08.04A.** Vì sao giữ nguyên pipeline nhưng đổi threshold từ bundle thành 0.5 vẫn có thể làm metric API khác report?
 
 **08.04B.** Có nên cung cấp endpoint cho client gửi một file joblib bất kỳ rồi server load trực tiếp không?
 
-[Lời giải: tìm mã 08.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Đóng gói được model cùng preprocessing/ngưỡng/giao ước và hiểu điều kiện để nạp, chạy lại an toàn.
+- **08.04A:** Vì dù xác suất đầu ra giữ nguyên, việc đổi ngưỡng từ giá trị tối ưu trong bundle sang `0.5` làm thay đổi quyết định nhãn `0/1` cho mọi mẫu nằm giữa hai ngưỡng, kéo theo Precision, Recall và F1 của API lệch khỏi báo cáo đã đánh giá.
+- **08.04B:** **Tuyệt đối không.** `joblib.load()` dựa trên `pickle`, có thể thực thi mã độc tùy ý (RCE) khi giải tuần tự hóa một tệp không tin cậy do client gửi lên.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-project-and-api/lessons/03-reports-and-model-card.md) · [Bài tiếp](../../08-project-and-api/lessons/05-api-request-flow.md)

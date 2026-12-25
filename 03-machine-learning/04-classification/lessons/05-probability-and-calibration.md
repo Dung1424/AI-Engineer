@@ -1,37 +1,59 @@
 # Bài 04.05 — Điểm xác suất, hiệu chuẩn và nhiều lớp
 
-## 0.8 có nghĩa gì cần được kiểm tra
+## 1. Hiểu nhanh: Xếp hạng giỏi ≠ Xác suất trung thực (Calibration)
 
-Một model trả score 0.8 không tự bảo đảm đúng trong 80% mọi request riêng lẻ. Hiệu chuẩn xét các nhóm dự báo xác suất tương tự: trong nhiều mẫu được dự báo gần 0.8, tỷ lệ dương thực tế có gần 0.8 không, trên dữ liệu phù hợp?
+Nhiều người cứ thấy `predict_proba` trả `0.90` là tin ngay *"chắc chắn 90% đúng"*. Thực tế không hẳn vậy!
 
-Dữ liệu ít hoặc nhóm hẹp có thể làm ước lượng không ổn định. Model có ranking tốt vẫn có xác suất kém hiệu chuẩn; đổi threshold không tự sửa hiệu chuẩn của score.
+- **Xếp hạng tốt (AUC cao):** Model xếp mẫu rủi ro cao lên trên mẫu rủi ro thấp rất giỏi.
+- **Hiệu chuẩn tốt (Well-Calibrated):** Trong nhóm 100 mẫu mà model cùng báo `score ≈ 0.90`, có **đúng khoảng 90 mẫu là dương thật** (nếu chỉ có 60 mẫu dương thật nghĩa là model đang **quá tự tin — poorly calibrated**, rất hay gặp ở Naive Bayes và mạng Neural sâu!).
+- **Khi nào cần hiệu chuẩn (`CalibratedClassifierCV`)?** Khi bạn dùng xác suất nhân trực tiếp với **tiền rủi ro** (bảo hiểm, tín dụng, dự báo giá trị kỳ vọng) — còn nếu chỉ lấy Top-50 ticket ưu tiên mỗi ngày thì xếp hạng (AUC/AP) đã đủ.
 
-## Chấm xác suất bằng loss
+## 2. Phân loại nhiều lớp (Multiclass) & Bảo toàn `classes_` lên API
 
-Brier score nhị phân lấy trung bình (p−y)². Với y=1, p=0.8 cho 0.04; p=0.6 cho 0.16. Log-loss phạt mạnh dự báo tự tin sai: y=1,p=0.1 cho −ln(0.1)≈2.303, lớn hơn p=0.8 cho khoảng 0.223.
+Với bài toán 3 lớp (ví dụ `["low", "medium", "high"]`) hay 8 cảm xúc khuôn mặt ở **Repo 12**:
+- Model xuất ra vector xác suất tổng bằng `1.0` (nhờ **Softmax** học ở Chặng 2!).
+- Phải luôn lưu danh sách **`classes_`** đi kèm artifact để API ánh xạ chính xác vị trí `0, 1, 2` sang đúng tên nhãn tiếng Việt/Anh.
 
-Đây là metric khác với accuracy hoặc F1 sau khi cắt ngưỡng. Một hệ thống cần quyết định theo chi phí/xác suất phải xem cả chất lượng xác suất phù hợp.
+## 3. Chạy thử ngay bằng Python
 
-## Nếu cần hiệu chuẩn
+```python
+import numpy as np
+from sklearn.metrics import brier_score_loss
+from sklearn.linear_model import LogisticRegression
 
-Các cách như sigmoid hoặc isotonic calibration cần dữ liệu giữ riêng hoặc CV phù hợp. Không fit bộ hiệu chuẩn trên những nhãn test rồi vẫn coi test độc lập. Project hiện chưa hiệu chuẩn; model card nói rõ giới hạn đó để tránh diễn giải quá mức.
+# So sánh Brier Score (càng gần 0 xác suất càng trung thực)
+y_true = np.array([1, 1, 1, 0, 0, 1, 0, 0])
+well_cal = np.array([0.80, 0.75, 0.70, 0.25, 0.20, 0.85, 0.15, 0.10])
+over_conf = np.array([0.99, 0.99, 0.98, 0.85, 0.02, 0.99, 0.01, 0.01])
 
-## Đa lớp và nhiều nhãn
+print(f"Brier score (hiệu chuẩn tốt) : {brier_score_loss(y_true, well_cal):.4f}")
+print(f"Brier score (quá tự tin)     : {brier_score_loss(y_true, over_conf):.4f}")
 
-Với ba lớp, predict_proba thường có ba cột theo classes_. Chọn argmax là một quy tắc đơn giản; metric cần nêu macro/micro/weighted nếu gộp nhiều lớp. Macro cho mỗi lớp trọng số ngang nhau; weighted tính theo support. Một số gộp có thể che lớp hiếm yếu.
+# Multiclass: luôn gắn kết quả với model.classes_
+X = np.array([[1], [2], [5], [6], [9], [10]], dtype=float)
+y = np.array(["low", "low", "medium", "medium", "high", "high"])
+clf = LogisticRegression().fit(X, y)
+probs = clf.predict_proba([[5.5]])[0]
+print("Mapping an toàn lên API:", {cls: round(float(p), 3) for cls, p in zip(clf.classes_, probs)})
+```
 
-Nhiều nhãn là mỗi mẫu có thể thuộc nhiều lớp đồng thời, nên thường cần các điểm/ngưỡng cho từng nhãn và metric khác. Capstone chỉ nhị phân để bạn theo dõi rõ; hiểu ranh giới đó trước khi mở rộng.
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Chỉ nhìn AUC cao rồi kết luận xác suất đã chuẩn:** AUC không đổi nếu bạn nhân đôi hoặc bóp méo toàn bộ xác suất theo chiều tăng dần — phải kiểm thêm **Calibration curve / Brier score**.
+- **Gán cứng `0 = low, 1 = medium, 2 = high` ở API:** `sklearn` sắp theo bảng chữ cái thành `['high', 'low', 'medium']` — gán cứng sẽ trả ngược 100% nhãn!
 
 ## Tự làm
 
-**04.05A.** Model có AUC cao nhưng các score 0.9 chỉ có khoảng 0.6 dương trong nhóm tương ứng. Có thể nói ranking và calibration đều tốt không?
+**04.05A.** Model có `AUC` cao nhưng các score `0.9` chỉ có khoảng `0.6` dương trong nhóm tương ứng. Có thể nói *ranking* và *calibration* đều tốt không?
 
-**04.05B.** Một model ba lớp trả ba xác suất. Vì sao phải giữ ánh xạ classes_ khi đưa vào API?
+**04.05B.** Một model ba lớp trả ba xác suất. Vì sao phải giữ ánh xạ `classes_` khi đưa vào API?
+
+> **Mẹo kiểm nhanh:** Câu A: Ranking tốt (AUC cao) nhưng Calibration kém (quá tự tin `0.9` so với `0.6` thật); câu B đối chiếu output thứ tự chữ cái của khối Python trên (`['high', 'low', 'medium']`).
 
 [Lời giải: tìm mã 04.05](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Không nhầm score với độ chắc chắn được bảo đảm và biết khi nào cần đánh giá/hiệu chuẩn riêng.
+Phân biệt rõ Ranking vs Calibration, biết dùng Brier score và luôn lưu/đọc đúng `classes_` khi phục vụ model nhiều lớp qua API.
 
 [Mục lục phần](../README.md) · [Bài trước](../../04-classification/lessons/04-thresholds-and-ranking.md) · [Bài tiếp](../../05-model-families/lessons/01-decision-trees.md)

@@ -1,28 +1,51 @@
 # Bài 04 NumPy và dữ liệu dạng mảng
 
-**Mục tiêu:** tính trên cả bảng bằng NumPy, hiểu hướng tính và kích thước kết quả. Chưa cần học hết đại số tuyến tính.
+**Mục tiêu:** tính trên cả bảng bằng NumPy, hiểu hướng tính (`axis`) và kích thước kết quả (`shape`). Chưa cần học hết đại số tuyến tính.
 
 Nếu chưa cài thư viện, chạy `python -m pip install -r requirements.txt` từ thư mục chặng.
 
+> **Bấm thử trực tiếp ở Phòng thí nghiệm Python & Dữ liệu bên trên:** chọn tab **NumPy Shape & Axis**, bấm chuyển đổi giữa **`mean(axis=0)`**, **`mean(axis=1)`** và **Chuẩn hóa Z-score** để nhìn ngay hàng/cột nào đang được gom lại!
+
 ## Shape và axis bằng một bảng nhỏ
 
-`X = np.array([[1., 2.], [3., 4.]])` là bảng 2 hàng và 2 cột, nên `X.shape` là `(2, 2)`. Trong ML thường quy ước hàng là mẫu, cột là đặc trưng. `w = [2., 1.]` có hai trọng số, tương ứng hai cột.
+`X = np.array([[1., 2.], [3., 4.]])` là bảng 2 hàng và 2 cột, nên `X.shape` là `(2, 2)`. Trong AI/ML luôn quy ước **hàng = mẫu dữ liệu (`samples`)**, **cột = đặc trưng (`features`)**. Vector trọng số `w = [2., 1.]` tương ứng hai cột.
 
 | Thao tác | Ý nghĩa trong bảng này | Kết quả |
 | --- | --- | --- |
-| `X.mean(axis=0)` | Gộp theo chiều các hàng, giữ một kết quả mỗi cột. | `[2., 3.]` |
-| `X.mean(axis=1)` | Gộp theo chiều các cột, giữ một kết quả mỗi hàng. | `[1.5, 3.5]` |
-| `X @ w + 1` | Tính tổng có trọng số rồi cộng độ lệch cho từng hàng. | `[5., 11.]` |
+| `X.mean(axis=0)` | Nén chiều các hàng → ra trung bình của **từng cột** (đặc trưng) | `[2., 3.]` |
+| `X.mean(axis=1)` | Nén chiều các cột → ra trung bình của **từng hàng** (mẫu) | `[1.5, 3.5]` |
+| `X @ w + 1` | Nhân ma trận + bias: tính tổng có trọng số cho từng hàng (`1×2 + 2×1 + 1 = 5`) | `[5., 11.]` |
 
-Khi thấy `@`, tính tay hàng đầu: `1×2 + 2×1 + 1 = 5`. Phép `X * w` là nhân từng phần tử có broadcasting, không thực hiện cùng phép cộng đó.
+Chú ý: `X * w` là nhân từng phần tử có broadcasting, **KHÔNG** phải phép nhân ma trận `X @ w`!
 
 ## Chuẩn hóa để làm gì
 
-Chuẩn hóa z score lấy giá trị trừ trung bình rồi chia độ lệch chuẩn. Độ lệch chuẩn mô tả mức độ phân tán quanh trung bình; ở bài này dùng `std` mặc định của NumPy với `ddof=0`. Phần toán ở chặng 2 sẽ giải thích kỹ hơn.
+Chuẩn hóa **Z-score** lấy giá trị trừ trung bình rồi chia độ lệch chuẩn (`std` mặc định của NumPy với `ddof=0`):
 
-Với bảng mẫu, mean là `[2, 3]`, std là `[1, 1]`, bảng chuẩn hóa là `[[-1, -1], [1, 1]]`. Một cột không đổi có std bằng 0; thay mẫu số đó bằng 1 để không chia cho 0. NumPy tự áp dụng vector thống kê cho từng hàng, gọi là broadcasting.
+- Với bảng mẫu `[[1, 2], [3, 4]]`, `mean = [2, 3]`, `std = [1, 1]` → bảng chuẩn hóa là `[[-1, -1], [1, 1]]`.
+- **Tránh chia cho 0:** Nếu một cột có mọi giá trị giống hệt nhau nên `std == 0`, thay mẫu số đó bằng `1.0` (`np.where(std == 0, 1.0, std)`).
+- **Kỷ luật nối thẳng sang Chặng 3 (ML):** Mẫu mới `[5, 6]` **PHẢI dùng `mean` và `std` đã học từ tập dữ liệu gốc** (`(5-2)/1 = 3, (6-3)/1 = 3`), tuyệt đối không tính lại `mean/std` trên từng mẫu mới!
 
-Mẫu mới `[5, 6]` phải dùng mean/std đã có, cho `[3, 3]`. Tính lại mean/std trên mỗi mẫu mới sẽ làm phép biến đổi không nhất quán. Khi làm ML, chỉ fit thống kê trên train rồi dùng chúng cho validation/test.
+## Thực hành chạy thử ngay trong bài
+
+```python
+import numpy as np
+
+X = np.array([[1.0, 2.0], [3.0, 4.0]])
+w = np.array([2.0, 1.0])
+
+mean = X.mean(axis=0)
+std = X.std(axis=0)
+safe_std = np.where(std == 0, 1.0, std)
+X_norm = (X - mean) / safe_std
+
+print("Shape X:", X.shape)
+print("mean(axis=0) theo cột: ", mean)
+print("mean(axis=1) theo hàng:", X.mean(axis=1))
+print("Dự đoán tuyến tính X @ w + 1:", X @ w + 1.0)
+print("Bảng chuẩn hóa Z-score:\n", X_norm)
+print("Chuẩn hóa mẫu mới [5, 6] bằng thống kê cũ:", (np.array([5.0, 6.0]) - mean) / safe_std)
+```
 
 ## Thực hành
 

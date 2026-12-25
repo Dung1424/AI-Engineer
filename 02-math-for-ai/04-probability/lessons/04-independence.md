@@ -1,39 +1,54 @@
 # Bài 04.04 — Độc lập khác với loại trừ nhau
 
-## Biết một kết quả có đổi xác suất kết quả kia không
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Tung xu cân bằng hai lần độc lập. Gọi A là lần đầu ngửa, B là lần sau ngửa. Biết lần đầu ngửa không làm lần sau đổi khỏi xác suất 1/2. Ta nói hai biến cố độc lập trong mô hình này.
+Rất nhiều người học nhầm hai khái niệm này thành một — nhưng thực ra chúng **gần như trái ngược nhau hoàn toàn**:
 
-Khi P(B)>0, độc lập có thể kiểm tra bằng P(A|B)=P(A). Một cách tương đương là P(A∩B)=P(A)P(B). Với hai lần tung, xác suất cả hai ngửa là 1/2×1/2=1/4.
+| Khái niệm | Nghĩa dễ nhớ | Ví dụ trực giác | Công thức |
+| --- | --- | --- | --- |
+| **Độc lập (Independent)** | Biết kết quả A **không giúp đoán thêm gì** về B | Tung đồng xu 2 lần riêng biệt (lần 1 ngửa không ảnh hưởng lần 2) | $P(A \cap B) = P(A) \cdot P(B)$ |
+| **Loại trừ nhau (Mutually Exclusive)** | A và B **không thể cùng xảy ra** (biết A xảy ra → chắc chắn B = 0!) | Trong **1 lần tung**, đã ra Ngửa thì **không thể** ra Sấp | $P(A \cap B) = 0$ |
 
-## Độc lập cho phép nhân xác suất riêng
+> **Kết luận dễ nhớ:** Hai biến cố có xác suất dương mà **loại trừ nhau** thì **CHẮC CHẮN KHÔNG ĐỘC LẬP** (vì biết cái này xảy ra là biết ngay xác suất cái kia tụt về `0`!).
 
-Tổng quát luôn có P(A∩B)=P(A)P(B|A). Chỉ khi độc lập mới thay P(B|A) bằng P(B). Nếu hai kết quả phụ thuộc, nhân bừa hai tỷ lệ riêng sẽ bỏ qua thông tin điều kiện.
+## 2. Khi nào được nhân thẳng hai xác suất?
 
-Ví dụ túi có 2 bi đỏ, 1 bi xanh. Rút đỏ lần đầu có xác suất 2/3. Nếu không hoàn lại và biết lần đầu đỏ, lần sau đỏ chỉ còn 1/2. Xác suất cả hai đỏ là (2/3)×(1/2)=1/3, không phải (2/3)².
+Công thức đúng mọi lúc là $P(A \cap B) = P(A) \cdot P(B \mid A)$. Chỉ khi độc lập mới được rút gọn thành $P(A) \cdot P(B)$.
 
-## Loại trừ nhau là không cùng xảy ra
+- **Rút bi CÓ hoàn lại (độc lập):** Túi có 2 bi đỏ, 1 bi xanh → xác suất cả 2 lần đều đỏ = $\frac{2}{3} \times \frac{2}{3} = \frac{4}{9}$.
+- **Rút bi KHÔNG hoàn lại (phụ thuộc):** Lần 1 đã rút 1 bi đỏ, trong túi chỉ còn 1 đỏ / 2 bi → xác suất cả 2 lần đỏ = $\frac{2}{3} \times \frac{1}{2} = \frac{1}{3}$.
 
-Trong một lần tung, ngửa và sấp loại trừ nhau: giao rỗng. Biết đã ngửa thì xác suất sấp thành 0. Nếu cả hai biến cố có xác suất dương, chúng không độc lập.
+## 3. Chạy thử ngay bằng Python
 
-Hai lần tung độc lập lại có thể cùng ngửa; đó không phải loại trừ nhau. Phân biệt này quyết định khi nào được cộng nhóm riêng và khi nào được nhân các xác suất riêng.
+```python
+# So sánh có hoàn lại (độc lập) vs không hoàn lại (phụ thuộc)
+p_independent = (2 / 3) * (2 / 3)
+p_dependent = (2 / 3) * (1 / 2)
+print(f"Độc lập (có hoàn lại)   : {p_independent:.4f}")
+print(f"Phụ thuộc (ko hoàn lại) : {p_dependent:.4f}")
 
-## Áp dụng
+# Xác suất ít nhất 1 lần ngửa trong 2 lần tung độc lập = 1 - P(cả 2 sấp)
+p_at_least_one_head = 1 - (0.5 * 0.5)
+print(f"Ít nhất 1 lần ngửa      : {p_at_least_one_head:.2f}")
+```
 
-Khi mô hình hóa nhiều phép thử hoặc nhiều lỗi, đừng mặc định chúng độc lập chỉ vì có hai cột dữ liệu. Các lỗi có thể cùng do mạng hoặc một bước xử lý gây ra. Cần xem giả định và cách thu dữ liệu.
+## 4. Cạm bẫy hay gặp khi làm AI
 
-Ở mức nền, bạn đủ dùng khi biết đặt câu hỏi điều kiện và sửa phép tính giao. Các mô hình xác suất phức tạp hơn sẽ tiếp tục dựa trên ý tưởng này.
+- **Giả định các lỗi hệ thống độc lập nhau:** Nếu máy chủ database sập, cả `API đăng nhập` lẫn `API thanh toán` cùng lỗi một lúc (phụ thuộc chung nguyên nhân), không thể nhân xác suất lỗi riêng lẻ để kết luận *"tỷ lệ sập cùng lúc là 1 phần triệu"*.
+- **Giả định Naive Bayes:** Thuật toán Naive Bayes cố tình giả định các từ trong câu độc lập nhau để tính nhanh — vẫn chạy khá ổn trên phân loại văn bản nhưng xác suất đầu ra thường quá tự tin (`0.999` hoặc `0.001`).
 
 ## Tự làm
 
 **04.04A.** Hai lần tung xu độc lập: xác suất ít nhất một lần ngửa bằng bao nhiêu?
 
-**04.04B.** Trong cùng một lần tung xúc xắc, A={1}, B={2}. Chúng loại trừ nhau và có độc lập không?
+**04.04B.** Trong cùng một lần tung xúc xắc, `A={1}`, `B={2}`. Chúng loại trừ nhau và có độc lập không?
+
+> **Mẹo kiểm nhanh:** Câu A dùng biến cố bù `1 - P(cả 2 lần đều sấp)` cực nhanh; câu B đối chiếu trực tiếp bảng so sánh ở Mục 1.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Biết khi nào nhân các xác suất riêng và tạo được ví dụ phân biệt độc lập với loại trừ nhau.
+Phân biệt rành mạch Độc lập vs Loại trừ nhau và biết khi nào phép nhân $P(A)P(B)$ bị sai do phụ thuộc điều kiện.
 
 [Mục lục phần](../README.md) · [Bài trước](../../04-probability/lessons/03-bayes-rule.md) · [Bài tiếp](../../04-probability/lessons/05-random-variables-and-distributions.md)

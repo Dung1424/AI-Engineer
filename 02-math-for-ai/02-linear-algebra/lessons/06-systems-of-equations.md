@@ -1,37 +1,64 @@
 # Bài 02.06 — Hệ phương trình: nhiều ràng buộc cho nhiều ẩn
 
-## Hai quan sát cùng ràng buộc một quy tắc
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Giả sử một quan hệ đúng dạng y=wx+b. Hai cặp (x=1,y=3), (x=2,y=5) tạo hai phương trình w+b=3 và 2w+b=5. Cần tìm cùng một w,b thỏa cả hai.
+Một phương trình chỉ tìm được 1 ẩn. Khi mô hình có **nhiều tham số cần tìm cùng lúc** (ví dụ cả độ dốc `w` lẫn mức nền `b`), mỗi điểm dữ liệu cho ta **một ràng buộc**:
 
-Trừ phương trình đầu khỏi phương trình sau: w=2. Thế vào w+b=3 được b=1. Kiểm tra lại cả hai cặp. Thao tác này là khử một ẩn; nó áp các biến đổi giữ nguyên tập nghiệm của hệ.
+- Điểm 1 `(x=1, y=3)` → `1·w + 1·b = 3`
+- Điểm 2 `(x=2, y=5)` → `2·w + 1·b = 5`
 
-## Vì sao hai phương trình chưa chắc đủ thông tin
+Viết gọn lại bằng ma trận:
 
-Hệ w+b=3 và 2w+2b=6 có phương trình thứ hai chỉ là hai lần phương trình đầu. Chúng không cung cấp hai ràng buộc độc lập; mọi cặp w+b=3 đều thỏa.
+$$
+\underbrace{\begin{bmatrix} 1 & 1 \\ 2 & 1 \end{bmatrix}}_{A}
+\underbrace{\begin{bmatrix} w \\ b \end{bmatrix}}_{\theta}
+=
+\underbrace{\begin{bmatrix} 3 \\ 5 \end{bmatrix}}_{y}
+$$
 
-Hệ w+b=3 và 2w+2b=7 lại mâu thuẫn vì vế trái thứ hai là hai lần vế trái đầu nhưng vế phải không gấp đôi. Không có nghiệm. Trong hình học, hai phương trình đầu cùng một đường, còn trường hợp mâu thuẫn là hai đường song song khác nhau.
+- **Trong AI:** Ngoài đời thực, dữ liệu có hàng nghìn điểm và luôn có **nhiễu**, nên không tồn tại một đường thẳng đi qua chính xác mọi điểm — lúc đó ta chuyển từ *"giải đúng `Aθ = y`"* sang *"tìm `θ` sao cho sai số nhỏ nhất"* (Hồi quy tuyến tính & Gradient Descent ở Phần 06!).
 
-Rank, hay hạng, đo số hướng/ràng buộc độc lập trong ma trận theo nghĩa đại số tuyến tính. Ở mức này, nhận ra hàng gấp đôi không thêm thông tin quan trọng hơn việc học thuộc thủ tục tính hạng ma trận lớn.
+## 2. Ba tình huống của một hệ 2 phương trình
 
-## Viết hệ thành ma trận
+| Hệ phương trình | Quan sát nhanh | Số nghiệm | Ý nghĩa hình học |
+| --- | --- | --- | --- |
+| `w + b = 3` và `2w + b = 5` | 2 ràng buộc độc lập (hạng `rank = 2`) | **1 nghiệm duy nhất** (`w=2, b=1`) | 2 đường thẳng cắt nhau tại 1 điểm |
+| `w + b = 3` và `2w + 2b = 6` | Phương trình 2 chỉ là `2 ×` phương trình 1 (thừa thông tin) | **Vô số nghiệm** | 2 đường thẳng trùng khít lên nhau |
+| `w + b = 3` và `2w + 2b = 7` | Vế trái gấp đôi nhưng vế phải không gấp đôi (mâu thuẫn) | **Vô nghiệm** | 2 đường thẳng song song không cắt |
 
-Với hệ đầu, A=[[1,1],[2,1]], theta=[w,b], targets=[3,5]. Viết A@theta=targets. Phép nhân hàng dot vector tạo đúng mỗi vế trái. `np.linalg.solve(A,targets)` cho [2,1]; hãy giải tay trước rồi dùng để kiểm tra.
+**Cách giải tay nhanh hệ 1:** Lấy phương trình 2 trừ phương trình 1 → `(2w - w) + (b - b) = 5 - 3` → `w = 2`; thế ngược lại `2 + b = 3` → `b = 1`.
 
-Nếu có nhiều điểm nhiễu, thường không có một đường thẳng đi qua tất cả. Khi đó thay mục tiêu “thỏa mọi phương trình chính xác” bằng “giảm sai số theo một tiêu chí”. Đó là cầu nối sang tối ưu ở phần 06.
+## 3. Chạy thử ngay bằng Python
 
-Bạn chưa cần triển khai khử Gauss cho ma trận lớn hoặc chứng minh đầy đủ định lý về hạng. Cần phân biệt đủ thông tin, thông tin trùng và mâu thuẫn trong hệ nhỏ.
+```python
+import numpy as np
+
+A = np.array([[1.0, 1.0], [2.0, 1.0]])
+y = np.array([3.0, 5.0])
+theta = np.linalg.solve(A, y)
+print(f"Nghiệm [w, b] = {theta} | Kiểm lại A @ theta = {A @ theta}")
+
+# Kiểm tra hạng (rank) của ma trận thừa thông tin
+A_dup = np.array([[1.0, 1.0], [2.0, 2.0]])
+print("Rank(A) =", np.linalg.matrix_rank(A), "| Rank(A_dup) =", np.linalg.matrix_rank(A_dup))
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Đa cộng tuyến (Multicollinearity):** Trong dữ liệu bảng thực tế (ví dụ đưa cả cột `tuổi` lẫn `năm_sinh`, hoặc cả `chiều_dài_m` lẫn `chiều_dài_cm` vào cùng bảng), hai cột bị trùng thông tin làm ma trận mất hạng — lời giải `linalg.solve` sẽ báo `Singular matrix` hoặc làm trọng số mô hình nhảy loạn.
 
 ## Tự làm
 
-**02.06A.** Giải x+y=5, 2x+y=8; kiểm tra kết quả.
+**02.06A.** Giải `x+y=5`, `2x+y=8`; kiểm tra kết quả.
 
-**02.06B.** Hệ x+y=2, 2x+2y=4 có nghiệm duy nhất không? Thay số 4 bằng 5 thì sao?
+**02.06B.** Hệ `x+y=2`, `2x+2y=4` có nghiệm duy nhất không? Thay số `4` bằng `5` thì sao?
+
+> **Mẹo kiểm nhanh:** Câu A lấy phương trình 2 trừ phương trình 1 để triệt tiêu ngay `y`; câu B đối chiếu trực tiếp với 3 dòng trong bảng phía trên.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Giải được hệ hai ẩn bằng khử và nhận ra có hay không có nghiệm duy nhất mà không phụ thuộc thư viện.
+Giải tay được hệ 2 ẩn bằng phép khử và nhận ra ngay hệ đủ thông tin, thừa thông tin hay mâu thuẫn.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-linear-algebra/lessons/05-matrices-and-batches.md) · [Bài tiếp](../../02-linear-algebra/lessons/07-linear-transformations.md)

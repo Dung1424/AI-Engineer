@@ -22,7 +22,7 @@ export function useVisionWorkspace() {
   const focusCrop = ref<boolean>(true);
   const useAiSummary = ref<boolean>(true);
   const videoViewMode = ref<"annotated" | "original">("annotated");
-  const stageTab = ref<"player" | "editor">("player");
+  const stageTab = ref<"player" | "editor" | "webcam">("player");
 
   const busy = ref(false);
   const uploading = ref(false);

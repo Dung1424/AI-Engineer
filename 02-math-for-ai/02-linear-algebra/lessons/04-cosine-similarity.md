@@ -1,45 +1,72 @@
 # Bài 02.04 — Cosine: so hướng sau khi bỏ độ dài
 
-## Cùng tỷ lệ nhưng khác lượng
+> **Bấm lần lượt 4 nút mẫu ở khung Mô phỏng phía trên** (*Cùng hướng → Dài gấp đôi → Vuông góc 90° → Ngược chiều*) để khắc sâu 3 mốc `1`, `0`, `-1` của Cosine Similarity!
 
-Truy vấn được biểu diễn q=[1,1,0], tài liệu a=[2,2,0]. Nếu mỗi tọa độ là số lần xuất hiện từ theo một từ điển cố định, a có số đếm gấp đôi nhưng cùng tỷ lệ. Ta muốn một phép so hướng không chỉ thưởng cho việc lặp từ.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Chuẩn mỗi vector về norm=1 rồi lấy dot. Viết gọn:
+**Cosine Similarity** đo độ giống nhau về **hướng** giữa hai vector bằng cách **bỏ qua độ dài**:
 
 $$
-\operatorname{cosine}(q,a)=\frac{q\cdot a}{\|q\|\|a\|}.
+\operatorname{cosine}(q, a) = \frac{q \cdot a}{\|q\|_2 \, \|a\|_2}
 $$
 
-Trong hình học Euclidean, giá trị bằng cos góc giữa hai vector. Chưa cần tính góc bằng độ để dùng phép đo này.
+| Giá trị Cosine | Góc giữa 2 vector | Ý nghĩa thực tế trong AI |
+| --- | ---: | --- |
+| **`+1.0`** | `0°` (Cùng hướng) | Nội dung / tỷ lệ đặc trưng giống hệt nhau (dù một bên dài gấp đôi) |
+| **`0.0`** | `90°` (Vuông góc) | Không liên quan / không chung chiều đặc trưng nào |
+| **`-1.0`** | `180°` (Ngược chiều) | Hai hướng hoàn toàn đối nghịch |
 
-## Tính đủ từng bước
+- **Dùng trực tiếp ở Repo 02 (Document RAG) & Repo 05 (Semantic Search):** Câu hỏi của khách hàng là vector `q`, hàng nghìn đoạn tài liệu là các vector `a₁, a₂, ...` — hệ thống tính `cosine(q, aᵢ)` rồi lấy **Top-K đoạn có Cosine cao nhất** đưa vào prompt LLM!
 
-Với q=[1,1,0], a=[2,2,0]: dot=4; norm_q=√2; norm_a=√8. Mẫu số √2×√8=4, nên cosine=1.
+## 2. Tính tay từng bước: Xếp hạng 3 tài liệu
 
-Với b=[1,0,0]: dot=1, norm_b=1, cosine=1/√2≈0.707107. Với c=[0,0,3]: dot=0, cả hai norm khác 0, nên cosine=0. Xếp giảm dần được a,b,c.
+Giả sử từ điển gồm 3 từ `[python, data, cooking]`, câu hỏi `q = [1, 1, 0]` (*"python data"*):
 
-Trong không gian thực, cosine từ −1 đến 1: 1 cùng hướng, 0 vuông góc, −1 ngược hướng. Ví dụ [1,0] với [−1,0] cho −1. Không nên tự diễn giải cosine như phần trăm xác suất giống nhau.
+| Tài liệu | Vector | `q · doc` | `‖q‖ × ‖doc‖` | Cosine | Xếp hạng |
+| --- | --- | ---: | ---: | ---: | :---: |
+| **Doc A** (*lặp từ gấp đôi*) | `[2, 2, 0]` | `4` | `√2 × √8 = 4` | **`1.000`** | **#1** |
+| **Doc B** (*khớp 1 từ*) | `[1, 0, 0]` | `1` | `√2 × 1 ≈ 1.414` | **`0.707`** | **#2** |
+| **Doc C** (*khác chủ đề*) | `[0, 0, 3]` | `0` | `√2 × 3 ≈ 4.243` | **`0.000`** | **#3** |
 
-## Luồng tìm tài liệu
+## 3. Chạy thử ngay bằng Python
 
-Chọn từ điển `[python,data,cooking]`, đếm cùng cách cho truy vấn và tài liệu, tạo vector, tính điểm, sắp xếp rồi lấy tài liệu đầu. Chương trình `case_study.py` của phần này thực hiện đủ luồng đó.
+```python
+import numpy as np
 
-Nếu truy vấn không chứa từ trong từ điển, vector thành 0. Cosine không xác định, nên phải xử lý “không đủ biểu diễn” thay vì tự trả một điểm 0 rồi chọn tài liệu tùy ý.
+def cosine_sim(u: np.ndarray, v: np.ndarray) -> float:
+    denom = np.linalg.norm(u) * np.linalg.norm(v)
+    if denom < 1e-12:
+        raise ValueError("Không tính được cosine khi có vector 0")
+    return float((u @ v) / denom)
 
-## Khi nào đủ và khi nào cần học thêm
+q = np.array([1, 1, 0])
+docs = {"Doc A": [2, 2, 0], "Doc B": [1, 0, 0], "Doc C": [0, 0, 3]}
+ranked = sorted(
+    ((name, cosine_sim(q, np.array(vec))) for name, vec in docs.items()),
+    key=lambda item: item[1],
+    reverse=True,
+)
+for name, score in ranked:
+    print(f"{name}: cosine = {score:.3f}")
+```
 
-Bạn đủ để làm thử tìm kiếm theo vector khi giải thích được cách tạo vector, phép đo và thứ tự xếp hạng. Embedding tạo vector bằng model khác với đếm từ; việc nội dung có thật sự liên quan phải được đánh giá trên dữ liệu phù hợp. Phần chứng minh bằng định lý cosine nằm ở ghi chú đọc thêm, không bắt buộc trước lần áp dụng đầu.
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Đọc Cosine như "% xác suất giống nhau":** `cosine = 0.70` không có nghĩa là *"70% đúng"*, mà chỉ là điểm so sánh tương đối để xếp hạng (một số model embedding phổ biến có điểm nền tự nhiên quanh `0.5–0.8`).
+- **Truy vấn ra vector `0`:** Khi câu hỏi không chứa từ nào trong từ điển (hoặc input rỗng), mẫu số bằng `0` — phải trả *"không đủ tín hiệu"* chứ không gán bừa `0` rồi trả đại kết quả đầu tiên.
 
 ## Tự làm
 
-**02.04A.** Tính cosine([1,0],[1,1]) và giải thích độ dài có được giữ lại không.
+**02.04A.** Tính `cosine([1,0],[1,1])` và giải thích độ dài có được giữ lại không.
 
-**02.04B.** Cosine của [2,4] với [1,2] bằng 1. Khoảng cách hai vector có bằng 0 không?
+**02.04B.** Cosine của `[2,4]` với `[1,2]` bằng `1`. Khoảng cách hai vector có bằng `0` không?
+
+> **Mẹo kiểm nhanh:** Câu A: `dot = 1`, `‖[1,0]‖ = 1`, `‖[1,1]‖ = √2`; câu B tính thử `‖[2,4] - [1,2]‖` để thấy cùng hướng chưa chắc cùng điểm!
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự tính và dùng cosine xếp hạng một tập vector, xử lý vector 0 và nêu được giới hạn của cách so hướng.
+Tự tính và xếp hạng tài liệu bằng Cosine, xử lý được vector `0` và giải thích vì sao Cosine khác với khoảng cách Euclidean.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-linear-algebra/lessons/03-length-and-distance.md) · [Bài tiếp](../../02-linear-algebra/lessons/05-matrices-and-batches.md)

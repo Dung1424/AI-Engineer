@@ -1,37 +1,56 @@
 # Bài 02.02 — Khảo sát CSV và kiểm tra giao ước dữ liệu
 
-## Bắt đầu từ kích thước và vài dòng
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Đọc `tickets.csv`, xem số hàng, tên cột, kiểu dữ liệu, số giá trị thiếu và số phần tử mỗi nhãn. Quan sát vài dòng giúp phát hiện một cột bị đọc thành chuỗi hoặc đơn vị không đúng. Một con số tổng hợp chưa thay thế đọc mẫu dữ liệu.
+*"Rác vào thì rác ra" (Garbage in, garbage out).* Trước khi đưa bảng CSV vào model, kỹ sư ML luôn chạy **5 chốt kiểm tra dữ liệu (Data Validation)** — giống hệt `dataset.py` trong **Repo 08 & Repo 09**:
 
-Mã ticket cần có và duy nhất. Hai dòng cùng mã có thể là duplicate, hoặc cùng ticket được chụp ở hai thời điểm. Cách giải quyết phải theo ý nghĩa mẫu, không tự xóa mọi dòng trông giống nhau.
+| Chốt kiểm tra | Mục đích | Hành động chuẩn |
+| --- | --- | --- |
+| **1. Schema & kiểu dữ liệu** | Đủ tên cột bắt buộc, cột số không lẫn chuỗi `"N/A"` | Chặn ngay bằng lỗi rõ ràng (`422`) |
+| **2. Thiếu nhãn (`y` bị `NaN`)** | Không có đáp án thật để học | **Bỏ khỏi tập train** (KHÔNG điền bừa bằng lớp phổ biến!) |
+| **3. Thiếu đặc trưng (`X` bị `NaN`)** | Khách quên điền 1 ô | Giữ lại hàng, điền khuyết bằng `SimpleImputer` trong `Pipeline` |
+| **4. Bản ghi trùng (Duplicate)** | Kiểm tra trùng nguyên hàng vs cùng ID khác thời điểm | Xóa trùng y hệt; **KHÔNG xóa bừa** 2 bản ghi cùng `ticket_id` nhưng chụp ở 2 thời điểm khác nhau! |
+| **5. Giá trị bất hợp lý** | Tuổi âm `-5`, thời lượng `999999`, nhãn lạ | Báo lỗi hoặc lọc theo quy tắc đã thống nhất |
 
-## Thiếu khác sai
+## 2. Chạy thử ngay bằng Python
 
-`message_length` để trống là chưa biết độ dài; giá trị −5 là không hợp lệ với giao ước độ dài. Chuỗi `abc` không chuyển được thành số. `needs_follow_up` thiếu không thể được điền như một đặc trưng thiếu để giả vờ đã có nhãn thật.
+```python
+import pandas as pd
+import numpy as np
 
-Trong loader, kiểm tra đúng tên cột, miền nhãn 0/1, ID, miền số và tập nhóm hợp lệ. Sau đó pipeline mới xử lý các giá trị thiếu được cho phép. Kiểm tra schema diễn ra trước train và API cũng có giao ước đầu vào riêng.
+df = pd.DataFrame({
+    "ticket_id": ["T1", "T2", "T3", "T2"],
+    "updated_at": ["09:00", "09:05", "09:10", "10:30"],
+    "msg_len": [120, np.nan, 45, 210],
+    "needs_followup": [1, 0, np.nan, 1],
+})
 
-## Không fit thống kê từ tập giữ riêng
+print("Thiếu dữ liệu từng cột:\n", df.isna().sum().to_dict())
+print("Trùng toàn bộ hàng:", int(df.duplicated().sum()))
+print("Cùng ticket_id nhưng khác thời điểm:", int(df.duplicated(subset=["ticket_id"]).sum()))
 
-Đếm schema/kiểm tra tính hợp lệ không giống fit một phép biến đổi. Median để điền thiếu, mean/std để scale hoặc quy tắc chọn đặc trưng phải được học từ train và trong từng fold CV tương ứng. Nếu dùng toàn bộ dữ liệu để chọn bước xử lý theo score, bạn đã dùng thông tin đánh giá vào lựa chọn.
+# Lọc bỏ hàng thiếu nhãn y (KHÔNG điền giả nhãn!)
+clean_df = df.dropna(subset=["needs_followup"])
+print("Số hàng hợp lệ để train:", len(clean_df))
+```
 
-## Luồng áp dụng
+## 3. Cạm bẫy hay gặp ngoài thực tế
 
-Giữ file nguồn, kiểm tra, chia vai trò dữ liệu, khảo sát train và ghi các quyết định. Không âm thầm đổi giá trị sai thành 0 chỉ để code chạy: 0 có thể mang nghĩa thật và model sẽ học sự thay đổi đó.
-
-Trong project, loader trả một DataFrame có tên cột; báo lỗi rõ khi giao ước không hợp lệ. Người học thử sửa một bản CSV tạm để thấy lỗi mà không phá bản dữ liệu mẫu đã có.
+- **Điền nhãn thiếu `y` bằng lớp phổ biến để "đỡ mất dữ liệu":** Làm vậy là bạn đang **tự bịa đáp án giả** dạy model — thà ít mẫu nhưng nhãn sạch còn hơn nhiều mẫu có nhãn bịa!
+- **Xóa sạch trùng `ticket_id` mà không nhìn cột thời gian:** Hai dòng cùng ID có thể là 2 trạng thái cập nhật khác nhau (lúc mới tạo vs lúc khách nhắn thêm).
 
 ## Tự làm
 
 **02.02A.** Có nên điền nhãn thiếu bằng lớp phổ biến để giữ mọi hàng train không?
 
-**02.02B.** Hai dòng cùng ticket_id nhưng thời điểm khác nhau có nhất thiết là duplicate phải xóa không?
+**02.02B.** Hai dòng cùng `ticket_id` nhưng thời điểm khác nhau có nhất thiết là duplicate phải xóa không?
+
+> **Mẹo kiểm nhanh:** Đối chiếu trực tiếp dòng 2 và dòng 4 trong bảng 5 chốt kiểm tra ở Mục 1.
 
 [Lời giải: tìm mã 02.02](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Đọc được cấu trúc CSV, phân biệt thiếu/sai và xác định những kiểm tra cần làm trước khi fit.
+Biết chạy 5 bước kiểm tra chất lượng CSV, phân biệt rõ xử lý thiếu ở `X` (điền bằng Pipeline) với thiếu ở `y` (loại khỏi train).
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-data-and-splitting/lessons/01-task-contract.md) · [Bài tiếp](../../02-data-and-splitting/lessons/03-missing-values-and-encoding.md)

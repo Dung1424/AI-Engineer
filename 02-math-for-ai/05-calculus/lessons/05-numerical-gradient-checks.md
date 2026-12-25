@@ -1,43 +1,74 @@
 # Bài 05.05 — Kiểm tra gradient bằng một phép tính khác
 
-## Công thức đúng phải phù hợp với thay đổi thực tế
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Giả sử bạn vừa suy ra đạo hàm x² tại x=3 bằng 6. Có thể kiểm tra bằng sai phân trung tâm:
+Khi tự viết công thức đạo hàm (hoặc tự viết một custom layer/loss trong PyTorch), làm sao biết chắc bạn **không sai dấu trừ, không quên nhân `2`, không quên chia `n`**?
+
+Câu trả lời chuẩn kỹ sư AI là **Numerical Gradient Check (Kiểm tra bằng sai phân trung tâm)** — nhích nhẹ tham số lên `+h` và xuống `-h`, rồi so độ dốc đo được với công thức giải tích:
 
 $$
-\frac{f(x+h)-f(x-h)}{2h}.
+\frac{\partial L}{\partial w} \approx \frac{L(w + h,\, b) - L(w - h,\, b)}{2h}
 $$
 
-Với h=0.01, ((3.01)²−(2.99)²)/0.02=6. Đây là giá trị ước lượng từ các lần chạy hàm, không phải một quy tắc tự động đúng chính xác cho mọi hàm. Riêng x², dạng đối xứng khiến các số hạng gây sai lệch triệt tiêu trong số học chính xác.
+- **Trong thực tế:** `torch.autograd.gradcheck` trong PyTorch chạy chính phép kiểm tra sai phân này để kiểm định mọi phép toán mới trước khi đưa vào huấn luyện!
 
-## Kiểm tra từng tham số riêng
+## 2. Quy tắc giữ nguyên các tham số còn lại
 
-Với L(w,b), grad_weight được kiểm tra bằng [L(w+h,b)−L(w−h,b)]/(2h). Giữ nguyên b. Grad_bias kiểm tra bằng [L(w,b+h)−L(w,b−h)]/(2h), giữ nguyên w.
+Muốn kiểm tra 2 đạo hàm riêng tại `(w, b)` với bước `h`:
 
-Nếu đổi cả w,b cùng lúc, phép tính đo sự thay đổi theo một hướng phối hợp, không còn là từng đạo hàm riêng. Vì thế hãy ghi rõ cặp tham số ở từng lần gọi loss.
+| Cần kiểm tra | 2 lần gọi hàm Loss | Tham số giữ cố định |
+| --- | --- | --- |
+| `grad_w` | `L(w + h, b)` và `L(w - h, b)` | Giữ nguyên `b` |
+| `grad_b` | `L(w, b + h)` và `L(w, b - h)` | Giữ nguyên `w` |
 
-## Tại sao không chọn h nhỏ vô hạn trong máy tính
+> **Tuyệt đối không đổi cả `w` và `b` cùng lúc** trong cùng 1 lần gọi `L(...)`, vì lúc đó bạn đo tốc độ thay đổi chéo chứ không phải đạo hàm riêng.
 
-Số thực máy tính có độ chính xác hữu hạn. h quá lớn khiến xấp xỉ chưa đủ cục bộ; h quá nhỏ làm hai giá trị hàm gần nhau đến mức phép trừ mất độ chính xác. Trong ví dụ nhỏ có thể bắt đầu h=1e−5, rồi so thêm vài mức h.
+## 3. Vì sao không chọn `h` quá lớn cũng không quá nhỏ?
 
-Đối chiếu bằng sai số tuyệt đối và tương đối phù hợp thang số; không yêu cầu hai float bằng nhau từng bit. Nếu lệch lớn có hệ thống, xem lại dấu, hệ số 2, phép chia số mẫu và shape dữ liệu trước.
+- **`h` quá lớn (`h = 0.5`):** Đường cong bị bẻ thẳng thành đoạn dài nên sai số xấp xỉ lớn.
+- **`h` quá nhỏ (`h = 1e-14`):** Số thực `float64` bị mất chữ số có nghĩa khi trừ hai số gần hệt nhau (*catastrophic cancellation*).
+- **Mức ngọt cho kiểm tra thực tế:** **`h = 1e-5`** (hoặc `1e-4`), đối chiếu sai số `< 1e-6` là đạt!
 
-## Luồng áp dụng
+## 4. Chạy thử ngay bằng Python
 
-Chọn một bộ tham số và dữ liệu nhỏ; tính gradient công thức; tính sai phân độc lập; đối chiếu từng thành phần; chỉ dùng vào vòng học sau khi các kết quả phù hợp. `example.py` và `case_study.py` của phần này minh họa việc đó.
+```python
+import numpy as np
 
-Sai phân cần nhiều lần tính hàm nên hữu ích để kiểm tra trên bài nhỏ, không phải cách hiệu quả để huấn luyện mạng hàng triệu tham số. Autograd ở PyTorch sẽ học sau; hiểu kiểm tra số giúp bạn đánh giá cả code tự viết lẫn kết quả thư viện.
+x = np.array([1.0, 2.0, 3.0])
+y = np.array([3.0, 5.0, 8.0])
+
+def mse_loss(w: float, b: float) -> float:
+    return float(np.mean((w * x + b - y) ** 2))
+
+w, b, h = 2.0, 1.0, 1e-5
+errors = w * x + b - y
+# 1. Công thức giải tích
+ana_gw = float(2 * np.mean(errors * x))
+ana_gb = float(2 * np.mean(errors))
+# 2. Sai phân trung tâm độc lập
+num_gw = (mse_loss(w + h, b) - mse_loss(w - h, b)) / (2 * h)
+num_gb = (mse_loss(w, b + h) - mse_loss(w, b - h)) / (2 * h)
+
+print(f"grad_w | Công thức: {ana_gw:.6f} | Sai phân: {num_gw:.6f} | Lệch: {abs(ana_gw - num_gw):.2e}")
+print(f"grad_b | Công thức: {ana_gb:.6f} | Sai phân: {num_gb:.6f} | Lệch: {abs(ana_gb - num_gb):.2e}")
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Dùng sai phân để train mạng hàng triệu tham số:** Sai phân cần gọi hàm Loss `2 × số_tham_số` lần cho mỗi bước (rất chậm!) — nó chỉ dùng để **kiểm định (debug/test)** trên bộ nhỏ, còn lúc train luôn dùng công thức / Autograd.
 
 ## Tự làm
 
-**05.05A.** Viết bốn cặp tham số dùng kiểm tra hai gradient tại w=2,b=1 với h=0.001.
+**05.05A.** Viết bốn cặp tham số dùng kiểm tra hai gradient tại `w=2, b=1` với `h=0.001`.
 
 **05.05B.** Nếu gradient công thức và sai phân khác nhau, có thể kết luận ngay công thức sai không? Nêu hai thứ cần kiểm tra.
+
+> **Mẹo kiểm nhanh:** Câu A chỉ nhích riêng `w ± 0.001` (giữ `b=1`) và riêng `b ± 0.001` (giữ `w=2`); câu B nhớ rằng bản thân phép sai phân cũng có thể lỗi do chọn `h` không hợp lý hoặc nhầm tham số trong code kiểm tra!
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự thiết kế phép đối chiếu số cho từng gradient và giải thích tại sao h cần hữu hạn, phù hợp.
+Tự viết được đoạn kiểm tra sai phân trung tâm cho bất kỳ hàm Loss nhỏ nào trước khi đưa vào vòng huấn luyện.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-calculus/lessons/04-partial-derivatives-and-gradients.md) · [Bài tiếp](../../06-optimization-and-ml/lessons/01-loss-functions.md)

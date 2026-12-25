@@ -1,37 +1,60 @@
 # Bài 05.02 — Random Forest: nhiều cây và giảm phụ thuộc một lần học
 
-## Vì sao một cây không ổn định
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Thay một vài mẫu có thể làm cây chọn split đầu khác rồi kéo theo cấu trúc khác. Random Forest huấn luyện nhiều cây với ngẫu nhiên trong mẫu và lựa chọn đặc trưng, sau đó tổng hợp dự đoán để giảm phụ thuộc vào một cây.
+Một cây quyết định đơn lẻ giống 1 chuyên gia dễ cực đoan. **Random Forest** áp dụng trí tuệ đám đông (**Bagging**): trồng **nhiều cây độc lập song song** rồi lấy **trung bình xác suất / dự đoán**!
 
-Bootstrap lấy mẫu có hoàn lại từ train, nên một hàng có thể được lấy nhiều lần trong mẫu của một cây. Điều này không tạo thêm quan sát độc lập mới; nó tạo những bộ huấn luyện khác nhau từ dữ liệu đã có.
+```mermaid
+flowchart TD
+    D["Tập Train gốc"] --> B1["Lấy mẫu có hoàn lại #1 + chọn ngẫu nhiên tập cột"]
+    D --> B2["Lấy mẫu có hoàn lại #2 + chọn ngẫu nhiên tập cột"]
+    D --> B3["Lấy mẫu có hoàn lại #K + chọn ngẫu nhiên tập cột"]
+    B1 --> T1["Cây 1: p = 0.1"]
+    B2 --> T2["Cây 2: p = 0.4"]
+    B3 --> T3["Cây 3: p = 0.7"]
+    T1 --> AVG["Trung bình = (0.1+0.4+0.7)/3 = 0.40 → Nhãn 0 (với ngưỡng 0.5)"]
+    T2 --> AVG
+    T3 --> AVG
+```
 
-## Cách tổng hợp
+- **Dùng trực tiếp ở Repo 09 (`Mây Signals`):** `RandomForestRegressor` là 1 trong 4 ứng viên đua trực tiếp trên chuỗi tải hệ thống và thắng đẹp trên bộ `flash-sale-incidents`!
+- **Tại sao mạnh?** Giảm mạnh **phương sai (Variance / Overfit)** so với 1 cây đơn mà hầu như không cần tinh chỉnh cầu kỳ hay chuẩn hóa thang đo.
 
-Với classifier, một cách triển khai như scikit-learn trung bình các xác suất lớp từ cây rồi tạo nhãn. Ví dụ ba cây cho p=[0.2,0.6,0.8], trung bình≈0.5333. Nó khác việc chỉ đếm hai trong ba cây vượt 0.5; cần biết estimator đang tổng hợp gì.
+## 2. Chạy thử ngay bằng Python
 
-Cây càng tương quan nhau thì việc gộp càng ít lợi ích. Ngẫu nhiên đặc trưng ở split giúp tăng đa dạng. Số cây, độ sâu và kích thước lá ảnh hưởng chi phí, độ linh hoạt và score.
+```python
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
 
-## Không tự chữa dữ liệu sai
+X, y = make_classification(n_samples=400, n_features=8, flip_y=0.1, random_state=42)
+X_tr, X_va, y_tr, y_va = train_test_split(X, y, test_size=0.3, random_state=42)
 
-Forest không ngăn leakage, nhãn sai hoặc phân bố tương lai đổi. Thêm nhiều cây làm tính toán/mô hình lớn hơn và thường giảm độ ngẫu nhiên của trung bình, không bảo đảm sửa bias do đặc trưng thiếu.
+single = DecisionTreeClassifier(random_state=42).fit(X_tr, y_tr)
+forest = RandomForestClassifier(n_estimators=100, max_depth=6, random_state=42).fit(X_tr, y_tr)
 
-## Áp dụng
+print(f"1 Cây đơn     -> Train={single.score(X_tr, y_tr):.3f} | Val={single.score(X_va, y_va):.3f}")
+print(f"Random Forest -> Train={forest.score(X_tr, y_tr):.3f} | Val={forest.score(X_va, y_va):.3f}")
+```
 
-Capstone so một lưới forest nhỏ với logistic regression bằng cùng CV train và AP. Giữ n_jobs=1 để dễ chạy trên máy cá nhân. Đọc cả score, thời gian/kích thước và lỗi, không chốt forest chỉ vì nó có nhiều cây.
+## 3. Cạm bẫy hay gặp ngoài thực tế
 
-Feature importance dựa vào impurity có thể thiên lệch theo loại đặc trưng; ở phần đánh giá sẽ xem permutation importance trên dữ liệu giữ riêng và giới hạn diễn giải của nó.
+- **Tưởng trồng 100 cây là tự tạo thêm 100 lần dữ liệu độc lập:** Sai! Cả 100 cây đều rút lại (*bootstrap*) từ **đúng 1 tập Train ban đầu** — nếu tập Train gốc thiếu thông tin hoặc lệch mẫu, tăng `n_estimators` lên 1.000 cũng không tạo thêm dữ liệu mới!
+- **Quên rằng Random Forest tốn RAM và dung lượng file `.joblib` hơn Linear/Logistic** khi trồng quá nhiều cây sâu.
 
 ## Tự làm
 
-**05.02A.** Ba cây cho xác suất 0.1,0.4,0.7. Điểm trung bình và nhãn theo ngưỡng repo 0.5 là gì?
+**05.02A.** Ba cây cho xác suất `0.1, 0.4, 0.7`. Điểm trung bình và nhãn theo ngưỡng repo `0.5` là gì?
 
-**05.02B.** Có 100 cây thì dữ liệu train có tự tăng thành 100 lần số quan sát độc lập không?
+**05.02B.** Có `100` cây thì dữ liệu train có tự tăng thành `100` lần số quan sát độc lập không?
+
+> **Mẹo kiểm nhanh:** Câu A nhìn ngay nút cuối trong sơ đồ Mermaid ở Mục 1 (`0.40 < 0.5 → nhãn 0`); câu B đối chiếu Cạm bẫy 1.
 
 [Lời giải: tìm mã 05.02](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Giải thích bootstrap/đa dạng và phép tổng hợp, biết forest cần cùng kỷ luật đánh giá như model khác.
+Hiểu cơ chế Bootstrap + chọn cột ngẫu nhiên của Random Forest và lý do nó ổn định hơn 1 cây đơn lẻ.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-model-families/lessons/01-decision-trees.md) · [Bài tiếp](../../05-model-families/lessons/03-gradient-boosting.md)

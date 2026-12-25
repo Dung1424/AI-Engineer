@@ -1,33 +1,64 @@
 # Bài 06.02 — Đóng băng backbone, chỉ học head
 
-## Chọn tham số được cập nhật
+## 1. Linear Probing (Đóng băng Backbone) hoạt động thế nào?
 
-Tạo backbone, đặt requires_grad=False cho các parameter đang có, rồi thay `model.fc=nn.Linear(512,10)`. Head mới mặc định có parameter cần gradient. Optimizer chỉ nhận model.fc.parameters() trong lab này để chính sách rõ ràng.
+Khi dữ liệu mới ít (vài trăm đến vài nghìn ảnh), chiến lược an toàn và nhanh nhất bước đầu là **đóng băng toàn bộ backbone pretrained**, chỉ cho phép huấn luyện lớp `fc` (head) cuối cùng.
 
-Head có 512*10+10=5,130 tham số. So với học toàn bộ ResNet18, số tham số được cập nhật ít hơn; backbone vẫn cần forward để tạo đặc trưng, nên không có nghĩa chi phí suy luận bằng 0.
+> **Thử chuyển đổi trực tiếp ở Phòng thí nghiệm Deep Learning bên trên:** chọn tab **Transfer & Freeze**, so sánh giữa **Đóng băng Backbone** (`0.05%` tham số học = `5,130` tham số) với **Train toàn bộ** (`100%` = hơn 11 triệu tham số), và thử bật ô cảnh báo **Quên đặt `backbone.eval()`**!
 
-## Freeze không chỉ một dòng
+### Đếm nhanh tham số của Head `Linear(512, 10)` (có bias)
 
-ResNet có BatchNorm. Nếu gọi model.train() cho cả mạng, running mean/variance có thể đổi dù parameter backbone không nhận gradient. Lab gọi model.eval(), sau đó model.fc.train(); như vậy backbone giữ hành vi eval, head mới học theo chính sách đã định.
+$$\text{Params}_{\text{head}} = 512 \times 10 + 10 = 5{,}120 + 10 = \mathbf{5{,}130} \text{ tham so}$$
 
-Đây là một lựa chọn frozen feature extractor, không phải luật duy nhất cho mọi transfer learning. Nếu muốn cập nhật BatchNorm cho miền mới, phải thiết kế và đánh giá điều đó rõ ràng.
+So với ~11.18 triệu tham số của cả ResNet18, bạn chỉ phải cập nhật chưa tới **0.05%** tổng số tham số → train cực nhanh trên CPU và rất khó overfit!
 
-## Kiểm tra bằng số
+## 2. Hai bước BẮT BUỘC để đóng băng Backbone thật sự sạch
 
-Chụp state_dict trước step, sau step so mọi tensor ngoài fc để chắc cả parameters lẫn buffers không đổi. Kiểm tra head weights thật sự đổi. In số parameter trainable, không chỉ nhìn code thấy chữ “freeze”.
+Nhiều lập trình viên chỉ viết vòng lặp tắt `requires_grad`:
 
-Lab có chế độ khởi tạo ngẫu nhiên để chạy offline và pretrained để dùng weights thật. Việc head thay đổi trong một bước chỉ chứng minh cơ chế cập nhật, không chứng minh model mới nhận diện tốt.
+```python
+# Mới chỉ khóa được WEIGHTS (parameters), CHƯA khóa được BUFFERS của BatchNorm!
+# for p in model.parameters():
+#     p.requires_grad = False
+```
 
-## Tự làm
+**Cạm bẫy quan trọng (đã học ở Bài 04.01):** Trong ResNet có hàng chục lớp `BatchNorm2d`. Các giá trị `running_mean` và `running_var` là **buffer** (không phải parameter!). Nếu bạn chỉ tắt `requires_grad` mà vẫn để `model.train()` suốt vòng học head, các buffer thống kê ImageNet quý giá trong backbone sẽ **bị ghi đè theo từng batch nhỏ dữ liệu mới!**
+
+**Checklist đóng băng chuẩn 3 bước:**
+1. Đặt `p.requires_grad = False` cho toàn bộ backbone.
+2. Thay head mới (`model.fc = nn.Linear(512, 10)`) và chỉ truyền `model.fc.parameters()` vào `optimizer`.
+3. Giữ các khối backbone ở chế độ **`.eval()`** (hoặc đặt các lớp `BatchNorm2d` của backbone ở `.eval()`) trong lúc train head.
+
+## 3. Thực hành chạy thử bằng Python
+
+Chạy đoạn mã sau để đối chiếu số tham số trainable vs frozen trong chiến lược đóng băng backbone ResNet18:
+
+```python
+backbone_params = 9_536 + 147_968 + 525_568 + 2_099_712 + 8_393_728
+head_in, head_out = 512, 10
+head_params = head_in * head_out + head_out  # weight + bias
+
+total = backbone_params + head_params
+print(f"Tham số Head Linear({head_in}, {head_out}) có bias: {head_params:,}")
+print(f"Tham số Backbone đóng băng:                 {backbone_params:,}")
+print(f"Tỷ lệ tham số cần học (Linear Probing):     {head_params / total:.4%}")
+```
+
+## 4. Lỗi hay gặp ngoài thực tế
+
+- **Khởi tạo optimizer trên toàn bộ `model.parameters()` mà quên lọc `p.requires_grad`:** Dù `requires_grad=False` không sinh gradient, việc truyền thừa tham số vào `AdamW` (đặc biệt khi có `weight_decay`) có thể gây hành vi ngoài ý muốn hoặc tốn bộ nhớ quản lý không cần thiết. Luôn viết: `optimizer = Adam([p for p in model.parameters() if p.requires_grad], lr=1e-3)`.
+
+## 5. Tự kiểm tra
 
 **06.02A.** Head Linear(512,10) có bias có bao nhiêu tham số?
 
 **06.02B.** Chỉ tắt requires_grad backbone có đủ để chắc mọi buffer của nó không đổi không?
 
-[Lời giải theo mã 06.02](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Freeze được backbone và kiểm chứng chỉ head thay đổi theo chính sách.
+- **06.02A:** $512 \times 10 + 10 = \mathbf{5{,}130}$ tham số.
+- **06.02B:** **Không.** Tắt `requires_grad` chỉ ngăn cập nhật parameter qua optimizer; các buffer như `running_mean` và `running_var` của `BatchNorm` vẫn thay đổi trong bước forward nếu backbone còn ở chế độ `train()`. Cần đặt backbone (hoặc các lớp BatchNorm của nó) về `.eval()`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../06-transfer-learning/lessons/01-pretrained-and-transfer.md) · [Bài tiếp](../../06-transfer-learning/lessons/03-pretrained-preprocessing.md)

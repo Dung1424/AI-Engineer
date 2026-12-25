@@ -1,40 +1,51 @@
 # Bài 04.01 — Lỗi nào sửa dữ liệu, lỗi nào thử lại
 
-## Không gom mọi exception thành retry
+## 1. Phân loại lỗi trước khi quyết định Retry hay Dừng!
 
-CSV thiếu cột, order_id lặp, quantity sai hoặc ngày không hợp lệ là lỗi dữ liệu/hợp đồng. Gọi lại y nguyên thường không sửa được. Core đánh failed và dừng trước aggregate.
+Không phải lỗi nào cũng nên bấm "Thử lại" (*retry*)! Trong hệ thống workflow chuyên nghiệp, mọi ngoại lệ phải được phân vào đúng 1 trong 2 nhóm:
 
-Lỗi tạm thời như dịch vụ chưa sẵn sàng có thể thử lại theo budget. Khi hết attempts, run blocked, lưu nơi bị chặn để người vận hành xử lý nguyên nhân rồi resume. Provider model lỗi là lớp riêng trong agent demo, không tự đổi sang planner giả.
+| Loại lỗi | Ví dụ thực tế | Có nên Retry? | Trạng thái đích trên Graph |
+| --- | --- | :---: | --- |
+| **Lỗi tất định / Lỗi dữ liệu (Permanent / Validation Error)** | **Trùng `order_id`**, thiếu cột bắt buộc, giá tiền âm, sai schema, 400/422 | **KHÔNG!** Thử lại 1,000 lần vẫn sai y hệt | **`failed`** (dừng ngay, báo rõ dòng/cột để sửa dữ liệu nguồn) |
+| **Lỗi tạm thời (Transient Error)** | Mạng chập chờn, timeout ngắn, `HTTP 429 / 503`, DB bị khóa thoáng qua | **Có thể retry có giới hạn** (nếu thao tác an toàn!) | Hết số lần thử → **`blocked`** (chờ khắc phục rồi `resume`) |
 
-## Hợp đồng lỗi phải đọc được
+## 2. Nhắc lại phân biệt tầng HTTP và tầng Trạng thái Nghiệp vụ
 
-Project có PermanentToolError, TransientToolError, ToolTimeout, ConflictError và NotFoundError. API input sai 422, run không có404, version/trạng thái conflict409. Tool fail sau request hợp lệ có thể là HTTP200 kèm status=failed/blocked; phải đọc state chứ không chỉ status code.
+Khi gọi endpoint `POST /runs/{run_id}/advance` và nhận về **`HTTP 200 OK`**:
+- `HTTP 200` **CHỈ xác nhận** API đã xử lý xong yêu cầu tiến bước mà không sập server.
+- Nó **KHÔNG hề chắc chắn workflow đã `completed`!** Sau một lần `advance`, trạng thái mới của run trong body JSON hoàn toàn có thể là `validated`, `drafted`, `awaiting_review`, `blocked` hoặc `failed`! Client phải luôn đọc trường **`status`** bên trong JSON trả về.
 
-## Áp dụng
+## 3. Thực hành chạy thử bằng Python
 
-Tạo fixture lỗi dữ liệu và fixture tool tạm thời fail rồi hồi phục. Kiểm số handler thực sự được gọi. Nếu mọi lỗi đều retry, app có thể tốn chi phí hoặc lặp tác dụng mà vẫn không tiến bộ.
+Đoạn mã dưới đây cài đặt hàm phân loại lỗi giúp tự động phân luồng giữa `failed` (lỗi dữ liệu như trùng `order_id`) và `retry / blocked` (lỗi tạm thời):
 
-## Chọn cách xử lý từ nguyên nhân
+```python
+def classify_error(error_code: str) -> dict:
+    permanent_errors = {"duplicate_order_id", "invalid_schema", "negative_amount"}
+    transient_errors = {"provider_timeout", "http_503", "rate_limited_429"}
 
-| Hiện tượng | Phân loại trong bài | Hướng xử lý |
-| --- | --- | --- |
-| Mã đơn trùng | PermanentToolError | Dừng, sửa dataset, tạo run mới |
-| Tool đọc tạm thời chưa sẵn sàng | TransientToolError | Retry trong giới hạn; hết thì blocked |
-| Deadline hợp tác hết | ToolTimeout, một lỗi transient | Chặn bước, kiểm nguyên nhân trước resume |
-| expected_version cũ | ConflictError | Đọc lại state; không retry mù quyết định cũ |
+    if error_code in permanent_errors:
+        return {"retryable": False, "next_status": "failed", "action": "Dừng ngay — yêu cầu sửa dữ liệu đầu vào."}
+    if error_code in transient_errors:
+        return {"retryable": True, "next_status": "retry_then_blocked", "action": "Retry có giới hạn + backoff; hết lượt thì chuyển blocked."}
+    return {"retryable": False, "next_status": "failed", "action": "Lỗi chưa phân loại — dừng an toàn để điều tra."}
 
-Lỗi “tạm thời” cần được adapter ánh xạ rõ, không phải catch mọi Exception rồi chạy lại. Một bug code hoặc quyền sai thường không biến mất khi gọi lại nhanh hơn.
 
-## Tự làm
+for code in ["duplicate_order_id", "http_503", "negative_amount"]:
+    print(f"{code:20s} -> {classify_error(code)}")
+```
+
+## 4. Tự kiểm tra
 
 **04.01A.** order_id trùng có nên retry y nguyên vô hạn không?
 
 **04.01B.** HTTP200 của advance có chắc workflow đã completed không?
 
-[Lời giải theo mã 04.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Phân loại lỗi và gắn đúng quyết định dừng/chặn/thử lại.
+- **04.01A:** **Không.** Trùng `order_id` là lỗi dữ liệu tất định — retry y nguyên sẽ thất bại mãi mãi và lãng phí tài nguyên; phải dừng chuyển sang `failed` để sửa dữ liệu nguồn.
+- **04.01B:** **Không.** `HTTP 200` chỉ báo lệnh `advance` đã thực thi hợp lệ ở tầng HTTP; trạng thái thực sự của workflow (có thể là `validated`, `awaiting_review`, `blocked` hoặc `failed`) phải đọc trong trường `status` của JSON phản hồi.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-workflow-and-state/lessons/04-review-the-exact-draft.md) · [Bài tiếp](../../04-errors-and-recovery/lessons/02-retry-budget-and-backoff.md)

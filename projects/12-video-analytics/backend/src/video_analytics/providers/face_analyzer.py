@@ -1,7 +1,9 @@
 """Bộ phân tích đa khuôn mặt local (100% offline/ONNX): OpenCV YuNet + HSEmotion (8 cảm xúc) + Age/Gender GoogLeNet."""
 
+import time
+from collections import deque
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -176,6 +178,7 @@ class FaceAnalyticsSession:
                 "emotion": "neutral",
                 "emotion_conf": 0.5,
                 "sentiment": "neutral",
+                "emotion_probs": {},
             }
             for _ in range(n)
         ]
@@ -201,6 +204,10 @@ class FaceAnalyticsSession:
                 results[i]["emotion"] = emo
                 results[i]["emotion_conf"] = round(float(probs[i, idx]), 3)
                 results[i]["sentiment"] = EMOTION_SENTIMENT.get(emo, "neutral")
+                results[i]["emotion_probs"] = {
+                    HSEMOTION_LABELS[k]: round(float(probs[i, k]), 3)
+                    for k in range(len(HSEMOTION_LABELS))
+                }
 
         # 2. Age & Gender GoogLeNet (batch=1, giữ viền đầu/tóc rộng 20% theo chuẩn Adience)
         age_in = self._age_sess.get_inputs()[0].name if self._age_sess is not None else ""
@@ -273,3 +280,157 @@ class FaceAnalyticsSession:
                     best_attr = attr
             td.face_attrs = best_attr
         return tracked
+
+
+class LiveFaceStreamSession:
+    """
+    Phiên phân tích Webcam trực tiếp theo từng khung hình JPEG trong RAM (không lưu ảnh/video):
+    - Dùng FaceAnalyticsSession (YuNet + HSEmotion cắt sát mặt + Age/Gender GoogLeNet).
+    - Làm mượt tuổi (trung vị 24 mẫu gần nhất), giới tính (bỏ phiếu tích lũy) và cảm xúc
+      (trung bình xác suất 3 khung gần nhất để phản hồi nhanh <0.5s khi cười/cau mày mà không nhấp nháy).
+    """
+
+    def __init__(self, face_session: FaceAnalyticsSession):
+        self.face_session = face_session
+        self._state: Dict[int, dict] = {}
+
+    def reset(self) -> None:
+        self._state.clear()
+        matcher = getattr(self.face_session, "matcher", None)
+        if matcher is not None and hasattr(matcher, "reset"):
+            matcher.reset()
+
+    def process_jpeg_bytes(self, data: bytes, confidence_threshold: float = 0.50) -> dict:
+        t0 = time.perf_counter()
+        arr = np.frombuffer(data, dtype=np.uint8)
+        frame = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if frame is None or frame.size == 0:
+            return {
+                "type": "error",
+                "message": "Không giải mã được khung hình JPEG từ webcam.",
+            }
+        fh, fw = frame.shape[:2]
+        if fw > 720:
+            scale = 720.0 / float(fw)
+            frame = cv2.resize(frame, (720, max(120, int(round(fh * scale)))))
+            fh, fw = frame.shape[:2]
+
+        tracked = self.face_session.track_frame(
+            frame, confidence_threshold=max(0.35, min(0.85, confidence_threshold))
+        )
+        now = time.monotonic()
+
+        faces_out: List[dict] = []
+        ages_for_avg: List[float] = []
+        sent_counts = {"positive": 0, "neutral": 0, "negative": 0}
+        gen_counts = {"male": 0, "female": 0}
+
+        for td in tracked:
+            attr = td.face_attrs or {}
+            st = self._state.get(td.track_id)
+            if st is None:
+                st = {
+                    "ages": deque(maxlen=24),
+                    "gender_scores": {"male": 0.0, "female": 0.0},
+                    "prob_window": deque(maxlen=3),
+                    "last_seen": now,
+                }
+                self._state[td.track_id] = st
+            st["last_seen"] = now
+
+            raw_age = float(attr.get("age", 0.0) or 0.0)
+            if raw_age > 0.0:
+                st["ages"].append(raw_age)
+            raw_gen = str(attr.get("gender") or "")
+            if raw_gen in ("male", "female"):
+                st["gender_scores"][raw_gen] = st["gender_scores"].get(raw_gen, 0.0) + max(
+                    0.2, td.confidence
+                )
+            raw_probs = attr.get("emotion_probs") or {}
+            if raw_probs:
+                st["prob_window"].append(raw_probs)
+
+            # Trung vị tuổi ổn định
+            if st["ages"]:
+                s_ages = sorted(st["ages"])
+                mid = len(s_ages) // 2
+                smooth_age = round(
+                    s_ages[mid]
+                    if len(s_ages) % 2 == 1
+                    else (s_ages[mid - 1] + s_ages[mid]) / 2.0,
+                    1,
+                )
+            else:
+                smooth_age = raw_age
+
+            # Giới tính bỏ phiếu ổn định
+            g_m = st["gender_scores"].get("male", 0.0)
+            g_f = st["gender_scores"].get("female", 0.0)
+            smooth_gender = "male" if g_m >= g_f and g_m > 0 else ("female" if g_f > 0 else "unknown")
+
+            # Làm mượt 8 xác suất cảm xúc trên 3 khung gần nhất
+            smooth_probs: Dict[str, float] = {}
+            if st["prob_window"]:
+                for lbl in HSEMOTION_LABELS:
+                    vals = [float(p.get(lbl, 0.0)) for p in st["prob_window"]]
+                    smooth_probs[lbl] = round(sum(vals) / len(vals), 3)
+                dom_emo = max(smooth_probs.items(), key=lambda kv: kv[1])[0]
+                dom_conf = smooth_probs[dom_emo]
+            else:
+                dom_emo = str(attr.get("emotion") or "neutral")
+                dom_conf = float(attr.get("emotion_conf", 0.5) or 0.5)
+                smooth_probs = {lbl: (dom_conf if lbl == dom_emo else 0.0) for lbl in HSEMOTION_LABELS}
+
+            sentiment = EMOTION_SENTIMENT.get(dom_emo, "neutral")
+            x1, y1, x2, y2 = td.bbox
+            faces_out.append(
+                {
+                    "track_id": td.track_id,
+                    "bbox": [
+                        round(max(0.0, x1 / fw), 4),
+                        round(max(0.0, y1 / fh), 4),
+                        round(min(1.0, x2 / fw), 4),
+                        round(min(1.0, y2 / fh), 4),
+                    ],
+                    "confidence": round(float(td.confidence), 3),
+                    "age": smooth_age,
+                    "age_group": age_to_group(smooth_age),
+                    "samples_count": len(st["ages"]),
+                    "gender": smooth_gender,
+                    "gender_vi": "Nam" if smooth_gender == "male" else ("Nữ" if smooth_gender == "female" else "Chưa rõ"),
+                    "emotion": dom_emo,
+                    "emotion_vi": EMOTION_LABELS_VI.get(dom_emo, "Trung tính"),
+                    "emotion_conf": round(float(dom_conf), 3),
+                    "sentiment": sentiment,
+                    "emotion_probs": smooth_probs,
+                }
+            )
+            if smooth_age > 0:
+                ages_for_avg.append(smooth_age)
+            sent_counts[sentiment] = sent_counts.get(sentiment, 0) + 1
+            if smooth_gender in gen_counts:
+                gen_counts[smooth_gender] += 1
+
+        # Dọn các track không còn xuất hiện quá 4 giây
+        for tid in [k for k, v in self._state.items() if (now - v["last_seen"]) > 4.0]:
+            self._state.pop(tid, None)
+
+        # Sắp xếp khuôn mặt lớn nhất (gần cam nhất) lên đầu
+        faces_out.sort(
+            key=lambda f: (f["bbox"][2] - f["bbox"][0]) * (f["bbox"][3] - f["bbox"][1]),
+            reverse=True,
+        )
+        inference_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        return {
+            "type": "result",
+            "inference_ms": inference_ms,
+            "width": fw,
+            "height": fh,
+            "faces": faces_out,
+            "summary": {
+                "faces_count": len(faces_out),
+                "avg_age": round(sum(ages_for_avg) / len(ages_for_avg), 1) if ages_for_avg else 0.0,
+                "sentiment_breakdown": sent_counts,
+                "gender_breakdown": gen_counts,
+            },
+        }

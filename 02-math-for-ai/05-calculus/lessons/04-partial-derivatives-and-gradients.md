@@ -1,41 +1,67 @@
 # Bài 05.04 — Đạo hàm riêng và gradient: đang thay đổi cái gì
 
-## Nhiều tham số, từng câu hỏi riêng
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Model prediction=wx+b có hai tham số. Khi học trên dữ liệu đã cho, x,y là cố định. Đạo hàm loss theo w hỏi điều gì xảy ra nếu chỉ đổi w, giữ b. Đạo hàm theo b giữ w. Dấu ∂ thường dùng để nhắc đây là đạo hàm riêng của hàm nhiều biến.
+Một mô hình AI có **nhiều tham số cùng lúc** (ít nhất là 2 tham số `w, b`; còn LLM có hàng tỷ tham số!). Khi hàm Loss phụ thuộc nhiều biến, ta đặt từng câu hỏi riêng:
 
-Đừng nhầm với đạo hàm prediction theo x. Đạo hàm đó bằng w và mô tả độ nhạy theo đầu vào, không phải độ nhạy loss theo trọng số.
+- **Đạo hàm riêng theo `w` ($\frac{\partial L}{\partial w}$):** Giữ chặt `b` đứng yên, chỉ nhích `w` → Loss đổi ra sao?
+- **Đạo hàm riêng theo `b` ($\frac{\partial L}{\partial b}$):** Giữ chặt `w` đứng yên, chỉ nhích `b` → Loss đổi ra sao?
+- **Vector Gradient ($\nabla L$):** Gom tất cả đạo hàm riêng thành 1 vector duy nhất $\nabla L = \left[\frac{\partial L}{\partial w}, \frac{\partial L}{\partial b}\right]$.
 
-## Một mẫu để tính đầy đủ
+> **Nơi Đại số tuyến tính gặp Giải tích:** Khi chỉnh tham số một bước nhỏ $\Delta\theta$, mức thay đổi của Loss xấp xỉ đúng bằng **Dot Product** $\Delta L \approx \nabla L \cdot \Delta\theta$!
 
-Cho x=2,y=5,w=1,b=0. Prediction=2, error=−3, loss=9. Dùng chain rule:
+## 2. Tính tay đầy đủ cho 1 mẫu và nhiều mẫu (MSE)
 
-∂L/∂w=2error×x=−12; ∂L/∂b=2error=−6.
+**Trên 1 mẫu** (`x = 2, y = 5`, đang thử `w = 1, b = 0`):
+- `prediction = 1×2 + 0 = 2` → `error = pred - y = 2 - 5 = -3` → `loss = (-3)² = 9`.
+- $\frac{\partial L}{\partial w} = 2 \cdot \text{error} \cdot x = 2 \times (-3) \times 2 = \mathbf{-12}$.
+- $\frac{\partial L}{\partial b} = 2 \cdot \text{error} = 2 \times (-3) = \mathbf{-6}$.
+- Cả hai đều **âm** → muốn giảm Loss, ta cần **tăng** `w` và `b` lên (đúng với quy tắc trừ gradient ở bài 06.02!).
 
-Cả hai âm nghĩa là tăng riêng w hoặc b một chút sẽ giảm loss tại điểm hiện tại. Điều đó không hứa một bước tăng rất lớn vẫn tốt.
+**Trên nhiều mẫu (MSE trung bình trên `n` mẫu):** Chỉ việc lấy trung bình đạo hàm các mẫu!
 
-Có thể suy ra trực tiếp: tăng w thêm δ làm error thành e+xδ. Hiệu loss=(e+xδ)²−e²=2exδ+x²δ². Chia δ và cho δ→0 được 2ex. Đạo hàm theo b tương tự với x thay bằng 1.
+$$
+\frac{\partial \text{MSE}}{\partial w} = \frac{2}{n}\sum_{i=1}^{n} \text{error}_i \cdot x_i, \qquad
+\frac{\partial \text{MSE}}{\partial b} = \frac{2}{n}\sum_{i=1}^{n} \text{error}_i
+$$
 
-## Nhiều mẫu dùng loss trung bình
+## 3. Chạy thử ngay bằng Python
 
-Với MSE là trung bình bình phương sai số, đạo hàm cũng lấy trung bình: grad_weight=2mean(error*x), grad_bias=2mean(error). Với x=[1,2], y=[3,5], w=1,b=0, errors=[−2,−3], gradient là [−8,−5].
+```python
+import numpy as np
 
-Vector các đạo hàm riêng gọi là gradient ∇L. Khi thay đổi tham số một lượng nhỏ Δθ, thay đổi loss xấp xỉ dot(gradient,Δθ). Đó là nơi đại số tuyến tính gặp giải tích.
+x = np.array([1.0, 2.0])
+y = np.array([3.0, 5.0])
+w, b = 1.0, 0.0
 
-## Áp dụng và giới hạn
+pred = w * x + b
+errors = pred - y
+mse = float(np.mean(errors ** 2))
+grad_w = float(2 * np.mean(errors * x))
+grad_b = float(2 * np.mean(errors))
 
-Dùng gradient làm dữ kiện cho thuật toán cập nhật ở phần 06. Giá trị gradient 0 chưa chứng minh cực tiểu: tại x=0, cả x² và −x² có đạo hàm 0, nhưng một bên cực tiểu, bên kia cực đại. Cần xét vùng lân cận và bài toán cụ thể.
+print(f"pred={pred} | errors={errors} | MSE={mse:.2f}")
+print(f"Gradient [grad_w, grad_b] = [{grad_w}, {grad_b}]")
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Nhầm đạo hàm theo đầu vào `x` với đạo hàm theo trọng số `w`:** Lúc huấn luyện, dữ liệu `(x, y)` là **cố định**; thứ ta lấy đạo hàm theo để cập nhật là **tham số `(w, b)`**.
+- **Nghĩ `gradient = 0` chắc chắn là đáy cực tiểu:** Cả $x^2$ (đáy cực tiểu) và $-x^2$ (đỉnh cực đại) và $x^3$ (điểm yên ngựa) đều có đạo hàm bằng `0` tại `x = 0`.
+- **Cập nhật `w` trước rồi mới tính `grad_b`:** Sai! Mọi đạo hàm riêng trong 1 bước học phải tính trên **cùng một bộ tham số cũ `(w, b)`**.
 
 ## Tự làm
 
-**05.04A.** Với x=1,y=4,w=2,b=0, tính prediction, error, loss và hai đạo hàm riêng.
+**05.04A.** Với `x=1, y=4, w=2, b=0`, tính `prediction`, `error`, `loss` và hai đạo hàm riêng.
 
 **05.04B.** Vì sao hai gradient trong một bước gradient descent cần tính tại cùng bộ tham số cũ?
+
+> **Mẹo kiểm nhanh:** Câu A: `pred = 2`, `error = 2 - 4 = -2`, `loss = 4`, sau đó áp `2 * error * x` và `2 * error`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính được hai gradient từ một/bộ mẫu nhỏ, nêu rõ các đại lượng đang giữ cố định.
+Tính đúng vector gradient `[grad_w, grad_b]` trên 1 mẫu và batch nhiều mẫu, đồng thời hiểu rõ đại lượng nào đang giữ cố định.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-calculus/lessons/03-chain-rule.md) · [Bài tiếp](../../05-calculus/lessons/05-numerical-gradient-checks.md)

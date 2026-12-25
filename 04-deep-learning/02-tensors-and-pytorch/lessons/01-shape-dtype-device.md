@@ -1,33 +1,78 @@
 # Bài 02.01 — Tensor: đọc shape, dtype và device
 
-## Một tensor không chỉ là một danh sách số
+## 1. Ba thuộc tính bạn PHẢI kiểm tra đầu tiên khi gặp bug PyTorch
 
-Tensor là cấu trúc nhiều chiều kèm kiểu dữ liệu và thiết bị. [2,3] có shape [2]; [[2,3]] có shape [1,2]. Hai cấu trúc đều có hai giá trị nhưng ý nghĩa trục khác: hai phần tử so với một mẫu có hai đặc trưng.
+Mỗi khi code PyTorch báo lỗi, 80% nguyên nhân nằm ở đúng **3 thuộc tính** của một `torch.Tensor`:
 
-Một batch 4 ảnh xám 32×32 trong project có shape [4,1,32,32]. Bốn trục là N mẫu, C kênh, H chiều cao, W chiều rộng. Nhãn là [4] long. Các pixel/weights thường float32, không dùng long chỉ vì ảnh gốc lưu bằng số nguyên.
+1. **`shape` (hình dạng các trục):** số lượng phần tử theo từng chiều. Với ảnh trong PyTorch, quy ước mặc định là **`NCHW`**:
+   - `N` = số ảnh trong batch (*Batch size*),
+   - `C` = số kênh màu (*Channels*: `1` cho ảnh xám, `3` cho ảnh RGB),
+   - `H` = chiều cao (*Height*),
+   - `W` = chiều rộng (*Width*).
+   Ví dụ: batch **8 ảnh RGB kích thước 64×64** có shape **`[8, 3, 64, 64]`**.
+2. **`dtype` (kiểu dữ liệu số):**
+   - `torch.float32` cho đặc trưng đầu vào, trọng số và logits.
+   - **`torch.long` (`torch.int64`)** cho nhãn chỉ số lớp (`class index`) của `CrossEntropyLoss`.
+3. **`device` (thiết bị lưu trữ):** `cpu`, `cuda:0` (GPU NVIDIA) hoặc `mps` (GPU Apple Silicon). Hai tensor ở hai `device` khác nhau **không thể cộng hay nhân trực tiếp với nhau**!
 
-## Tạo tensor có chủ đích
+> **Thử kéo trực tiếp ở Phòng thí nghiệm Deep Learning bên trên:** chọn tab **Shape & Tham số** để thay đổi `N`, `C`, `H=W` và nhìn tensor `[N, C, H, W]` đi qua mạng như thế nào.
 
-`torch.tensor([[1,2]], dtype=torch.float32)` tạo dữ liệu số thực. `torch.tensor([3], dtype=torch.long)` tạo target class-index. `requires_grad=True` chỉ cần ở tensor mà bạn muốn theo dõi gradient; không bật cho mọi nhãn hoặc mã mẫu.
+| Hạng mục | Quy ước chuẩn trong PyTorch | Ví dụ thực tế |
+| --- | --- | --- |
+| Batch ảnh xám chữ số 8×8 | `[N, 1, 8, 8]`, `float32` | `[32, 1, 8, 8]` |
+| Batch 8 ảnh RGB 64×64 | `[N, 3, 64, 64]`, `float32` | `[8, 3, 64, 64]` |
+| Nhãn phân loại nhiều lớp | `[N]`, **`torch.long`** | `tensor([3, 0, 7, ...])` |
 
-`tensor.device` cho biết CPU/MPS/CUDA. Tạo model trên một thiết bị nhưng giữ batch ở thiết bị khác thường gây lỗi. `.to(device)` trả tensor phù hợp; với tensor, cần dùng giá trị trả về chứ không mặc định biến cũ đã đổi nơi lưu.
+## 2. Thực hành chạy thử bằng Python
 
-## Áp dụng
+Đoạn mã dưới đây tạo batch ảnh `NCHW` và nhãn lớp chuẩn, đồng thời in rõ 3 thuộc tính `shape`, `dtype`, `device`:
 
-Mỗi lần qua một ranh giới như DataLoader→model hoặc ảnh→tensor, thử in shape, dtype và khoảng giá trị. Sai shape thường xuất phát từ hiểu sai dữ liệu, không phải thiếu một lệnh reshape bất kỳ.
+```python
+import numpy as np
 
-Lab dùng CPU trước để dễ đối chiếu. MPS là tùy chọn trên máy Apple Silicon khi runtime báo sẵn sàng; không cần mua GPU để làm các ví dụ nhỏ.
+# Mô phỏng quy ước NCHW bằng NumPy (tương đương torch.zeros((8, 3, 64, 64), dtype=torch.float32))
+images = np.zeros((8, 3, 64, 64), dtype=np.float32)
+targets = np.array([0, 3, 7, 1, 9, 2, 4, 8], dtype=np.int64)  # tương đương torch.long
 
-## Tự làm
+print("Batch ảnh NCHW -> shape:", images.shape, "| dtype:", images.dtype)
+print("Target lớp     -> shape:", targets.shape, "| dtype:", targets.dtype)
+print("Tổng số phần tử float trong batch ảnh:", images.size)
+```
+
+Trong PyTorch cục bộ, câu lệnh kiểm tra tương ứng luôn là:
+
+```python
+# Ví dụ cú pháp PyTorch khi chạy cục bộ (cần đã cài torch)
+example_check = """
+import torch
+x = torch.zeros((8, 3, 64, 64), dtype=torch.float32)
+y = torch.tensor([0, 3, 7, 1, 9, 2, 4, 8], dtype=torch.long)
+print(x.shape, x.dtype, x.device)
+print(y.shape, y.dtype, y.device)
+"""
+print("Mẫu lệnh kiểm tra 3 thuộc tính trong PyTorch:", example_check.strip())
+```
+
+## 3. Liên hệ thực tế với các Repo AI
+
+- **Repo 12 (`projects/12-video-analytics`):** OpenCV đọc frame từ webcam ở dạng `HWC` (`[720, 1280, 3]`, `uint8`, thứ tự màu `BGR`), trong khi mô hình ONNX/PyTorch lại đòi `NCHW` (`[1, 3, 224, 224]`, `float32`, thứ tự `RGB`). Nếu lệch dù chỉ một trong ba thứ (`shape`, `dtype`, thứ tự kênh màu), model vẫn chạy ra số nhưng kết quả nhận diện sai hoàn toàn!
+
+## 4. Lỗi hay gặp ngoài thực tế
+
+- **Quên chuyển `batch` sang cùng `device` với `model`:** Báo lỗi `Expected all tensors to be on the same device, but found at least two devices, mps:0 and cpu!`.
+- **Tạo tensor từ danh sách số nguyên Python rồi đưa thẳng vào `nn.Linear`:** `torch.tensor([[1, 2]])` mặc định là `int64` chứ không phải `float32` — cần ép `dtype=torch.float32`.
+
+## 5. Tự kiểm tra
 
 **02.01A.** Batch 8 ảnh RGB 64×64 theo NCHW có shape gì?
 
 **02.01B.** Target class-index của CrossEntropyLoss nên là float32 hay long?
 
-[Lời giải theo mã 02.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Đọc được ý nghĩa từng trục, kiểu và thiết bị của tensor.
+- **02.01A:** **`[8, 3, 64, 64]`** (`N=8, C=3, H=64, W=64`).
+- **02.01B:** Phải là **`long` (`torch.int64`)**, không phải `float32`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../01-neurons-and-networks/lessons/05-outputs-and-loss.md) · [Bài tiếp](../../02-tensors-and-pytorch/lessons/02-indexing-reshape-broadcast.md)

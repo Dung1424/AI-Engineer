@@ -1,41 +1,96 @@
 # Bài 07.03 — PCA: nén theo hướng biến thiên
 
-## Hai cột có thể mang nhiều thông tin trùng
+## 1. Trực giác hình học: chụp ảnh một vật 3D từ góc rõ nhất
 
-Các điểm [1,1],[2,2],[3,3] nằm trên một đường chéo. Sau khi trừ mean [2,2], các điểm là [−1,−1],[0,0],[1,1]. Hướng đơn vị d=[1,1]/√2 cho tọa độ chiếu lần lượt [−√2,0,√2]. Một số giữ được vị trí dọc đường thay cho hai số.
+Hãy tưởng tượng bạn cần chụp một chiếc đũa đặt chéo trong không gian để người xem vẫn phân biệt được chiều dài của nó:
+
+- Nếu chụp nhìn thẳng từ đầu đũa → chỉ thấy một chấm nhỏ, mất sạch thông tin.
+- Nếu chụp vuông góc với thân đũa → chỉ cần **1 trục dọc theo thân đũa** là giữ lại gần hết sự biến thiên của dữ liệu!
+
+**PCA (Principal Component Analysis)** làm chính xác việc đó về mặt toán học:
+
+1. **Dịch tâm (Centering):** trừ đi trung bình từng cột (và chuẩn hóa `StandardScaler` nếu các cột khác đơn vị).
+2. **Tìm trục chính đầu tiên (`PC1`):** hướng đơn vị $d_1$ ($\lVert d_1 \rVert = 1$) sao cho hình chiếu của dữ liệu lên $d_1$ có **phương sai lớn nhất**.
+3. **Tìm các trục tiếp theo (`PC2`, `PC3`, ...):** vuông góc với các trục trước và giữ phần phương sai còn lại lớn nhất.
 
 ![Từ hai tọa độ đã center tới một tọa độ trên hướng chéo](../../figures/pca-projection.png)
 
-Màu của mỗi điểm giữ nguyên giữa hai hình. Trong ví dụ thẳng hàng này, tọa độ vuông góc với đường chéo đều bằng 0 nên bỏ chiều đó không làm mất vị trí của ba điểm. Dữ liệu thật không nhất thiết nằm trên một đường, nên giảm chiều thường mất một phần thông tin.
+## 2. Tự tính tay phép chiếu lên một trục chính
 
-PCA tìm các hướng trực giao theo tiêu chí giữ phương sai. Component đầu giữ nhiều phương sai nhất, các component sau giữ phần còn lại theo ràng buộc. Chưa cần tự phân rã ma trận lớn; cần hiểu phép trừ mean, hướng chiếu và thông tin bị bỏ.
+Để chiếu một điểm đã center $x$ lên vector hướng đơn vị $d$, ta chỉ cần **tích vô hướng** (nhớ lại Chặng 2!):
 
-## Phương sai không đồng nghĩa mục tiêu dự đoán
+$$z = x \cdot d$$
 
-Một chiều biến thiên lớn có thể là nhiễu không giúp nhãn. Giữ 95% variance không có nghĩa giữ 95% độ chính xác hoặc 95% ngữ nghĩa. Phải đánh giá tác động lên nhiệm vụ cuối.
+Ví dụ: điểm đã center $x = [1, 1]$ chiếu lên hướng chéo đơn vị $d = \frac{[1, 1]}{\sqrt{2}}$:
 
-PCA center dữ liệu theo cấu hình estimator, nhưng không tự chuẩn hóa mọi cột về cùng std. Nếu cần scale theo đơn vị, thêm scaler trước PCA trong pipeline. Fit cả hai trên train/fold, không đưa dữ liệu giữ riêng vào việc học hướng.
+$$z = 1 \cdot \frac{1}{\sqrt{2}} + 1 \cdot \frac{1}{\sqrt{2}} = \frac{2}{\sqrt{2}} = \sqrt{2} \approx 1.414$$
 
-## Đọc kết quả
+Nghĩa là thay vì lưu 2 tọa độ `[1, 1]`, sau khi xoay trục sang đường chéo ta chỉ cần lưu đúng **1 con số $\sqrt{2}$**.
 
-explained_variance_ratio_ báo phần phương sai các component giữ theo dữ liệu đã fit. Dấu của một component có thể bị đảo mà biểu diễn hình học tương đương; không đặt nhãn nghiệp vụ chỉ từ dấu trục.
+## 3. Ranh giới quan trọng: Phương sai lớn ≠ Tín hiệu phân loại mạnh
 
-## Áp dụng
+Đây là hiểu lầm rất hay gặp khi dùng PCA trước mô hình phân loại:
 
-Dùng PCA để khảo sát/nén đặc trưng hoặc thử trước model khi hợp mục tiêu. Biểu diễn 2D để vẽ giúp quan sát nhưng có thể bỏ cấu trúc quan trọng ở chiều khác. Chọn số component bằng quy trình đánh giá phù hợp nếu nó ảnh hưởng model cuối.
+- PCA là thuật toán **không giám sát** — nó **không hề nhìn thấy nhãn $y$**.
+- PCA chỉ giữ hướng dữ liệu trải dài nhất (*variance*), nhưng đôi khi hướng phân tách lớp `0` và lớp `1` lại nằm ở trục có phương sai **nhỏ** (ví dụ hai lớp là hai dải song song rất dài nhưng đứng gần nhau).
 
-Bài này nối với vector/dot ở chặng toán; eigen/SVD có thể đọc sâu thêm khi cần hiểu cách tìm các hướng, không bắt buộc chứng minh hết trước lần thực hành đầu.
+Vì vậy, **PCA giữ 90% phương sai KHÔNG hề đảm bảo classifier sẽ giữ được 90% accuracy!** Muốn biết PCA có giúp ích hay làm hại, cách duy nhất là đặt `PCA` vào trong `Pipeline` và chấm điểm bằng Cross-Validation.
 
-## Tự làm
+## 4. Thực hành chạy thử bằng Python
+
+Đoạn mã dưới đây kiểm chứng phép chiếu điểm `[1, 1]`, tính tỷ lệ phương sai giữ lại (`explained_variance_ratio_`), và minh họa rõ rằng PCA phải `fit` chỉ trên tập Train:
+
+```python
+import numpy as np
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+# 1. Tự kiểm chứng phép chiếu [1, 1] lên d = [1, 1] / sqrt(2)
+x = np.array([1.0, 1.0])
+d = np.array([1.0, 1.0]) / np.sqrt(2.0)
+print(f"Tọa độ chiếu z = x . d = {np.dot(x, d):.4f} (sqrt(2) = {np.sqrt(2):.4f})")
+
+# 2. Nén dữ liệu 4 cột có tương quan xuống 2 thành phần chính
+rng = np.random.default_rng(42)
+base = rng.normal(size=200)
+X = np.column_stack([
+    base,
+    2.0 * base + rng.normal(scale=0.15, size=200),
+    -0.8 * base + rng.normal(scale=0.25, size=200),
+    rng.normal(scale=1.0, size=200),
+])
+
+X_scaled = StandardScaler().fit_transform(X)
+pca = PCA(n_components=2)
+Z = pca.fit_transform(X_scaled)
+
+print("Hình dạng trước -> sau PCA:", X.shape, "->", Z.shape)
+print("Tỷ lệ phương sai từng PC:", np.round(pca.explained_variance_ratio_, 4))
+print(f"Tổng phương sai giữ lại: {pca.explained_variance_ratio_.sum():.2%}")
+```
+
+## 5. Liên hệ thực tế với các Repo AI
+
+- **Repo 02 (`projects/02-rag-knowledge-base`) & Repo 05 (`projects/05-semantic-search`):** Embedding văn bản thường có 384–1536 chiều. Chiếu xuống 2 chiều bằng PCA giúp trực quan hóa nhanh các cụm tài liệu bị trùng lặp hoặc lệch chủ đề mà không tốn chi phí lớn.
+- **Repo 12 (`projects/12-video-analytics`):** Đặc trưng khuôn mặt hay chuyển động nhiều chiều thường được nén giảm nhiễu trước khi gom cụm hoặc tìm kiếm tương tự.
+
+## 6. Lỗi hay gặp ngoài thực tế
+
+- **Quên chuẩn hóa trước PCA:** Cột có thang đo lớn (như `revenue` hàng triệu) tự động có phương sai khổng lồ và chiếm trọn `PC1` dù chưa chắc quan trọng.
+- **`pca.fit_transform` toàn bộ dữ liệu trước khi chia Train/Test:** Làm rò rỉ cấu trúc phương sai của tập Test vào tập Train. Luôn đặt `PCA` bên trong `Pipeline`.
+- **Mất khả năng giải thích nghiệp vụ:** Sau PCA, `PC1 = 0.61*age - 0.52*tenure + 0.44*tickets` rất khó giải thích cho đội vận hành so với cột gốc; chỉ nên dùng PCA khi thực sự cần nén chiều, khử đa cộng tuyến hoặc trực quan hóa.
+
+## 7. Tự kiểm tra
 
 **07.03A.** Chiếu điểm đã center [1,1] lên d=[1,1]/√2 được bao nhiêu?
 
 **07.03B.** PCA giữ 90% phương sai có nghĩa classifier chắc giữ 90% accuracy không?
 
-[Lời giải: tìm mã 07.03](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Tự chiếu được ví dụ nhỏ và giải thích đúng ý nghĩa explained variance cùng nguy cơ fit PCA sai tập.
+- **07.03A:** Được $\mathbf{\sqrt{2} \approx 1.414}$, vì $1 \cdot \frac{1}{\sqrt{2}} + 1 \cdot \frac{1}{\sqrt{2}} = \frac{2}{\sqrt{2}} = \sqrt{2}$.
+- **07.03B:** **Không.** PCA chỉ tối ưu phương sai không giám sát và không nhìn thấy nhãn $y$; hướng phân tách giữa các lớp hoàn toàn có thể nằm trong 10% phương sai bị bỏ đi, nên phải kiểm chứng lại bằng CV trên bài toán phân loại thật.
 
 [Mục lục phần](../README.md) · [Bài trước](../../07-unsupervised-learning/lessons/02-dbscan.md) · [Bài tiếp](../../07-unsupervised-learning/lessons/04-anomaly-detection.md)

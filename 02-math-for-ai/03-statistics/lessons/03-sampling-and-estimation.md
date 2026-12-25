@@ -1,44 +1,57 @@
 # Bài 03.03 — Tổng thể, mẫu và vì sao có chia n−1
 
-## Hai câu hỏi khác nhau
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Tổng thể là nhóm ta muốn hiểu, ví dụ mọi request trong một giai đoạn. Mẫu là một phần được quan sát hoặc chọn ra. Nếu mô tả chính ba giá trị đang có, phương sai chia n là phép tính trực tiếp. Nếu dùng một mẫu để ước lượng phương sai tổng thể chưa biết, ta đang làm suy luận từ phần sang toàn bộ.
+Một câu hỏi kinh điển khiến nhiều người học bối rối: *"Vì sao NumPy `np.var` mặc định chia `n` (`ddof=0`), còn pandas `.var()` mặc định chia `n-1` (`ddof=1`)?"*
 
-Mẫu chọn lệch có thể không đại diện. Chỉ ghi request thành công sẽ bỏ sót request lỗi; tăng số lượng trong nhóm đã bị chọn lệch không tự sửa được điều đó.
+| Cách chia | Khi nào dùng? | Ý nghĩa |
+| --- | --- | --- |
+| **Chia `n` (`ddof=0`)** | Mô tả chính tập số đang cầm trên tay | Tính đúng phương sai của chính bộ dữ liệu đó |
+| **Chia `n - 1` (`ddof=1`)** | Dùng **mẫu nhỏ** để ước lượng phương sai của **tổng thể lớn chưa biết** | Bù lại việc trung bình mẫu $\bar{x}$ bám quá sát mẫu nhỏ làm độ phân tán bị nhìn thấp đi |
 
-## Mean mẫu khớp dữ liệu của chính nó
+## 2. Kiểm chứng tận mắt bằng 4 mẫu từ tổng thể `{0, 2}`
 
-Mean mẫu làm tổng bình phương độ lệch nhỏ nhất trong các dự đoán bằng một hằng số. Vì nó được chọn từ chính mẫu, các giá trị có xu hướng trông ít phân tán hơn quanh mean này so với quanh mean tổng thể chưa biết.
+Tổng thể chỉ có 2 số đồng khả năng là `0` và `2` → trung bình thật = `1`, phương sai thật = **`1.0`**. Rút ngẫu nhiên 2 lần độc lập tạo đúng 4 khả năng:
 
-Một hiệu chỉnh thường dùng là lấy tổng bình phương lệch quanh mean mẫu chia n−1. Kết quả là ước lượng không lệch của phương sai tổng thể khi các quan sát độc lập, cùng phân phối và có phương sai hữu hạn. “Không lệch” nói về trung bình kết quả qua nhiều lần lấy mẫu, không nói từng mẫu đều chính xác.
+| Mẫu rút được | Mean mẫu | Tổng bình phương lệch | Chia `n = 2` | Chia `n - 1 = 1` |
+| --- | ---: | ---: | ---: | ---: |
+| `[0, 0]` | `0` | `0` | `0.0` | `0.0` |
+| `[0, 2]` | `1` | `2` | `1.0` | `2.0` |
+| `[2, 0]` | `1` | `2` | `1.0` | `2.0` |
+| `[2, 2]` | `2` | `0` | `0.0` | `0.0` |
+| **Trung bình 4 lần rút** | | | **`0.5`** *(bị thiếu 1 nửa!)* | **`1.0`** *(khớp tổng thể!)* |
 
-## Kiểm chứng bằng bốn khả năng
+> **Điều cần nhớ:** "Không lệch" nghĩa là **trung bình qua nhiều lần lấy mẫu** sẽ khớp phương sai thật (`1.0`), chứ không bảo đảm từng mẫu đơn lẻ nào cũng đúng y hệt (mẫu `[0, 2]` chia `n-1` ra `2.0`).
 
-Tổng thể nhận 0 hoặc 2, hai giá trị đồng khả năng. Mean thật 1, phương sai thật 1. Lấy hai lần không ảnh hưởng nhau, có bốn cặp đồng xác suất:
+## 3. Chạy thử ngay bằng Python
 
-| Mẫu | Mean | Tổng bình phương lệch | Chia 2 | Chia 1 |
-| --- | --- | --- | --- | --- |
-| [0,0] | 0 | 0 | 0 | 0 |
-| [0,2] | 1 | 2 | 1 | 2 |
-| [2,0] | 1 | 2 | 1 | 2 |
-| [2,2] | 2 | 0 | 0 | 0 |
+```python
+import numpy as np
 
-Trung bình cột chia n là 0.5; cột chia n−1 là 1. Nhưng với mẫu [0,2], chia n đã đúng 1 còn chia n−1 cho 2. Hiệu chỉnh không bảo đảm từng mẫu tốt hơn.
+samples = [[0, 0], [0, 2], [2, 0], [2, 2]]
+v_n = [np.var(s, ddof=0) for s in samples]
+v_n1 = [np.var(s, ddof=1) for s in samples]
+print("Chia n   từng mẫu:", v_n, "-> trung bình =", np.mean(v_n))
+print("Chia n-1 từng mẫu:", v_n1, "-> trung bình =", np.mean(v_n1))
+```
 
-## Áp dụng vừa đủ
+## 4. Cạm bẫy hay gặp khi làm AI
 
-Trong NumPy, `ddof=0` dùng n, `ddof=1` dùng n−1. Ghi quy ước khi so kết quả. Với một phần tử, không tính phương sai chia n−1 vì mẫu số 0. Những khái niệm như khoảng tin cậy và kiểm định cần học thêm khi đánh giá bất định hoặc làm A/B testing; chưa phải điều kiện để tính xong ví dụ này.
+- **Lấy mẫu bị lệch (Selection Bias):** Nếu hệ thống log chỉ lưu các request thành công và bỏ qua request lỗi, dù bạn tăng mẫu lên 1 triệu dòng và chia `n-1` thì ước lượng vẫn sai hoàn toàn!
+- **Mẫu chỉ có 1 phần tử (`n = 1`):** `ddof=1` sẽ chia cho `n - 1 = 0` và trả `NaN`.
 
 ## Tự làm
 
-**03.03A.** Tính phương sai chia n và n−1 cho [2,4].
+**03.03A.** Tính phương sai chia `n` và `n−1` cho `[2,4]`.
 
-**03.03B.** Một mẫu [0,0] lấy từ tổng thể {0,2} cho phương sai 0 theo cả hai cách. Có thể kết luận tổng thể không biến thiên không?
+**03.03B.** Một mẫu `[0,0]` lấy từ tổng thể `{0,2}` cho phương sai `0` theo cả hai cách. Có thể kết luận tổng thể không biến thiên không?
+
+> **Mẹo kiểm nhanh:** Câu A có `mean = 3`, tổng bình phương độ lệch = `(-1)² + 1² = 2`, lần lượt chia `2` và chia `1`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Nói được mình đang mô tả mẫu hay ước lượng tổng thể và giải thích đúng phạm vi hiệu chỉnh n−1.
+Phân biệt rõ `ddof=0` vs `ddof=1`, hiểu vì sao cần chia `n-1` khi ước lượng từ mẫu và nhận ra rủi ro mẫu chọn lệch.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-statistics/lessons/02-variance-and-standard-deviation.md) · [Bài tiếp](../../03-statistics/lessons/04-correlation.md)

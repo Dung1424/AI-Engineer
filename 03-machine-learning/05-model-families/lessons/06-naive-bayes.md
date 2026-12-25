@@ -1,35 +1,58 @@
 # Bài 05.06 — Naive Bayes: xác suất và giả định độc lập có điều kiện
 
-## Ghép bằng chứng theo nhãn
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Với phân loại văn bản, muốn so P(spam|các từ) và P(thường|các từ). Bayes liên hệ posterior với prior của lớp và khả năng quan sát bằng chứng trong lớp đó. Naive Bayes giả định các đặc trưng độc lập có điều kiện khi đã biết lớp, để tách xác suất chung thành tích dễ ước lượng.
+**Naive Bayes** áp dụng thẳng **Định lý Bayes** bạn học ở Chặng 2 kèm một giả định táo bạo ("ngây thơ"): *coi các đặc trưng (từ khóa) độc lập với nhau khi đã biết nhãn lớp*.
 
-Ví dụ hai dấu hiệu A,B: prior spam=0.2, P(A|spam)=0.8,P(B|spam)=0.5. Điểm chưa chuẩn hóa cho spam là 0.2×0.8×0.5=0.08. Lớp thường có prior=0.8,P(A|thường)=0.1,P(B|thường)=0.2, điểm=0.016. Chuẩn hóa hai điểm cho posterior spam=0.08/0.096=5/6.
+Nhờ giả định đó, nó tính điểm cho từng lớp cực nhanh bằng cách nhân Prior với từng xác suất từ khóa, rồi **chuẩn hóa chia cho tổng** để ra xác suất:
+- Ví dụ lớp 1 có điểm thô `0.08`, lớp 2 có điểm thô `0.016` → tổng = `0.096`.
+- Xác suất lớp 1 sau chuẩn hóa = `0.08 / 0.096 = 5/6 ≈` **`0.833` (83.3%)**.
 
-Các tích này chỉ hợp lệ theo giả định nêu. Các từ trong thực tế có thể liên quan mạnh, nên kết quả xác suất cần đánh giá chứ không coi giả định là sự thật.
+- **Khi nào cực hữu ích?** Làm **baseline phân loại văn bản (spam, phân loại ticket, sắc thái)** chạy chỉ mất vài mili-giây trên hàng chục nghìn tài liệu!
 
-## Chọn biến thể theo dữ liệu
+## 2. Chọn đúng biến thể Naive Bayes theo kiểu dữ liệu
 
-MultinomialNB phù hợp các đặc trưng đếm/không âm theo mô hình của nó; GaussianNB mô hình hóa cột số bằng phân phối Gaussian trong từng lớp. Không dùng cùng một bộ giả định cho mọi kiểu dữ liệu mà không kiểm tra.
+| Biến thể `sklearn` | Đầu vào hợp lệ | Không được đưa vào |
+| --- | --- | --- |
+| **`MultinomialNB`** | Số đếm từ (`CountVectorizer`) hoặc **TF-IDF không âm** (`>= 0`) | **Giá trị âm** (như sau khi `StandardScaler`!) |
+| **`GaussianNB`** | Cột số liên tục (giả định phân phối chuẩn) | Văn bản thưa hàng chục nghìn từ |
+| **`BernoulliNB`** | Đặc trưng nhị phân `0 / 1` (từ có xuất hiện hay không) | Số đếm lớn chưa nhị phân hóa |
 
-Nếu một từ chưa xuất hiện trong một lớp, ước lượng tần suất thô có thể bằng 0 và làm cả tích bằng 0. Smoothing thêm một mức hiệu chỉnh để tránh hiện tượng đó; mức smoothing là một cấu hình cần hiểu.
+## 3. Chạy thử ngay bằng Python
 
-## Áp dụng
+```python
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.pipeline import make_pipeline
 
-Naive Bayes thường là baseline nhanh, đặc biệt với biểu diễn từ phù hợp. Lab dùng ví dụ đếm từ riêng, không ép các vector StandardScaler có số âm vào MultinomialNB. Khi nhiều xác suất nhỏ được nhân, triển khai thường tính trong log-space để ổn định hơn.
+# 1. Chuẩn hóa 2 điểm thô 0.08 và 0.016 thành xác suất
+raw = [0.08, 0.016]
+print("Xác suất chuẩn hóa:", [round(s / sum(raw), 4) for s in raw])
 
-Bạn cần hiểu chuỗi giả định, không phải thuộc tên một thư viện. So baseline này với model khác bằng cùng dữ liệu/cách đánh giá trước khi quyết định.
+# 2. Baseline phân loại văn bản cực nhanh bằng MultinomialNB
+texts = ["hoàn tiền gấp trừ tiền 2 lần", "lỗi thanh toán bị trừ đúp", "cảm ơn giao hàng nhanh", "sản phẩm dùng rất tốt"]
+labels = ["khieu_nai", "khieu_nai", "khen_ngoi", "khen_ngoi"]
+clf = make_pipeline(CountVectorizer(), MultinomialNB()).fit(texts, labels)
+print("Dự đoán câu mới:", clf.predict(["bị trừ tiền hai lần cần hoàn"])[0])
+```
+
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Đưa cột đã `StandardScaler` (có số âm) vào `MultinomialNB`:** `scikit-learn` sẽ văng ngay lỗi `ValueError: Negative values in data passed to MultinomialNB`!
+- **Tin xác suất `0.9999` của Naive Bayes là đã hiệu chuẩn:** Vì nhân nhiều xác suất giả định độc lập, Naive Bayes xếp hạng khá ổn nhưng xác suất thường bị đẩy dạt về hai cực `0` và `1`.
 
 ## Tự làm
 
-**05.06A.** Với các điểm chưa chuẩn hóa 0.08 và 0.016, xác suất lớp đầu sau chuẩn hóa là bao nhiêu?
+**05.06A.** Với các điểm chưa chuẩn hóa `0.08` và `0.016`, xác suất lớp đầu sau chuẩn hóa là bao nhiêu?
 
-**05.06B.** Có nên đưa đặc trưng đếm từ đã StandardScaler thành âm vào MultinomialNB không?
+**05.06B.** Có nên đưa đặc trưng đếm từ đã `StandardScaler` thành âm vào `MultinomialNB` không?
+
+> **Mẹo kiểm nhanh:** Câu A chia `0.08 / (0.08 + 0.016)`; câu B đối chiếu bảng biến thể ở Mục 2 (`MultinomialNB` yêu cầu dữ liệu không âm).
 
 [Lời giải: tìm mã 05.06](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính được một ví dụ Bayes có điều kiện và nói rõ giả định/kiểu đặc trưng của biến thể dùng.
+Dựng được baseline phân loại văn bản trong 5 dòng với `MultinomialNB`, biết chọn đúng biến thể và hiểu hạn chế về hiệu chuẩn xác suất.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-model-families/lessons/05-support-vector-machines.md) · [Bài tiếp](../../06-validation-and-tuning/lessons/01-underfit-and-overfit.md)

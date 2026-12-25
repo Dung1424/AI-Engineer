@@ -1,33 +1,72 @@
 # Bài 03.04 — Ghép batch thành epoch và lịch sử học
 
-## Một epoch có nhiều lần cập nhật
+## 1. Phân biệt rõ Step, Batch và Epoch
 
-Với 1,077 mẫu train và batch 64, một epoch có 17 batch nếu không bỏ batch cuối. Sau 12 epoch có 204 optimizer step. Ở mỗi batch, network dùng weights hiện tại rồi cập nhật; không chờ đến cuối epoch mới học nếu loop của bạn step từng batch.
+- **1 Batch** = một lô `batch_size` mẫu đi qua mạng một lượt.
+- **1 Optimizer Step** = một lần cập nhật trọng số (thường ứng với 1 batch).
+- **1 Epoch** = đi hết toàn bộ tập Train đúng một vòng.
 
-Train loss của epoch thường lấy tổng loss mỗi batch nhân số mẫu rồi chia tổng số mẫu. Nếu batch đầu có 4 mẫu loss mean 1 và batch cuối có 1 mẫu loss mean 5, epoch mean là (4*1+1*5)/5=1.8, không phải (1+5)/2=3.
+Ví dụ từ chính project chữ số Chặng 4: tập Train có **`1,077` mẫu**, `batch_size = 64`, `drop_last = False`, train **`12` epoch**:
+- Số batch mỗi epoch = $\lceil 1077 / 64 \rceil = 17$ batch (16 batch × 64 = 1,024 mẫu, cộng 1 batch cuối 53 mẫu).
+- Tổng số step trong 12 epoch = $17 \times 12 = \mathbf{204}$ step!
 
-## Viết loop có chỗ quan sát
+## 2. Bẫy tính trung bình `Epoch Mean Loss` khi batch cuối nhỏ hơn!
 
-Đầu epoch gọi model.train(). Mỗi batch zero_grad, forward, loss, backward, step; ghi `loss.item()` để log thay vì giữ cả graph nhiều batch. Sau epoch đánh giá validation trong chế độ phù hợp và lưu hai đường loss.
+Đây là lỗi âm thầm xuất hiện trong rất nhiều bài hướng dẫn trên mạng:
 
-Trên train, weights thay đổi giữa batch và có thể có dropout; validation được chấm bằng một trạng thái model cố định và dropout tắt. Vì vậy so hai loss phải biết cách đo, không tự kết luận validation thấp hơn train là lỗi.
+Giả sử 1 epoch chỉ có **2 batch**:
+- Batch 1: **4 mẫu**, `mean_loss = 1.0` (tổng loss = $4 \times 1.0 = 4.0$)
+- Batch 2: **1 mẫu**, `mean_loss = 5.0` (tổng loss = $1 \times 5.0 = 5.0$)
 
-## Batch, epoch và thời gian không phải một đơn vị
+So sánh hai cách tính:
+- **SAI (lấy trung bình cộng theo số batch):** $\frac{1.0 + 5.0}{2} = 3.0$ → phóng đại tầm quan trọng của batch cuối chỉ có 1 mẫu gấp 4 lần!
+- **ĐÚNG (trung bình có trọng số theo số mẫu):**
+  $$\text{Epoch Mean Loss} = \frac{4 \times 1.0 + 1 \times 5.0}{4 + 1} = \frac{9.0}{5} = \mathbf{1.8}$$
 
-Giảm batch_size có thể tăng số step mỗi epoch và thay đổi hành vi tối ưu. Tăng epoch nghĩa là nhìn lại train nhiều lượt, không tự tạo thêm dữ liệu độc lập. Nếu dùng gradient accumulation, số backward và số step còn có thể khác nhau; loop cơ bản của chặng chưa dùng accumulation.
+**Công thức chuẩn trong mọi vòng lặp PyTorch:**
+- Cộng dồn `loss_sum += loss.item() * len(y)` và `n_samples += len(y)`,
+- Cuối epoch chia `epoch_loss = loss_sum / n_samples`.
 
-Lab in loss trước/sau và weights trên dữ liệu nhỏ. Project tách train_epoch/evaluate/fit_model để bạn đọc được vòng trong và vòng ngoài riêng.
+## 3. Thực hành chạy thử bằng Python
 
-## Tự làm
+Chạy đoạn mã sau để thấy độ lệch rõ rệt giữa cách tính trung bình sai và đúng, đồng thời kiểm chứng con số `204` step của project:
+
+```python
+import math
+
+# 1. So sánh tính Epoch Mean Loss (batch 4 mẫu loss=1, batch 1 mẫu loss=5)
+batches = [(4, 1.0), (1, 5.0)]
+wrong_mean = sum(loss for _, loss in batches) / len(batches)
+weighted_mean = sum(n * loss for n, loss in batches) / sum(n for n, _ in batches)
+
+print(f"Tính sai (trung bình theo số batch): {wrong_mean:.2f}")
+print(f"Tính đúng (trọng số theo số mẫu):    {weighted_mean:.2f}")
+
+# 2. Đếm tổng step của project: 1,077 mẫu, batch 64, 12 epoch
+n_samples, batch_size, epochs = 1077, 64, 12
+steps_per_epoch = math.ceil(n_samples / batch_size)
+print(f"\nProject: {steps_per_epoch} batch/epoch × {epochs} epoch = {steps_per_epoch * epochs} optimizer steps")
+```
+
+## 4. Lưu lịch sử học (History) để đọc chẩn đoán
+
+Cuối mỗi epoch, luôn ghi lại 1 bản ghi gọn gồm: `epoch`, `train_loss`, `val_loss`, `val_acc` (và `lr` nếu dùng scheduler). Bảng lịch sử này chính là "biểu đồ điện tâm đồ" giúp bạn biết ở Phần 04 khi nào nên dừng, khi nào overfit, và chọn checkpoint nào.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Chỉ ghi `train_loss` của batch cuối cùng làm đại diện cho cả epoch:** Batch cuối có thể rất nhỏ hoặc nhiễu mạnh, làm đường cong train loss giật cục khó hiểu.
+
+## 6. Tự kiểm tra
 
 **03.04A.** Hai batch kích thước 4 và 1, mean loss 1 và 5 có epoch mean loss bao nhiêu?
 
 **03.04B.** 1,077 mẫu, batch 64, 12 epoch có bao nhiêu step nếu step mỗi batch?
 
-[Lời giải theo mã 03.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Viết loop theo batch/epoch và tổng hợp loss đúng theo số mẫu.
+- **03.04A:** $\frac{4 \times 1 + 1 \times 5}{4 + 1} = \frac{9}{5} = \mathbf{1.8}$ (không phải 3.0).
+- **03.04B:** Mỗi epoch có $\lceil 1077 / 64 \rceil = 17$ batch, nên 12 epoch có $17 \times 12 = \mathbf{204}$ step.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-autograd-and-training/lessons/03-optimizer-and-training-step.md) · [Bài tiếp](../../03-autograd-and-training/lessons/05-loss-shapes-and-stability.md)

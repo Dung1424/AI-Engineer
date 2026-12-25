@@ -1,37 +1,64 @@
 # Bài 03.04 — Duyệt đúng nội dung, không chỉ một ID tác vụ
 
-## Một approval phải gắn vào thứ đã xem
+## 1. Lỗ hổng "Duyệt theo `run_id` trần" (*TOCTOU — Time of Check to Time of Use*)
 
-Draft có markdown và SHA-256. Review gửi expected_version, decision và report_sha256 của bản đang chờ. Engine chỉ chấp nhận ở awaiting_review và đúng hash. Một approval chung cho run không đủ nếu nội dung có thể thay sau khi người duyệt đã đọc.
+Hãy hình dung tình huống nguy hiểm này:
+1. 10:00 — Người quản lý mở `run-01`, thấy bản nháp ghi tổng `91.45 USD` và chuẩn bị bấm **Approve**.
+2. 10:01 — Một tiến trình khác hoặc một lần chỉnh sửa nhầm cập nhật bản nháp của `run-01` thành tổng `910.45 USD`!
+3. 10:02 — Người quản lý bấm **Approve**, trình duyệt chỉ gửi `{"run_id": "run-01", "decision": "approve"}`.
+4. Kết quả: Người quản lý **vô tình duyệt nhầm một bản nháp mà họ CHƯA TỪNG NHÌN THẤY!**
 
-Khi publish, engine kiểm lại hash nội dung và approval trùng draft. Publication ở bài học chỉ là bản ghi SQLite cục bộ, không gửi cho ai hoặc lên dịch vụ ngoài.
+**Cách khóa chặt chuẩn kỹ thuật:**
+- Mỗi bản nháp ngay khi sinh ra được tính **`draft_hash = SHA-256(nội dung chuẩn hóa)`**.
+- Lệnh **Approve** BẮT BUỘC phải gửi kèm **`expected_draft_hash` (và `expected_version`)** của đúng phiên bản người duyệt vừa đọc!
+- Nếu `expected_draft_hash != current_draft_hash` → Server lập tức từ chối bằng **`409 Conflict`**, buộc người duyệt tải lại bản mới nhất rồi mới quyết định!
 
-## Vai trò trong lab
+> **Thử tận mắt ở Phòng thí nghiệm Tool & Workflow bên trên:** chọn tab **State & Review**, tiến tới `awaiting_review`, **bỏ tích** ô *"Hash bản nháp khớp với bản người duyệt vừa xem"* rồi bấm **Approve** — hệ thống chặn ngay bằng **`409 CONFLICT`**!
 
-CLI/API cho phép mô phỏng approve/reject để học luồng. API local chưa có auth/phân vai; không coi ai gọi review route cũng là reviewer hợp lệ trong hệ production. Khi triển khai thật phải bổ sung danh tính/quyền và audit phù hợp.
+## 2. Ranh giới trung thực giữa API cục bộ để học và Phân quyền Production
 
-Demo tự duyệt dữ liệu giả lập trong DB demo riêng để kiểm happy path; không tự phê duyệt tài liệu của người dùng hoặc hành động đối ngoại.
+Trong project học cục bộ Chặng 6 (`uvicorn` chạy ở `127.0.0.1`), route `/review` cho phép bạn truyền tên `reviewer` trong JSON để tự thực hành luồng duyệt và kiểm thử hash/version mà chưa gắn đăng nhập OAuth/JWT.
 
-## Áp dụng
+**Ranh giới bắt buộc phải biết rõ:**
+- **Review route local chưa có xác thực (authentication) & phân quyền (authorization) TUYỆT ĐỐI KHÔNG thể đem dùng nguyên xi như phân quyền production!**
+- Ngoài production, danh tính người duyệt phải được xác thực từ **JWT / Session / SSO phía server** (không tin trường `reviewer` do client tự gõ!), kiểm tra đúng vai trò (ví dụ chỉ `finance_approver` mới được duyệt, không cho người tạo tự duyệt bài của chính mình — *Separation of Duties*).
 
-Xem report và số liệu trước khi chạy lệnh review. Thử sai hash hoặc version cũ để biết engine từ chối. Đây là một bước trong bài học, không yêu cầu bạn xác nhận việc mình đang tạo file tài liệu.
+## 3. Thực hành chạy thử bằng Python
 
-## Vì sao cần cả hash lẫn version?
+Chạy đoạn mã sau để kiểm chứng cơ chế đối chiếu `draft_hash` chống duyệt nhầm bản nháp đã bị thay đổi:
 
-Hash trả lời “có phải đúng nội dung đã xem không?”. Version trả lời “state có còn như lúc tôi đọc không?”. Nếu hai tab cùng mở version 3, tab A duyệt làm version 4; tab B gửi quyết định cũ phải bị chặn, dù vẫn cầm đúng hash nội dung.
+```python
+import hashlib
 
-Hash không nói ai duyệt hoặc có đủ vai trò không. API học tập chưa có auth; môi trường thật phải ràng buộc danh tính/quyền reviewer riêng. Không dùng hash như mật khẩu.
 
-## Tự làm
+def hash_draft(text: str) -> str:
+    return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+
+
+draft_v1 = "Báo cáo doanh số: Tổng = 91.45 USD (North 24.00, Central 41.95, South 25.50)"
+hash_seen_by_reviewer = hash_draft(draft_v1)
+
+# Giả sử bản nháp bị sửa thành v2 trước khi người duyệt bấm nút!
+draft_v2 = "Báo cáo doanh số: Tổng = 910.45 USD"
+current_db_hash = hash_draft(draft_v2)
+
+if hash_seen_by_reviewer != current_db_hash:
+    print("409 CONFLICT: Nội dung bản nháp đã thay đổi so với lúc người duyệt xem — CHẶN DUYỆT!")
+else:
+    print("200 OK: Khớp đúng hash bản nháp đã xem -> cho phép công bố.")
+```
+
+## 4. Tự kiểm tra
 
 **03.04A.** Approval có nên gắn với hash nội dung đã xem không?
 
 **03.04B.** Review route local chưa auth có thể đem dùng như phân quyền production không?
 
-[Lời giải theo mã 03.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Gắn quyết định review với đúng draft/version và nêu giới hạn lab.
+- **03.04A:** **Có, rất nên (bắt buộc trong quy trình chặt).** Gắn approval với `draft_hash` (và version) bảo đảm người duyệt chỉ công bố đúng nội dung họ vừa xem, chặn lỗi duyệt nhầm bản đã bị thay đổi.
+- **03.04B:** **Không.** Route local chưa có xác thực/phân quyền chỉ dùng để học cơ chế workflow; production bắt buộc phải xác thực danh tính người duyệt từ phía server (JWT/SSO) và kiểm tra quyền vai trò.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-workflow-and-state/lessons/03-snapshots-and-checkpoints.md) · [Bài tiếp](../../04-errors-and-recovery/lessons/01-classify-failures.md)

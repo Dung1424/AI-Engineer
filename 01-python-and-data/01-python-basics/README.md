@@ -4,19 +4,29 @@
 
 ## Từ dữ liệu đến kết quả
 
-Một biến là tên gắn với một giá trị. `name = "An"` là chuỗi (`str`), `count = 3` là số nguyên (`int`), `score = 8.0` là số thực (`float`). Biểu thức `score >= 5` tạo giá trị đúng/sai (`bool`). Dấu `=` gán giá trị, còn `==` so sánh bằng nhau.
+Một biến là tên gắn với một giá trị. So sánh nhanh 4 kiểu dữ liệu cơ bản bạn dùng mỗi ngày khi làm AI:
+
+| Kiểu Python | Ví dụ | Dùng cho việc gì? | Lưu ý hay nhầm |
+| --- | --- | --- | --- |
+| `str` | `"An"`, `"8"` | Tên, văn bản, dữ liệu thô đọc từ CSV | `"8"` là chuỗi, **khác** số `8`! |
+| `int` | `3`, `0`, `100` | Số đếm, chỉ số lớp (`class index`) | — |
+| `float` | `8.0`, `4.9` | Điểm số, xác suất, trọng số mô hình | `=` là gán, `==` là so sánh bằng |
+| `bool` | `True`, `False` | Kết quả điều kiện (`score >= 5`) | Không dùng `bool` làm điểm số |
 
 ```python
-score = 8.0
-if score >= 5:
-    print("đạt")
-else:
-    print("chưa đạt")
+scores = [8, 6, 10, 4, 7]
+total = 0.0
+passed = 0
+
+for score in scores:
+    total += score
+    if score >= 5:
+        passed += 1
+
+print(f"Tổng={total:.1f} | Trung bình={total / len(scores):.1f} | Số người đạt={passed}")
 ```
 
-Sau dấu `:` là một khối code được thụt vào. Python dùng thụt dòng để xác định khối, nên `print` ở trong `if` khác với `print` nằm ngoài. Dùng 4 dấu cách cho mỗi mức; đừng trộn tab và dấu cách.
-
-Danh sách (`list`) như `[8, 6, 10, 4, 7]` chứa nhiều giá trị. `for score in scores` lấy từng giá trị ra. Biến đếm khởi tạo trước vòng lặp và tăng khi điều kiện đúng; nếu đặt nó bằng 0 bên trong vòng lặp, bạn sẽ xóa kết quả của các lượt trước.
+Sau dấu `:` là một khối code được thụt vào đúng **4 dấu cách** (không trộn tab và dấu cách). Biến tổng/đếm (`total`, `passed`) **bắt buộc khởi tạo trước vòng lặp** — nếu đặt `passed = 0` bên trong `for`, mỗi lượt chạy sẽ xóa sạch kết quả lượt trước!
 
 ## Chạy và quan sát
 
@@ -26,11 +36,13 @@ Từ thư mục chặng:
 python 01-python-basics/example.py
 ```
 
-Kết quả có tổng `35`, trung bình `7.0`, số người đạt `4`. Hãy đổi điểm 4 thành 5: tổng thành 36, trung bình 7.2, số người đạt thành 5. Đoán trước rồi mới chạy.
+Kết quả có tổng `35`, trung bình `7.0`, số người đạt `4`. Hãy đổi điểm `4` thành `5`: tổng thành `36`, trung bình `7.2`, số người đạt thành `5`. Đoán trước rồi mới chạy.
 
 ## Bài tự làm
 
-Mở `exercises.py`, thay từng `raise NotImplementedError(...)` bằng code của bạn. `def` định nghĩa một hàm; `return` trả kết quả cho nơi gọi. Ví dụ `def gap_doi(x): return x * 2` nhận một số rồi trả số gấp đôi. Bài sau sẽ giải thích hàm kỹ hơn.
+Mở `exercises.py`, thay từng `raise NotImplementedError(...)` bằng code của bạn. Phân biệt rõ:
+- `print(...)` chỉ hiển thị ra màn hình (hàm trả về `None`),
+- `return ...` trả kết quả về cho nơi gọi để tính toán và kiểm thử tự động tiếp.
 
 | Hàm | Đầu vào và đầu ra mẫu |
 | --- | --- |
@@ -38,7 +50,7 @@ Mở `exercises.py`, thay từng `raise NotImplementedError(...)` bằng code c�
 | `classify_score(score)` | `5` → `"đạt"`; `4.9` → `"chưa đạt"`. |
 | `count_passed(scores)` | `[8, 6, 10, 4, 7]` → `4`; `[]` → `0`. |
 
-Bài này giả định giá không âm, phần trăm từ 0 đến 100 và điểm từ 0 đến 10. Tập trung vào phép tính/điều kiện; kiểm tra đầu vào lỗi sẽ học ở bài 02. Trả kết quả bằng `return`, không chỉ `print`, để hàm được dùng tiếp trong chương trình.
+Bài này giả định giá không âm, phần trăm từ 0 đến 100 và điểm từ 0 đến 10. Tập trung vào phép tính/điều kiện; kiểm tra đầu vào lỗi sẽ học ở bài 02.
 
 ```bash
 python check_exercises.py --lesson 01
@@ -46,6 +58,6 @@ python check_exercises.py --lesson 01
 
 ## Khi nào chuyển bài
 
-Bạn cần giải thích được vì sao biến tổng/đếm nằm trước vòng lặp, phân biệt `print` với `return`, và xử lý được danh sách rỗng. Tự viết thêm một trường hợp kiểm tra cho mỗi hàm. Sau khi thử, có thể đối chiếu [đáp án](solutions.py).
+Bạn cần giải thích được vì sao biến tổng/đếm nằm trước vòng lặp, phân biệt `print` với `return`, và xử lý được danh sách rỗng (`[]` không bị lỗi chia cho `0`). Tự viết thêm một trường hợp kiểm tra cho mỗi hàm. Sau khi thử, có thể đối chiếu [đáp án](solutions.py).
 
 [Bài tiếp theo Hàm và kiểm tra dữ liệu](../02-functions-and-validation/README.md)

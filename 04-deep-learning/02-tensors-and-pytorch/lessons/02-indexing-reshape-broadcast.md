@@ -1,33 +1,74 @@
 # Bài 02.02 — Indexing, reshape và broadcasting
 
-## Lấy đúng dữ liệu cần dùng
+## 1. Hai cái bẫy làm hỏng dữ liệu mà KHÔNG báo lỗi
 
-Với bảng [[1,2,3],[4,5,6]], `features[0]` lấy hàng đầu shape [3], `features[:,0]` lấy cột đầu [1,4] shape [2]. `features[:,0:1]` cũng lấy cột đầu nhưng giữ trục cột, shape [2,1]. Một dấu slice có thể quyết định việc phép toán sau broadcast thế nào.
+Trong Deep Learning, lỗi báo đỏ (crash) thực ra lại dễ sửa. Nguy hiểm nhất là **lỗi im lặng (silent bug)** — code chạy mượt nhưng bên trong hình ảnh bị xé nát hoặc phép trừ bị sai kích thước do hiểu nhầm **broadcasting** và **`reshape` vs `permute`**.
 
-`unsqueeze(0)` thêm trục batch cho một ảnh [1,32,32] thành [1,1,32,32]. `squeeze()` không chỉ định trục có thể xóa luôn batch khi batch=1. Khi phục vụ một ảnh, lỗi mất trục này rất thường gặp; chỉ xóa đúng trục mình hiểu.
+### Bẫy 1: Broadcasting (tự mở rộng trục từ phải sang trái)
 
-## Broadcast có thể giúp hoặc làm sai âm thầm
+Khi cộng/trừ hai tensor khác shape, NumPy và PyTorch căn thẳng hai shape **từ trục bên phải sang bên trái**: hai chiều tương ứng khớp nhau nếu **bằng nhau** hoặc **một trong hai bằng `1`**.
 
-Tensor [2,3] cộng bias [3] sẽ cộng cùng vector vào từng hàng. Nhưng prediction [2,1] trừ target [2] cho kết quả [2,2], không phải hai lỗi theo cặp. Ví dụ prediction [[1],[2]], target [1,2] tạo [[0,-1],[1,0]]; MSE trên bốn ô khác hẳn MSE bằng 0 mong muốn.
+Ví dụ kinh điển: tensor `A` shape `[2, 1]` trừ tensor `B` shape `[2]`:
+- Căn từ phải sang trái: `[2, 1]` và `[1, 2]`.
+- Kết quả broadcasting có shape **`[2, 2]`** (một ma trận 2×2 hiệu từng cặp!), **KHÔNG phải** vector 2 phần tử! Nếu bạn định trừ hai vector cùng chiều mà một bên lỡ có shape `[2, 1]` và bên kia `[2]`, loss của bạn sẽ sai âm thầm.
 
-Quy tắc broadcast xét các chiều từ phải sang: hai chiều tương thích khi bằng nhau hoặc một chiều bằng 1. Đừng cho rằng cùng tổng số phần tử thì phép toán hiểu cùng mẫu.
+### Bẫy 2: Đổi ảnh `HWC` sang `CHW` — PHẢI dùng `permute`, KHÔNG dùng `reshape`!
 
-## Reshape không đổi ý nghĩa tự động
+```mermaid
+flowchart LR
+    A["Ảnh HWC<br/>[H, W, 3]"] -->|"permute(2, 0, 1)"| B["ĐÚNG: giữ nguyên từng kênh R, G, B<br/>[3, H, W]"]
+    A -->|"reshape(3, H, W)"| C["SAI: cắt ngang bộ nhớ, trộn lẫn pixel R-G-B thành ảnh nhiễu sọc!"]
+```
 
-Reshape đổi cách xếp các giá trị theo trục khi tương thích số phần tử. Đổi ảnh HWC sang CHW cần `permute`, không chỉ reshape. `flatten(start_dim=1)` giữ trục batch và gom các trục phía sau, thường dùng trước lớp Linear.
+- **`reshape` / `view`** chỉ đọc lại các con số theo đúng thứ tự liên tiếp trong bộ nhớ và bọc khung mới — dùng nó để biến `[H, W, 3]` thành `[3, H, W]` sẽ trộn nát 3 kênh màu R, G, B vào nhau.
+- **`permute(2, 0, 1)`** (hoặc `np.transpose(img, (2, 0, 1))`) thực sự **đổi thứ tự các trục**, tách sạch kênh R ra mặt phẳng 0, kênh G ra mặt phẳng 1, kênh B ra mặt phẳng 2.
 
-Chạy lab và in cả giá trị lẫn shape trên một ví dụ nhỏ để nhận ra phép toán thực sự được làm.
+## 2. Thực hành chạy thử bằng Python
 
-## Tự làm
+Chạy đoạn mã sau để thấy tận mắt cả hai bẫy: `[2, 1] - [2]` phình thành `[2, 2]` và `reshape` làm trộn kênh màu của ảnh 2×2 RGB:
+
+```python
+import numpy as np
+
+# 1. Broadcasting [2, 1] - [2] -> [2, 2]
+a = np.array([[10], [20]])  # shape (2, 1)
+b = np.array([1, 2])        # shape (2,)
+diff = a - b
+print("Shape của [2,1] - [2]:", diff.shape)
+print(diff)
+
+# 2. Ảnh 2x2 RGB (HWC): kênh R toàn 1, kênh G toàn 2, kênh B toàn 3
+img_hwc = np.zeros((2, 2, 3), dtype=int)
+img_hwc[:, :, 0] = 1  # Red
+img_hwc[:, :, 1] = 2  # Green
+img_hwc[:, :, 2] = 3  # Blue
+
+img_chw_correct = np.transpose(img_hwc, (2, 0, 1))  # tương đương torch .permute(2, 0, 1)
+img_chw_wrong = img_hwc.reshape(3, 2, 2)
+
+print("\nKênh R với permute (ĐÚNG — toàn số 1):\n", img_chw_correct[0])
+print("Kênh R với reshape (SAI — trộn lẫn 1,2,3):\n", img_chw_wrong[0])
+```
+
+## 3. Liên hệ thực tế với các Repo AI
+
+- **Repo 12 (`projects/12-video-analytics`):** Khi tiền xử lý khuôn mặt 224×224 cho mô hình HSEmotion ONNX, ta dùng `img.transpose(2, 0, 1)` để đổi `HWC → CHW`, rồi trừ `mean` shape `[3, 1, 1]` và chia `std` shape `[3, 1, 1]` — nhờ đặt rõ 2 trục `1, 1` phía sau, phép broadcasting khớp chính xác từng kênh màu!
+
+## 4. Lỗi hay gặp ngoài thực tế
+
+- **Trừ `y_pred` (`[N, 1]`) với `y_true` (`[N]`):** Tạo ma trận sai số `[N, N]` khổng lồ thay vì vector `[N]`, vừa sai hoàn toàn loss vừa tốn RAM gấp $N$ lần. Luôn `assert y_pred.shape == y_true.shape` trước khi tính MSE/BCE!
+
+## 5. Tự kiểm tra
 
 **02.02A.** [2,1] trừ [2] có shape gì theo broadcasting?
 
 **02.02B.** Ảnh HWC sang CHW cần permute hay chỉ reshape?
 
-[Lời giải theo mã 02.02](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Phát hiện được broadcast sai và giữ trục batch khi xử lý một mẫu.
+- **02.02A:** Shape **`[2, 2]`** (vì `[2, 1]` và `[1, 2]` tự mở rộng thành `[2, 2]`).
+- **02.02B:** Bắt buộc phải dùng **`permute(2, 0, 1)`** (hoặc `transpose`), **không** dùng `reshape`, vì `reshape` sẽ làm trộn lẫn dữ liệu giữa các kênh màu.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-tensors-and-pytorch/lessons/01-shape-dtype-device.md) · [Bài tiếp](../../02-tensors-and-pytorch/lessons/03-matmul-and-linear.md)

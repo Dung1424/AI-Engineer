@@ -1,33 +1,61 @@
 # Bài 06.01 — Pretrained và transfer learning là gì
 
-## Bắt đầu từ tham số đã học
+## 1. Đứng trên vai người khổng lồ thay vì dạy máy nhìn từ con số 0
 
-Train from scratch khởi tạo weights theo quy tắc ban đầu rồi học từ dữ liệu của bạn. Pretrained weights là bộ tham số đã được học ở một nhiệm vụ/dataset trước. Transfer learning tận dụng những gì đã học đó cho nhiệm vụ mới, chẳng hạn backbone ảnh rồi thay head phân loại.
+Huấn luyện một mạng CNN lớn (như ResNet18 với ~11.2 triệu tham số) từ trọng số ngẫu nhiên đòi hỏi hàng trăm nghìn ảnh và nhiều giờ GPU. Nếu bạn chỉ có 500 ảnh sản phẩm lỗi của công ty mình, train từ đầu sẽ overfit ngay lập tức!
 
-`resnet18(weights=None)` chỉ tạo kiến trúc với khởi tạo mới; không phải đã dùng model pretrained. `resnet18(weights=ResNet18_Weights.IMAGENET1K_V1)` mới yêu cầu bộ weights được nêu. Tên kiến trúc và nguồn weights là hai thông tin cần ghi riêng.
+**Transfer Learning (Học chuyển giao)** giải quyết bằng cách tận dụng một **mô hình Pretrained** đã được huấn luyện sẵn trên hàng triệu ảnh (như ImageNet 1,000 lớp):
 
-## Vì sao có thể hữu ích
+```mermaid
+flowchart LR
+    P["Backbone Pretrained<br/>(đã biết nhận diện cạnh, góc, hình khối, hoa văn)"] --> H["Thay Head cuối:<br/>Linear(512 → 1,000) ➜ Linear(512 → 10)"]
+    H --> T["Train Head mới (khởi tạo ngẫu nhiên)<br/>trên dữ liệu bài toán của bạn"]
+```
 
-Biểu diễn ảnh đã học có thể cung cấp điểm bắt đầu tốt khi dữ liệu mới ít hơn. Nhưng miền ảnh hoặc mục tiêu khác xa có thể làm lợi ích giảm. Cần so bằng validation, chi phí và baseline thay vì tin rằng weights có sẵn luôn thắng.
+## 2. Hai hiểu nhầm cực kỳ hay gặp khi gọi `torchvision.models`
 
-ResNet18 ở lab dùng RGB và head gốc cho 1,000 lớp nguồn. Nhiệm vụ chữ số mới có 10 lớp nên thay head; đó không phải chỉ đổi tên nhãn trên 1,000 logits cũ. Lớp mới vẫn cần học từ nhãn mới.
+1. **`resnet18(weights=None)` KHÔNG hề dùng kiến thức Pretrained!**
+   - `weights=None` chỉ khởi tạo **bộ khung kiến trúc rỗng với trọng số ngẫu nhiên** (train từ đầu — *from scratch*).
+   - Muốn thực sự nạp tri thức đã học trên ImageNet, phải truyền rõ trọng số như `resnet18(weights=ResNet18_Weights.DEFAULT)`.
+2. **Khi thay head 1,000 lớp thành head 10 lớp, BẮT BUỘC phải huấn luyện head mới:**
+   - Lớp `model.fc = nn.Linear(512, 10)` mới tạo ra có **trọng số hoàn toàn ngẫu nhiên** và chưa hề biết nhãn `0..9` của bạn là gì. Nếu đem suy luận ngay mà không train, độ chính xác chỉ ngang đoán bừa (`~10%`)!
 
-## Hai chế độ lab được gọi đúng tên
+## 3. Thực hành chạy thử bằng Python
 
-Mặc định lab không tải weights: nó kiểm tra shape và cơ chế freeze/head bằng khởi tạo ngẫu nhiên. Chạy `--pretrained` mới tải hoặc nạp cache weights thật. Cả hai chỉ làm một bước trên vài mẫu để kiểm tra đường học; chưa phải phép đánh giá chất lượng transfer learning hoàn chỉnh.
+Đoạn mã dưới đây minh họa sự khác biệt giữa nạp backbone có trọng số sẵn với lớp head mới khởi tạo ngẫu nhiên:
 
-Project cuối chặng vẫn dùng TinyCNN từ đầu để chạy offline. Khi triển khai một thí nghiệm transfer thật, giữ split, tiêu chí lựa chọn và preprocessing riêng phù hợp backbone.
+```python
+import numpy as np
 
-## Tự làm
+# Mô phỏng đặc trưng 512 chiều trích ra từ backbone pretrained
+rng = np.random.default_rng(42)
+features = rng.normal(size=(4, 512))  # batch 4 ảnh
+
+# Head mới thay từ 1,000 lớp thành 10 lớp -> trọng số khởi tạo ngẫu nhiên
+W_head = rng.normal(scale=0.05, size=(512, 10))
+b_head = np.zeros(10)
+
+logits_untrained = features @ W_head + b_head
+print("Shape đặc trưng backbone:", features.shape)
+print("Shape logits head mới (10 lớp):", logits_untrained.shape)
+print("Nhãn đoán ngẫu nhiên trước khi train head:", logits_untrained.argmax(axis=1))
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 04 (`projects/04-image-classifier`) & Repo 12 (`projects/12-video-analytics`):** Toàn bộ mô hình thị giác thực chiến (YOLO11s-Pose, YuNet, HSEmotion) đều dùng trọng số pretrained hàng triệu ảnh — nhờ đó trên một chiếc laptop cá nhân bạn vẫn chạy phân tích video tốc độ thời gian thực mà không cần tự gom 10 triệu ảnh để train từ đầu.
+
+## 5. Tự kiểm tra
 
 **06.01A.** Gọi resnet18(weights=None) có nghĩa đã dùng kiến thức pretrained không?
 
 **06.01B.** Thay head 1,000 lớp thành 10 lớp có cần học head mới không?
 
-[Lời giải theo mã 06.01](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Phân biệt kiến trúc, nguồn weights và một phép transfer thật.
+- **06.01A:** **Không.** `weights=None` chỉ tạo khung kiến trúc ResNet18 với trọng số khởi tạo ngẫu nhiên; phải truyền bộ trọng số pretrained (như `ResNet18_Weights.DEFAULT`) mới dùng kiến thức đã học sẵn.
+- **06.01B:** **Có, bắt buộc.** Lớp head 10 lớp mới thay vào được khởi tạo ngẫu nhiên và chưa biết gì về các nhãn của bài toán mới nên cần huấn luyện trên tập Train của bạn.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-images-and-cnn/lessons/05-augmentation-and-image-splits.md) · [Bài tiếp](../../06-transfer-learning/lessons/02-freeze-backbone-train-head.md)

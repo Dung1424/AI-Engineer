@@ -1,37 +1,72 @@
 # Bài 07.02 — Golden fixture và đối chiếu số
 
-## Một đáp án biết trước
+## 1. Golden Fixture: Đáp số chuẩn tính độc lập để đối chiếu tự động
 
-CSV năm dòng có tổng91.45 USD, số lượng12. Các khu central24.00, north41.95, south25.50. Golden fixture bắt lỗi parse/aggregate/render trên bộ nhỏ có thể tính tay.
+Làm sao chắc chắn code tính tổng báo cáo doanh số của bạn không bị sai công thức, mất dòng hay làm tròn lệch 1 xu? Ta xây một **Golden Fixture** — bộ CSV mẫu nhỏ cố định mà ta biết chắc đáp số chuẩn đã tính tay độc lập:
 
-Nếu chỉ so report với aggregate do cùng một công thức lỗi tạo ra, cả hai có thể khớp mà vẫn sai. Cần đáp án tay hoặc cách đối chiếu độc lập ở điểm quan trọng.
+- Khu vực `North`: `24.00 USD`
+- Khu vực `Central`: `41.95 USD`
+- Khu vực `South`: `25.50 USD`
+- **Tổng doanh số chuẩn (Golden Total):**
+  $$24.00 + 41.95 + 25.50 = \mathbf{91.45} \text{ USD}$$
 
-## Kiểm từng yêu cầu
+> **Kiểm tra trực tiếp ở Phòng thí nghiệm Tool & Workflow bên trên:** chọn tab **Trace & Đối chiếu** để nhìn bảng 3 khu vực cộng chính xác bằng `Decimal` ra `91.45 USD`!
 
-Schema pass không chứng minh tổng đúng. Report đẹp không chứng minh quyền đúng. API200 không chứng minh completed. Chấm input, facts, state transitions, no duplicate và budget riêng.
+## 2. Bẫy kiểm thử kinh điển: Hai output cùng gọi 1 công thức KHÔNG phải kiểm chứng độc lập!
 
-Fixture nhỏ không đại diện mọi CSV. Thêm case ngày sai, cột thiếu, giá không chuẩn, ID trùng và biên. Đổi currency/đơn vị phải thêm hợp đồng tương ứng.
+Một sai lầm rất hay gặp khi viết test tự động:
 
-## Assertions hữu ích
+```python
+# SAI! Dùng chính hàm đang test (hoặc chép y hệt công thức lỗi của nó) để tạo "expected"!
+# assert compute_total(rows) == compute_total(rows)
+```
 
-Kiểm facts và invariants thay vì chỉ hard-code toàn chuỗi report. Thay trình bày hợp lệ không nên làm mất khả năng kiểm toán; đồng thời số khớp vẫn phải gắn đúng nguồn/đơn vị.
+Nếu hàm `compute_total` bị lỗi bỏ sót dòng cuối cùng hoặc nhân nhầm thuế `10%`, cả vế trái lẫn vế phải đều sai y hệt nhau → **test vẫn báo PASS xanh lè dù kết quả sai bét!**
 
-## Một phép kiểm chưa đủ
+**Nguyên tắc kiểm chứng độc lập (Independent Reconciliation):**
+1. **Golden expected value (`"91.45"`)** phải được chốt độc lập (tính tay / bảng tính riêng / hằng số cố định đã kiểm duyệt).
+2. Đối chiếu **chéo hai chiều**: tổng cộng toàn bộ đơn lẻ `sum(all_orders)` phải khớp từng xu với tổng các khu vực `sum(region_totals)` AND khớp với hằng số golden `"91.45"`.
 
-Tổng nhóm bằng tổng chung là một bất biến tốt, nhưng nếu code nhân sai toàn bộ giá hai lần thì cả hai vẫn có thể khớp nhau. Vì vậy golden fixture giữ đáp án độc lập từ phép tính tay: 5 dòng, 12 sản phẩm, 91.45 USD và ba tổng nhóm biết trước.
+## 3. Thực hành chạy thử bằng Python
 
-Thêm test dữ liệu sai như mã đơn trùng phải dừng trước aggregate. Như vậy bạn kiểm cả số đúng khi thành công và đường chặn khi không đủ điều kiện. Khi đánh giá agent, chấm facts/quyền/đường chạy trước độ trôi chảy của câu trả lời.
+Chạy đoạn mã sau để thực hiện đối chiếu chéo 3 chiều bằng `Decimal`: từng đơn lẻ vs tổng theo khu vực vs hằng số Golden `"91.45"`:
 
-## Tự làm
+```python
+from decimal import Decimal
+
+orders = [
+    {"region": "North", "amount": "24.00"},
+    {"region": "Central", "amount": "20.20"},
+    {"region": "Central", "amount": "21.75"},
+    {"region": "South", "amount": "25.50"},
+]
+
+by_region: dict[str, Decimal] = {}
+for row in orders:
+    r = row["region"]
+    by_region[r] = by_region.get(r, Decimal("0.00")) + Decimal(row["amount"])
+
+total_from_orders = sum((Decimal(r["amount"]) for r in orders), Decimal("0.00"))
+total_from_regions = sum(by_region.values(), Decimal("0.00"))
+golden_expected = Decimal("91.45")
+
+print("Theo khu vực:", {k: str(v) for k, v in by_region.items()})
+print(f"Tổng đơn={total_from_orders} | Tổng khu vực={total_from_regions} | Golden={golden_expected}")
+assert total_from_orders == total_from_regions == golden_expected
+print("ĐỐI CHIẾU THÀNH CÔNG 100%!")
+```
+
+## 4. Tự kiểm tra
 
 **07.02A.** 24.00+41.95+25.50 bằng bao nhiêu?
 
 **07.02B.** Hai output cùng công thức có đủ kiểm chứng độc lập không?
 
-[Lời giải theo mã 07.02](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Dùng fixture/invariant và đối chiếu độc lập phù hợp.
+- **07.02A:** **`91.45`**.
+- **07.02B:** **Không.** Nếu hai đầu ra được tính từ cùng một công thức/đoạn code, lỗi sai bên trong công thức sẽ lặp lại giống hệt nhau ở cả hai phía; cần đối chiếu với đáp số golden độc lập (tính tay / cách tính độc lập khác).
 
 [Mục lục phần](../README.md) · [Bài trước](../../07-tracing-and-evaluation/lessons/01-events-and-audit.md) · [Bài tiếp](../../07-tracing-and-evaluation/lessons/03-fault-injection.md)

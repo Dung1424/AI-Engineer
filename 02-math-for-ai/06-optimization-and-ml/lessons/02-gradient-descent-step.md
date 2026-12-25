@@ -1,39 +1,74 @@
 # Bài 06.02 — Một bước học: vì sao trừ gradient
 
-## Đổi tham số theo độ nhạy
+> **Thử bấm nút “+ 1 bước học” ở khung Mô phỏng Gradient Descent phía trên** với 3 mức `η = 0.15`, `η = 1.00`, và `η = 1.10` để nhìn tận mắt quả bóng lăn mượt xuống đáy hay văng ra khỏi parabol!
 
-Với L(w)=(w−3)², đạo hàm 2(w−3). Tại w=0, gradient=−6. Muốn giảm loss cần tăng w ở vùng gần đó. Công thức w_new=w−η×gradient làm đúng hướng: với η=0.15, w_new=0.9 và loss từ 9 xuống 4.41.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-η là learning rate, hệ số nhân gradient. Bước thực tế còn phụ thuộc độ lớn gradient; η không phải mức giảm loss cố định. Với nhiều tham số, dùng vector gradient tại cùng điểm cũ rồi cập nhật các thành phần.
+Ở Phần 05, bạn biết **Gradient ($\nabla L$) luôn chỉ hướng làm Loss TĂNG nhanh nhất**. Vậy muốn làm Loss **GIẢM xuống**, ta chỉ cần đi **NGƯỢC hướng Gradient**:
 
-## Vì sao hướng trừ có cơ sở
+$$
+\theta_{\text{new}} = \theta_{\text{old}} - \eta \cdot \nabla L(\theta_{\text{old}})
+$$
 
-Từ phần giải tích, ΔL≈gradient·Δθ. Chọn Δθ=−η gradient thì xấp xỉ bằng −η norm(gradient)². Với gradient khác 0 và bước đủ nhỏ, dự báo loss giảm. Vì đây là quan hệ cục bộ, bước lớn vẫn có thể làm kết quả xấu đi.
+Trong đó $\eta$ (**Learning Rate** — tốc độ học) quyết định mỗi bước ta sải chân dài hay ngắn:
+- Tại $L(w) = (w - 3)^2$, $w = 0$: gradient = $2(0 - 3) = \mathbf{-6}$ (âm → dốc xuống bên phải).
+- Trừ đi số âm tức là **cộng thêm**: với $\eta = 0.15$, $w_{\text{new}} = 0 - 0.15 \times (-6) = \mathbf{0.9}$ → Loss tụt ngay từ `9.0` xuống `4.41`!
 
-Với riêng loss trên, w_new−3=(1−2η)(w−3). Muốn sai lệch thu nhỏ cần |1−2η|<1, tức 0<η<1. η=1 làm w qua lại 0 và 6; η=1.1 làm độ lớn sai lệch tăng. Ngưỡng 1 chỉ dành cho đúng loss này, không phải quy tắc chọn learning rate mọi model.
+## 2. Vì sao Learning Rate ($\eta$) là siêu tham số sống còn?
+
+| Mức Learning Rate $\eta$ trên $L(w)=(w-3)^2$ | Hiện tượng xảy ra | Nhận xét |
+| --- | --- | --- |
+| **Quá nhỏ (`η = 0.01`)** | Nhích từng chút xíu | An toàn nhưng tốn rất nhiều bước để tới đáy |
+| **Vừa phải (`η = 0.15`)** | Tụt đều mượt về `w = 3` | Hội tụ nhanh và ổn định |
+| **Chạm ngưỡng (`η = 1.00`)** | Nhảy qua lại mãi `0 ↔ 6` | Không bao giờ giảm Loss |
+| **Quá lớn (`η = 1.10`)** | Văng ngày càng xa (`0 → 6.6 → -0.92 → ...`) | **Phân kỳ (Diverge) → bùng nổ thành `NaN`!** |
 
 ![Các bước với một tham số](../../figures/gradient_descent.png)
 
-## Hai tham số trong dự báo suất ăn
+## 3. Một bước cập nhật 2 tham số (`w, b`) cùng lúc
 
-Ở w=2,b=1, train x=[1,2,3], y=[3,5,8], error=[0,0,−1]. Grad_weight=−2, grad_bias=−2/3. η=0.1 cho w_new=2.2,b_new=1.066667.
+Với 3 ngày `x = [1, 2, 3]`, `y = [3, 5, 8]`, bắt đầu ở `w = 2, b = 1` (`MSE = 1/3 ≈ 0.333`):
+1. `errors = [0, 0, -1]` → `grad_w = -2`, `grad_b = -2/3`.
+2. Cập nhật **đồng thời** với `η = 0.1`: `w_new = 2 - 0.1×(-2) = 2.2`, `b_new = 1 - 0.1×(-2/3) ≈ 1.067`.
+3. `MSE` mới giảm mạnh từ `0.333` xuống **`0.133`**!
 
-Dự đoán mới [3.266667,5.466667,7.666667], MSE≈0.133333, giảm từ 1/3. Hai mẫu đầu xấu hơn một chút nhưng lỗi trung bình tốt hơn; thuật toán đang tối ưu mục tiêu chung.
+## 4. Chạy thử ngay bằng Python
 
-## Áp dụng
+```python
+import numpy as np
 
-Tính dự đoán, sai số và hai gradient bằng tham số cũ, cập nhật cả hai, rồi đo lại loss. Không sửa lịch sử để nó trông như giảm. Đổi η thành 1 trong ví dụ suất ăn sẽ làm MSE lên khoảng 20.333333: một cách kiểm chứng bước quá lớn phá hiệu quả dù hướng gradient ban đầu không đổi.
+x = np.array([1.0, 2.0, 3.0])
+y = np.array([3.0, 5.0, 8.0])
+
+for lr in [0.1, 1.0]:
+    w, b = 2.0, 1.0
+    errors = (w * x + b) - y
+    old_mse = float(np.mean(errors ** 2))
+    grad_w = float(2 * np.mean(errors * x))
+    grad_b = float(2 * np.mean(errors))
+    w -= lr * grad_w
+    b -= lr * grad_b
+    new_mse = float(np.mean((w * x + b - y) ** 2))
+    print(f"lr={lr:<3} -> w={w:.3f}, b={b:.3f} | MSE: {old_mse:.4f} -> {new_mse:.4f}")
+```
+
+## 5. Cạm bẫy hay gặp khi làm AI
+
+- **Dùng dấu `+` thay vì `-` khi cập nhật:** Sẽ đi leo đỉnh (Gradient Ascent) làm Loss tăng vọt thay vì giảm!
+- **Quên rằng công thức chỉ đảm bảo giảm Loss cục bộ:** Khi $\eta$ quá lớn, bước nhảy vượt qua đáy thung lũng sang bờ bên kia cao hơn.
 
 ## Tự làm
 
-**06.02A.** Với L(w)=(w−3)², w=0, η=0.1, tính w mới và loss mới.
+**06.02A.** Với `L(w)=(w−3)²`, `w=0`, `η=0.1`, tính `w` mới và `loss` mới.
 
-**06.02B.** Nếu gradient theo w bằng −8 và η=0.05, w thay đổi bao nhiêu? Nếu gradient bằng 0 thì đã chắc cực tiểu chưa?
+**06.02B.** Nếu gradient theo `w` bằng `−8` và `η=0.05`, `w` thay đổi bao nhiêu? Nếu gradient bằng `0` thì đã chắc cực tiểu chưa?
+
+> **Mẹo kiểm nhanh:** Câu A tính `w_mới = 0 - 0.1 × (-6) = 0.6`, rồi `Loss = (0.6 - 3)²`; câu B chú ý dấu trừ `-η × (-8) = +0.4`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tự thực hiện một bước cập nhật và kiểm chứng tác động thật, không mặc định mọi learning rate đều giảm loss.
+Tự thực hiện 1 bước cập nhật Gradient Descent cho 1 và 2 tham số, và giải thích được vì sao chọn `η` quá lớn làm Loss tăng vọt.
 
 [Mục lục phần](../README.md) · [Bài trước](../../06-optimization-and-ml/lessons/01-loss-functions.md) · [Bài tiếp](../../06-optimization-and-ml/lessons/03-training-loop.md)

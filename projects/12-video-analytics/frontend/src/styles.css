@@ -1262,3 +1262,310 @@ body,
   border-color: rgba(56, 189, 248, 0.35);
   color: #bae6fd;
 }
+
+
+/* ====== Live Face Webcam Mode ====== */
+.btn-live-webcam {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(192, 132, 252, 0.45);
+  background: rgba(168, 85, 247, 0.16);
+  color: #f3e8ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-live-webcam:hover,
+.btn-live-webcam.active {
+  background: rgba(168, 85, 247, 0.34);
+  border-color: #c084fc;
+}
+
+.live-dot-sm {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
+}
+
+.btn-tab-webcam.active {
+  border-color: #c084fc;
+  color: #f3e8ff;
+  background: rgba(168, 85, 247, 0.22);
+}
+
+.btn-danger {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(239, 68, 68, 0.65);
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.35);
+}
+
+.webcam-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.webcam-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #0f172a;
+}
+
+.webcam-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.webcam-title-group h3 {
+  margin: 0;
+  font-size: 14.5px;
+}
+
+.privacy-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  color: #86efac;
+}
+
+.webcam-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.webcam-select {
+  max-width: 200px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #020617;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.webcam-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 460px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #020617;
+}
+
+.webcam-video,
+.webcam-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.webcam-video {
+  object-fit: contain;
+}
+
+.webcam-video.mirrored {
+  transform: scaleX(-1);
+}
+
+.webcam-overlay {
+  pointer-events: none;
+}
+
+.webcam-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at center, rgba(168, 85, 247, 0.14), rgba(2, 6, 23, 0.92));
+}
+
+.webcam-placeholder-inner {
+  max-width: 460px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.webcam-placeholder-inner strong {
+  font-size: 16px;
+  color: #f8fafc;
+}
+
+.webcam-placeholder-inner p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.webcam-live-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.82);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+}
+
+.webcam-status-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.live-faces-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+
+.live-face-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.live-face-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.face-id-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.face-id-badge.sent-positive {
+  background: rgba(34, 197, 94, 0.2);
+  color: #86efac;
+  border: 1px solid rgba(34, 197, 94, 0.5);
+}
+
+.face-id-badge.sent-neutral {
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+}
+
+.face-id-badge.sent-negative {
+  background: rgba(249, 115, 22, 0.22);
+  color: #fdba74;
+  border: 1px solid rgba(249, 115, 22, 0.55);
+}
+
+.muted-age {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.live-face-sub {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.emo-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.emo-bar-row {
+  display: grid;
+  grid-template-columns: 104px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.emo-bar-label {
+  color: #cbd5e1;
+}
+
+.emo-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+}
+
+.emo-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.14s ease-out;
+}
+
+.emo-bar-fill.tone-pos {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.emo-bar-fill.tone-neu {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.emo-bar-fill.tone-neg {
+  background: linear-gradient(90deg, #ea580c, #fb923c);
+}
+
+.emo-bar-pct {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}

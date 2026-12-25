@@ -1,33 +1,67 @@
 # Bài 08.05 — Các nhánh DL tiếp theo và đường sang LLM
 
-## Đầu ra quyết định bài toán
+## 1. Bản đồ các nhánh Thị giác máy tính sau bài toán Phân loại ảnh
 
-Classification của chặng gán một nhãn cho ảnh. Detection cần vị trí hộp và nhãn cho đối tượng. Segmentation cần nhãn theo pixel; ví dụ ảnh 32×32 có thể cần 1,024 quyết định vị trí thay vì một nhãn chung. Không chỉ thay lớp cuối là hoàn thành mọi nhánh nếu dữ liệu/loss/metric khác.
+Project `digit_dl` vừa xong là bài toán **Image Classification** (cả bức ảnh → **1 nhãn duy nhất**). Ngoài thực tế, Computer Vision mở rộng thành 4 cấp độ khác nhau rõ rệt về **dạng nhãn (target)** cần gán:
 
-RNN xử lý chuỗi với trạng thái đi qua các bước. LSTM và GRU dùng cơ chế cổng để điều tiết thông tin; chúng không bảo đảm tự nhớ mọi quan hệ dài hạn. CNN khai thác vùng cục bộ, còn attention học cách kết hợp các vị trí theo quan hệ dữ liệu. Những cơ chế này có thể cùng tồn tại trong các hệ thống khác nhau.
+| Bài toán Thị giác | Dạng nhãn (Target) cần chuẩn bị | Ứng dụng thực tế & Repo liên quan |
+| --- | --- | --- |
+| **Classification (Phân loại)** | **1 nhãn cho cả bức ảnh** (ví dụ: chữ số `8`, cảm xúc `Happy`) | `digit_dl`, Repo 04 (`04-image-classifier`), nhánh cảm xúc Repo 12 |
+| **Object Detection (Phát hiện)** | Danh sách **tọa độ khung bao (`[x, y, w, h]`) + nhãn lớp** cho từng vật thể | YOLO đếm xe & YuNet tìm khuôn mặt trong **Repo 12 (`12-video-analytics`)** |
+| **Pose Estimation (Ước lượng tư thế)** | Khung bao + **tọa độ các khớp xương (`keypoints`)** của từng người | YOLO11s-Pose phát hiện ngã đột ngột trong **Repo 12** |
+| **Segmentation (Phân vùng)** | **Mặt nạ nhãn cho TỪNG PIXEL** (một ma trận `[H, W]` cùng cỡ ảnh, mỗi pixel mang 1 mã lớp!) | Tách nền ảnh, phân vùng khối u y tế, bản đồ làn đường xe tự lái |
 
-## Transformer và LLM nối từ nền nào
+## 2. Cây cầu thẳng sang Chặng 5 — LLM & RAG: mọi nền tảng bạn vừa học ĐỀU DÙNG LẠI!
 
-Transformer dùng các khối attention cùng các thành phần khác như feed-forward, normalization và biểu diễn vị trí. LLM thường học dự đoán token theo thiết kế/mục tiêu cụ thể. Tensor, logits, loss, gradient, train/eval và checkpoint mà bạn vừa học tiếp tục xuất hiện.
+Đừng nghĩ sang Chặng 5 (LLM / Transformer) là phải học lại từ con số 0. Trên thực tế, **hầu hết những khái niệm bạn vừa nắm vững ở Chặng 4 vẫn là xương sống của mọi mô hình ngôn ngữ lớn (GPT, Gemini, Llama, Qwen)**:
 
-Chặng 5 đi sâu token/embedding/attention, sử dụng model, RAG và đánh giá ứng dụng. Không cần tự train một LLM từ đầu trên Mac để làm hệ thống dùng LLM tốt; chọn công việc phù hợp mục tiêu và tài nguyên.
+```mermaid
+flowchart LR
+    DL["Nền tảng Chặng 4<br/>Deep Learning"] --> L1["Tensor, Shape & Batching<br/>[Batch, Seq_Len, Hidden_Dim]"]
+    DL --> L2["nn.Linear & MatMul<br/>(Chiếm >90% tính toán Attention & FFN)"]
+    DL --> L3["Logits, Softmax & CrossEntropyLoss<br/>(Dự đoán token tiếp theo trên từ điển K từ)"]
+    DL --> L4["Backprop, AdamW, LR & Fine-tuning<br/>(Pretrained → SFT / LoRA fine-tuning)"]
+    DL --> L5["eval() / inference_mode() & Giới hạn OOD<br/>(Phục vụ suy luận & chống ảo giác/tự tin ảo)"]
+```
 
-## Học sâu theo nhu cầu
+## 3. Thực hành chạy thử bằng Python
 
-Bạn đã có nền thực hành PyTorch và một hệ thống ảnh nhỏ có kiểm chứng. Cần bổ sung dữ liệu/kiến trúc/loss/metric riêng khi sang detection, segmentation, âm thanh hoặc chuỗi thời gian. Mốc “đầy đủ” của chặng là quy trình nền và phạm vi project đã làm, không phải bao trọn mọi nghiên cứu DL.
+Đoạn mã dưới đây minh họa trực tiếp cầu nối từ **Phân loại 10 chữ số** sang **Dự đoán token tiếp theo của LLM** — cả hai đều dùng chung đúng một phép tính `Logits → Softmax → CrossEntropyLoss`:
 
-Giữ thói quen hỏi: đầu vào/đầu ra là gì, tham số học ở đâu, đánh giá thế nào và khi phục vụ có giữ cùng giao ước không?
+```python
+import numpy as np
 
-## Tự làm
+# 1. So sánh dạng nhãn Classification (1 số) vs Segmentation (ma trận HxW từng pixel)
+cls_target = 8  # 1 nhãn cho cả ảnh
+seg_mask = np.array([
+    [0, 0, 1, 1],
+    [0, 1, 1, 1],
+    [0, 0, 1, 0],
+    [0, 0, 0, 0],
+])  # 0 = nền, 1 = đối tượng -> mỗi pixel 1 nhãn!
+print("Nhãn Classification:", cls_target)
+print("Nhãn Segmentation (shape", seg_mask.shape, "):\n", seg_mask)
+
+# 2. Cầu nối LLM: dự đoán token tiếp theo chỉ là phân loại trên tập từ điển!
+vocab = ["xin", "chào", "AI", "mèo", "học"]
+next_token_logits = np.array([0.4, 3.2, 1.5, -1.0, 0.8])
+shifted = next_token_logits - next_token_logits.max()
+probs = np.exp(shifted) / np.exp(shifted).sum()
+best_tok = vocab[int(probs.argmax())]
+print(f"\nLLM next-token prediction -> chọn '{best_tok}' (p={probs.max():.2%})")
+```
+
+## 4. Tự kiểm tra
 
 **08.05A.** Segmentation cần nhãn dạng nào khác classification ảnh một nhãn?
 
 **08.05B.** Những khái niệm nào của chặng này còn xuất hiện khi học LLM?
 
-[Lời giải theo mã 08.05](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Xác định đúng ranh giới đã học và nền cần mang sang chặng 5.
+- **08.05A:** Thay vì 1 nhãn duy nhất cho toàn bộ bức ảnh như classification, **segmentation cần mặt nạ nhãn ở mức từng pixel (pixel-level mask)** có cùng kích thước không gian `[H, W]` với ảnh đầu vào.
+- **08.05B:** Hầu hết nền tảng cốt lõi đều xuất hiện lại trong LLM: **tensor/shape/batch**, **nhân ma trận & `nn.Linear`**, **logits/softmax/`CrossEntropyLoss`** (dự đoán token tiếp theo), **autograd/backprop/AdamW/learning rate**, **pretrained & fine-tuning** (SFT/LoRA), và kỷ luật **tách train/eval/inference, đánh giá độc lập & kiểm chứng đầu ra**.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-serving-and-next-steps/lessons/04-completion-project.md)

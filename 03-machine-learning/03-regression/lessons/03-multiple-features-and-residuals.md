@@ -1,37 +1,57 @@
 # Bài 03.03 — Nhiều đặc trưng, tương tác và phân tích residual
 
-## Mỗi cột thêm một đóng góp
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Với hai đặc trưng, prediction=w1*reservations+w2*delivery_orders+b. Một mẫu [10,4], weights=[2,1],b=5 cho dự báo 29. X của nhiều ca có hai cột theo đúng thứ tự đã ghi.
+Ngoài đời thực, kết quả hiếm khi chỉ phụ thuộc vào 1 yếu tố. **Hồi quy đa biến** ghép nhiều đặc trưng bằng chính phép **Dot Product** bạn học ở Chặng 2:
 
-Thêm một cột không tự bảo đảm dự báo tốt. Cột có thể trùng thông tin, nhiễu, chưa biết lúc dự đoán hoặc chỉ có tương quan trong train. So cấu hình một cột và hai cột trên validation, không chốt chỉ bằng train score.
+$$
+\hat{y} = w_1 x_1 + w_2 x_2 + \dots + w_d x_d + b = X \cdot w + b
+$$
 
-## Hệ số không tự là nguyên nhân
+- **Ý nghĩa hệ số $w_j$:** Khi giữ nguyên các cột khác, tăng $x_j$ thêm `1` đơn vị làm dự đoán đổi $w_j$.
+- **Soi Residual để biết cần cải thiện gì tiếp theo:** Thay vì chỉ nhìn mỗi 1 con số MSE, hãy vẽ/đọc các mẫu có `|residual|` lớn nhất!
+  - Nếu residual **dương ở hai đầu, âm ở giữa** → quan hệ thật là **đường cong** (cần thêm đặc trưng bậc 2 $x^2$ hoặc chuyển sang mô hình cây).
+  - Nếu residual toàn bị sai lớn vào cuối tuần → còn thiếu đặc trưng **`is_weekend`**!
 
-Nếu hai cột rất tương quan, nhiều bộ hệ số có thể cho dự đoán gần nhau; hệ số riêng có thể thay đổi khi thêm/bớt cột. Nói “tăng cột này làm mục tiêu tăng đúng bằng hệ số” là diễn giải công thức dự đoán có điều kiện, chưa chứng minh tác động nhân quả ngoài đời.
+## 2. Tính tay từng bước
 
-Các đơn vị khác nhau cũng làm độ lớn hệ số khó so trực tiếp. Một hệ số tiền tính bằng đồng sẽ khác tiền tính bằng triệu đồng dù dự đoán tương ứng có thể giống nhau.
+Với `X = [3, 2]`, `weights = [2, 4]`, `bias = 1`, giá trị thật `y = 17`:
+- Dự đoán: `ŷ = 3×2 + 2×4 + 1 = 6 + 8 + 1 = 15`.
+- Residual (`thật - đoán`): `17 - 15 = +2` (mô hình dự báo thiếu `2` đơn vị).
 
-## Nhìn lỗi theo đầu vào
+## 3. Chạy thử ngay bằng Python
 
-Residual=y−prediction dương nghĩa model dự báo thấp. Nếu residual tăng dần theo reservations, quan hệ còn thiếu cấu trúc. Nếu có hình cong, có thể cần đặc trưng phi tuyến; nếu độ phân tán tăng theo x, độ bất định có thể không đồng đều.
+```python
+import numpy as np
+from sklearn.linear_model import LinearRegression
 
-Có thể tạo feature tương tác như reservations*is_weekend nếu câu chuyện và dữ liệu phù hợp. Feature engineering vẫn phải dùng thông tin có sẵn và được chọn/đánh giá trong quy trình train/validation.
+# 2 đặc trưng: [số_bàn, số_đơn_giao]
+X_train = np.array([[1, 0], [2, 1], [3, 2], [4, 1], [5, 3]], dtype=float)
+y_train = np.array([3.0, 9.0, 15.0, 13.0, 23.0])
 
-## Áp dụng
+model = LinearRegression().fit(X_train, y_train)
+pred = model.predict(np.array([[3.0, 2.0]]))[0]
+print("Trọng số học được:", np.round(model.coef_, 2), "| bias:", round(float(model.intercept_), 2))
+print(f"Với X=[3,2], y=17 -> dự đoán={pred:.2f} | residual={17 - pred:+.2f}")
+```
 
-Lab in metric của model một cột và hai cột, giữ cùng cách chia. Sau đó lập bảng sample_id, giá trị thật, dự đoán và residual để truy được lỗi. Xem một mẫu lớn bất thường trước khi xóa: nó có thể là nhập sai, hoặc một trường hợp thật mà model cần phục vụ.
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Cứ thêm cột thấy lỗi Train giảm là giữ lại:** Thêm bất kỳ cột nhiễu ngẫu nhiên nào cũng gần như luôn làm lỗi **Train giảm nhẹ**, nhưng nếu **lỗi Validation tăng lên** thì cột đó đang gây **Overfit** — phải loại bỏ ngay!
+- **Đa cộng tuyến làm đổi dấu hệ số:** Khi 2 cột đặc trưng tương quan quá mạnh với nhau, hệ số từng cột có thể nhảy dấu lung tung dù dự đoán tổng vẫn ổn.
 
 ## Tự làm
 
-**03.03A.** Với X=[3,2], weights=[2,4],bias=1, dự đoán và residual khi y=17 bằng bao nhiêu?
+**03.03A.** Với `X=[3,2]`, `weights=[2,4]`, `bias=1`, dự đoán và residual khi `y=17` bằng bao nhiêu?
 
 **03.03B.** Model thêm một cột giảm lỗi train nhưng tăng lỗi validation. Có đủ cơ sở giữ cột vì train tốt hơn không?
+
+> **Mẹo kiểm nhanh:** Câu A đã tính chi tiết từng phép nhân ở Mục 2; câu B luôn quyết định dựa trên **Validation**, tuyệt đối không dựa trên Train.
 
 [Lời giải: tìm mã 03.03](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính dự đoán nhiều cột và dùng residual để đặt câu hỏi về dữ liệu/cấu trúc model.
+Tính nhanh dự đoán nhiều biến, dùng phân tích residual để tìm tín hiệu còn thiếu và chỉ giữ đặc trưng mới khi nó cải thiện Validation.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-regression/lessons/02-linear-regression.md) · [Bài tiếp](../../03-regression/lessons/04-regularization.md)

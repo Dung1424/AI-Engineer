@@ -1,41 +1,53 @@
 # Bài 05.05 — SVM: ranh giới và khoảng cách biên
 
-## Không chỉ phân đúng điểm cũ
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Trong không gian hai đặc trưng, có thể có nhiều đường tách hai lớp. SVM tuyến tính tìm một ranh giới với ý tưởng giữ biên rộng, đồng thời cho phép một mức vi phạm theo cấu hình. Các điểm ảnh hưởng trực tiếp gần biên được gọi là support vectors.
+Nếu có nhiều đường thẳng cùng phân tách được 2 nhóm điểm, **Support Vector Machine (SVM)** chọn đường thẳng nằm **giữa khoảng trống rộng nhất có thể** (**Maximum Margin**) — nhờ biên an toàn rộng nên điểm mới hơi nhiễu cũng ít bị đẩy sang nhầm phía!
 
-Nếu một vài điểm nhiễu nằm sát hoặc phía sai, cố ép phân đúng tất cả có thể làm ranh giới không bền. Tham số C điều khiển mức đánh đổi với các vi phạm theo mục tiêu của estimator. C lớn không tự đồng nghĩa model tốt hơn.
+- **Support Vectors (Vector tựa):** Chính là vài điểm nằm sát đường biên nhất quyết định vị trí vách ngăn.
+- **Kernel Trick (`kernel="rbf"`):** Khi 2 nhóm xoắn vào nhau không cắt được bằng đường thẳng, kernel RBF tự uốn ranh giới thành đường cong bao bọc nhóm điểm một cách mượt mà.
+- **Khi nào dùng SVM?** Rất mạnh trên tập dữ liệu cỡ nhỏ đến trung bình có **nhiều chiều đặc trưng** (như TF-IDF văn bản, vector đặc trưng ảnh/âm thanh).
 
-## Ví dụ một chiều để nhìn thấy biên
+## 2. Quyết định Score (`decision_function`) ≠ Xác suất (`probability`)
 
-Lớp 0 có x=[0,1], lớp 1 có x=[4,5]. Đặt ranh giới tại x=1.5 hoặc x=2.5 đều phân đúng bốn điểm. Nhưng tại 1.5, điểm gần nhất cách ranh giới chỉ 0.5; tại 2.5, hai điểm gần nhất x=1 và x=4 đều cách 1.5. Trong ví dụ tách được hoàn toàn này, ranh giới ở giữa tạo khoảng trống cân đối rộng hơn; x=1 và x=4 là hai điểm đỡ biên.
+Một điểm cực dễ nhầm ở SVM:
+- `decision_function(X)` trả về **khoảng cách có dấu tới vách ngăn** (`-∞ .. +∞`, ví dụ `-2.0` hoặc `+3.5`), **KHÔNG phải xác suất `[0, 1]`**!
+- Muốn có xác suất trên API phải bật hiệu chuẩn (`CalibratedClassifierCV` hoặc `SVC(probability=True)`), tuyệt đối không nhét thẳng số `-2` vào trường `predicted_probability`!
 
-Nếu thêm một mẫu lớp 0 ở x=4.2, hai lớp không còn tách sạch bằng một ngưỡng theo thứ tự đó. Soft margin cho phép đánh đổi lỗi/vi phạm và độ rộng biên; C quyết định mức phạt trong mục tiêu tối ưu. Không hiểu C như một ngưỡng xác suất hoặc một số lượng lỗi được cho phép cố định.
+## 3. Chạy thử ngay bằng Python
 
-## Scale và kernel
+```python
+import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
-Khoảng cách/biên phụ thuộc thang đo. Vì vậy SVM thường đi cùng scaler trong pipeline. Kernel như RBF cho ranh giới phi tuyến; gamma kiểm soát mức địa phương của tác động trong cấu hình đó. Gamma quá lớn có thể làm model bẻ sát từng điểm.
+X = np.array([[1, 2], [2, 1], [1.5, 1.5], [7, 8], [8, 7], [7.5, 7.5]], dtype=float)
+y = np.array([0, 0, 0, 1, 1, 1])
 
-Chưa cần tự giải bài toán đối ngẫu hoặc chứng minh kernel để áp dụng một SVM cơ bản. Cần biết ranh giới đang linh hoạt ra sao, siêu tham số nào phải chọn và thời gian/bộ nhớ có phù hợp dữ liệu không.
+# Bắt buộc đặt StandardScaler trong Pipeline vì SVM tính khoảng cách biên!
+svm = make_pipeline(StandardScaler(), SVC(kernel="rbf", C=1.0)).fit(X, y)
+print("Decision score (KHÔNG phải xác suất!):", np.round(svm.decision_function([[2.0, 2.0], [7.0, 7.0]]), 3))
+print("Nhãn dự đoán:", svm.predict([[2.0, 2.0], [7.0, 7.0]]).tolist())
+```
 
-## Điểm quyết định không phải xác suất
+## 4. Cạm bẫy hay gặp ngoài thực tế
 
-`decision_function` có thể trả điểm có dấu/độ lớn để quyết định phía ranh giới. Không tự diễn giải 2.0 là xác suất 200%. Một số estimator có tùy chọn probability với quy trình bổ sung; phải xem tài liệu và đánh giá calibration, không giả định mọi SVM đều có predict_proba mặc định.
-
-## Áp dụng
-
-Thử SVM khi có dữ liệu và quy mô phù hợp, dùng pipeline scale và CV. Lab dùng cùng dataset để so score ranking qua decision_function khi phù hợp. Nếu cần API trả xác suất, cần chọn/kiểm tra cách tạo xác suất thay vì đổi tên score thành probability.
+- **Fit `StandardScaler` ngoài Pipeline rồi mới CV SVM:** Gây rò rỉ dữ liệu giữa các fold; vì biên SVM phụ thuộc trực tiếp vào thang đo nên luôn gói `StandardScaler` chung một `Pipeline`.
+- **Dùng `SVC(kernel="rbf")` cho hàng trăm nghìn dòng:** Độ phức tạp tăng nhanh theo số mẫu; với bảng rất lớn hãy chuyển sang `LinearSVC`, `LogisticRegression` hoặc `HistGradientBoosting`.
 
 ## Tự làm
 
-**05.05A.** SVM trả decision score=−2. Có nên trả trực tiếp nó trong trường predicted_probability không?
+**05.05A.** SVM trả `decision score = −2`. Có nên trả trực tiếp nó trong trường `predicted_probability` không?
 
-**05.05B.** Vì sao cần đặt scaler bên trong pipeline khi CV SVM?
+**05.05B.** Vì sao cần đặt `scaler` bên trong pipeline khi CV SVM?
+
+> **Mẹo kiểm nhanh:** Câu A: xác suất bắt buộc nằm trong `[0, 1]` nên `-2` là không hợp lệ; câu B: ngăn rò rỉ `mean/std` của fold validation vào fold train.
 
 [Lời giải: tìm mã 05.05](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Hiểu trực giác biên/C/kernel và không nhầm decision score với xác suất.
+Hiểu trực giác tối đa hóa biên (Margin) của SVM, phân biệt rõ `decision_function` với xác suất và luôn đi kèm `StandardScaler` trong Pipeline.
 
 [Mục lục phần](../README.md) · [Bài trước](../../05-model-families/lessons/04-nearest-neighbors.md) · [Bài tiếp](../../05-model-families/lessons/06-naive-bayes.md)

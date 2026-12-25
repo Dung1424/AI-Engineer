@@ -1,33 +1,70 @@
 # Bài 08.02 — Giao ước upload và các lỗi có thể thử
 
-## Kiểm tra nội dung, không chỉ đuôi file
+## 1. Đừng bao giờ tin đuôi tệp `.png` — hãy xác thực nội dung thật!
 
-API nhận PNG/JPEG thật, tối đa 2 MiB và 1,048,576 pixel. Tên file và Content-Type do người gọi cung cấp không đủ xác minh định dạng. Loader kiểm tra định dạng nội dung bằng Pillow, giới hạn pixel trước khi giải mã đầy đủ và không lưu file upload theo tên người dùng.
+Một sai lầm bảo mật và ổn định rất phổ biến khi xây API nhận ảnh là chỉ kiểm tra `filename.endswith(".png")` hoặc tin vào header `Content-Type: image/png`.
 
-Một file PNG hợp lệ đặt tên .txt vẫn có thể được xử lý theo nội dung. Ngược lại text đặt tên .png bị từ chối. Giới hạn byte trong route là kiểm tra ứng dụng sau khi multipart được parser nhận; triển khai thật còn cần giới hạn request ở tầng HTTP/proxy.
+Nếu ai đó tạo một tệp văn bản `"xin chao"` rồi đổi tên thành `fake.png` và gửi lên:
+- Đuôi tệp là `.png`, nhưng **các byte bên trong hoàn toàn không phải định dạng ảnh PNG hợp lệ!**
+- Cách xử lý đúng chuẩn trong FastAPI:
+  1. **Kiểm tra giới hạn dung lượng (max bytes)** trước để chống tràn RAM (trả **`413 Payload Too Large`** nếu vượt ngưỡng).
+  2. **Kiểm tra tệp rỗng** (trả **`400 Bad Request`**).
+  3. **Giải mã thật sự bằng thư viện ảnh (như `PIL.Image.open(...).verify()` / `load()`):** nếu tệp text giả danh `.png` hoặc ảnh hỏng byte → bắt ngoại lệ rõ ràng và trả **`400` / `422`** với thông báo dễ hiểu thay vì sập server với **`500 Internal Server Error`**!
 
-## Mã lỗi cần hiểu
+| Tình huống upload | Mã HTTP kỳ vọng | Vì sao quan trọng? |
+| --- | :---: | --- |
+| Ảnh PNG/JPEG hợp lệ | `200 OK` | Chạy suy luận thành công (nhưng **CHƯA xác nhận nhãn dự đoán là đúng sự thật!**) |
+| Tệp rỗng hoặc text đổi tên `.png` | `400` / `422` | Báo rõ lỗi từ phía đầu vào, không để crash `500` |
+| Tệp quá lớn (ví dụ > 5 MB) | `413` | Chống tấn công làm tràn bộ nhớ server |
+| Thiếu field `file` trong form | `422` | FastAPI/Pydantic tự chặn sai hợp đồng request |
 
-Thiếu trường file hoặc ảnh hỏng: 422. File vượt giới hạn byte/pixel: 413. Ảnh thật nhưng định dạng chưa hỗ trợ như GIF: 415. Chưa có checkpoint lúc khởi động: health/predict trả 503. Checkpoint sai giao ước hoặc hỏng làm startup thất bại để sửa trước khi phục vụ.
+## 2. Nhắc lại phân biệt quan trọng: `HTTP 200` ≠ "Dự đoán đúng sự thật"
 
-Phân biệt lỗi đầu vào với dự đoán sai: HTTP 200 chỉ nghĩa request hợp lệ và đã có kết quả, không xác nhận nhãn đúng. Một ảnh hợp lệ nhưng ngoài miền vẫn có thể nhận kết quả kém.
+- `HTTP 200` chỉ là tín hiệu **tầng giao thức web**: ảnh giải mã được, model chạy không lỗi và trả về JSON đúng định dạng.
+- Chữ số thật trên ảnh có khớp với `predicted_label` hay không là chuyện **chất lượng mô hình** — chỉ biết được khi có nhãn thật (ground truth) để đối chiếu!
 
-## Áp dụng
+## 3. Thực hành chạy thử bằng Python
 
-Thử file rỗng, text giả ảnh, PNG/JPEG thật, ảnh quá nhiều pixel và API chưa có model. Khi train xong sau lúc server đã khởi động mà chưa có checkpoint, cần khởi động lại để nạp service; không có hot-reload model trong bài này.
+Đoạn mã dưới đây kiểm tra chữ ký byte đầu tệp (*magic bytes* của PNG là `\x89PNG\r\n\x1a\n` và JPEG là `\xff\xd8\xff`) để phát hiện ngay tệp text giả danh `.png`:
 
-Những giới hạn giúp lab có hợp đồng rõ, chưa thay các phần vận hành như rate limit, auth và tài nguyên khi triển khai thật.
+```python
+def inspect_image_header(filename: str, raw_bytes: bytes, max_bytes: int = 2_000_000) -> tuple[int, str]:
+    if not raw_bytes:
+        return 400, "Tệp rỗng."
+    if len(raw_bytes) > max_bytes:
+        return 413, "Tệp vượt quá dung lượng cho phép."
+    is_png = raw_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    is_jpeg = raw_bytes.startswith(b"\xff\xd8\xff")
+    if not (is_png or is_jpeg):
+        return 400, f"Tệp '{filename}' không có chữ ký ảnh PNG/JPEG hợp lệ!"
+    return 200, "Định dạng byte hợp lệ (bước tiếp theo: giải mã đầy đủ bằng Pillow)."
 
-## Tự làm
+
+cases = [
+    ("fake.png", b"day la file text doi ten thanh png"),
+    ("empty.png", b""),
+    ("real_header.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"),
+]
+for name, data in cases:
+    status, msg = inspect_image_header(name, data)
+    print(f"{name:16s} -> HTTP {status} | {msg}")
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 12 (`projects/12-video-analytics`):** Khi nhận tệp MP4 upload vào kho video, backend vừa giới hạn dung lượng, vừa mở thử bằng OpenCV/ffprobe để xác nhận video có luồng hình hợp lệ trước khi lưu vào thư viện — nhờ đó tệp rác đổi đuôi `.mp4` bị chặn sạch ngay ở cửa ngõ.
+
+## 5. Tự kiểm tra
 
 **08.02A.** File text đổi tên .png có được coi là PNG hợp lệ không?
 
 **08.02B.** HTTP 200 có xác nhận dự đoán đúng nhãn thật không?
 
-[Lời giải theo mã 08.02](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Tự thử và giải thích các mã lỗi, phân biệt validity với chất lượng dự đoán.
+- **08.02A:** **Không.** Chỉ đổi đuôi tên tệp không làm dữ liệu bên trong trở thành ảnh PNG hợp lệ; API phải kiểm tra và giải mã nội dung ảnh thật sự (và trả lỗi 4xx nếu hỏng).
+- **08.02B:** **Không.** `HTTP 200` chỉ xác nhận request hợp lệ và server trả về dự đoán thành công về mặt kỹ thuật, không hề chứng minh nhãn dự đoán trùng với nhãn thật của bức ảnh.
 
 [Mục lục phần](../README.md) · [Bài trước](../../08-serving-and-next-steps/lessons/01-upload-api-flow.md) · [Bài tiếp](../../08-serving-and-next-steps/lessons/03-tests-and-serving-consistency.md)

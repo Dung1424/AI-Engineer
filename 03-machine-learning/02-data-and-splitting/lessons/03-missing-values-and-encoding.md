@@ -1,39 +1,77 @@
 # Bài 02.03 — Điền thiếu, mã hóa nhóm và chuẩn hóa trong pipeline
 
-## Model nhận số nhưng dữ liệu có nhiều kiểu
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Giả sử cột số dài thông điệp train là [100,200,thiếu,300]. Median từ ba giá trị có mặt là 200, nên điền thiếu thành 200. Dùng median của test để điền sẽ làm quy tắc phụ thuộc tập giữ riêng.
+Thuật toán ML chỉ hiểu **con số sạch không có `NaN`**, trong khi dữ liệu ngoài đời luôn lẫn cả **cột số bị thiếu** lẫn **cột chữ (nhóm)** như `channel = "email" | "chat" | "phone"`.
 
-Project dùng median cho số và nhóm phổ biến nhất cho categorical. Đây là lựa chọn minh họa; nếu việc thiếu mang thông tin, có thể cần cờ thiếu hoặc quy tắc khác. Không có một cách điền tốt cho mọi nguồn dữ liệu.
+Giải pháp chuẩn công nghiệp của `scikit-learn` là gói tất cả vào **`ColumnTransformer` + `Pipeline`**:
 
-## Nhóm không có thứ tự
+```mermaid
+flowchart LR
+    RAW["Bảng dữ liệu thô X"] --> NUM["Cột số: SimpleImputer(median) → StandardScaler"]
+    RAW --> CAT["Cột chữ: SimpleImputer(most_frequent) → OneHotEncoder(handle_unknown='ignore')"]
+    NUM --> MERGE["Gộp thành ma trận số sạch"]
+    CAT --> MERGE
+    MERGE --> EST["Model (LogisticRegression / Ridge / Forest)"]
+```
 
-Kênh email/chat/phone không tự có quan hệ email<chat<phone. Mã hóa 0,1,2 rồi dùng khoảng cách có thể tạo thứ tự giả. One-hot tạo mỗi nhóm một cột: với thứ tự chat,email,phone, email thành [0,1,0]. Thứ tự cột thực tế được encoder lưu sau fit.
+## 2. Vì sao KHÔNG mã hóa `email=0, chat=1, phone=2` cho KNN / Linear?
 
-`handle_unknown='ignore'` cho phép encoder gặp nhóm chưa biết mà không lỗi; nhóm đó thành các cột one-hot đều 0 trong phần tương ứng. Điều đó không bảo đảm model hiểu nhóm mới. API của project vẫn giới hạn mã nhóm theo hợp đồng; khi mở rộng nhóm thật cần cập nhật và đánh giá.
+Nếu gán số `email=0, chat=1, phone=2`, mô hình tuyến tính hoặc KNN sẽ hiểu nhầm rằng:
+- `phone (2)` **"lớn gấp đôi"** `chat (1)`!
+- Khoảng cách từ `email (0)` đến `phone (2)` **xa gấp đôi** đến `chat (1)` — hoàn toàn vô lý!
 
-## Chuẩn hóa số
+**Cách đúng là One-Hot Encoding:** tách thành 3 cột nhị phân `[is_email, is_chat, is_phone]`:
+- `email` → `[1, 0, 0]`, `chat` → `[0, 1, 0]`, `phone` → `[0, 0, 1]` (mọi cặp đều cách đều nhau!).
+- Luôn bật **`handle_unknown="ignore"`** để khi production xuất hiện kênh mới `"zalo"` chưa từng có lúc train, API vẫn chạy mượt không bị crash!
 
-Sau imputer, StandardScaler học mean/std của cột số để đưa về thang phù hợp cho logistic regression. Cây thường ít cần scale, nhưng vẫn cần xử lý đầu vào hợp lệ. Project giữ cùng preprocessor trong phép so sánh cho rõ luồng, không khẳng định đây là pipeline tối ưu cho mọi cây.
+## 3. Chạy thử ngay bằng Python
 
-Ví dụ train sau điền có [100,200,200,300], mean=200, variance=(10000+0+0+10000)/4=5000, std≈70.71 theo quy ước StandardScaler. Giá trị 300 đổi thành (300−200)/70.71≈1.414. Khi request mới là 400, dùng **cùng** mean/std nên được khoảng 2.828; không tính lại thống kê trên riêng số 400. Cột hằng có cách xử lý riêng trong thư viện, tránh chia cho 0.
+```python
+import pandas as pd
+import numpy as np
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-## Luồng áp dụng
+X_train = pd.DataFrame({
+    "wait_min": [1.0, 3.0, np.nan, 9.0],
+    "channel": ["email", "chat", "phone", "chat"],
+})
+X_new = pd.DataFrame({
+    "wait_min": [np.nan],
+    "channel": ["zalo"],  # Kênh mới tinh chưa có trong train!
+})
 
-ColumnTransformer chọn nhóm cột số và nhóm categorical; mỗi nhóm có pipeline riêng. Ghép đầu ra số với one-hot rồi đưa vào estimator. Fit cả pipeline trong mỗi fold CV để từng imputer/scaler/encoder chỉ nhìn phần train của fold.
+prep = ColumnTransformer([
+    ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]), ["wait_min"]),
+    ("cat", Pipeline([("imp", SimpleImputer(strategy="most_frequent")), ("ohe", OneHotEncoder(handle_unknown="ignore"))]), ["channel"]),
+])
 
-Khi predict, chỉ áp quy tắc đã lưu, không học lại nhóm hoặc thống kê từ request mới.
+X_tr_out = prep.fit_transform(X_train)
+X_new_out = prep.transform(X_new)  # CHỈ transform, dùng lại median=3.0 từ train!
+print("Median đã học từ train:", prep.named_transformers_["num"].named_steps["imp"].statistics_)
+print("X_new sau transform (không crash dù gặp 'zalo'):", np.round(X_new_out, 3))
+```
+
+## 4. Cạm bẫy hay gặp ngoài thực tế
+
+- **Điền thiếu bên ngoài Pipeline trước khi chia CV:** Làm rò rỉ median/mean từ tập Validation sang Train.
+- **Quên `handle_unknown="ignore"`:** Chạy đẹp lúc test nhưng vừa lên production gặp 1 thành phố hay kênh mới là API văng lỗi `500`!
 
 ## Tự làm
 
-**02.03A.** Train [1,3,thiếu,9] có median nào để điền? Vì sao không tính lại median từ một request mới?
+**02.03A.** Train `[1, 3, thiếu, 9]` có median nào để điền? Vì sao không tính lại median từ một request mới?
 
-**02.03B.** Vì sao mã nhóm [0,1,2] có thể không phù hợp KNN cho email/chat/phone?
+**02.03B.** Vì sao mã nhóm `[0, 1, 2]` có thể không phù hợp KNN cho `email/chat/phone`?
+
+> **Mẹo kiểm nhanh:** Câu A lấy trung vị của 3 số đã biết `[1, 3, 9]`; câu B giải thích lỗi mô hình tự tưởng có thứ tự lớn/nhỏ giữa `email`, `chat`, `phone`.
 
 [Lời giải: tìm mã 02.03](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Giải thích từng bước xử lý của pipeline và chỉ rõ bước nào học thống kê từ dữ liệu.
+Tự dựng được `ColumnTransformer + Pipeline` xử lý cả cột số thiếu lẫn cột chữ mới lạ mà không bị rò rỉ dữ liệu.
 
 [Mục lục phần](../README.md) · [Bài trước](../../02-data-and-splitting/lessons/02-exploring-and-validating.md) · [Bài tiếp](../../02-data-and-splitting/lessons/04-train-validation-test.md)

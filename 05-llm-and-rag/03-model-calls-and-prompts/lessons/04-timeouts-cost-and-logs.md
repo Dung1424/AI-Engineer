@@ -1,31 +1,71 @@
 # Bài 03.04 — Timeout, retry, thời gian và chi phí
 
-## Tách lỗi vận hành khỏi thiếu bằng chứng
+## 1. Tách rạch ròi: Lỗi hệ thống (Provider Timeout) ≠ "Không có đáp án trong tài liệu"
 
-Provider timeout/HTTP lỗi/JSON hỏng không phải “tài liệu không có đáp án”. Project trả 502 cho lỗi provider, 503 khi thiếu index, 422 input sai. Thiếu evidence là 200 có abstained=true.
+Đây là lỗi thiết kế UX và vận hành rất hay gặp ở các hệ thống RAG:
 
-Bản core đặt timeout và không tự retry/fallback. Khi thêm retry cần phân loại lỗi, số lần, backoff và deadline tổng. Một lần gọi lại có thể tốn thêm tài nguyên; thao tác có tác dụng còn cần chống lặp/idempotency.
+- Khi nhà cung cấp LLM bị **timeout** (quá thời gian chờ), lỗi mạng hay trả về HTTP 503, một số ứng dụng bắt `except Exception:` rồi âm thầm trả về *"Xin lỗi, tài liệu không có thông tin về câu hỏi này"*!
+- **Điều đó là SAI hoàn toàn!**
+  - **"Thiếu evidence / Abstain"** nghĩa là hệ thống đã chạy xong bình thường và xác nhận kho tài liệu không chứa thông tin.
+  - **"Provider timeout / unavailable"** là **lỗi kỹ thuật tạm thời** — phải trả mã trạng thái lỗi rõ ràng (ví dụ HTTP `502/503/504` hoặc trạng thái `provider_error`), có retry hợp lý với backoff (chỉ cho lỗi tạm thời) và ghi log để kỹ sư trực ca biết đường xử lý!
 
-## Có đơn vị khi báo số
+```mermaid
+flowchart LR
+    CALL["Gọi LLM Provider"] -->|"Hết giờ / HTTP 503"| ERR["Trạng thái: provider_error (503/504)<br/>Retry có giới hạn + ghi log latency"]
+    CALL -->|"Trả lời hợp lệ & thiếu bằng chứng"| ABS["Trạng thái: abstained (200)<br/>Nói rõ tài liệu không nêu thông tin"]
+    CALL -->|"Trả lời hợp lệ & đủ nguồn"| OK["Trạng thái: answered (200)<br/>Kèm citations & model_version"]
+```
 
-Với 1000 input token, 200 output, giá giả định a/b mỗi triệu token thì phí =1000*a/1e6+200*b/1e6. Không dùng giá giả định như báo giá hiện hành. Local không trả phí API vẫn dùng RAM, điện và thời gian.
+## 2. Ước lượng chi phí Token minh họa (Input vs Output)
 
-Ghi mode, model, index fingerprint, cấu hình, lỗi và latency. Không tự log hết tài liệu nhạy cảm. Project có tổng latency và mode; offline không có token usage LLM vì không gọi LLM.
+Các nhà cung cấp LLM thường tính phí riêng theo **1 triệu token đầu vào** ($a$) và **1 triệu token đầu ra** ($b$):
 
-## Áp dụng
+$$\text{Cost} = \frac{\text{input\_tokens}}{10^6} \cdot a + \frac{\text{output\_tokens}}{10^6} \cdot b$$
 
-Đo nhiều câu, phân biệt lần đầu/warm cache và retrieval/generation. Latency trích đoạn offline không đại diện model thật. Token count phải từ tokenizer/provider đúng model, không suy chính xác từ len(text).
+Ví dụ: với $a = b = 1$ đơn vị / 1 triệu token, một lượt gọi gửi `1,000` input tokens và nhận `200` output tokens:
 
-## Tự làm
+$$\text{Cost} = \frac{1000}{1{,}000{,}000} \cdot 1 + \frac{200}{1{,}000{,}000} \cdot 1 = 0.001 + 0.0002 = \mathbf{0.0012} \text{ don vi}$$
+
+(Tức `1,200` token tổng chia cho `1,000,000` = `0.0012` đơn vị — và nhân lên `100,000` lượt/tháng sẽ thành `120` đơn vị!).
+
+## 3. Thực hành chạy thử bằng Python
+
+Chạy đoạn mã sau để tự tính chi phí cho ví dụ trên và quan sát log chuẩn cho một lời gọi LLM (luôn có `latency_ms`, `status`, `input_tokens`, `output_tokens`):
+
+```python
+def estimate_cost(input_tokens: int, output_tokens: int, price_in_per_1m: float, price_out_per_1m: float) -> float:
+    return (input_tokens / 1_000_000) * price_in_per_1m + (output_tokens / 1_000_000) * price_out_per_1m
+
+
+cost = estimate_cost(input_tokens=1000, output_tokens=200, price_in_per_1m=1.0, price_out_per_1m=1.0)
+print(f"Chi phí 1 lượt gọi (1000 in, 200 out, a=b=1/1M): {cost:.6f} đơn vị")
+print(f"Nếu chạy 100,000 lượt gọi tương tự:              {cost * 100_000:.2f} đơn vị")
+
+# Ví dụ bản ghi log vận hành chuẩn (không log bí mật/API key)
+call_log = {
+    "status": "provider_timeout",
+    "latency_ms": 15002,
+    "retries": 2,
+    "abstained": None,  # KHÔNG đánh nhầm thành abstained=True!
+}
+print("Log lỗi provider đúng chuẩn:", call_log)
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Repo 11 (`projects/11-voice-support-agent`):** Trong tổng đài thoại, độ trễ là sống còn — mỗi lượt hội thoại đều đo tách bạch `STT ms`, `LLM+Tool ms`, `TTS đầu ms` và tổng độ trễ, giúp xác định ngay nút thắt nằm ở bước nghe, bước suy luận hay bước đọc giọng nói.
+
+## 5. Tự kiểm tra
 
 **03.04A.** Provider timeout có nên báo không có đáp án trong tài liệu không?
 
 **03.04B.** a=b=1 đơn vị/triệu token, input 1000/output 200 có phí minh họa nào?
 
-[Lời giải theo mã 03.04](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Phân loại lỗi và báo latency/cost theo đúng đơn vị/chế độ.
+- **03.04A:** **Không.** Provider timeout là lỗi kỹ thuật/hệ thống tạm thời, hoàn toàn khác với việc kho tài liệu không chứa đáp án; phải báo rõ trạng thái lỗi provider (để người dùng thử lại và hệ thống ghi nhận sự cố).
+- **03.04B:** $\frac{1000}{10^6}\cdot 1 + \frac{200}{10^6}\cdot 1 = \mathbf{0.0012}$ đơn vị.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-model-calls-and-prompts/lessons/03-json-schema-and-citations.md) · [Bài tiếp](../../04-embeddings-and-search/lessons/01-tfidf-as-a-baseline.md)

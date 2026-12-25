@@ -1,35 +1,65 @@
 # Bài 04.01 — Logistic regression: từ điểm số tới lớp
 
-## Đầu ra không còn là một lượng số tự do
+> **Thử kéo thanh trượt `Threshold` ở khung Mô phỏng phía trên** để thấy rõ sự tách biệt giữa **điểm xác suất mô hình trả về** (`0.00 → 1.00`) với **quyết định gán nhãn cuối cùng** (`0` hay `1`)!
 
-Ticket có nhãn 1/0. Dùng một điểm tuyến tính z=w·x+b rồi sigmoid p=1/(1+exp(−z)) để đưa về khoảng (0,1). Với z=0 được p=0.5; z=2 cho khoảng 0.881; z=−2 cho khoảng 0.119.
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-Model có thể trả p trước khi quyết định nhãn. Dùng ngưỡng t, nếu p≥t thì chọn 1, ngược lại 0 trong các ví dụ của repo. Ngưỡng này là quy tắc quyết định đã khai báo; trường hợp bằng đúng ngưỡng cần thống nhất, không mặc định mọi estimator dùng cùng dấu so sánh.
+Dù tên gọi có chữ "Regression", **Logistic Regression** là thuật toán **Phân loại** chuẩn mực nhất trong ngành AI. Cách hoạt động chỉ gồm đúng 2 bước cực gọn:
 
-## Nó học bằng mục tiêu nào
+```mermaid
+flowchart LR
+    X["Đặc trưng X"] -->|"1. Điểm thô z = X·w + b (-∞ .. +∞)"| Z["Logit z"]
+    Z -->|"2. Ép qua hàm Sigmoid σ(z) = 1 / (1 + e⁻ᶻ)"| P["Điểm p ∈ (0, 1)"]
+    P -->|"3. So ngưỡng (ví dụ p ≥ 0.5)"| Y["Nhãn quyết định 0 hoặc 1"]
+```
 
-Logistic regression không fit bằng MSE của hồi quy tuyến tính trong triển khai thông dụng. Nó học theo mục tiêu liên quan log-loss và regularization. Với nhãn đúng y=1, p lớn làm −ln(p) nhỏ. Với y=0, xác suất đúng là 1−p nên dùng −ln(1−p).
+$$
+p = \sigma(z) = \frac{1}{1 + e^{-z}}
+$$
 
-Công thức khác không làm thay nguyên tắc chung: fit tham số bằng train, chọn cấu hình bằng dữ liệu được phép, rồi predict trên mẫu mới. `predict_proba` trả một cột cho mỗi lớp theo `classes_`; không đoán cột 1 luôn là nhãn mình quan tâm trong mọi bộ nhãn.
+- Khi $z = 0$: $\sigma(0) = \frac{1}{1 + 1} = \mathbf{0.5}$.
+- Khi $z$ rất dương (`+5`): $p \approx 0.993$ (nghiêng mạnh về lớp `1`).
+- Khi $z$ rất âm (`-5`): $p \approx 0.007$ (nghiêng mạnh về lớp `0`).
 
-## Dùng trên dữ liệu trộn kiểu
+## 2. Chạy thử ngay bằng Python
 
-Các cột số qua imputer/scaler, nhóm qua one-hot, sau đó classifier nhận một ma trận số. Model tuyến tính theo đặc trưng sau biến đổi; feature engineering có thể làm ranh giới theo dữ liệu gốc linh hoạt hơn.
+```python
+import math
+import numpy as np
+from sklearn.linear_model import LogisticRegression
 
-## Áp dụng
+sigmoid = lambda z: 1.0 / (1.0 + math.exp(-z))
+for z in [-3.0, 0.0, 2.0]:
+    print(f"z = {z:4.1f} -> sigmoid(z) = {sigmoid(z):.4f}")
 
-Project bắt đầu so logistic regression với một họ cây bằng CV. Đây thường là một lựa chọn đơn giản để hiểu hệ số, nhanh thử và làm mốc so. Điểm trả về là ước lượng của model, không tự chứng minh đã hiệu chuẩn hoặc đúng cho mọi nhóm ticket.
+X = np.array([[1.0], [2.0], [3.0], [7.0], [8.0], [9.0]])
+y = np.array(["normal", "normal", "normal", "urgent", "urgent", "urgent"])
+clf = LogisticRegression().fit(X, y)
+
+# LUÔN kiểm tra clf.classes_ trước khi lấy cột xác suất!
+print("Thứ tự cột classes_:", clf.classes_.tolist())
+probs = clf.predict_proba([[5.5]])[0]
+for label, p in zip(clf.classes_, probs):
+    print(f"  P({label}) = {p:.3f}")
+```
+
+## 3. Cạm bẫy hay gặp ngoài thực tế
+
+- **Mặc định cột `[:, 1]` luôn là lớp bạn muốn mà không đọc `model.classes_`:** `scikit-learn` sắp xếp `classes_` theo thứ tự chữ cái/số tăng dần — nếu nhãn là chuỗi `"normal"` / `"urgent"` hoặc `["yes", "no"]`, đoán bừa chỉ số cột có thể làm đảo ngược 100% dự đoán!
+- **Tối ưu bằng Cross-Entropy (Log-Loss), không dùng MSE:** Logistic Regression tối ưu hàm phạt $-\ln(p)$ bạn đã học ở Chặng 2 để phạt mạnh khi đoán sai tự tin.
 
 ## Tự làm
 
-**04.01A.** Tính sigmoid khi z=0. Nếu ngưỡng repo dùng p≥0.5, nhãn là gì?
+**04.01A.** Tính `sigmoid` khi `z=0`. Nếu ngưỡng repo dùng `p ≥ 0.5`, nhãn là gì?
 
-**04.01B.** Vì sao nên đọc classes_ trước khi lấy một cột predict_proba?
+**04.01B.** Vì sao nên đọc `classes_` trước khi lấy một cột `predict_proba`?
+
+> **Mẹo kiểm nhanh:** Câu A: $e^0 = 1 \Rightarrow 1/(1+1) = 0.5$, với điều kiện `p >= 0.5` nhãn là `1`; câu B đối chiếu cạm bẫy ở Mục 3.
 
 [Lời giải: tìm mã 04.01](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Phân biệt z, xác suất ước lượng và nhãn quyết định; hiểu lớp dương và mục tiêu học của logistic regression.
+Giải thích gọn quy trình `z = X·w + b → Sigmoid → p → Ngưỡng`, biết luôn kiểm tra `classes_` khi đọc `predict_proba`.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-regression/lessons/05-regression-metrics.md) · [Bài tiếp](../../04-classification/lessons/02-confusion-matrix.md)

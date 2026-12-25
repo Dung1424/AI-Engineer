@@ -85,7 +85,7 @@ Bayes không thêm dữ kiện mới; nó sắp xếp lại các đại lượng
 Mẫu số P(B) gồm hai nhóm không chồng nhau: spam bị đánh dấu và thư thường bị đánh dấu. Vì A và không A phủ hết các email:
 
 $$
-P(B)=P(B\mid A)P(A)+P(B\mid\text{không }A)P(\text{không }A).
+P(B)=P(B\mid A)P(A)+P(B\mid \neg A)P(\neg A).
 $$
 
 Trong bảng: P(A)=0.6; P(B|A)=2/3; P(B|không A)=10/40=0.25. Nhân và cộng:

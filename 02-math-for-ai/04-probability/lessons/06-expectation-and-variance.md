@@ -1,43 +1,63 @@
 # Bài 04.06 — Kỳ vọng: trung bình theo xác suất
 
-## Các giá trị không phải lúc nào cũng có trọng số bằng nhau
+## 1. Hiểu nhanh & Dùng ở đâu trong AI?
 
-X nhận 0 với xác suất 0.8 và 1 với xác suất 0.2. Nếu chỉ lấy (0+1)/2=0.5, ta đã giả định hai giá trị đồng xác suất. Kỳ vọng lấy trung bình theo các trọng số xác suất: E[X]=0×0.8+1×0.2=0.2.
-
-X không thể nhận 0.2 trong một lần thử. Kỳ vọng mô tả mức trung bình của phân phối, không phải kết quả chắc chắn hoặc phổ biến nhất. Trong nhiều phép thử độc lập cùng phân phối, trung bình thực nghiệm có xu hướng gần kỳ vọng; một mẫu nhỏ vẫn có thể lệch nhiều.
-
-Với các giá trị v_j có xác suất p_j và tổng p_j=1:
+**Kỳ vọng $E[X]$** chính là **trung bình có trọng số theo xác suất** — hay nhìn theo góc Đại số tuyến tính, nó chính là **Dot Product giữa vector xác suất `p` và vector giá trị `v`**!
 
 $$
-E[X]=\sum_j p_jv_j.
+E[X] = \sum_j p_j v_j, \qquad \operatorname{Var}(X) = \sum_j p_j (v_j - E[X])^2
 $$
 
-## Phương sai cũng là một kỳ vọng
+- **Dùng trực tiếp ngay trong Repo 12 (`face_analyzer.py` — Đo tuổi khuôn mặt!):** Mô hình `age_googlenet.onnx` trả ra **8 xác suất** cho 8 nhóm tuổi (`[1.5, 5, 10, 18, 28.5, 40.5, 50.5, 68]`). Thay vì lấy cứng 1 nhóm, code của bạn tính đúng **Kỳ vọng** `est_age = np.dot(age_probs, ADIENCE_AGE_MIDPOINTS)` để ra tuổi ước lượng mượt mà (`~27.5 tuổi`)!
+- **Trong Reinforcement Learning & Loss:** Mục tiêu tối ưu của AI luôn là cực tiểu hóa **Kỳ vọng của hàm Loss** trên phân phối dữ liệu.
 
-Lấy bình phương độ lệch khỏi E[X], rồi lấy trung bình theo xác suất. Với ví dụ trên, variance=(0−0.2)²×0.8+(1−0.2)²×0.2=0.032+0.128=0.16. Std=√0.16=0.4.
+## 2. Tính tay từng bước
 
-So với thống kê mẫu ở phần 03, thao tác vẫn là trung bình độ lệch bình phương. Khác biệt là trọng số lấy từ phân phối đang giả định, thay vì mặc định mỗi quan sát trong bảng có trọng số 1/n.
+Giả sử $X$ nhận `0` (xác suất `0.8`) và `1` (xác suất `0.2`):
 
-## Nối mẫu với tổng thể
+| Giá trị $v_j$ | Xác suất $p_j$ | Đóng góp kỳ vọng $p_j v_j$ | Đóng góp phương sai $p_j (v_j - 0.2)^2$ |
+| ---: | ---: | ---: | ---: |
+| `0` | `0.8` | `0.0` | `0.8 × (-0.2)² = 0.032` |
+| `1` | `0.2` | `0.2` | `0.2 × (+0.8)² = 0.128` |
+| **Tổng** | **`1.0`** | **$E[X] = 0.2$** | **$\operatorname{Var}(X) = 0.16 \Rightarrow \sigma = 0.4$** |
 
-Tổng thể cho 0 hoặc 2 đồng xác suất có E[X]=1 và variance=1. Một mẫu [0,0] có mean 0 nhưng kỳ vọng tổng thể vẫn là 1; dữ liệu quan sát không bắt buộc khớp phân phối chính xác trong mỗi lần lấy mẫu.
+> **Lưu ý:** $X$ không bao giờ nhận đúng số `0.2` trong 1 lần thử (nó chỉ ra `0` hoặc `1`), nhưng nếu lặp lại hàng nghìn lần thì trung bình thực nghiệm sẽ hội tụ quanh `0.2`.
 
-Đây là lý do phải phân biệt đại lượng của mẫu và tham số của phân phối. Mình thường chỉ có mẫu, dùng nó để ước lượng, rồi kiểm tra mức bất định thay vì coi kết quả mẫu là sự thật tuyệt đối của mọi trường hợp.
+## 3. Chạy thử ngay bằng Python
 
-## Áp dụng
+```python
+import numpy as np
 
-Dùng kỳ vọng khi các kết quả có độ thường gặp khác nhau và cần một giá trị bình quân có trọng số. Trong ML, loss trung bình trên dữ liệu là một cách thực nghiệm để xấp xỉ mức lỗi của quá trình tạo dữ liệu, nếu mẫu phù hợp. Liên hệ đó không làm mất nhu cầu đánh giá trên dữ liệu giữ riêng.
+# 1. Ví dụ kỳ vọng & phương sai cơ bản
+v = np.array([0.0, 1.0])
+p = np.array([0.8, 0.2])
+exp_x = float(p @ v)
+var_x = float(p @ ((v - exp_x) ** 2))
+print(f"E[X] = {exp_x:.2f} | Var(X) = {var_x:.3f} | Std = {np.sqrt(var_x):.2f}")
+
+# 2. Ví dụ thực tế Repo 12: ước lượng tuổi mượt từ xác suất 4 nhóm tuổi
+age_midpoints = np.array([10.0, 18.0, 28.5, 40.5])
+age_probs = np.array([0.05, 0.25, 0.55, 0.15])
+print(f"Tuổi kỳ vọng ước lượng = {float(age_probs @ age_midpoints):.1f} tuổi")
+```
+
+## 4. Cạm bẫy hay gặp khi làm AI
+
+- **Nhầm kỳ vọng với giá trị hay xuất hiện nhất (Mode):** Nếu `90%` nhận `0` và `10%` nhận `10`, giá trị phổ biến nhất là `0` nhưng kỳ vọng là `1.0`.
+- **Nhầm tham số phân phối với thống kê mẫu nhỏ:** Một mẫu 2 lần rút `[0, 0]` có `mean = 0` nhưng kỳ vọng của nguồn sinh vẫn có thể bằng `1.0`.
 
 ## Tự làm
 
-**04.06A.** X nhận 0,10 với xác suất 0.9,0.1. Tính kỳ vọng và giá trị thường gặp nhất.
+**04.06A.** `X` nhận `0`, `10` với xác suất `0.9`, `0.1`. Tính kỳ vọng và giá trị thường gặp nhất.
 
-**04.06B.** X nhận 1 hoặc 3 đồng xác suất. Tính kỳ vọng, variance và std.
+**04.06B.** `X` nhận `1` hoặc `3` đồng xác suất. Tính kỳ vọng, variance và std.
+
+> **Mẹo kiểm nhanh:** Câu A: `0×0.9 + 10×0.1`; câu B: hai xác suất đều là `0.5`, kỳ vọng nằm ngay chính giữa `1` và `3`.
 
 [Lời giải để đối chiếu](../../WORKBOOK_ANSWERS.md).
 
 ## Mốc đủ để đi tiếp
 
-Tính kỳ vọng/variance cho một phân phối rời rạc nhỏ và phân biệt chúng với giá trị của một mẫu.
+Tính nhanh kỳ vọng & phương sai bằng phép `p @ v` và hiểu ứng dụng thực tế từ ước lượng tuổi đến hàm Loss trung bình.
 
 [Mục lục phần](../README.md) · [Bài trước](../../04-probability/lessons/05-random-variables-and-distributions.md) · [Bài tiếp](../../05-calculus/lessons/01-rates-and-limits.md)

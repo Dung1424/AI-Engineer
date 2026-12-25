@@ -1,50 +1,75 @@
 # Bài 03.03 — Một training step đúng thứ tự
 
-## Năm việc cần tách rõ
+## 1. Năm dòng code kinh điển của mọi vòng huấn luyện PyTorch
 
-Đưa batch vào đúng device. Xóa gradient cũ, tính logits/loss bằng forward, backward để có gradient, rồi optimizer.step để cập nhật. Với loop đơn giản, mỗi batch có một lượt như vậy. Thứ tự trong project là zero_grad → forward/loss → backward → step.
+Dù bạn đang train mạng phân loại chữ số 8×8 hay fine-tune một mô hình ngôn ngữ lớn, **trái tim của mỗi bước học** luôn tuân theo đúng 5 nhịp cố định:
 
-Ví dụ w=1, gradient=−12 và SGD learning_rate=0.05 thì w mới là 1.6. Optimizer đọc gradient của tham số được quản lý, không đọc trực tiếp nhãn để “đoán” hướng. Nếu quên step, loss có thể tính và grad có thể tồn tại nhưng weights không đổi.
-
-```python
-import torch
-
-weight = torch.tensor(1.0, requires_grad=True)
-bias = torch.tensor(0.0, requires_grad=True)
-optimizer = torch.optim.SGD([weight, bias], lr=0.05)
-
-optimizer.zero_grad(set_to_none=True)
-prediction = weight * 2 + bias
-loss = (prediction - 5) ** 2
-loss.backward()
-optimizer.step()
-print("Trọng số và bias mới:", weight.item(), bias.item())
+```mermaid
+flowchart LR
+    S1["1. optimizer.zero_grad()<br/>Xóa gradient cũ"] --> S2["2. logits = model(x)<br/>Forward"]
+    S2 --> S3["3. loss = loss_fn(logits, y)<br/>Tính sai số"]
+    S3 --> S4["4. loss.backward()<br/>Tính gradient mới"]
+    S4 --> S5["5. optimizer.step()<br/>Cập nhật trọng số"]
 ```
 
-Đối chiếu bài 03.01: loss trước step là 9, gradient w/b là −12/−6, tham số sau step gần 1.6/0.3. Tính forward mới sau step mới cho loss mới 2.25; biến `loss` đang giữ giá trị của forward cũ.
+Thiếu hoặc đảo sai thứ tự bất kỳ bước nào đều tạo lỗi:
+- Thiếu bước 1 (`zero_grad`) → gradient cộng dồn vô hạn.
+- Thiếu bước 4 (`backward`) → `.grad` toàn `None`/`0`, bước 5 không làm gì cả.
+- **Thiếu bước 5 (`optimizer.step()`)** → dù đã gọi `backward()` tính xong gradient, **trọng số mô hình KHÔNG hề thay đổi!**
 
-## SGD và Adam khác gì ở mức cần dùng
+## 2. Tự tính tay 1 bước SGD và so nhanh SGD với Adam
 
-SGD cơ bản đi theo gradient và learning rate; cấu hình có momentum thêm trạng thái. Adam duy trì các ước lượng moment để điều chỉnh bước theo từng tham số. Vì vậy không nên tự tính một bước Adam bằng đúng công thức SGD rồi kết luận thư viện sai.
+Công thức cập nhật của **SGD (Stochastic Gradient Descent)** cực kỳ gọn:
 
-Learning rate quá nhỏ có thể học chậm, quá lớn có thể dao động hoặc NaN. Không có giá trị tốt nhất cho mọi mạng. Project dùng Adam với lr cố định 0.001 làm cấu hình minh họa, không tune bằng test.
+$$w_{\text{new}} = w_{\text{old}} - \eta \cdot \text{grad}$$
 
-## Gradient không nên trở thành một graph phụ ngoài ý muốn
+Ví dụ: $w = 2$, $\text{grad} = 3$, $\text{lr} = 0.1$:
 
-Optimizer xử lý cập nhật phù hợp cho tham số. Khi tự viết SGD để học số học, cập nhật trong `torch.no_grad()` rồi xóa gradient cho vòng sau. Không chỉnh `.data` như một cách né autograd trong code học bình thường.
+$$w_{\text{new}} = 2 - 0.1 \times 3 = 2 - 0.3 = \mathbf{1.7}$$
 
-Để debug, clone một tham số trước step, so sau step và xem loss ở forward kế tiếp. Loss được ghi của batch trước step không tự đổi giá trị chỉ vì weights vừa cập nhật.
+| Optimizer | Cách cập nhật | Khi nào nên dùng? |
+| --- | --- | --- |
+| **SGD (+ momentum)** | Trừ cùng 1 `lr` cho mọi tham số | Rất mạnh khi đã chỉnh lịch `lr` kỹ (đặc biệt CNN lớn), tốn ít bộ nhớ |
+| **Adam / AdamW** | Tự điều chỉnh bước nhảy riêng cho từng tham số nhờ trung bình động bậc 1 & bậc 2 của gradient | **Mặc định khởi đầu tốt nhất** cho hầu hết bài toán DL và Transformer (hội tụ nhanh, ít kén `lr`) |
 
-## Tự làm
+## 3. Thực hành chạy thử bằng Python
+
+Chạy đoạn mã sau để kiểm chứng phép tính tay `w = 2, grad = 3, lr = 0.1` và so sánh tốc độ hội tụ 10 bước giữa SGD với một bộ cập nhật có đà (momentum):
+
+```python
+# 1. Tự kiểm chứng 1 bước SGD: w=2, grad=3, lr=0.1
+w, grad, lr = 2.0, 3.0, 0.1
+w_new = w - lr * grad
+print(f"1 bước SGD: w_old={w} - {lr}*{grad} = {w_new:.2f}")
+
+# 2. Chạy 6 bước tối ưu hóa bài toán L(w) = (w - 5)^2 từ w=0
+w_sgd = 0.0
+for step in range(1, 7):
+    g = 2.0 * (w_sgd - 5.0)
+    w_sgd = w_sgd - 0.2 * g
+    loss = (w_sgd - 5.0) ** 2
+    print(f"Step {step}: grad={g:6.2f} -> w={w_sgd:6.3f} | loss={loss:6.4f}")
+```
+
+## 4. Liên hệ thực tế với các Repo AI
+
+- **Project chữ số cuối Chặng 4 (`digit-dl-train`):** Dùng `Adam` với `lr = 1e-3` trong đúng vòng lặp 5 dòng ở trên — bạn có thể đọc thẳng tệp huấn luyện của project và nhận ra ngay từng bước.
+
+## 5. Lỗi hay gặp ngoài thực tế
+
+- **Quên truyền `model.parameters()` mới vào optimizer sau khi thay head hoặc chuyển sang GPU:** Nếu bạn thay `model.fc = nn.Linear(512, 10)` *sau* khi đã khởi tạo `optimizer = Adam(model.parameters())`, lớp `fc` mới sẽ không nằm trong danh sách của optimizer và không bao giờ học!
+
+## 6. Tự kiểm tra
 
 **03.03A.** w=2, grad=3, SGD lr=0.1 cho w mới bao nhiêu?
 
 **03.03B.** Quên optimizer.step nhưng vẫn gọi backward thì model có chắc được cập nhật không?
 
-[Lời giải theo mã 03.03](../../WORKBOOK_ANSWERS.md).
+---
 
-## Mốc đủ để đi tiếp
+**Đáp án ngắn:**
 
-Viết được một step đúng và phân biệt SGD cơ bản với optimizer có trạng thái.
+- **03.03A:** $w_{\text{new}} = 2 - 0.1 \times 3 = \mathbf{1.7}$.
+- **03.03B:** **Không.** `backward()` chỉ điền giá trị vào `.grad`; nếu không gọi `optimizer.step()`, trọng số mô hình giữ nguyên không đổi.
 
 [Mục lục phần](../README.md) · [Bài trước](../../03-autograd-and-training/lessons/02-autograd-and-gradients.md) · [Bài tiếp](../../03-autograd-and-training/lessons/04-full-training-loop.md)

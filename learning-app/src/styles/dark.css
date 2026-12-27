@@ -742,3 +742,57 @@
   border-color: #233047;
   color: #6e819f;
 }
+
+/* Hiệu ứng nổi bật khi nhảy từ LiveFlowCanvas tới chương/bước */
+.flow-chapter.is-spotlight,
+.flow-story-section.is-spotlight {
+  border-radius: 14px;
+  outline: 2px solid #6366f1;
+  outline-offset: 6px;
+  background: rgba(99, 102, 241, 0.08);
+  transition: background 0.3s ease, outline-color 0.3s ease;
+}
+
+:root[data-theme="dark"] .flow-chapter.is-spotlight,
+:root[data-theme="dark"] .flow-story-section.is-spotlight {
+  outline-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.1);
+}
+
+:root[data-theme="dark"] .flow-workbench-right .flow-chapter {
+  background: #10192b;
+  border-color: #23324f;
+}
+
+:root[data-theme="dark"] .flow-workbench-right .flow-chapter.is-active-chapter {
+  background: #131e34;
+  border-color: #3b63b8;
+}
+
+:root[data-theme="dark"] .flow-step-card {
+  background: #0d1526;
+  border-color: #22304c;
+}
+
+:root[data-theme="dark"] .flow-step-card.is-active-step {
+  border-color: #38bdf8;
+  box-shadow: 0 4px 18px rgba(56, 189, 248, 0.15);
+}
+
+:root[data-theme="dark"] .flow-chapter-pill,
+:root[data-theme="dark"] .flow-step-badge {
+  background: #182747;
+  border-color: #2d467a;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .flow-sync-btn,
+:root[data-theme="dark"] .flow-sync-mini {
+  background: #15223b;
+  border-color: #2a3e66;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .flow-step-actor {
+  color: #94a3b8;
+}

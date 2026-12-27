@@ -291,8 +291,8 @@ onBeforeUnmount(() => {
             ><RouterLink
               :to="projectPath(project.id) + '?section=flow'"
               class="text-button"
-              >Kiến trúc & luồng <AppIcon name="ArrowUpRight" :size="15"
-            /></RouterLink>
+              ><AppIcon name="Workflow" :size="14" />Luồng trực quan</RouterLink
+            >
           </div>
 
           <div class="project-runtime-bar">

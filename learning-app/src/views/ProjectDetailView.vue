@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useCatalog } from "../context";
 import { readerPath, projectPath } from "../services/content";
@@ -10,6 +10,9 @@ import { diagramsFor } from "../services/project-diagrams";
 import { blueprintFor } from "../services/project-blueprints";
 import ProjectPlan from "../components/ProjectPlan.vue";
 import ProjectBlueprint from "../components/ProjectBlueprint.vue";
+import LiveFlowCanvas, {
+  type LiveFlowItem,
+} from "../components/LiveFlowCanvas.vue";
 import CommandBlock from "../components/CommandBlock.vue";
 import CopyValue from "../components/CopyValue.vue";
 
@@ -69,6 +72,8 @@ watch(
 const flowIndex = ref(0),
   stepIndex = ref(0),
   layerIndex = ref(0);
+const highlightedTarget = ref("");
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
 const flow = computed(() => guide.value?.flows[flowIndex.value]);
 const flowChapters = computed(
   () =>
@@ -78,6 +83,22 @@ const flowChapters = computed(
       diagram: diagrams.value?.flows[chapter.flowIndex],
     })) ?? [],
 );
+const liveFlowItems = computed<LiveFlowItem[]>(() => {
+  if (flowChapters.value.length) {
+    return flowChapters.value.map((ch) => ({
+      flowIndex: ch.flowIndex,
+      title: ch.title,
+      subtitle: ch.introduction,
+      flow: ch.flow,
+    }));
+  }
+  return (guide.value?.flows ?? []).map((item, idx) => ({
+    flowIndex: idx,
+    title: item.title,
+    subtitle: item.summary,
+    flow: item,
+  }));
+});
 const narrativeFlow = computed(() =>
   Boolean(flow.value?.steps.every((item) => item.narrative?.length)),
 );
@@ -125,6 +146,50 @@ function selectFlow(index: number) {
   flowIndex.value = index;
   stepIndex.value = 0;
 }
+function selectLiveStep(payload: { flowIndex: number; stepIndex: number }) {
+  flowIndex.value = payload.flowIndex;
+  stepIndex.value = payload.stepIndex;
+}
+function spotlightElement(id: string) {
+  highlightedTarget.value = id;
+  if (highlightTimer) clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => {
+    if (highlightedTarget.value === id) highlightedTarget.value = "";
+  }, 2400);
+  if (typeof document !== "undefined") {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const pane = el.closest(".flow-workbench-right") as HTMLElement | null;
+    if (pane && pane.scrollHeight > pane.clientHeight + 4) {
+      const paneRect = pane.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const targetTop = pane.scrollTop + (elRect.top - paneRect.top) - 20;
+      if (typeof pane.scrollTo === "function") {
+        pane.scrollTo({ top: Math.max(0, targetTop), behavior: "smooth" });
+        return;
+      }
+    }
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }
+}
+function jumpToFlow(targetFlowIndex: number) {
+  selectFlow(targetFlowIndex);
+  const run = () => spotlightElement(`flow-chapter-${targetFlowIndex}`);
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else run();
+}
+function jumpToStep(payload: { flowIndex: number; stepIndex: number }) {
+  selectLiveStep(payload);
+  const run = () =>
+    spotlightElement(`flow-step-${payload.flowIndex}-${payload.stepIndex}`);
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+  else run();
+}
+onBeforeUnmount(() => {
+  if (highlightTimer) clearTimeout(highlightTimer);
+});
 function relative(path: string) {
   return path.replace(`projects/${project.value?.id}/`, "");
 }
@@ -332,17 +397,11 @@ watch(
       <button class="explorer-start" @click="selectSection('flow')">
         <span
           ><AppIcon name="Workflow" :size="23" /><span
-            ><strong>{{
-              guide.purposeStory
-                ? "Xem ứng dụng xử lý một câu hỏi như thế nào"
-                : "Theo dõi từng bước bên trong"
-            }}</strong
-            ><small>{{
-              guide.purposeStory
-                ? "Tiếp tục sang phần Luồng hoạt động"
-                : guide.flows.length +
-                  " luồng · đầu vào, xử lý, đầu ra và code phụ trách"
-            }}</small></span
+            ><strong>Xem sơ đồ mô phỏng &amp; luồng hoạt động</strong
+            ><small
+              >Tương tác trực tiếp trên sơ đồ luồng động để lần theo từng bước
+              xử lý</small
+            ></span
           ></span
         ><AppIcon name="ArrowRight" :size="21" />
       </button>
@@ -350,65 +409,139 @@ watch(
 
     <section
       v-else-if="section === 'flow' && guide.flowStory"
-      class="explorer-content"
+      class="explorer-content flow-workbench-shell"
       aria-label="Luồng hoạt động"
     >
       <div class="explorer-section-heading">
-        <h2>{{ guide.flowStory.title }}</h2>
+        <div>
+          <span class="explorer-label">MÔ PHỎNG SONG SONG VỚI GIẢI THÍCH</span>
+          <h2>{{ guide.flowStory.title }}</h2>
+        </div>
+        <span class="explorer-hint">
+          Bấm mô phỏng hoặc danh sách bước bên trái để nhảy tới đúng phần chữ bên phải
+        </span>
       </div>
-      <article
-        class="flow-story flow-story-continuous"
-        aria-label="Bài giải thích luồng hoạt động"
-      >
-        <p class="flow-story-lead">{{ guide.flowStory.introduction }}</p>
-        <p v-if="guide.flowStory.background">
-          {{ guide.flowStory.background }}
-        </p>
-        <section
-          v-for="chapter in flowChapters"
-          :key="chapter.flowIndex"
-          class="flow-chapter"
-        >
-          <h3>{{ chapter.title }}</h3>
-          <p class="flow-chapter-intro">{{ chapter.introduction }}</p>
-          <p v-if="chapter.flow.example" class="flow-story-opening">
-            {{ chapter.flow.example }}
-          </p>
-          <ProjectDiagram
-            v-if="chapter.diagram && !chapter.diagram.stages?.length"
-            :definition="chapter.diagram"
+
+      <div class="flow-workbench">
+        <div class="flow-workbench-left">
+          <LiveFlowCanvas
+            v-if="liveFlowItems.length"
+            :project-id="project.id"
+            :items="liveFlowItems"
+            :active-flow-index="flowIndex"
+            :active-step-index="stepIndex"
+            @select-flow="selectFlow"
+            @select-step="selectLiveStep"
+            @jump-to-flow="jumpToFlow"
+            @jump-to-step="jumpToStep"
           />
+        </div>
+
+        <article
+          class="flow-story flow-story-continuous flow-workbench-right"
+          aria-label="Bài giải thích luồng hoạt động"
+        >
+          <p class="flow-story-lead">{{ guide.flowStory.introduction }}</p>
+          <p v-if="guide.flowStory.background" class="flow-story-bg">
+            {{ guide.flowStory.background }}
+          </p>
           <section
-            v-for="(item, index) in chapter.flow.steps"
-            :key="item.title"
-            class="flow-story-section"
+            v-for="(chapter, chIdx) in flowChapters"
+            :id="'flow-chapter-' + chapter.flowIndex"
+            :key="chapter.flowIndex"
+            class="flow-chapter"
+            :class="{
+              'is-active-chapter': chapter.flowIndex === flowIndex,
+              'is-spotlight':
+                highlightedTarget === 'flow-chapter-' + chapter.flowIndex,
+            }"
           >
-            <h4>{{ item.title }}</h4>
-            <p v-for="paragraph in item.narrative" :key="paragraph">
-              {{ paragraph }}
+            <div class="flow-chapter-head">
+              <span class="flow-chapter-pill">
+                LUỒNG {{ String(chIdx + 1).padStart(2, "0") }}
+              </span>
+              <button
+                type="button"
+                class="flow-sync-btn"
+                @click="selectFlow(chapter.flowIndex)"
+              >
+                <AppIcon name="Sparkles" :size="12" />
+                {{
+                  chapter.flowIndex === flowIndex
+                    ? "Đang chiếu bên trái"
+                    : "Chiếu luồng này ←"
+                }}
+              </button>
+            </div>
+            <h3>{{ chapter.title }}</h3>
+            <p class="flow-chapter-intro">{{ chapter.introduction }}</p>
+            <p v-if="chapter.flow.example" class="flow-story-opening">
+              {{ chapter.flow.example }}
             </p>
-            <template
-              v-for="stage in chapter.diagram?.stages"
-              :key="stage.diagram.title"
+            <ProjectDiagram
+              v-if="chapter.diagram && !chapter.diagram.stages?.length"
+              :definition="chapter.diagram"
+            />
+            <section
+              v-for="(item, index) in chapter.flow.steps"
+              :id="'flow-step-' + chapter.flowIndex + '-' + index"
+              :key="item.title"
+              class="flow-story-section flow-step-card"
+              :class="{
+                'is-active-step':
+                  chapter.flowIndex === flowIndex && index === stepIndex,
+                'is-spotlight':
+                  highlightedTarget ===
+                  'flow-step-' + chapter.flowIndex + '-' + index,
+              }"
             >
-              <ProjectDiagram
-                v-if="stage.afterStep === index"
-                :definition="stage.diagram"
-              />
-            </template>
-            <details class="flow-story-code">
-              <summary>Đọc code phụ trách phần này</summary>
-              <p>{{ item.technicalActor || item.actor }}</p>
-              <RouterLink class="explorer-source" :to="readerPath(item.file)">
-                <AppIcon name="FileCode2" :size="17" /><code>{{
-                  relative(item.file)
-                }}</code
-                ><AppIcon name="ArrowUpRight" :size="17" />
-              </RouterLink>
-            </details>
+              <div class="flow-step-card-top">
+                <span class="flow-step-badge">
+                  {{ String(index + 1).padStart(2, "0") }}
+                </span>
+                <span class="flow-step-actor">
+                  {{ item.technicalActor || item.actor }}
+                </span>
+                <button
+                  type="button"
+                  class="flow-sync-mini"
+                  @click="
+                    selectLiveStep({
+                      flowIndex: chapter.flowIndex,
+                      stepIndex: index,
+                    })
+                  "
+                >
+                  Chiếu ←
+                </button>
+              </div>
+              <h4>{{ item.title }}</h4>
+              <p v-for="paragraph in item.narrative" :key="paragraph">
+                {{ paragraph }}
+              </p>
+              <template
+                v-for="stage in chapter.diagram?.stages"
+                :key="stage.diagram.title"
+              >
+                <ProjectDiagram
+                  v-if="stage.afterStep === index"
+                  :definition="stage.diagram"
+                />
+              </template>
+              <details class="flow-story-code">
+                <summary>Đọc code phụ trách phần này</summary>
+                <p>{{ item.technicalActor || item.actor }}</p>
+                <RouterLink class="explorer-source" :to="readerPath(item.file)">
+                  <AppIcon name="FileCode2" :size="17" /><code>{{
+                    relative(item.file)
+                  }}</code
+                  ><AppIcon name="ArrowUpRight" :size="17" />
+                </RouterLink>
+              </details>
+            </section>
           </section>
-        </section>
-      </article>
+        </article>
+      </div>
     </section>
 
     <section
@@ -429,6 +562,17 @@ watch(
             : "Bấm một bước để xem bên trong"
         }}</span>
       </div>
+      <LiveFlowCanvas
+        v-if="liveFlowItems.length"
+        :project-id="project.id"
+        :items="liveFlowItems"
+        :active-flow-index="flowIndex"
+        :active-step-index="stepIndex"
+        @select-flow="selectFlow"
+        @select-step="selectLiveStep"
+        @jump-to-flow="jumpToFlow"
+        @jump-to-step="jumpToStep"
+      />
       <div class="explorer-flow-switch" aria-label="Chọn luồng">
         <button
           v-for="(item, index) in guide.flows"

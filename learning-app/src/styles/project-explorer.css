@@ -539,6 +539,168 @@
   border-radius: 14px;
   background: #fff;
 }
+/* Bố cục chia 2 nửa song song có cuộn dọc độc lập cho tab Luồng hoạt động */
+.flow-workbench {
+  display: grid;
+  grid-template-columns: minmax(380px, 44%) minmax(0, 56%);
+  gap: 20px;
+  align-items: stretch;
+  height: clamp(560px, calc(100vh - 150px), 860px);
+  margin-top: 16px;
+}
+.flow-workbench-left {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+.flow-story.flow-workbench-right {
+  max-width: none;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 24px 26px;
+  border-radius: 18px;
+}
+.flow-chapter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.flow-chapter-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eef4ff;
+  color: #2554c7;
+  border: 1px solid #d4e2ff;
+}
+.flow-chapter.is-active-chapter > .flow-chapter-head .flow-chapter-pill {
+  background: #2554c7;
+  color: #ffffff;
+  border-color: #2554c7;
+}
+.flow-sync-btn,
+.flow-sync-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #d9e3f4;
+  background: #f8fbff;
+  color: #3558a8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.flow-sync-btn:hover,
+.flow-sync-mini:hover {
+  border-color: #2554c7;
+  background: #edf3ff;
+}
+.flow-workbench-right .flow-chapter {
+  margin-top: 26px;
+  padding: 20px 20px 18px;
+  border: 1px solid #e6edf7;
+  border-radius: 16px;
+  background: #fafcff;
+}
+.flow-workbench-right .flow-chapter.is-active-chapter {
+  border-color: #93b4fb;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(37, 84, 199, 0.06);
+}
+.flow-workbench-right .flow-chapter > h3 {
+  font-size: 20px;
+  margin-bottom: 10px;
+}
+.flow-step-card {
+  margin-top: 16px !important;
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid #e5ecf6;
+  background: #ffffff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.flow-step-card.is-active-step {
+  border-color: #6366f1;
+  box-shadow: 0 4px 18px rgba(99, 102, 241, 0.12);
+}
+.flow-step-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.flow-step-badge {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #eef3ff;
+  color: #2554c7;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.flow-step-card.is-active-step .flow-step-badge {
+  background: #2554c7;
+  color: #ffffff;
+}
+.flow-step-actor {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flow-step-card-top .flow-sync-mini {
+  margin-left: auto;
+  flex: none;
+}
+.flow-step-card h4 {
+  margin: 0 0 10px !important;
+  font-size: 16.5px !important;
+  line-height: 1.45 !important;
+}
+.flow-step-card > p {
+  font-size: 14.2px !important;
+  line-height: 1.78 !important;
+  margin-bottom: 11px !important;
+}
+.flow-step-card .flow-story-code {
+  margin: 8px 0 0;
+}
+@media (max-width: 1024px) {
+  .flow-workbench {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .flow-workbench-left,
+  .flow-story.flow-workbench-right {
+    height: auto;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+}
 .project-run {
   max-width: 900px;
 }

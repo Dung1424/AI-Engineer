@@ -819,3 +819,612 @@
   border-color: #273754;
   color: #7c91b2;
 }
+
+/* ============================================================================
+   ĐỒNG BỘ TƯƠNG PHẢN TOÀN DIỆN DARK MODE (TOÀN BỘ APP HỌC)
+   ============================================================================ */
+
+/* 1. Thanh tab mở trang (PageTabs.vue) & Điều hướng chung */
+:root[data-theme="dark"] .open-pages {
+  background: #0f1626;
+  border-bottom-color: #233047;
+}
+
+:root[data-theme="dark"] .open-pages-label {
+  color: #8ea1be;
+}
+
+:root[data-theme="dark"] .open-page-tab {
+  color: #9cb0cc;
+}
+
+:root[data-theme="dark"] .open-page-tab:hover {
+  background: #172236;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .open-page-tab.is-active {
+  background: #18243a;
+  border-color: #2b3c5c;
+  color: #93c5fd;
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .open-page-tab.is-active::before {
+  background: #6094ff;
+}
+
+:root[data-theme="dark"] .page-tab-close,
+:root[data-theme="dark"] .close-other-tabs {
+  color: #8ea1be;
+}
+
+:root[data-theme="dark"] .page-tab-close:hover,
+:root[data-theme="dark"] .close-other-tabs:hover:not(:disabled) {
+  background: #223252;
+  color: #e6eefc;
+}
+
+:root[data-theme="dark"] .main-nav a,
+:root[data-theme="dark"] .stage-nav strong {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .stage-nav small,
+:root[data-theme="dark"] .sidebar-section-label,
+:root[data-theme="dark"] .back-link {
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .back-link:hover {
+  color: #93c5fd;
+}
+
+/* 2. Trang Chặng học (CourseView) & Trang chủ (HomeView) */
+:root[data-theme="dark"] .course-hero {
+  background: var(--tint);
+  border-color: #2d3c5c;
+}
+
+:root[data-theme="dark"] .course-hero p,
+:root[data-theme="dark"] .course-hero-meta,
+:root[data-theme="dark"] .course-hero .text-button {
+  color: #cbd8ee;
+}
+
+:root[data-theme="dark"] .course-hero .text-button:hover {
+  color: #ffffff;
+}
+
+:root[data-theme="dark"] .page-tabs {
+  background: transparent;
+  border-bottom-color: #233047;
+}
+
+:root[data-theme="dark"] .page-tabs button {
+  color: #9bb0cf;
+}
+
+:root[data-theme="dark"] .page-tabs button span {
+  background: #1b2840;
+  color: #cbd8ee;
+}
+
+:root[data-theme="dark"] .page-tabs button.active {
+  background: #172542;
+  color: #93c5fd;
+  border-bottom-color: #6094ff;
+}
+
+:root[data-theme="dark"] .page-tabs button.active span {
+  background: #254075;
+  color: #e0edff;
+}
+
+:root[data-theme="dark"] .setup-card,
+:root[data-theme="dark"] .module-heading,
+:root[data-theme="dark"] .rail-card {
+  background: #141d2f;
+  border-color: #233047;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .setup-card:hover,
+:root[data-theme="dark"] .module-heading:hover {
+  background: #19243b;
+  border-color: #32466a;
+}
+
+:root[data-theme="dark"] .setup-icon,
+:root[data-theme="dark"] .resource-icon,
+:root[data-theme="dark"] .resume-icon,
+:root[data-theme="dark"] .quick-icon,
+:root[data-theme="dark"] .practice-icon,
+:root[data-theme="dark"] .notebook-banner-icon,
+:root[data-theme="dark"] .library-file-icon,
+:root[data-theme="dark"] .search-result-icon,
+:root[data-theme="dark"] .floating-icon {
+  background: #1b2842;
+  color: #93c5fd;
+  border-color: #2c3e60;
+}
+
+:root[data-theme="dark"] .floating-icon.peach {
+  background: #2d2215;
+  color: #fbbf24;
+}
+
+:root[data-theme="dark"] .setup-card strong,
+:root[data-theme="dark"] .module-heading strong,
+:root[data-theme="dark"] .lesson-row strong,
+:root[data-theme="dark"] .rail-card strong,
+:root[data-theme="dark"] .rail-card h3 {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .setup-card small,
+:root[data-theme="dark"] .module-heading small,
+:root[data-theme="dark"] .lesson-row small,
+:root[data-theme="dark"] .rail-card p,
+:root[data-theme="dark"] .rail-card .eyebrow {
+  color: #9bb0cf;
+}
+
+:root[data-theme="dark"] .module-lessons {
+  border-top-color: #233047;
+  background: #101828;
+}
+
+:root[data-theme="dark"] .lesson-row {
+  border-color: #1f2d45;
+  color: #dce7fa;
+}
+
+:root[data-theme="dark"] .lesson-row:hover {
+  background: #18243b;
+}
+
+:root[data-theme="dark"] .lesson-status {
+  background: #1c2942;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .lesson-status.done,
+:root[data-theme="dark"] .mini-check {
+  background: #102a22;
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .progress-track,
+:root[data-theme="dark"] .card-divider {
+  background: #23314a;
+}
+
+:root[data-theme="dark"] .progress-ring:before {
+  background: #141d2f;
+}
+
+:root[data-theme="dark"] .rhythm-steps > div > span {
+  background: #1c2a44;
+  color: #93c5fd;
+}
+
+/* 3. Trình đọc bài học (ReaderView) & Thanh chuyển bài (LessonNavigation) */
+:root[data-theme="dark"] body:has(.reader-page),
+:root[data-theme="dark"] .reader-page {
+  background: #0d1321;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .lesson-navigation {
+  background: #141d2f;
+  border-color: #233047;
+}
+
+:root[data-theme="dark"] .lesson-step {
+  color: #cbd8ee;
+}
+
+:root[data-theme="dark"] .lesson-step:hover {
+  background: #1b2840;
+}
+
+:root[data-theme="dark"] .lesson-step-next {
+  background: #172745;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .lesson-step-next:hover {
+  background: #1f3359;
+}
+
+:root[data-theme="dark"] .math-block,
+:root[data-theme="dark"] .terminal-tip,
+:root[data-theme="dark"] .answer-gate,
+:root[data-theme="dark"] .storage-notice,
+:root[data-theme="dark"] .reader-toast {
+  background: #141e32;
+  border-color: #273754;
+  color: #dce7fa;
+}
+
+:root[data-theme="dark"] .terminal-tip code,
+:root[data-theme="dark"] .key-button {
+  background: #0e1626;
+  border-color: #2a3c5c;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .completion-icon {
+  background: #102a22;
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .lesson-pagination > a:hover,
+:root[data-theme="dark"] .search-result:hover,
+:root[data-theme="dark"] .search-result:focus-visible {
+  background: #1a263e;
+  border-color: #304469;
+}
+
+:root[data-theme="dark"] .notes-editor textarea {
+  background: #101829;
+  border-color: #2a3a58;
+  color: #e6eefc;
+}
+
+:root[data-theme="dark"] .skeleton-line {
+  background: #1c2840;
+}
+
+/* 4. Kho kiến thức, Thư viện & Sổ tay */
+:root[data-theme="dark"] .library-search,
+:root[data-theme="dark"] .library-tools select,
+:root[data-theme="dark"] .library-list,
+:root[data-theme="dark"] .glossary-quick-search,
+:root[data-theme="dark"] .empty-illustration {
+  background: #141d2f;
+  border-color: #233047;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .glossary-chip-top span,
+:root[data-theme="dark"] .file-code,
+:root[data-theme="dark"] .file-image {
+  background: #1a2844;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .knowledge-tabs > button.active {
+  background: #1c2d4d;
+  color: #f1f6ff;
+}
+
+/* 5. Khám phá 12 Dự án (ProjectDetailView — toàn bộ 5 tab) */
+:root[data-theme="dark"] .project-explorer {
+  color: #d5e1f2;
+  --explorer-border: #233047;
+}
+
+:root[data-theme="dark"] .explorer-sections,
+:root[data-theme="dark"] .explorer-layer-map,
+:root[data-theme="dark"] .explorer-flow-switch {
+  background: #111a2c;
+  border-color: #233047;
+}
+
+:root[data-theme="dark"] .explorer-sections > button {
+  color: #9bb0cf;
+}
+
+:root[data-theme="dark"] .explorer-sections > button.active {
+  background: #1b2a47;
+  color: #f1f6ff;
+  border-color: #324a78;
+}
+
+:root[data-theme="dark"] .explorer-purpose,
+:root[data-theme="dark"] .purpose-story,
+:root[data-theme="dark"] .explorer-scenario,
+:root[data-theme="dark"] .explorer-intro-grid > article,
+:root[data-theme="dark"] .explorer-concepts article,
+:root[data-theme="dark"] .explorer-flow-switch button,
+:root[data-theme="dark"] .flow-story,
+:root[data-theme="dark"] .explorer-steps button,
+:root[data-theme="dark"] .explorer-step-detail,
+:root[data-theme="dark"] .explorer-layer-detail,
+:root[data-theme="dark"] .explorer-layer-map button,
+:root[data-theme="dark"] .explorer-code-files > article,
+:root[data-theme="dark"] .explorer-resources,
+:root[data-theme="dark"] .explorer-ai-grid article,
+:root[data-theme="dark"] .explorer-storage,
+:root[data-theme="dark"] .explorer-limits,
+:root[data-theme="dark"] .explorer-startup,
+:root[data-theme="dark"] .explorer-exercises > article,
+:root[data-theme="dark"] .explorer-troubleshooting details,
+:root[data-theme="dark"] .run-account-table {
+  background: #141d2f;
+  border-color: #233047;
+  color: #d7e3f7;
+}
+
+:root[data-theme="dark"] .purpose-change article,
+:root[data-theme="dark"] .purpose-comparison,
+:root[data-theme="dark"] .explorer-verification,
+:root[data-theme="dark"] .explorer-input-output,
+:root[data-theme="dark"] .explorer-step-why,
+:root[data-theme="dark"] .explorer-model-status,
+:root[data-theme="dark"] .explorer-observe,
+:root[data-theme="dark"] .explorer-source,
+:root[data-theme="dark"] .explorer-step-controls button {
+  background: #101829;
+  border-color: #253552;
+  color: #d7e3f7;
+}
+
+:root[data-theme="dark"] .purpose-change article + article,
+:root[data-theme="dark"] .explorer-start,
+:root[data-theme="dark"] .explorer-flow-switch button.active,
+:root[data-theme="dark"] .explorer-steps button.active,
+:root[data-theme="dark"] .explorer-layer-map button.active {
+  background: #162646;
+  border-color: #365694;
+  color: #eef4ff;
+}
+
+:root[data-theme="dark"] .explorer-start:hover,
+:root[data-theme="dark"] .explorer-source:hover {
+  background: #1c3059;
+  border-color: #4f83f1;
+}
+
+:root[data-theme="dark"] .purpose-deliverable {
+  background: #102a22;
+  border-color: #1f5c49;
+  color: #a7f3d0;
+}
+
+:root[data-theme="dark"] .explorer-branch {
+  background: #2b2112;
+  border-color: #6b4f1d;
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .explorer-number,
+:root[data-theme="dark"] .scenario-marker,
+:root[data-theme="dark"] .step-dot,
+:root[data-theme="dark"] .explorer-exercise-number {
+  background: #1b2c4e;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .explorer-storage thead th,
+:root[data-theme="dark"] .run-account-table thead {
+  background: #18243b;
+  color: #f1f6ff;
+}
+
+:root[data-theme="dark"] .explorer-startup pre {
+  background: #0b111e;
+  border-color: #233047;
+  color: #d7e3f7;
+}
+
+:root[data-theme="dark"] .flow-story > p,
+:root[data-theme="dark"] .flow-chapter > p,
+:root[data-theme="dark"] .flow-story-section > p,
+:root[data-theme="dark"] .flow-story-code > p,
+:root[data-theme="dark"] .purpose-story p,
+:root[data-theme="dark"] .project-run p {
+  color: #cfdcf0;
+}
+
+:root[data-theme="dark"] .flow-story .flow-story-lead,
+:root[data-theme="dark"] .purpose-story .purpose-story-intro,
+:root[data-theme="dark"] .flow-chapter > h3,
+:root[data-theme="dark"] .flow-story-section > h3,
+:root[data-theme="dark"] .flow-chapter .flow-story-section > h4,
+:root[data-theme="dark"] .purpose-story h3,
+:root[data-theme="dark"] .project-run h3 {
+  color: #eef4ff;
+}
+
+:root[data-theme="dark"] .flow-story-opening,
+:root[data-theme="dark"] .run-separate {
+  border-color: #233047;
+}
+
+:root[data-theme="dark"] .flow-story-code summary,
+:root[data-theme="dark"] .purpose-example > summary,
+:root[data-theme="dark"] .run-links a,
+:root[data-theme="dark"] .run-setup-link,
+:root[data-theme="dark"] .run-separate summary {
+  color: #8ab4ff;
+}
+
+/* 6. Kiến trúc Blueprint, Kế hoạch triển khai & Sơ đồ Mermaid */
+:root[data-theme="dark"] .project-blueprint,
+:root[data-theme="dark"] .blueprint-document,
+:root[data-theme="dark"] .plan-deliveries article,
+:root[data-theme="dark"] .plan-phase-detail,
+:root[data-theme="dark"] .plan-supplement,
+:root[data-theme="dark"] .blueprint-class-detail,
+:root[data-theme="dark"] .blueprint-files article,
+:root[data-theme="dark"] .blueprint-files-planned article,
+:root[data-theme="dark"] .blueprint-composition,
+:root[data-theme="dark"] .plan-progress-note,
+:root[data-theme="dark"] .project-diagram,
+:root[data-theme="dark"] .project-diagram-dialog {
+  background: #141d2f;
+  border-color: #233047;
+  color: #d7e3f7;
+}
+
+:root[data-theme="dark"] .plan-phases,
+:root[data-theme="dark"] .blueprint-class-list,
+:root[data-theme="dark"] .blueprint-boundary,
+:root[data-theme="dark"] .project-diagram-viewport,
+:root[data-theme="dark"] .project-diagram-loading,
+:root[data-theme="dark"] .project-diagram-error {
+  background: #0f1727;
+  border-color: #233047;
+  color: #cbd8ee;
+}
+
+:root[data-theme="dark"] .plan-phases button:hover,
+:root[data-theme="dark"] .plan-phases button[aria-pressed="true"],
+:root[data-theme="dark"] .blueprint-class-list button:hover,
+:root[data-theme="dark"] .blueprint-class-list button[aria-pressed="true"],
+:root[data-theme="dark"] .blueprint-document:hover,
+:root[data-theme="dark"] .project-diagram-controls button {
+  background: #1a2946;
+  border-color: #365694;
+  color: #eef4ff;
+}
+
+:root[data-theme="dark"] .project-diagram-controls button:hover:not(:disabled) {
+  background: #243963;
+}
+
+:root[data-theme="dark"] .project-blueprint .architecture-table thead,
+:root[data-theme="dark"] .blueprint-table-scroll th,
+:root[data-theme="dark"] .blueprint-status span,
+:root[data-theme="dark"] .blueprint-phase-tag,
+:root[data-theme="dark"] .blueprint-files h4 > span,
+:root[data-theme="dark"] .plan-phases button[aria-pressed="true"] > span {
+  background: #192640;
+  color: #93c5fd;
+  border-color: #2b3f63;
+}
+
+:root[data-theme="dark"] .plan-acceptance {
+  background: #102a22;
+  border-color: #1f5c49;
+  color: #a7f3d0;
+}
+
+:root[data-theme="dark"] .blueprint-design-note,
+:root[data-theme="dark"] .architecture-section > .architecture-note {
+  background: #261e12;
+  border-color: #664c1f;
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .project-diagram-viewport svg {
+  filter: invert(0.88) hue-rotate(180deg);
+}
+
+/* 7. CodeLab & CopyValue */
+:root[data-theme="dark"] .code-lab,
+:root[data-theme="dark"] .lab-preview,
+:root[data-theme="dark"] .lab-artifact,
+:root[data-theme="dark"] .lab-guidance {
+  background: #141d2f;
+  border-color: #233047;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .lab-toolbar,
+:root[data-theme="dark"] .lab-dialog-header,
+:root[data-theme="dark"] .lab-draft-status,
+:root[data-theme="dark"] .lab-language,
+:root[data-theme="dark"] .lab-inputs textarea,
+:root[data-theme="dark"] .lab-inputs input,
+:root[data-theme="dark"] .lab-inputs select {
+  background: #101829;
+  border-color: #233047;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .copy-value code {
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .copy-value button {
+  background: #18243b;
+  border-color: #2b3f63;
+  color: #93c5fd;
+}
+
+:root[data-theme="dark"] .copy-value button:hover {
+  background: #213252;
+}
+
+:root[data-theme="dark"] .lab-notice,
+:root[data-theme="dark"] .lab-stale {
+  background: #261e12;
+  border-color: #664c1f;
+  color: #fde68a;
+}
+
+:root[data-theme="dark"] .lab-error {
+  background: #2f161a;
+  border-color: #6b2630;
+  color: #fca5a5;
+}
+
+/* 8. Toàn bộ Interactive Playgrounds (Math / ML / DL / LLM / Workflow / Python / MLOps) */
+:root[data-theme="dark"] .math-lab,
+:root[data-theme="dark"] .math-lab-visual,
+:root[data-theme="dark"] .dl-shape-card,
+:root[data-theme="dark"] .dl-step-log,
+:root[data-theme="dark"] .cv-row {
+  background: #141d2f;
+  border-color: #25344f;
+  color: #e2eaf6;
+}
+
+:root[data-theme="dark"] .math-lab-pill,
+:root[data-theme="dark"] .math-presets button,
+:root[data-theme="dark"] .math-metric,
+:root[data-theme="dark"] .math-callout,
+:root[data-theme="dark"] .matrix-grid,
+:root[data-theme="dark"] .m-cell,
+:root[data-theme="dark"] .chain-node,
+:root[data-theme="dark"] .dl-step-head,
+:root[data-theme="dark"] .dl-cell,
+:root[data-theme="dark"] .llm-text-input,
+:root[data-theme="dark"] .llm-mask-cell,
+:root[data-theme="dark"] .llm-chunk-track,
+:root[data-theme="dark"] .llm-move-btn,
+:root[data-theme="dark"] .sm-track {
+  background: #0f1727;
+  border-color: #263652;
+  color: #dce7fa;
+}
+
+:root[data-theme="dark"] .m-cell.hlCol,
+:root[data-theme="dark"] .dl-cell.out,
+:root[data-theme="dark"] .dl-layer-row.trainable,
+:root[data-theme="dark"] .cm-tp,
+:root[data-theme="dark"] .cm-tn {
+  background: #102a22;
+  border-color: #1f5c49;
+  color: #6ee7b7;
+}
+
+:root[data-theme="dark"] .math-metric.warn,
+:root[data-theme="dark"] .math-callout.tone-leak_scaler,
+:root[data-theme="dark"] .math-callout.tone-leak_future,
+:root[data-theme="dark"] .cm-fp,
+:root[data-theme="dark"] .cm-fn,
+:root[data-theme="dark"] .ts-row.flagged,
+:root[data-theme="dark"] .b-fp {
+  background: #2f161a;
+  border-color: #6b2630;
+  color: #fca5a5;
+}
+
+:root[data-theme="dark"] .dl-cell.pad,
+:root[data-theme="dark"] .dl-layer-row.frozen,
+:root[data-theme="dark"] .llm-mask-cell.masked {
+  background: #182338;
+  color: #94a3b8;
+}
+
+:root[data-theme="dark"] .llm-mask-cell.head,
+:root[data-theme="dark"] .cv-blk.val,
+:root[data-theme="dark"] .sb-va {
+  background: #192b4e;
+  color: #93c5fd;
+}

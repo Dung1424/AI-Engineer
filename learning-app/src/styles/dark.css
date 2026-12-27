@@ -796,3 +796,26 @@
 :root[data-theme="dark"] .flow-step-actor {
   color: #94a3b8;
 }
+
+:root[data-theme="dark"] .sidebar-toggle-dock {
+  background: linear-gradient(180deg, rgba(16, 24, 40, 0.78), #101828 28%);
+  border-top-color: #212e45;
+}
+
+:root[data-theme="dark"] .sidebar-rail-toggle {
+  background: #121c2e;
+  border-color: #25344f;
+  color: #9bb0cf;
+}
+
+:root[data-theme="dark"] .sidebar-rail-toggle:hover {
+  background: #182640;
+  border-color: #4f83f1;
+  color: #e6eefc;
+}
+
+:root[data-theme="dark"] .sidebar-toggle-kbd {
+  background: #0d1526;
+  border-color: #273754;
+  color: #7c91b2;
+}

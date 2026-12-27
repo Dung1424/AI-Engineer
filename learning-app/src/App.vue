@@ -18,12 +18,29 @@ import type { Catalog } from "./types";
 import AppIcon from "./components/AppIcon.vue";
 import SearchDialog from "./components/SearchDialog.vue";
 import PageTabs from "./components/PageTabs.vue";
+const SIDEBAR_STORAGE_KEY = "ai-path.sidebar.collapsed";
+function readSidebarCollapsed(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 const catalog = shallowRef<Catalog>(),
   learning = shallowRef<LearningStore>(),
   loading = ref(true),
   error = ref(""),
   searchOpen = ref(false),
-  sidebarOpen = ref(false);
+  sidebarOpen = ref(false),
+  sidebarCollapsed = ref(readSidebarCollapsed());
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value;
+  try {
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, sidebarCollapsed.value ? "1" : "0");
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn storage
+  }
+}
 const { theme, toggleTheme } = useTheme();
 const route = useRoute();
 // Dependencies được provide bằng object ổn định trước khi khởi tạo các trang con.
@@ -86,6 +103,9 @@ function keyboard(event: KeyboardEvent) {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
     event.preventDefault();
     searchOpen.value = !searchOpen.value;
+  } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+    event.preventDefault();
+    toggleSidebar();
   }
 }
 function reload() {
@@ -111,7 +131,7 @@ onBeforeUnmount(() => {
     <p>{{ error || "Đang chuẩn bị nội dung…" }}</p>
     <button class="primary-button" @click="reload">Tải lại trang</button>
   </div>
-  <div v-else class="app-shell">
+  <div v-else class="app-shell" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
     <a class="skip-link" href="#main-content">Đến nội dung chính</a
     ><button
       v-if="sidebarOpen"
@@ -120,7 +140,7 @@ onBeforeUnmount(() => {
       @click="sidebarOpen = false"
     ></button>
     <aside class="app-sidebar" :class="{ open: sidebarOpen }">
-      <RouterLink to="/" class="brand"
+      <RouterLink to="/" class="brand" title="AI Path · Tổng quan"
         ><span class="brand-mark"
           ><svg viewBox="0 0 40 40" fill="none">
             <path
@@ -130,30 +150,39 @@ onBeforeUnmount(() => {
               stroke-linecap="round"
               stroke-linejoin="round"
             /></svg></span
-        ><span
+        ><span class="brand-copy"
           ><strong>AI Path<span class="brand-dot">.</span></strong
           ><small>HỌC TỪNG BƯỚC, HIỂU TỪ GỐC</small></span
         ></RouterLink
       >
       <div class="sidebar-section-label">KHÔNG GIAN CỦA BẠN</div>
       <nav aria-label="Điều hướng chính" class="main-nav">
-        <RouterLink to="/" :class="{ active: route.name === 'home' }"
+        <RouterLink
+          to="/"
+          title="Tổng quan"
+          :class="{ active: route.name === 'home' }"
           ><AppIcon name="LayoutDashboard" /><span>Tổng quan</span></RouterLink
         ><RouterLink
           to="/projects"
+          :title="'Dự án thực hành (' + catalog.projects.length + ')'"
           :class="{ active: route.name === 'projects' || !!activeProject }"
           ><AppIcon name="FolderOpen" /><span>Dự án thực hành</span
           ><span class="nav-count">{{
             catalog.projects.length
           }}</span></RouterLink
-        ><RouterLink to="/knowledge" :class="{ active: inKnowledge }"
+        ><RouterLink
+          to="/knowledge"
+          title="Kho kiến thức"
+          :class="{ active: inKnowledge }"
           ><AppIcon name="BookOpen" /><span>Kho kiến thức</span></RouterLink
         ><RouterLink
           to="/practice"
+          title="Luyện thi & Phỏng vấn"
           :class="{ active: route.name === 'practice' }"
           ><AppIcon name="ClipboardCheck" /><span>Luyện thi &amp; Phỏng vấn</span></RouterLink
         ><RouterLink
           to="/notebook"
+          title="Sổ tay của tôi"
           :class="{ active: route.name === 'notebook' }"
           ><AppIcon name="NotebookPen" /><span>Sổ tay của tôi</span></RouterLink
         >
@@ -166,6 +195,12 @@ onBeforeUnmount(() => {
           v-for="course in catalog.courses"
           :key="course.id"
           :to="'/learn/' + course.id"
+          :title="
+            'Chặng ' +
+            String(course.number).padStart(2, '0') +
+            ' · ' +
+            course.shortTitle
+          "
           :class="[
             { active: activeCourse?.id === course.id },
             'tone-' + course.color,
@@ -192,6 +227,26 @@ onBeforeUnmount(() => {
       <div class="sidebar-footer">
         <span class="status-dot"></span> Không gian học cá nhân
         <span>v1.0</span>
+      </div>
+      <div class="sidebar-toggle-dock">
+        <button
+          type="button"
+          class="sidebar-rail-toggle"
+          :aria-label="
+            sidebarCollapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'
+          "
+          :title="
+            sidebarCollapsed ? 'Mở rộng thanh bên (⌘B)' : 'Thu gọn thanh bên (⌘B)'
+          "
+          @click="toggleSidebar"
+        >
+          <AppIcon
+            :name="sidebarCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'"
+            :size="17"
+          />
+          <span class="sidebar-toggle-text">Thu gọn</span>
+          <kbd class="sidebar-toggle-kbd">⌘B</kbd>
+        </button>
       </div>
     </aside>
     <div class="workspace">

@@ -28,6 +28,33 @@ const featured: Record<string, ReferenceDetails> = {
     color: "teal",
     language: "Tiếng Việt",
   },
+  "docs/AI_COST_LATENCY_STACK.md": {
+    title: "Chi phí, VRAM, Độ trễ & Chọn Stack AI",
+    description:
+      "Công thức nhẩm VRAM GPU (7B–70B), ước tính chi phí token, ngân sách độ trễ TTFT/WebRTC và ma trận chọn công nghệ.",
+    topic: "Hiệu năng & Chi phí",
+    icon: "ChartNoAxesCombined",
+    color: "emerald",
+    language: "Tiếng Việt",
+  },
+  "docs/AI_DEBUGGING_PLAYBOOK.md": {
+    title: "Sổ tay Gỡ lỗi & Xử lý Sự cố AI",
+    description:
+      "Tra cứu nhanh theo Triệu chứng → Nguyên nhân gốc → Cách sửa cho ML/DL, RAG, Agent, Voice và Computer Vision.",
+    topic: "Gỡ lỗi thực chiến",
+    icon: "AlertTriangle",
+    color: "rose",
+    language: "Tiếng Việt",
+  },
+  "docs/AI_EVAL_AND_SECURITY.md": {
+    title: "Đánh giá (Eval) & An toàn Hệ thống AI",
+    description:
+      "Bảng Metric chuẩn cho từng bài toán, cách dựng Golden Dataset, LLM-as-a-Judge và checklist bảo mật OWASP LLM.",
+    topic: "Eval & Bảo mật",
+    icon: "ShieldCheck",
+    color: "indigo",
+    language: "Tiếng Việt",
+  },
   "docs/GLOSSARY.md": {
     title: "Sổ tay thuật ngữ AI Engineer",
     description:
@@ -40,11 +67,11 @@ const featured: Record<string, ReferenceDetails> = {
   "docs/AI Engineer Roadmap.md": {
     title: "Lộ trình AI Engineer mở rộng",
     description:
-      "Tham khảo bức tranh kiến thức rộng hơn và các hướng phát triển sau những chặng nền tảng.",
+      "Tóm lược tiếng Việt đối chiếu 7 chặng học cùng tài liệu tham khảo 17 Phase từ nền tảng tới production.",
     topic: "Lộ trình tham khảo",
     icon: "Map",
     color: "orange",
-    language: "Tiếng Anh",
+    language: "Việt – Anh",
   },
 };
 

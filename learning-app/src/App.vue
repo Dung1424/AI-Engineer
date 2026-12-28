@@ -12,7 +12,7 @@ import { useRoute } from "vue-router";
 import { catalogKey, learningKey } from "./context";
 import { createLearning, type LearningStore } from "./composables/useLearning";
 import { useTheme } from "./composables/useTheme";
-import { loadCatalog, readerPath } from "./services/content";
+import { loadCatalog } from "./services/content";
 import { isReferenceDocument } from "./services/references";
 import type { Catalog } from "./types";
 import AppIcon from "./components/AppIcon.vue";
@@ -216,19 +216,11 @@ onBeforeUnmount(() => {
             :size="16" /><span v-else class="stage-nav-dot"></span
         ></RouterLink>
       </nav>
-      <div class="sidebar-bottom">
-        <div class="small-spark"><AppIcon name="Lightbulb" :size="20" /></div>
-        <strong>Hiểu một chút, mỗi ngày.</strong>
-        <p>Đọc, tự làm rồi mới đối chiếu. Không cần vội để đi xa.</p>
-        <RouterLink :to="readerPath(learning.resume.value)"
-          >Tiếp tục hành trình <AppIcon name="ArrowRight" :size="15"
-        /></RouterLink>
-      </div>
-      <div class="sidebar-footer">
-        <span class="status-dot"></span> Không gian học cá nhân
-        <span>v1.0</span>
-      </div>
       <div class="sidebar-toggle-dock">
+        <div class="sidebar-footer">
+          <span class="status-dot"></span>
+          <span>Không gian học · v1.0</span>
+        </div>
         <button
           type="button"
           class="sidebar-rail-toggle"
@@ -242,10 +234,8 @@ onBeforeUnmount(() => {
         >
           <AppIcon
             :name="sidebarCollapsed ? 'PanelLeftOpen' : 'PanelLeftClose'"
-            :size="17"
+            :size="16"
           />
-          <span class="sidebar-toggle-text">Thu gọn</span>
-          <kbd class="sidebar-toggle-kbd">⌘B</kbd>
         </button>
       </div>
     </aside>

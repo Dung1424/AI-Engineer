@@ -1,3 +1,21 @@
+# Lộ trình AI Engineer mở rộng (Tóm lược Tiếng Việt + Bản gốc 17 Phase)
+
+> **Bản tóm lược Tiếng Việt (đối chiếu trực tiếp với 7 Chặng & 12 Repo trên AI Path):**
+>
+> Tài liệu tham khảo gốc bên dưới chia con đường AI Engineer thành **17 giai đoạn (Phase 0 → Phase 17)**. Bạn có thể dùng bảng đối chiếu dưới đây để biết mình đã đi tới đâu và phần nào dùng để đọc mở rộng thêm:
+>
+> | Nhóm kỹ năng trong Roadmap | Tương ứng trên AI Path | Trọng tâm thực chiến cần nắm |
+> | --- | --- | --- |
+> | **Phase 0 – 2**: Tư duy, Python Async, Toán & Xác suất | **Chặng 01 & Chặng 02** | Python `async/await`, vector/ma trận, gradient, xác suất & kiểm định |
+> | **Phase 3 – 4**: Machine Learning & Deep Learning | **Chặng 03 & Chặng 04** | Chống Leakage, Pipeline, PyTorch Autograd, `eval()`, CNN/ResNet |
+> | **Phase 5 – 8**: Transformer, LLM API, Multi-LLM & RAG | **Chặng 05** · Repo 01, 02, 05 | Token/Attention, Hybrid Search (BM25 + Vector + RRF), Rerank, Grounding & RBAC |
+> | **Phase 9 & 14**: AI Agents, Tool Calling, SQL & pgvector | **Chặng 06** · Repo 08, 10 | Bounded Agent, Allowlist, MCP, LangGraph Checkpoint (HITL), Idempotency & `409 Conflict` |
+> | **Phase 10 & 16**: Fine-tuning & Alignment (LoRA, QLoRA, DPO, RLHF) | **Chặng 05 & Chặng 07** | Khi nào dùng Prompt/RAG vs khi nào mới cần LoRA/QLoRA & DPO |
+> | **Phase 11**: Multimodal (Vision, OCR, Voice, Video) | **Repo 03, 04, 07, 11, 12** | PaddleOCR, Vision Moderation, Whisper ASR, LiveKit WebRTC + Silero VAD, YOLO11 + ByteTrack |
+> | **Phase 12, 13, 15, 17**: MLOps, System Design, Quantization & Safety | **Chặng 07** · 3 Cẩm nang thực chiến | Docker, vLLM, KV Cache, Quantization (FP8/Q4), PSI Data Drift, Golden Eval & OWASP LLM |
+>
+> ---
+
 # Ultimate AI Engineer Roadmap 2026 🔥
 ### From Zero to Production-Grade AI Systems
 

@@ -18,7 +18,7 @@ const catalog = JSON.parse(
 const venvPython = path.resolve("runtime/python/bin/python");
 const pythonBin = existsSync(venvPython) ? venvPython : "python3";
 
-describe("Bộ 98 thử thách thực hành mới cho đủ 7 chặng (49 phần học)", () => {
+describe("Bộ 106 thử thách thực hành mới cho đủ 7 chặng (53 phần học)", () => {
   it("mọi phần học (không tính 00-setup) của cả 7 chặng đều có ít nhất 2 thử thách rõ ràng", () => {
     const ids = new Set<string>();
     let moduleCount = 0;
@@ -38,12 +38,12 @@ describe("Bộ 98 thử thách thực hành mới cho đủ 7 chặng (49 phần
         }
       }
     }
-    expect(moduleCount).toBe(49);
-    expect(ALL_MODULE_LABS.length).toBe(49);
-    expect(ids.size).toBe(98);
+    expect(moduleCount).toBe(53);
+    expect(ALL_MODULE_LABS.length).toBe(53);
+    expect(ids.size).toBe(106);
   });
 
-  it("chạy thật Python kiểm chứng 98/98 đáp án mẫu vượt qua 100% test case", () => {
+  it("chạy thật Python kiểm chứng 106/106 đáp án mẫu vượt qua 100% test case", () => {
     const failures: string[] = [];
     for (const lab of ALL_MODULE_LABS) {
       for (const ch of lab.challenges) {

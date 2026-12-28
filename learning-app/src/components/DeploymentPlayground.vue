@@ -5,7 +5,8 @@ export type DeployLabMode =
   | "docker-size"
   | "ci-gate"
   | "scaling-cost"
-  | "slo-rollback";
+  | "slo-rollback"
+  | "gpu-vram";
 
 const props = defineProps<{
   path: string;
@@ -16,6 +17,7 @@ const LAB_OPTIONS: { id: DeployLabMode; label: string }[] = [
   { id: "ci-gate", label: "CI/CD Release Gate" },
   { id: "scaling-cost", label: "Workers & Chi phí" },
   { id: "slo-rollback", label: "SLO & Rollback" },
+  { id: "gpu-vram", label: "GPU VRAM & vLLM" },
 ];
 
 function inferMode(path: string): DeployLabMode | null {
@@ -25,6 +27,10 @@ function inferMode(path: string): DeployLabMode | null {
   if (path.includes("02-ci-cd-and-testing/")) return "ci-gate";
   if (path.includes("03-serving-and-scaling/")) return "scaling-cost";
   if (path.includes("04-observability-and-portfolio/")) return "slo-rollback";
+  if (path.includes("05-gpu-inference-and-vllm/")) return "gpu-vram";
+  if (path.includes("06-llmops-and-guardrails/")) return "scaling-cost";
+  if (path.includes("07-async-queues-and-production/")) return "slo-rollback";
+  if (path.includes("08-ai-system-design-and-capstone/")) return "gpu-vram";
   return null;
 }
 
@@ -120,6 +126,30 @@ const opsVerdict = computed(() => {
     level: "ỔN ĐỊNH TRONG NGƯỠNG SLO",
     bad: false,
     detail: "Độ trễ, tỷ lệ lỗi và độ trôi dữ liệu (PSI) đều nằm trong vùng an toàn.",
+  };
+});
+
+/* ===== 5. GPU VRAM, Quantization & vLLM Simulator ===== */
+const modelSizeB = ref<7 | 14 | 32 | 70>(14);
+const quantMode = ref<"fp16" | "fp8" | "q4">("q4");
+const gpuVramGb = ref<16 | 24 | 40 | 80>(24);
+const concurrentUsers = ref(8);
+
+const vramStats = computed(() => {
+  const bpp = quantMode.value === "fp16" ? 2.0 : quantMode.value === "fp8" ? 1.0 : 0.6;
+  const weightsGb = Number((modelSizeB.value * bpp).toFixed(1));
+  const kvCacheGb = Number((0.025 * modelSizeB.value * concurrentUsers.value).toFixed(1));
+  const overheadGb = Number((1.4 + 0.08 * weightsGb).toFixed(1));
+  const totalGb = Number((weightsGb + kvCacheGb + overheadGb).toFixed(1));
+  const fits = totalGb <= gpuVramGb.value;
+  return {
+    weightsGb,
+    kvCacheGb,
+    totalGb,
+    fits,
+    verdict: fits
+      ? `VỪA GPU ${gpuVramGb.value} GB (dư ${(gpuVramGb.value - totalGb).toFixed(1)} GB cho KV Cache)`
+      : `TRÀN VRAM (+${(totalGb - gpuVramGb.value).toFixed(1)} GB) → Sẽ nổ CUDA OOM!`,
   };
 });
 </script>
@@ -266,7 +296,7 @@ const opsVerdict = computed(() => {
     </div>
 
     <!-- 4. SLO, Drift & Rollback -->
-    <div v-else class="math-lab-grid">
+    <div v-else-if="activeMode === 'slo-rollback'" class="math-lab-grid">
       <div class="math-lab-controls">
         <label>
           <span>Độ trễ <code>p95</code> = <strong>{{ p95Ms }} ms</strong> (ngưỡng báo động ≥ 2500ms)</span>
@@ -289,6 +319,71 @@ const opsVerdict = computed(() => {
         >
           <span>{{ opsVerdict.detail }}</span>
           <strong>{{ opsVerdict.level }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. GPU VRAM, Quantization & vLLM -->
+    <div v-else class="math-lab-grid">
+      <div class="math-lab-controls">
+        <div class="lab-preset-row">
+          <button
+            v-for="sz in ([7, 14, 32, 70] as const)"
+            :key="sz"
+            :class="{ active: modelSizeB === sz }"
+            @click="modelSizeB = sz"
+          >
+            {{ sz }}B
+          </button>
+        </div>
+        <div class="lab-preset-row">
+          <button :class="{ active: quantMode === 'fp16' }" @click="quantMode = 'fp16'">
+            FP16 (2B)
+          </button>
+          <button :class="{ active: quantMode === 'fp8' }" @click="quantMode = 'fp8'">
+            FP8 / INT8 (1B)
+          </button>
+          <button :class="{ active: quantMode === 'q4' }" @click="quantMode = 'q4'">
+            Q4 / AWQ (0.6B)
+          </button>
+        </div>
+        <div class="lab-preset-row">
+          <button
+            v-for="g in ([16, 24, 40, 80] as const)"
+            :key="g"
+            :class="{ active: gpuVramGb === g }"
+            @click="gpuVramGb = g"
+          >
+            GPU {{ g }} GB
+          </button>
+        </div>
+        <label>
+          <span>Số người dùng đồng thời (vLLM KV Cache) = <strong>{{ concurrentUsers }}</strong></span>
+          <input v-model.number="concurrentUsers" type="range" min="1" max="32" step="1" />
+        </label>
+      </div>
+      <div class="math-lab-visual dl-layer-stack">
+        <div class="math-lab-metrics">
+          <div>
+            <small>Trọng số (Weights)</small>
+            <strong>{{ vramStats.weightsGb }} GB</strong>
+          </div>
+          <div>
+            <small>KV Cache ({{ concurrentUsers }} user)</small>
+            <strong>{{ vramStats.kvCacheGb }} GB</strong>
+          </div>
+          <div>
+            <small>Tổng VRAM cần</small>
+            <strong>{{ vramStats.totalGb }} GB</strong>
+          </div>
+        </div>
+        <div
+          class="dl-layer-row"
+          :class="{ trainable: vramStats.fits }"
+          :style="!vramStats.fits ? 'background:#fef2f2;border-color:#fecaca;color:#991b1b' : ''"
+        >
+          <span>{{ vramStats.verdict }}</span>
+          <strong>{{ vramStats.fits ? "CHẠY MƯỢT" : "OOM" }}</strong>
         </div>
       </div>
     </div>

@@ -1,6 +1,38 @@
-# Tiến độ Chặng 7 — Triển khai Production & MLOps
+# Tiến độ Chặng 7 — Triển khai Production, MLOps & AI System Design
 
-- [ ] Phần 01 — Multi-stage Docker, Secrets, Lockfile, Healthcheck & Non-root
-- [ ] Phần 02 — CI/CD GitHub Actions, Test phân tầng, Evaluation Gate & Smoke Test
-- [ ] Phần 03 — FastAPI Workers, ONNX/vLLM, Concurrency Limit, Cloud & Quản trị chi phí
-- [ ] Phần 04 — Structured Logging, p95/SLO, PSI Drift, Rollback & Đóng gói Portfolio phỏng vấn
+- [ ] **Phần 01 — Đóng gói & Docker** (3 bài)
+  - [ ] Bài 01.01 — Dockerfile đa tầng (Multi-stage) cho dịch vụ Python AI
+  - [ ] Bài 01.02 — Quản lý Secrets, Biến môi trường & Tái lập bằng Lockfile
+  - [ ] Bài 01.03 — Tối ưu Image, Healthcheck & Bảo mật Non-root
+- [ ] **Phần 02 — CI/CD & Kiểm thử tự động** (3 bài)
+  - [ ] Bài 02.01 — Thiết kế CI Pipeline (GitHub Actions) cho dự án AI
+  - [ ] Bài 02.02 — Kiểm thử 4 tầng & Evaluation Gate chống tụt chất lượng
+  - [ ] Bài 02.03 — Post-deploy Smoke Tests & An toàn phát hành
+- [ ] **Phần 03 — Serving, Scaling & Chi phí** (3 bài)
+  - [ ] Bài 03.01 — FastAPI Workers, Async vs Sync & Streaming SSE
+  - [ ] Bài 03.02 — Phục vụ Model (ONNX/vLLM) & Giới hạn tài nguyên
+  - [ ] Bài 03.03 — Triển khai Cloud & Kiểm soát chi phí Token
+- [ ] **Phần 04 — Observability & Portfolio** (3 bài)
+  - [ ] Bài 04.01 — Structured Logging, Metrics (`p95`) & Cảnh báo SLO
+  - [ ] Bài 04.02 — Giám sát Data Drift (`PSI`), Phiên bản hóa & Rollback
+  - [ ] Bài 04.03 — Đóng gói Portfolio & Kịch bản Phỏng vấn AI Engineer
+- [ ] **Phần 05 — GPU, Quantization & Suy luận tốc độ cao** (4 bài)
+  - [ ] Bài 05.01 — CPU vs GPU (CUDA / Apple MPS) & Công thức tính VRAM
+  - [ ] Bài 05.02 — Quantization: FP16/BF16, INT8/FP8 và INT4 (AWQ / GGUF)
+  - [ ] Bài 05.03 — KV Cache, PagedAttention & vLLM Continuous Batching
+  - [ ] Bài 05.04 — ONNX Runtime & Tối ưu suy luận nhẹ trên CPU/Edge
+- [ ] **Phần 06 — LLMOps: Routing, Caching & Guardrails** (4 bài)
+  - [ ] Bài 06.01 — Model Routing, Multi-Provider Fallback & Circuit Breaker
+  - [ ] Bài 06.02 — Prompt Caching, Exact Cache & Semantic Cache
+  - [ ] Bài 06.03 — Prompt Registry, Phiên bản hóa & A/B Testing
+  - [ ] Bài 06.04 — Guardrails đầu vào/đầu ra, Che PII & Rate Limiting theo Token
+- [ ] **Phần 07 — Hàng đợi nền, Dữ liệu Production & Phát hành** (4 bài)
+  - [ ] Bài 07.01 — Hàng đợi nền (Job Queues) & Pattern `202 Accepted`
+  - [ ] Bài 07.02 — Vận hành Database & Vector DB (`pgvector`) không Downtime
+  - [ ] Bài 07.03 — Shadow Mode, Canary Rollout & Rollback an toàn
+  - [ ] Bài 07.04 — Xử lý Sự cố AI trên Production & Viết Runbook vận hành
+- [ ] **Phần 08 — Thiết kế Hệ thống AI & Production Readiness** (4 bài)
+  - [ ] Bài 08.01 — Khung 5 bước Thiết kế Hệ thống AI
+  - [ ] Bài 08.02 — Case Study: Thiết kế Hệ thống RAG + Agent 100.000 lượt/ngày
+  - [ ] Bài 08.03 — Case Study: Thiết kế Voice WebRTC (<800ms) & Video Multi-Camera
+  - [ ] Bài 08.04 — Production Readiness Review (PRR) cho 12 Repo & Portfolio

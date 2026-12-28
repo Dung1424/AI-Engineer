@@ -108,13 +108,13 @@ export const stageDefinitions = [
     shortTitle: "Triển khai & MLOps",
     eyebrow: "ĐƯA AI RA PRODUCTION",
     description:
-      "Đóng gói Docker, CI/CD, Eval Gate, tối ưu FastAPI/VRAM, giám sát drift và chuẩn bị portfolio.",
+      "Docker, CI/CD, GPU/Quantization/vLLM, LLMOps (Routing, Cache, Guardrails), Canary Rollout và AI System Design.",
     icon: "Rocket",
     color: "emerald",
-    duration: "4 tuần tham khảo",
+    duration: "5 tuần tham khảo",
     outcome:
-      "Đóng gói, kiểm thử tự động, triển khai an toàn và thuyết trình hệ thống AI thực tế.",
-    tags: ["Docker", "CI/CD", "MLOps"],
+      "Đóng gói, tối ưu GPU/vLLM, kiểm thử tự động, phát hành an toàn và thiết kế hệ thống AI cấp production.",
+    tags: ["Docker", "vLLM & GPU", "LLMOps", "System Design"],
   },
 ];
 export const contentRoots = [

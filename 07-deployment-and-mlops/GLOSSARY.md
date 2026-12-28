@@ -1,10 +1,21 @@
-# Từ vựng Chặng 7 — Triển khai Production & MLOps
+# Từ vựng Chặng 7 — Triển khai Production, MLOps & AI System Design
 
-- **Multi-stage Docker Build:** Tách giai đoạn biên dịch (`builder`) khỏi giai đoạn chạy (`runtime`) để loại bỏ trình biên dịch, cache và giảm mạnh dung lượng image.
-- **Liveness vs Readiness Probe:** `Liveness` kiểm tra tiến trình còn sống; `Readiness` kiểm tra model/index đã nạp xong để Load Balancer bắt đầu đẩy traffic (zero-downtime).
-- **Evaluation Gate:** Cổng kiểm tra định lượng trong CI/CD chặn bản phát hành nếu metric (như `Recall@k`, `Abstention`, `Faithfulness`) tụt dưới ngưỡng sàn.
-- **Shadow / Canary Deployment:** Chạy thử phiên bản mới song song hoặc trên 5–10% lưu lượng thật trước khi mở 100%.
-- **TTFT (Time To First Token):** Thời gian từ lúc gửi yêu cầu tới khi người dùng nhìn thấy token đầu tiên khi dùng streaming.
-- **p95 / p99 Latency:** Mức độ trễ mà 95% hoặc 99% số yêu cầu hoàn thành nhanh hơn mốc đó — phản ánh độ trễ đuôi dài chính xác hơn `mean`.
-- **PSI (Population Stability Index):** Thước đo độ trôi phân phối dữ liệu đầu vào (`>= 0.25` báo hiệu drift nặng).
-- **Immutable Tag (SHA / Semver):** Đánh thẻ phiên bản Docker cố định không bị ghi đè như `:latest`, bảo đảm có thể rollback tức thì.
+- **Multi-stage Dockerfile:** Kỹ thuật chia Dockerfile thành giai đoạn biên dịch (`builder`) và giai đoạn chạy thật (`runtime`) nhằm loại bỏ trình biên dịch và cache, giảm 60%–75% dung lượng image.
+- **Non-root User:** Tạo người dùng không có quyền `root` bên trong container để giảm thiểu thiệt hại nếu kẻ tấn công khai thác được lỗ hổng ứng dụng.
+- **Healthcheck (`/health/live` & `/health/ready`):** `live` kiểm tra tiến trình còn sống hay không; `ready` kiểm tra model/DB đã nạp xong sẵn sàng nhận traffic thật hay chưa.
+- **Evaluation Gate:** Bước tự động trong CI/CD chạy tập Golden Dataset để chặn phát hành nếu điểm chất lượng (Recall@k, Abstention, F1) tụt dưới ngưỡng cho phép.
+- **CUDA & Apple MPS:** Hai nền tảng tăng tốc tính toán ma trận song song trên GPU — `CUDA` cho card NVIDIA trên server production, `MPS` cho GPU tích hợp trên Apple Silicon (Mac M1–M4).
+- **VRAM (Video RAM):** Bộ nhớ riêng tốc độ cao trên GPU dùng để chứa trọng số model, KV Cache và activation trung gian. Vượt quá VRAM sẽ gây lỗi **OOM (Out of Memory)**.
+- **Quantization (Lượng tử hóa):** Giảm số bit lưu trữ trọng số từ `FP16/BF16` xuống `FP8/INT8` hoặc `INT4 (AWQ/GPTQ/GGUF)` để cắt 50%–75% VRAM và tăng tốc sinh token.
+- **KV Cache:** Bộ nhớ đệm lưu vector Key & Value của các token đã xử lý trong Attention để tránh tính lại từ đầu khi sinh từng token tiếp theo.
+- **PagedAttention & Continuous Batching (vLLM):** Quản lý KV Cache theo trang nhỏ chống phân mảnh VRAM và ghép/tách request động theo từng bước sinh token, tăng throughput gấp 5–10×.
+- **ONNX Runtime:** Động cơ suy luận C++ gọn nhẹ (~100–150 MB) chạy file `.onnx` xuất từ PyTorch nhanh và tiết kiệm RAM hơn nhiều cho các model nhỏ/vừa trên CPU/Edge.
+- **TTFT (Time To First Token):** Thời gian từ lúc người dùng gửi yêu cầu tới khi chữ đầu tiên xuất hiện (quyết định cảm giác phản hồi nhanh).
+- **Model Routing & Circuit Breaker:** Định tuyến request theo độ khó (0 AI → model nhỏ → model lớn) và tự động ngắt mạch chuyển sang nhà cung cấp dự phòng khi API chính lỗi liên tiếp.
+- **Prompt / Prefix Caching:** Tái sử dụng KV Cache cho phần đầu prompt tĩnh giống nhau giữa nhiều lượt gọi để giảm 50%–90% chi phí input và hạ TTFT.
+- **Guardrails & PII Masking:** Hàng rào kiểm tra đầu vào/đầu ra bằng code xác định (che SĐT/CCCD, chặn Prompt Injection, kiểm JSON Schema và giới hạn Token Budget).
+- **Job Queue (`202 Accepted`) & DLQ:** Đẩy tác vụ AI nặng ra worker nền để không chặn HTTP request; Dead-Letter Queue lưu riêng các job lỗi sau khi hết lượt retry.
+- **Blue-Green Index (`pgvector`):** Xây chỉ mục vector mới song song với bản đang chạy rồi chuyển con trỏ alias nguyên tử để đổi model Embedding với 0 giây downtime.
+- **Shadow Mode & Canary Rollout:** Shadow chạy bản mới song song ở nền (0% rủi ro user); Canary mở dần `5% → 25% → 100%` traffic có auto-rollback khi vượt ngưỡng SLO.
+- **Data Drift & PSI:** Sự dịch chuyển phân phối dữ liệu đầu vào theo thời gian. Chỉ số `PSI < 0.1` ổn định, `0.1–0.25` cần theo dõi, `≥ 0.25` báo đỏ cần đánh giá và huấn luyện lại.
+- **SLO, Runbook & PRR:** SLO là mục tiêu độ tin cậy cam kết (`p95`, tỷ lệ `5xx`); Runbook là sổ tay ứng cứu sự cố từng bước; PRR (*Production Readiness Review*) là bảng kiểm 5 trụ cột trước khi go-live.

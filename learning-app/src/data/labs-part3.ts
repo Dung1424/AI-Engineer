@@ -1116,4 +1116,241 @@ def psi(expected, actual):
       },
     ],
   },
+  {
+    key: "07-deployment-and-mlops/05-gpu-inference-and-vllm",
+    summary: "Tính toán VRAM GPU (Weights + KV Cache) và lượng tử hóa trọng số INT8 đối xứng.",
+    challenges: [
+      {
+        id: "ops-05-1",
+        title: "Ước tính VRAM GPU và kiểm tra có vừa card hay không",
+        scenario: "Tính tổng VRAM cần dùng `weights + kv_cache + overhead` với `weights = params_b * bytes_per_param`, `kv_cache = 0.02 * params_b * users`, `overhead = 1.5`. Trả về `(round(total, 2), total <= gpu_vram_gb)`.",
+        examples: [
+          { input: "check_vram_fit(8, 0.6, users=4, gpu_vram_gb=16)", output: "(6.94, True)" },
+          { input: "check_vram_fit(32, 2.0, users=4, gpu_vram_gb=24)", output: "(68.06, False)" },
+        ],
+        starterCode: `def check_vram_fit(params_b, bytes_per_param, users=4, gpu_vram_gb=16):
+    # weights = params_b * bytes_per_param
+    # kv_cache = 0.02 * params_b * users
+    # total = weights + kv_cache + 1.5
+    return (0.0, False)`,
+        hint: "`total = params_b * bytes_per_param + 0.02 * params_b * users + 1.5; return (round(total, 2), total <= gpu_vram_gb)`.",
+        solutionCode: `def check_vram_fit(params_b, bytes_per_param, users=4, gpu_vram_gb=16):
+    weights = params_b * bytes_per_param
+    kv_cache = 0.02 * params_b * users
+    total = weights + kv_cache + 1.5
+    return (round(total, 2), total <= gpu_vram_gb)`,
+        explanation: [
+          "Nhẩm nhanh VRAM giúp bạn tránh lỗi CUDA OOM trước khi thuê GPU hay triển khai model lên production.",
+        ],
+        tests: [
+          { label: "8B Q4 (4 users) vừa GPU 16GB -> (6.94, True)", check: "check_vram_fit(8, 0.6, 4, 16) == (6.94, True)" },
+          { label: "32B FP16 vượt GPU 24GB -> (68.06, False)", check: "check_vram_fit(32, 2.0, 4, 24) == (68.06, False)" },
+        ],
+      },
+      {
+        id: "ops-05-2",
+        title: "Lượng tử hóa đối xứng INT8 (Symmetric Quantization)",
+        scenario: "Cho danh sách trọng số thực `weights`, tính `scale = max(|w|) / 127.0` (nếu toàn 0 trả về `([0]*len, 1.0)`). Chuyển mỗi trọng số thành `max(-127, min(127, round(w / scale)))`.",
+        examples: [
+          { input: "quantize_int8([-1.0, 0.0, 0.5, 1.0])", output: "([-127, 0, 64, 127], 0.007874...)" },
+        ],
+        starterCode: `def quantize_int8(weights):
+    if not weights:
+        return ([], 1.0)
+    # Tính max_abs, scale = max_abs / 127.0 và lượng tử hóa từng phần tử
+    return ([], 1.0)`,
+        hint: "Nếu `max_abs == 0`: trả `([0]*len(weights), 1.0)`; ngược lại `scale = max_abs / 127.0` và `round(w / scale)`.",
+        solutionCode: `def quantize_int8(weights):
+    if not weights:
+        return ([], 1.0)
+    max_abs = max(abs(w) for w in weights)
+    if max_abs == 0:
+        return ([0] * len(weights), 1.0)
+    scale = max_abs / 127.0
+    q = [max(-127, min(127, round(w / scale))) for w in weights]
+    return (q, scale)`,
+        explanation: [
+          "Lượng tử hóa INT8 giảm một nửa dung lượng trọng số và giữ sai số khôi phục cực nhỏ (~0.4%).",
+        ],
+        tests: [
+          { label: "[-1.0, 0.0, 0.5, 1.0] -> [-127, 0, 64, 127]", check: "quantize_int8([-1.0, 0.0, 0.5, 1.0])[0] == [-127, 0, 64, 127]" },
+          { label: "Mảng toàn 0 an toàn không chia 0", check: "quantize_int8([0.0, 0.0]) == ([0, 0], 1.0)" },
+        ],
+      },
+    ],
+  },
+  {
+    key: "07-deployment-and-mlops/06-llmops-and-guardrails",
+    summary: "Cài đặt khóa Cache đa phiên bản an toàn RBAC và bộ che PII (SĐT/CCCD) trước khi ghi log.",
+    challenges: [
+      {
+        id: "ops-06-1",
+        title: "Tạo khóa Exact Cache cô lập theo Role và Version",
+        scenario: "Chuẩn hóa `query` (chữ thường, gom khoảng trắng thừa) rồi ghép thành `f'{prompt_ver}|{index_ver}|{role}|{norm}'`.",
+        examples: [
+          { input: 'build_cache_key("  Hạn  đổi trả? ", "sales", "v2", "idx-3")', output: '"v2|idx-3|sales|hạn đổi trả?"' },
+        ],
+        starterCode: `def build_cache_key(query, role, prompt_ver, index_ver):
+    # Chuẩn hóa query bằng " ".join(query.lower().split()) rồi ghép khóa
+    return ""`,
+        hint: '`norm = " ".join(query.lower().split()); return f"{prompt_ver}|{index_ver}|{role}|{norm}"`.',
+        solutionCode: `def build_cache_key(query, role, prompt_ver, index_ver):
+    norm = " ".join(query.lower().split())
+    return f"{prompt_ver}|{index_ver}|{role}|{norm}"`,
+        explanation: [
+          "Gắn role và version vào khóa cache vừa tránh rò rỉ dữ liệu giữa phòng ban vừa tự vô hiệu hóa cache cũ khi nâng cấp prompt/index.",
+        ],
+        tests: [
+          { label: "Chuẩn hóa khoảng trắng và chữ hoa", check: 'build_cache_key("  Hạn  Đổi Trả? ", "sales", "v2", "idx-3") == "v2|idx-3|sales|hạn đổi trả?"' },
+          { label: "Khác role sinh khóa khác nhau", check: 'build_cache_key("abc", "hr", "v1", "i1") != build_cache_key("abc", "sales", "v1", "i1")' },
+        ],
+      },
+      {
+        id: "ops-06-2",
+        title: "Che số điện thoại Việt Nam (PII Masking)",
+        scenario: "Dùng regex thay mọi số điện thoại 10 chữ số bắt đầu bằng `0` thành dạng giữ 3 số đầu và 3 số cuối (ví dụ `0901234567` → `090****567`).",
+        examples: [
+          { input: 'mask_vn_phone("Gọi 0901234567 gấp")', output: '"Gọi 090****567 gấp"' },
+        ],
+        starterCode: `import re
+
+def mask_vn_phone(text):
+    # Dùng re.sub với pattern r"\\b(0\\d{2})\\d{4}(\\d{3})\\b"
+    return text`,
+        hint: '`return re.sub(r"\\b(0\\d{2})\\d{4}(\\d{3})\\b", r"\\1****\\2", text)`.',
+        solutionCode: `import re
+
+def mask_vn_phone(text):
+    return re.sub(r"\\b(0\\d{2})\\d{4}(\\d{3})\\b", r"\\1****\\2", text)`,
+        explanation: [
+          "Che PII bằng code xác định trước khi ghi log hoặc xuất báo cáo đảm bảo không bao giờ làm lộ thông tin cá nhân khách hàng.",
+        ],
+        tests: [
+          { label: "Che đúng SĐT 10 số", check: 'mask_vn_phone("Khách: 0901234567") == "Khách: 090****567"' },
+          { label: "Không làm hỏng mã đơn ORD-901", check: 'mask_vn_phone("Đơn ORD-901") == "Đơn ORD-901"' },
+        ],
+      },
+    ],
+  },
+  {
+    key: "07-deployment-and-mlops/07-async-queues-and-production",
+    summary: "Lập trình phân nhóm Canary ổn định (Sticky Hash) và phân loại mức độ sự cố Production.",
+    challenges: [
+      {
+        id: "ops-07-1",
+        title: "Định tuyến Canary ổn định theo user_id",
+        scenario: "Hash `user_id` bằng SHA-256 lấy 8 ký tự hex đầu modulo `100`. Nếu `< canary_pct` trả `'canary'`, ngược lại trả `'stable'`.",
+        examples: [
+          { input: 'route_canary("user-1", canary_pct=0)', output: '"stable"' },
+          { input: 'route_canary("user-1", canary_pct=100)', output: '"canary"' },
+        ],
+        starterCode: `import hashlib
+
+def route_canary(user_id, canary_pct=10):
+    # bucket = int(hashlib.sha256(user_id.encode()).hexdigest()[:8], 16) % 100
+    return "stable"`,
+        hint: '`bucket = int(hashlib.sha256(user_id.encode()).hexdigest()[:8], 16) % 100; return "canary" if bucket < canary_pct else "stable"`.',
+        solutionCode: `import hashlib
+
+def route_canary(user_id, canary_pct=10):
+    bucket = int(hashlib.sha256(user_id.encode()).hexdigest()[:8], 16) % 100
+    return "canary" if bucket < canary_pct else "stable"`,
+        explanation: [
+          "Sticky hashing đảm bảo cùng 1 user luôn nhận phiên bản nhất quán suốt quá trình Canary Rollout.",
+        ],
+        tests: [
+          { label: "canary_pct=0 luôn về stable", check: 'route_canary("u-42", 0) == "stable"' },
+          { label: "canary_pct=100 luôn vào canary", check: 'route_canary("u-42", 100) == "canary"' },
+          { label: "Cùng user_id trả kết quả nhất quán", check: 'route_canary("u-99", 25) == route_canary("u-99", 25)' },
+        ],
+      },
+      {
+        id: "ops-07-2",
+        title: "Phân loại mức độ sự cố (Incident Triage)",
+        scenario: "Trả về `'SEV-1'` nếu `pii_leak` hoặc `error_pct >= 5.0`; `'SEV-2'` nếu `error_pct >= 1.5` hoặc `p95_ms >= 2500`; `'SEV-3'` nếu `psi >= 0.25`; ngược lại `'OK'`.",
+        examples: [
+          { input: "triage_sev(0.2, 600, pii_leak=True, psi=0.05)", output: '"SEV-1"' },
+          { input: "triage_sev(0.1, 500, pii_leak=False, psi=0.30)", output: '"SEV-3"' },
+        ],
+        starterCode: `def triage_sev(error_pct, p95_ms, pii_leak=False, psi=0.05):
+    # Kiểm tra theo thứ tự ưu tiên SEV-1 -> SEV-2 -> SEV-3 -> OK
+    return "OK"`,
+        hint: "Kiểm tra `if pii_leak or error_pct >= 5.0: return 'SEV-1'`, tiếp theo SEV-2, SEV-3.",
+        solutionCode: `def triage_sev(error_pct, p95_ms, pii_leak=False, psi=0.05):
+    if pii_leak or error_pct >= 5.0:
+        return "SEV-1"
+    if error_pct >= 1.5 or p95_ms >= 2500:
+        return "SEV-2"
+    if psi >= 0.25:
+        return "SEV-3"
+    return "OK"`,
+        explanation: [
+          "Phân tầng SEV rõ ràng giúp trực ca quyết định ngay khi nào cần rollback tức thì (SEV-1) và khi nào lên lịch retrain (SEV-3).",
+        ],
+        tests: [
+          { label: "Rò PII -> SEV-1", check: 'triage_sev(0.1, 400, True, 0.05) == "SEV-1"' },
+          { label: "p95 = 2800ms -> SEV-2", check: 'triage_sev(0.3, 2800, False, 0.05) == "SEV-2"' },
+          { label: "PSI = 0.30 -> SEV-3", check: 'triage_sev(0.2, 500, False, 0.30) == "SEV-3"' },
+          { label: "Mọi chỉ số an toàn -> OK", check: 'triage_sev(0.2, 500, False, 0.08) == "OK"' },
+        ],
+      },
+    ],
+  },
+  {
+    key: "07-deployment-and-mlops/08-ai-system-design-and-capstone",
+    summary: "Tính sức chứa đồng thời theo Định luật Little và chấm điểm Production Readiness (PRR).",
+    challenges: [
+      {
+        id: "ops-08-1",
+        title: "Tính Peak Concurrency & Số GPU cần cho Multi-Camera",
+        scenario: "Cho `num_cameras`, `fps_per_cam` và `gpu_fps_capacity`. Trả về số GPU tối thiểu cần thiết (làm tròn lên bằng phép chia nguyên `(total + cap - 1) // cap`).",
+        examples: [
+          { input: "gpus_for_cameras(16, fps_per_cam=8, gpu_fps_capacity=120)", output: "2" },
+        ],
+        starterCode: `def gpus_for_cameras(num_cameras, fps_per_cam=8, gpu_fps_capacity=120):
+    # total = num_cameras * fps_per_cam
+    # Làm tròn lên theo gpu_fps_capacity
+    return 1`,
+        hint: "`total = num_cameras * fps_per_cam; return (total + gpu_fps_capacity - 1) // gpu_fps_capacity`.",
+        solutionCode: `def gpus_for_cameras(num_cameras, fps_per_cam=8, gpu_fps_capacity=120):
+    total = num_cameras * fps_per_cam
+    if total == 0:
+        return 0
+    return (total + gpu_fps_capacity - 1) // gpu_fps_capacity`,
+        explanation: [
+          "Tính nhanh năng lực xử lý khung hình/giây là kỹ năng cốt lõi trong bài AI System Design cho Computer Vision.",
+        ],
+        tests: [
+          { label: "16 cam × 8 FPS = 128 FPS -> cần 2 GPU (120 FPS/GPU)", check: "gpus_for_cameras(16, 8, 120) == 2" },
+          { label: "10 cam × 6 FPS = 60 FPS -> cần 1 GPU", check: "gpus_for_cameras(10, 6, 120) == 1" },
+        ],
+      },
+      {
+        id: "ops-08-2",
+        title: "Chấm điểm Production Readiness Review (PRR Gate)",
+        scenario: "Cho dict `checks` (bool) và danh sách chặn cứng `blockers`. Trả `True` chỉ khi mọi khóa trong `blockers` đều `True` VÀ ít nhất `80%` tổng khóa trong `checks` là `True`.",
+        examples: [
+          { input: 'is_prod_ready({"secret":True,"eval":True,"log":True,"canary":False}, ["secret","eval"])', output: "False", note: "75% < 80%" },
+        ],
+        starterCode: `def is_prod_ready(checks, blockers):
+    # Kiểm tra all(checks.get(b, False) for b in blockers) và tỷ lệ True >= 0.8
+    return False`,
+        hint: "`return bool(checks) and all(checks.get(b, False) for b in blockers) and (sum(bool(v) for v in checks.values()) / len(checks) >= 0.8)`.",
+        solutionCode: `def is_prod_ready(checks, blockers):
+    if not checks:
+        return False
+    if not all(checks.get(b, False) for b in blockers):
+        return False
+    ratio = sum(1 for v in checks.values() if v) / len(checks)
+    return ratio >= 0.8`,
+        explanation: [
+          "Cổng PRR kết hợp điều kiện chặn cứng (bảo mật/eval) với tỷ lệ sẵn sàng tổng thể trước khi mở traffic thật.",
+        ],
+        tests: [
+          { label: "Đủ blockers và 4/5 (80%) -> True", check: 'is_prod_ready({"a":True,"b":True,"c":True,"d":True,"e":False}, ["a","b"]) is True' },
+          { label: "Đạt 80% nhưng thiếu blocker 'a' -> False", check: 'is_prod_ready({"a":False,"b":True,"c":True,"d":True,"e":True}, ["a"]) is False' },
+        ],
+      },
+    ],
+  },
 ];

@@ -29,7 +29,7 @@ it("toàn bộ 198 bài của bảy chặng chuyển đúng thứ tự, kể c�
       count++;
     }
   }
-  expect(count).toBe(198);
+  expect(count).toBe(214);
 });
 
 it("bài cuối dẫn sang chặng kế; chặng cuối dẫn về ôn tập", () => {

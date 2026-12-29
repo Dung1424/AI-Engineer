@@ -2,7 +2,7 @@
 
 Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.md)**. Mỗi chặng có thư mục riêng, đánh số theo lộ trình 36 tuần trong bản Word.
 
-**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ bảy chặng (198 bài học), 7 khu thực nghiệm tương tác, bộ Flashcard ôn tập, chế độ nền tối (Dark Mode) và bảng điều khiển 12 repo ứng dụng. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
+**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ bảy chặng (214 bài học), 7 khu thực nghiệm tương tác, tab Luyện tập trắc nghiệm & phỏng vấn, bộ Flashcard ôn tập, chế độ nền tối (Dark Mode) và bảng điều khiển 13 repo ứng dụng kèm mô phỏng luồng hoạt động trực quan. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
 
 ## Lộ trình đang học
 
@@ -17,9 +17,11 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 | 7 | [Triển khai Production & MLOps](07-deployment-and-mlops/README.md) | 33–36 |
 | Tiếp theo | [Các repo ứng dụng AI](projects/README.md) | Học lần lượt theo project |
 
-Chặng 1–7 đã có đầy đủ bài đọc, ví dụ Python chạy được, bài tự làm, đáp án ẩn dạng Active Recall và khu mô phỏng tương tác. Song song đó là 12 repo ứng dụng AI hoàn chỉnh chạy local có giao diện.
+Chặng 1–7 đã có đầy đủ bài đọc, ví dụ Python chạy được, bài tự làm, đáp án ẩn dạng Active Recall và khu mô phỏng tương tác. Song song đó là 13 repo ứng dụng AI hoàn chỉnh chạy local có giao diện.
 
-**Đang học [repo 12 — Phân tích Video & Giám sát Khu vực AI (Mây Vision)](projects/12-video-analytics/README.md):** nhận diện & bám vết đa đối tượng bằng **YOLO11n + ByteTrack** và **Motion Centroid Tracker**, vẽ trực tiếp **Vùng cấm (ROI Polygon)** & **Vạch đếm 2 chiều (In/Out)** trên HTML5 Canvas, lọc báo động giả theo *Dwell Time* & *Cooldown*, cắt ảnh bằng chứng JPEG, xuất video overlay H.264 tua theo sự kiện và tóm tắt Cloudflare AI; FastAPI `8022`, Vue `5186`. Xem [kiến trúc](projects/12-video-analytics/docs/ARCHITECTURE.md), [API](projects/12-video-analytics/docs/API.md) và [kế hoạch triển khai](projects/12-video-analytics/docs/IMPLEMENTATION_PLAN.md).
+**Đang học [repo 13 — AI Code Reviewer, Security & OSV CVE Auditor (Mây Guard)](projects/13-code-reviewer/README.md):** kiến trúc lai 4 tầng đa ngôn ngữ (33+ đuôi file), chọn thư mục dự án tức thì bằng `showDirectoryPicker` (tự bỏ `node_modules`/`.git`/`.output`/`public/`/`tests/` và file minified) + kéo thả `.zip` / link GitHub / JSON Bundle vượt trần 1.000 file, AST Blast Radius $O(N)$ trong RAM, 16 nhóm luật tĩnh 0 AI + Python AST nhiều dòng + tra CVE thư viện thật qua **OSV.dev** (8 loại manifest), **Model Routing Cloudflare** (`Qwen2.5-Coder 32B` 4 lô song song soi lỗi IDOR/Race Condition + `Llama 3.3 70B` viết Tổng quan), Grounding Verifier chống lỗi ảo, Golden Benchmark 6/6, CLI CI/CD & MCP Server JSON-RPC 2.0; FastAPI `8023`, Vue `5187`. Xem [kiến trúc](projects/13-code-reviewer/docs/ARCHITECTURE.md), [API](projects/13-code-reviewer/docs/API.md) và [kế hoạch triển khai](projects/13-code-reviewer/docs/IMPLEMENTATION_PLAN.md).
+
+[Repo 12 — Phân tích Video & Giám sát Khu vực AI (Mây Vision)](projects/12-video-analytics/README.md): nhận diện & bám vết đa đối tượng bằng **YOLO11n + ByteTrack** và **Motion Centroid Tracker**, vẽ trực tiếp **Vùng cấm (ROI Polygon)** & **Vạch đếm 2 chiều (In/Out)** trên HTML5 Canvas, lọc báo động giả theo *Dwell Time* & *Cooldown*, cắt ảnh bằng chứng JPEG, xuất video overlay H.264 tua theo sự kiện và tóm tắt Cloudflare AI; FastAPI `8022`, Vue `5186`.
 
 [Repo 11 — Tổng đài AI đàm thoại 2 chiều (Mây Voice)](projects/11-voice-agent/README.md): đàm thoại 2 chiều thời gian thực qua **LiveKit WebRTC** (`7880`), **Silero VAD** phía máy chủ ngắt lời tức thì, **Cloudflare Whisper v3 Turbo** + **Llama 3.3 70B** Zero-Regex NLU, xác nhận bằng lời, chống bịa đặt và Google Neural TTS streaming; FastAPI `8020`, Vue `5185`.
 
@@ -66,3 +68,6 @@ Các cẩm nang tổng hợp trong `docs/` (đọc trực tiếp tại mục **K
 - [Cách hệ thống AI hoạt động](docs/AI_OPERATING_MODELS.md)
 - [Sổ tay thuật ngữ AI Engineer](docs/GLOSSARY.md)
 - [Lộ trình AI Engineer mở rộng](docs/AI%20Engineer%20Roadmap.md)
+- [Chi phí, Độ trễ & Chọn Stack AI](docs/AI_COST_LATENCY_STACK.md)
+- [Cẩm nang Gỡ lỗi Hệ thống AI](docs/AI_DEBUGGING_PLAYBOOK.md)
+- [Đánh giá & Bảo mật Hệ thống AI](docs/AI_EVAL_AND_SECURITY.md)

@@ -4726,5 +4726,319 @@
         }
       ]
     }
+  },
+  {
+    "id": "13-code-reviewer",
+    "purpose": "Xây hệ thống AI Code Reviewer, Security Auditor, Dependency CVE Scanner (OSV.dev) & MCP Server đa ngôn ngữ (Mây Guard) theo kiến trúc lai 4 tầng: hỗ trợ 33+ định dạng tệp (Python, JS/TS, React/Vue/Svelte, PHP/Laravel, Go, Java/Spring, C#/.NET, Kotlin, Swift, Flutter, Rust, C/C++, Terraform, Docker), nạp Repo qua chọn thư mục (>1.000 file JSON Bundle), .zip, link GitHub hoặc dán code thuần với Smart Scope (tự bỏ public/test/minified); kết hợp AST Blast Radius O(N), 16 luật tĩnh 0 AI + Python AST nhiều dòng + tra CVE thư viện thật tự động qua OSV.dev (8 loại manifest), Model Routing Cloudflare (4-Batch Qwen2.5-Coder 32B soi code Zero-Nitpick + Llama 3.3 70B viết Tổng quan) và Grounding Verifier chặn 100% lỗi ảo sai dòng.",
+    "audience": "Kỹ sư AI và lập trình viên muốn tự xây một AI Developer Tool chuẩn production dùng thật hàng ngày: quét được nguyên repo đa ngôn ngữ >1.000 file, kết hợp quét tĩnh xác định + tra CVE thư viện OSV.dev với Multi-Batch LLM, chống lỗi ảo bằng Grounding Verifier, đo định lượng bằng Golden Benchmark (Precision/Recall/F1) và đóng gói đồng thời Web Studio, CLI CI/CD lẫn MCP Server.",
+    "outcome": "Trạm Mây Guard Web Studio sáng gọn 3 tab (5187) đồng bộ hệ Mây: chọn thư mục dự án tức thì qua showDirectoryPicker (tự bỏ node_modules/.git/.output/public/test/minified không dính popup 150.000 file), kéo thả .zip, dán link GitHub, quét thư mục máy hoặc dán code thường; hiển thị thẻ tiến trình 4 bước live + đồng hồ đếm giây, Điểm sức khỏe (0–100), Tổng quan Repo (Tech Stack + Qwen2.5-Coder 32B + OSV.dev CVE + 3 ưu tiên), Lỗi cần sửa nhảy đúng dòng, Trình xem mã nguồn 2 cột như IDE, tab Kỹ thuật (4 tầng T1–T4, AST, Golden Benchmark & Lịch sử), xuất Markdown 1 chạm, CLI và MCP Server.",
+    "scenario": {
+      "title": "Quét Pull Request 4 tầng: bắt tức thì SQLi/Secret không tốn token, dùng AI soi N+1/logic sâu, lọc sạch lỗi ảo và chạy Golden Benchmark 6/6",
+      "input": "6 Pull Request mẫu Golden Benchmark (4 PR có lỗi thực chiến như SQLi + Secret, RCE + eval, Bare Except + Missing Timeout, Vue v-html XSS + N+1; và 2 PR sạch chống cảnh báo giả), hoặc một đoạn git diff tự dán, hoặc thay đổi thật trong Git repo trên máy.",
+      "action": "Chọn PR mẫu, dán Unified Diff hoặc chọn phạm vi Git (working / staged / last_commit), bật/tắt tầng 3 LLM rồi bấm Quét; hoặc bấm Chạy Golden Benchmark (6 PR) để kiểm tra độ chính xác Precision / Recall / F1; hoặc gọi trực tiếp qua CLI `code-reviewer review` và MCP Server.",
+      "output": "Báo cáo gồm Điểm sức khỏe PR (0–100), quyết định cổng merge (CHẶN MERGE / CẦN XEM LẠI / ĐẠT CHUẨN), độ trễ từng tầng T1–T4, số lỗi ảo đã lọc, danh sách hàm/callers bị ảnh hưởng, Diff Viewer gạch đỏ đúng dòng vi phạm kèm giải thích + gợi ý Patch và nhận xét GitHub PR Markdown sao chép 1 chạm.",
+      "verify": "Kiểm chứng 3 điểm cốt lõi: 4 PR lỗi bị chặn đúng quy tắc, 2 PR sạch đạt APPROVE với 0 cảnh báo giả (Golden Benchmark 6/6 đạt Precision = 1.00, Recall = 1.00, F1 = 1.00), và mọi lỗi giả mạo sai đường dẫn/sai số dòng đều bị Grounding Verifier loại bỏ 100%."
+    },
+    "concepts": [
+      {
+        "term": "Kiến trúc lai 4 tầng (0-AI Static First + LLM Second)",
+        "meaning": "Đẩy các lỗi bảo mật có quy luật rõ ràng (SQLi, lộ API Key, shell=True, eval, v-html) sang bộ quét tĩnh xác định chạy dưới 2ms với 0 token AI, chỉ dùng LLM cho các lỗi ngữ nghĩa phức tạp (N+1 query, race condition, logic nghiệp vụ).",
+        "example": "Khi PR chứa khóa sk-live-... và f-string SQL, Tầng 2 bắt gọn trong 0.8ms dù mất mạng hoàn toàn."
+      },
+      {
+        "term": "AST Blast Radius (Bán kính ảnh hưởng)",
+        "meaning": "Phân tích cây cú pháp trừu tượng (Python AST) để tìm chính xác hàm/class nào đang nằm trong hunk diff bị sửa và liệt kê những nơi khác đang gọi hàm đó (callers).",
+        "example": "Sửa hàm `lookup_order_payment` sẽ đính kèm ngữ cảnh các hàm gọi nó để Tầng 3 đánh giá rủi ro dây chuyền."
+      },
+      {
+        "term": "Grounding Verifier & Auto-Dedupe (Chống lỗi ảo)",
+        "meaning": "Tầng hậu kiểm đối chiếu từng phát hiện từ AI với bảng ánh xạ (file, số dòng thực) trích xuất từ Unified Diff; xóa bỏ ngay mọi bình luận bịa số dòng/file không tồn tại và gộp các lỗi trùng giữa Tầng 2 và Tầng 3.",
+        "example": "Nếu LLM báo lỗi ở dòng 999 không có trong diff, Grounding Verifier loại bỏ và tăng bộ đếm `dropped_hallucinations`."
+      },
+      {
+        "term": "Golden Benchmark (Precision / Recall / F1) & MCP Server",
+        "meaning": "Bộ 6 PR chuẩn (gồm cả PR lỗi và PR sạch) để đo chất lượng reviewer một cách khoa học thay vì nhìn cảm tính; đồng thời đóng gói thành MCP Server JSON-RPC 2.0 để Cursor/Antigravity/Claude gọi trực tiếp công cụ `review_git_diff` và `audit_security`.",
+        "example": "Chạy `code-reviewer benchmark` trả ra `6/6 đạt | Precision=1.00 Recall=1.00 F1=1.00`."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Tầng 1 & 2: Nạp Repo thông minh (>1.000 file), AST O(N), 16 Luật đa ngôn ngữ & OSV.dev CVE",
+        "summary": "Nhận thư mục upload (JSON Bundle vượt trần multipart 1.000 file), .zip, link GitHub, thư mục máy hoặc dán code thuần; tự lọc bỏ public/test/minified theo Smart Scope, dò AST callers O(N) trong RAM, chạy 16 luật tĩnh đa ngôn ngữ + Python AST nhiều dòng và tra CVE thư viện thật tự động qua OSV.dev.",
+        "example": "Ví dụ: chọn cả thư mục dự án Laravel/Node >700 file — hệ thống tự bỏ qua public/ckeditor4 và tests/, quét 16 luật bảo mật trong <1s, tự gọi OSV.dev kiểm tra composer.json & package.json báo đúng mã CVE + phiên bản cần nâng cấp.",
+        "steps": [
+          {
+            "title": "Nạp Repo thông minh (Smart Scope >1.000 file) & Tách số dòng chuẩn",
+            "actor": "CodeReviewerService + repo_loader",
+            "technicalActor": "repo_loader.py (load_files_from_uploads/directory/zip/github) & diff_parser.py",
+            "input": "Thư mục dự án (JSON Bundle), file .zip (tối đa 100 MB), link GitHub (--depth 1), thư mục máy, đoạn code thuần hoặc 6 PR mẫu.",
+            "action": "Lọc đúng phạm vi người dùng chọn (Code chính / API & Bảo mật / Tất cả), tự loại bỏ node_modules, vendor, public/, tests/, file nén 1 dòng (minified), luôn giữ lại 8 loại file manifest thư viện và ánh xạ số dòng thật cho 33+ định dạng ngôn ngữ.",
+            "output": "Danh sách DiffFile sạch không chứa rác vendor/minified làm chuẩn đối chiếu cho cả 4 tầng.",
+            "why": "Loại bỏ file vendor/minified và vượt trần 1.000 file của Starlette giúp kết quả tập trung 100% vào code thật của đội phát triển.",
+            "file": "projects/13-code-reviewer/backend/src/code_reviewer/domain/repo_loader.py",
+            "branch": "Nếu đường dẫn hoặc link GitHub không hợp lệ -> trả lỗi 400 rõ ràng; thư mục clone tạm luôn tự xóa sạch trong khối finally.",
+            "narrative": [
+              "Trình duyệt tự gom các tệp mã nguồn đã chọn lọc gửi trong 1 gói JSON Bundle (`/api/reviews/upload-bundle`) nên không bao giờ vướng giới hạn 1.000 tệp của multipart và chỉ truyền đúng các thư mục người dùng tick chọn.",
+              "`repo_loader.py` tự nhận diện hơn 33 đuôi file (Python, PHP/Laravel, JS/TS, React/Vue/Svelte, Go, Java/Spring, C#/.NET, Kotlin, Swift, Flutter, Rust, C/C++, Terraform, Docker) cùng 8 loại manifest thư viện, đồng thời bỏ qua file minified 1 dòng để tránh báo nhầm."
+            ]
+          },
+          {
+            "title": "AST Blast Radius O(N), 16 Luật đa ngôn ngữ & Tra CVE thư viện OSV.dev (0 AI)",
+            "actor": "AstAnalyzer + StaticScanner + DependencyAuditor (OSV.dev)",
+            "technicalActor": "ast_analyzer.py, static_scanner.py & dependency_auditor.py (OSV.dev API)",
+            "input": "Danh sách DiffFile sạch đã nạp (bao gồm cả file mã nguồn lẫn manifest thư viện).",
+            "action": "Dựng chỉ mục ngược O(N) dò hàm/class và callers chéo file ngay trong RAM; chạy 16 luật bảo mật đa ngôn ngữ + Python AST nhiều dòng (bỏ qua dòng >500 ký tự); đồng thời trích xuất danh sách gói từ package.json/composer.json/requirements.txt/go.mod/Cargo.toml/pubspec.yaml/*.csproj gửi 1 request gom lô tới `api.osv.dev/v1/querybatch` và lấy chi tiết CVE + bản vá qua `/v1/vulns/{id}`.",
+            "output": "Danh sách `ast_impacts`, tập `ReviewFinding` bảo mật xác định và các cảnh báo `DEP-CVE` trỏ đúng dòng khai báo thư viện.",
+            "why": "Cả 3 thành phần (AST, 16 luật tĩnh, OSV.dev CVE) tốn 0 token AI, không cần API key và bắt chính xác những lỗ hổng nguy hiểm nhất chỉ trong ~1 giây.",
+            "file": "projects/13-code-reviewer/backend/src/code_reviewer/providers/dependency_auditor.py",
+            "branch": "Nếu máy mất mạng hoặc API OSV.dev tạm quá hạn -> tự bỏ qua bước CVE êm ái mà không làm gián đoạn luồng quét mã nguồn.",
+            "narrative": [
+              "Ở Tầng 1–2, `ast_analyzer.py` dựng chỉ mục ngược 1 lượt để dò `callers` chéo file ở tốc độ $O(N)$ ngay cả khi người dùng upload `.zip`/thư mục từ trình duyệt, còn `static_scanner.py` quét 16 nhóm luật đa ngôn ngữ kết hợp Python AST cho lệnh gọi nhiều dòng.",
+              "Song song đó, `dependency_auditor.py` tự đọc 8 loại file manifest, chỉ gửi tên và phiên bản thư viện công khai lên API mở **OSV.dev** của Google để trả về mã CVE/GHSA thật, mức độ CVSS và phiên bản tối thiểu cần nâng cấp ngay trên đúng dòng khai báo."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Tầng 3 & 4: Model Routing (Qwen2.5-Coder 32B + Llama 3.3 70B), Verifier & Merge Gate / MCP",
+        "summary": "Xếp hạng file rủi ro cao, dùng Qwen2.5-Coder 32B (4 lô song song, prompt Zero-Nitpick) bắt lỗi IDOR/Race Condition/logic sâu và dùng Llama 3.3 70B viết Tổng quan kiến trúc Repo; hậu kiểm 100% số dòng để lọc lỗi ảo, chốt Merge Gate và phục vụ Web, CLI & MCP.",
+        "example": "Ví dụ: trên file thanh toán có IDOR + Race Condition + Chia cho 0 (mà bộ regex bỏ sót), Qwen2.5-Coder 32B bắt trúng 3/3 lỗi đúng từng dòng với 0 báo vặt trên code Vue/JS sạch.",
+        "steps": [
+          {
+            "title": "Model Routing: 4-Batch Qwen2.5-Coder 32B (Zero-Nitpick) & Llama 3.3 70B Overview",
+            "actor": "LlmCodeReviewer (Cloudflare Model Routing)",
+            "technicalActor": "providers/llm_reviewer.py (run_llm_review -> Qwen2.5-Coder 32B & build_repo_overview -> Llama 3.3 70B)",
+            "input": "Các file đã xếp hạng ưu tiên rủi ro (auth/api/controller/service/file dính lỗi tĩnh), AST callers và danh sách lỗi Tầng 2.",
+            "action": "Chia tối đa 18 file trọng yếu thành 4 lô chạy song song gửi `@cf/qwen/qwen2.5-coder-32b-instruct` với prompt Zero-Nitpick (chỉ báo 5 nhóm lỗi nghiêm trọng thật, cấm chê style/`v-for`/`<NuxtLink>`); đồng thời gọi `@cf/meta/llama-3.3-70b-instruct-fp8-fast` viết nhanh Tổng quan kiến trúc & 3 ưu tiên sửa trước (tự fallback mượt khi tắt AI hoặc mất mạng).",
+            "output": "Danh sách ứng viên lỗi sâu bằng tiếng Việt, chỉ số độ phủ thật (`llm_files_reviewed`, `llm_batches_run`) và thẻ Tổng quan Repo.",
+            "why": "A/B test thực tế cho thấy Qwen2.5-Coder 32B bắt lỗi IDOR/Race Condition gấp 3 lần bản đa dụng FP8, trong khi Llama 3.3 70B viết tóm tắt tiếng Việt nhanh trong ~1.5 giây.",
+            "file": "projects/13-code-reviewer/backend/src/code_reviewer/providers/llm_reviewer.py",
+            "branch": "Nếu Qwen2.5-Coder tạm gián đoạn -> tự fallback sang Llama 3.3 70B; khi tắt tick 'Phân tích AI' -> chạy 100% cục bộ không gửi code ra ngoài.",
+            "narrative": [
+              "Hệ thống áp dụng **Model Routing** chuẩn thực chiến ngay trên Cloudflare Workers AI: giao tác vụ đọc sâu code và săn lỗi nghiệp vụ khó (IDOR, Race Condition, chia cho 0, N+1) cho **`Qwen2.5-Coder 32B`** với prompt **Zero-Nitpick** cấm báo vặt.",
+              "Tác vụ viết bản tóm tắt Tổng quan kiến trúc và 3 ưu tiên sửa trước bằng tiếng Việt được giao cho **`Llama 3.3 70B FP8 Fast`** để giữ phản hồi nhanh và tự nhiên."
+            ]
+          },
+          {
+            "title": "Hậu kiểm Grounding Verifier, Gộp trùng & Chốt Merge Gate (Web / CLI / MCP)",
+            "actor": "GroundingVerifier + ReviewStore + CLI/MCP",
+            "technicalActor": "domain/verifier.py (verify_and_merge_findings), repositories/store.py, cli.py & mcp_server.py",
+            "input": "Toàn bộ ứng viên lỗi từ Tầng 2 (Static + OSV.dev CVE) và Tầng 3 (LLM/Heuristic) cùng bản đồ số dòng thực.",
+            "action": "Loại bỏ 100% phát hiện trỏ sai tên file hoặc số dòng không có thật (`dropped_hallucinations`), gộp lỗi trùng `(file, line, category)`, tính điểm 0–100, chốt cổng `BLOCK`/`COMMENT`/`APPROVE`, kết xuất GitHub PR Markdown và lưu SQLite.",
+            "output": "Báo cáo hoàn chỉnh cho Web Studio sáng 3 tab (5187), CLI CI/CD (exit code 1 khi BLOCK) và MCP Server JSON-RPC 2.0.",
+            "why": "Grounding Verifier là chốt chặn bắt buộc biến LLM thành công cụ review đáng tin cậy, không bao giờ bình luận sai dòng.",
+            "file": "projects/13-code-reviewer/backend/src/code_reviewer/domain/verifier.py",
+            "branch": "Bất kỳ lỗi Critical hoặc >=2 lỗi High nào -> BLOCK (CLI trả mã 1 chặn CI); lỗi vừa/nhỏ -> COMMENT (mã 0); 0 lỗi -> APPROVE (mã 0).",
+            "narrative": [
+              "`verify_and_merge_findings` đối chiếu mọi lỗi AI đề xuất với bảng `(file, line)` thực tế và loại bỏ ngay mọi lỗi ảo trước khi hiển thị.",
+              "Kết quả cuối được lưu vào SQLite `ReviewStore` để xem lại, xóa lẻ hoặc xóa sạch lịch sử, đồng thời dùng chung cho CLI chặn CI/CD và MCP Server gọi trực tiếp từ IDE."
+            ]
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Web Studio Vue 3 + TypeScript (5187)",
+        "role": "Trạm review PR 2 cột nền tối: chọn 6 PR mẫu, dán Unified Diff hoặc quét Git repo local, xem lịch sử SQLite (xóa lẻ/xóa hết), Điểm sức khỏe PR, thanh đo độ trễ 4 tầng, AST Blast Radius, lọc lỗi, Unified Diff Viewer chú thích từng dòng, bảng Golden Benchmark và copy Markdown.",
+        "files": [
+          {
+            "path": "projects/13-code-reviewer/frontend/src/App.vue",
+            "lookFor": "Toàn bộ giao diện Mây Guard Web Studio: 3 tab nguồn đầu vào, lịch sử SQLite, thẻ Verdict/Telemetry 4 tầng, AST Blast Radius, Finding cards và Unified Diff Viewer kèm inline error callouts."
+          },
+          {
+            "path": "projects/13-code-reviewer/frontend/src/services/api.ts",
+            "lookFor": "REST client gọi /health/ready, /samples, /reviews, DELETE /reviews và POST /benchmark/run."
+          }
+        ]
+      },
+      {
+        "name": "FastAPI REST API, CLI CI/CD & MCP Server",
+        "role": "Cung cấp 3 giao diện tiêu thụ chung một CodeReviewerService: REST API (8023), CLI `code-reviewer` trả mã thoát 1 khi BLOCK và MCP Server JSON-RPC 2.0 qua stdio.",
+        "files": [
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/api/routes.py",
+            "lookFor": "Endpoints /health/ready, /samples, /reviews, /reviews/{id}/markdown, DELETE /reviews và /benchmark/run."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/cli.py",
+            "lookFor": "Lệnh `code-reviewer review --repo/--scope/--sample/--no-ai` và `code-reviewer benchmark`."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/mcp_server.py",
+            "lookFor": "JSON-RPC 2.0 MCP Server cung cấp 2 công cụ `review_git_diff` và `audit_security` cho IDE/AI Agent."
+          }
+        ]
+      },
+      {
+        "name": "Pipeline 4 tầng, Grounding Verifier & Golden Benchmark",
+        "role": "Điều phối tuần tự Diff/AST, Quét tĩnh 0 AI, Cloudflare Llama 3.3 70B / Heuristic, Grounding Verifier chống lỗi ảo và bộ chấm điểm 6 PR Golden Benchmark.",
+        "files": [
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/services/reviewer.py",
+            "lookFor": "CodeReviewerService.run_review, đo timings 4 tầng, xuất Markdown PR comment và run_golden_benchmark."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/domain/diff_parser.py",
+            "lookFor": "parse_unified_diff ánh xạ chính xác hunk và số dòng mới của từng file."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/domain/ast_analyzer.py",
+            "lookFor": "analyze_ast_impact tìm hàm/class bị sửa và danh sách callers bằng Python AST."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/domain/static_scanner.py",
+            "lookFor": "Bộ luật quét tĩnh 0 AI (SEC-001 SQLi, SEC-002 Secret, SEC-003 RCE, SEC-004 XSS, REL-001 Bare Except, REL-002 Timeout)."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/domain/verifier.py",
+            "lookFor": "verify_and_deduplicate chặn 100% lỗi ảo sai file/dòng, gộp trùng và quyết định BLOCK/COMMENT/APPROVE."
+          },
+          {
+            "path": "projects/13-code-reviewer/backend/src/code_reviewer/providers/llm_reviewer.py",
+            "lookFor": "LlmCodeReviewer gọi Cloudflare Llama 3.3 70B có fallback Heuristic nhận diện N+1 query."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "Bảng reviews (code_reviewer.sqlite3)",
+        "content": "Lưu id, tiêu đề PR, nguồn (sample/diff/git_repo), thời gian, điểm sức khỏe 0–100, quyết định Merge Gate, số lượng lỗi và toàn bộ payload ReviewReport JSON.",
+        "lifecycle": "Tự khởi tạo khi chạy `init-db` hoặc mở API; hỗ trợ xem lại tức thì, xóa từng báo cáo hoặc xóa sạch lịch sử ngay trên Web Studio."
+      },
+      {
+        "name": "Kho 6 PR Golden Benchmark tích hợp (domain/samples.py)",
+        "content": "4 PR chứa các lỗ hổng/lỗi điển hình (SQLi, Secret, RCE, Bare Except, Timeout, XSS, N+1) và 2 PR viết chuẩn sạch dùng để đo tỷ lệ cảnh báo giả.",
+        "lifecycle": "Nhúng trực tiếp trong mã nguồn để bất kỳ lúc nào sửa prompt hoặc thêm luật đều có thể chạy `code-reviewer benchmark` đo lại Precision/Recall/F1."
+      }
+    ],
+    "ai": {
+      "role": "Mô hình lai thực dụng: Tầng 2 quét tĩnh xác định (0 AI) gánh toàn bộ lỗi bảo mật có quy luật rõ ràng; Tầng 3 Cloudflare AI Llama 3.3 70B chuyên soi lỗi ngữ nghĩa sâu (N+1 query, race condition, logic nghiệp vụ) kèm bộ Heuristic dự phòng offline; Tầng 4 Grounding Verifier kiểm chứng lại 100% số dòng trước khi xuất.",
+      "training": "Không cần huấn luyện mô hình riêng; tập trung vào kỹ thuật AI Engineering thực chiến gồm cung cấp ngữ cảnh AST chính xác, ép định dạng JSON chặt, hậu kiểm Grounding chống lỗi ảo và đánh giá định lượng bằng Golden Benchmark.",
+      "inference": "Tầng 1, 2 và 4 chạy dưới 5ms trên CPU thuần; Tầng 3 gọi Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`) khi có khóa API hoặc tự chuyển sang Heuristic offline trong <2ms.",
+      "available": "Chạy ngay lập tức trên mọi máy tính mà không cần GPU và không bắt buộc có API key (có key Cloudflare sẽ tự kích hoạt Llama 3.3 70B).",
+      "limits": [
+        "Hiện phân tích sâu Python AST cho mã Python; với các ngôn ngữ khác (JS/TS/Vue/Go) chủ yếu dựa vào Diff Hunk, Static Scanner và LLM.",
+        "Chưa gắn GitHub App Webhook để tự đăng inline comment lên GitHub Cloud, nhưng đã hỗ trợ sao chép GitHub PR Markdown 1 chạm và CLI chặn CI/CD."
+      ]
+    },
+    "practice": [
+      {
+        "title": "So sánh tốc độ 4 tầng trên PR lỗ hổng (SQLi + Lộ API Key) và PR sạch",
+        "action": "Mở Web Studio tại cổng 5187, bấm PR #101 (Thanh toán đơn hàng) rồi bấm tiếp PR #105 (Truy vấn chuẩn Parameterized).",
+        "observe": "PR #101 bị CHẶN MERGE với 2 lỗi Critical gạch đỏ trực tiếp trên Diff Viewer kèm gợi ý Patch; PR #105 đạt 100/100 ĐẠT CHUẨN với 0 cảnh báo giả.",
+        "explanation": "Bộ luật tĩnh Tầng 2 bắt đúng dòng thêm mới có ghép chuỗi SQL/khóa bí mật, đồng thời bỏ qua hoàn toàn các truy vấn tham số hóa hợp lệ."
+      },
+      {
+        "title": "Chạy Golden Benchmark đo Precision / Recall / F1 và thử CLI chặn CI/CD",
+        "action": "Bấm nút 'Chạy Golden Benchmark (6 PR)' trên thanh công cụ, sau đó mở terminal chạy `code-reviewer review --sample pr-01-sqli-secret --no-ai; echo $?`.",
+        "observe": "Bảng Benchmark báo 6/6 đạt (Precision 100%, Recall 100%, F1 100%); lệnh CLI in nhận xét Markdown và trả mã thoát 1 để chặn pipeline CI/CD.",
+        "explanation": "Đánh giá định lượng bằng bộ chuẩn có cả ca dương (lỗi thật) lẫn ca âm (PR sạch) giúp tránh tối ưu lệch gây spam cảnh báo."
+      },
+      {
+        "title": "Quét trực tiếp kho Git đang sửa trên máy và xuất nhận xét PR Markdown",
+        "action": "Chuyển sang tab 'Git Local', nhập đường dẫn một repo Git trên máy (hoặc dán 1 diff tự tạo ở tab 'Dán Diff'), bấm Quét rồi bấm 'Copy nhận xét GitHub PR (.md)'.",
+        "observe": "Hệ thống đọc diff thật, hiển thị AST Blast Radius, đánh dấu lỗi ngay dưới từng dòng code và sao chép sẵn bảng Markdown để dán lên GitHub PR.",
+        "explanation": "Cùng một pipeline 4 tầng phục vụ liền mạch từ bước tự kiểm tra trên máy tới bước nộp Pull Request."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Chế độ hiển thị Offline Heuristic thay vì Cloudflare Llama 3.3 70B",
+        "cause": "Chưa khai báo `CLOUDFLARE_ACCOUNT_ID` và `CLOUDFLARE_API_TOKEN` trong tệp `backend/.env`.",
+        "check": "Sao chép `backend/.env.example` thành `backend/.env`, điền 2 biến Cloudflare rồi khởi động lại `python3 scripts/dev.py`."
+      },
+      {
+        "symptom": "Quét tab Git Local báo 'Không có thay đổi diff nào'",
+        "cause": "Kho Git được chọn không có chỉnh sửa nào trong phạm vi (`working` / `staged` / `last_commit`) vừa chọn.",
+        "check": "Đổi phạm vi sang `last_commit` để quét commit gần nhất hoặc thử dán diff mẫu ở tab 'Dán Diff'."
+      },
+      {
+        "symptom": "Không bật được ứng dụng vì cổng 8023 hoặc 5187 đã bận",
+        "cause": "Một phiên Mây Guard khác đang chạy nền trước đó.",
+        "check": "Chạy lệnh kiểm tra và giải phóng cổng 8023 / 5187 ở mục Chạy thử bên dưới."
+      }
+    ],
+    "intent": {
+      "problem": "Review code thủ công tốn nhiều giờ của kỹ sư cấp cao và dễ sót lỗ hổng bảo mật tinh vi; ngược lại, các bot review chỉ gửi nguyên PR lên LLM lại tốn chi phí, chậm và thường bịa số dòng không tồn tại gây khó chịu cho cả đội.",
+      "manual": "Kỹ sư phải đọc thủ công từng trăm dòng diff, tự dò xem hàm vừa sửa đang được gọi ở đâu và lặp đi lặp lại các góp ý cơ bản như lộ API key, SQL Injection hay quên timeout.",
+      "assisted": "Mây Guard kết hợp sức mạnh 4 tầng: tách Diff & AST Blast Radius, quét bảo mật tĩnh 0 AI dưới 2ms, dùng Llama 3.3 70B soi lỗi logic sâu và hậu kiểm Grounding Verifier xóa sạch 100% lỗi ảo trước khi chốt Merge Gate qua Web Studio, CLI và MCP Server.",
+      "aiRole": "Quét tĩnh xác định (0 AI) xử lý dứt điểm các lỗi bảo mật kinh điển; Cloudflare AI Llama 3.3 70B (kèm Heuristic dự phòng) tập trung tìm lỗi logic/hiệu năng sâu dựa trên ngữ cảnh AST; Grounding Verifier kiểm chứng 100% số dòng trước khi trả kết quả.",
+      "learningGoal": "Thành thạo cách thiết kế AI Developer Tool thực chiến: kết hợp phân tích tĩnh (AST/Static) với LLM, xây tầng Grounding Verifier chống lỗi ảo, đo chất lượng bằng Golden Benchmark (Precision/Recall/F1) và đóng gói thành cả Web App, CLI CI/CD lẫn MCP Server.",
+      "comparison": {
+        "projectId": "10-task-agent",
+        "difference": "Repo 10 điều phối Agent vận hành đơn hàng qua LangGraph và cổng duyệt người dùng; Repo 13 xây AI Developer Tool chuyên sâu cho vòng đời phần mềm (Diff/AST, Quét bảo mật 0 AI, Grounding Verifier chống bịa số dòng, Golden Benchmark và giao thức MCP Server)."
+      }
+    },
+    "purposeStory": {
+      "title": "Vì sao một AI Code Reviewer dùng được trong thực tế không bao giờ chỉ gọi một câu prompt LLM?",
+      "introduction": "Nếu chỉ dán nguyên một Pull Request vào mô hình ngôn ngữ lớn rồi nhờ 'hãy tìm lỗi giúp tôi', kết quả thường chậm, tốn chi phí, hay bỏ sót lỗ hổng bảo mật nghiêm trọng và tệ nhất là bình luận sai số dòng khiến lập trình viên tắt bot ngay ngày đầu tiên.",
+      "sections": [
+        {
+          "title": "Tách rõ việc của công cụ xác định và việc của trí tuệ nhân tạo",
+          "paragraphs": [
+            "Các lỗ hổng có dấu hiệu rõ ràng như ghép chuỗi SQL, dính cứng khóa bí mật, gọi shell không an toàn hay quên giới hạn thời gian chờ cần được bắt dứt điểm bằng tầng quét tĩnh không tốn token trong vài mili-giây với độ ổn định tuyệt đối.",
+            "Song song đó, phân tích cây cú pháp trừu tượng giúp biết chính xác hàm nào đang thay đổi và những nơi nào đang gọi nó, từ đó cung cấp ngữ cảnh sắc nét để mô hình AI tập trung soi lỗi logic sâu như truy vấn N+1 hay sai sót nghiệp vụ."
+          ]
+        },
+        {
+          "title": "Hậu kiểm số dòng và đo lường định lượng bằng bộ chuẩn",
+          "paragraphs": [
+            "Trước khi bất kỳ nhận xét nào xuất hiện trước mắt lập trình viên, tầng Grounding Verifier đối chiếu lại từng đường dẫn và số dòng với bản diff gốc để xóa sạch mọi lỗi ảo, đồng thời gộp các cảnh báo trùng lặp và chốt cổng kiểm soát chất lượng rõ ràng.",
+            "Quan trọng hơn, bộ 6 Pull Request chuẩn gồm cả ca có lỗi lẫn ca viết sạch giúp đo trực tiếp Precision, Recall và F1 mỗi khi chỉnh sửa luật hay nâng cấp mô hình, sẵn sàng nhúng vào quy trình tích hợp liên tục và trợ lý lập trình qua giao thức MCP."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Hai chặng lõi của Mây Guard — AI Code Reviewer 4 tầng",
+      "introduction": "Theo dõi đường đi của một Pull Request từ lúc tách Unified Diff, phân tích AST Blast Radius và quét bảo mật tĩnh 0 AI cho tới lúc LLM phân tích sâu, Grounding Verifier lọc lỗi ảo và chốt Merge Gate cho Web, CLI & MCP.",
+      "background": "Cả 3 giao diện (Web Studio cổng 5187, CLI `code-reviewer` và MCP Server JSON-RPC 2.0) đều đi qua duy nhất một `CodeReviewerService` 4 tầng và lưu chung lịch sử trong `code_reviewer.sqlite3`.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Tầng 1 & 2: Tách Diff chính xác, AST Callers & Quét tĩnh 0 AI",
+          "introduction": "Cách hệ thống ánh xạ từng số dòng mới từ Unified Diff, tìm bán kính ảnh hưởng bằng Python AST và bắt tức thì lỗ hổng bảo mật không tốn 1 token nào.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Tầng 3 & 4: Model Routing (Qwen2.5-Coder 32B + Llama 3.3 70B), Grounding Verifier & Merge Gate / MCP",
+          "introduction": "Cách LLM phối hợp Heuristic soi lỗi logic sâu, tầng Grounding Verifier loại bỏ 100% lỗi ảo sai dòng và phát hành kết quả ra Web Studio, CLI CI/CD và MCP Server.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Yêu cầu máy đã cài Python 3.10–3.12 và Node.js >=22. Một lệnh duy nhất bên dưới sẽ tự khởi tạo SQLite và bật đồng thời FastAPI (8023) + Vue 3 Mây Guard Web Studio (5187).",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/13-code-reviewer\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8023 5187; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8023 -iTCP:5187 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend (12 tests), Chạy Golden Benchmark (6/6) & CLI Gate",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/13-code-reviewer\nbackend/.venv/bin/pytest backend/tests -v && backend/.venv/bin/code-reviewer benchmark"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3 (Web Studio 5187)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/13-code-reviewer\nnpm --prefix frontend test && npm --prefix frontend run build"
+        },
+        {
+          "title": "Khởi chạy MCP Server (JSON-RPC 2.0 stdio cho IDE / Agent)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/13-code-reviewer\nbackend/.venv/bin/python -m code_reviewer.mcp_server"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Guard · AI Code Reviewer Web Studio (Repo 13)",
+          "url": "http://127.0.0.1:5187"
+        },
+        {
+          "label": "Swagger API (FastAPI)",
+          "url": "http://127.0.0.1:8023/docs"
+        }
+      ]
+    }
   }
 ]

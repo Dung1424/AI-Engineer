@@ -86,6 +86,10 @@ const HOTSPOTS_BY_REPO: Record<string, SceneHotspot[]> = {
     { id: "roi", label: "Canvas ROI + 5 Luật", flowPos: 0, stepPos: 1, x: 0.28, y: 0.48, w: 0.44, h: 0.74, color: "#f43f5e" },
     { id: "yolo", label: "YOLO11s/Pose + Face ONNX + ByteTrack", flowPos: 1, stepPos: 1, x: 0.72, y: 0.48, w: 0.48, h: 0.76, color: "#34d399" },
   ],
+  "13-code-reviewer": [
+    { id: "t12", label: "T1–T2: Smart Scope · AST + 16 Luật & OSV.dev CVE (0 AI)", flowPos: 0, stepPos: 1, x: 0.28, y: 0.48, w: 0.48, h: 0.76, color: "#38bdf8" },
+    { id: "t34", label: "T3–T4: Qwen2.5-Coder 32B + Llama 3.3 + Verifier", flowPos: 1, stepPos: 1, x: 0.74, y: 0.48, w: 0.46, h: 0.76, color: "#a78bfa" },
+  ],
 };
 
 const hotspots = computed<SceneHotspot[]>(() => {
@@ -1110,6 +1114,122 @@ function renderVideoVision(ctx: CanvasRenderingContext2D, W: number, H: number, 
   drawTag(ctx, "TRIPWIRE · H.264", lineX, roadY - 18, "#34d399", true);
 }
 
+// ===== 13. AI CODE REVIEWER, SECURITY AUDITOR & MCP SERVER =====
+function renderCodeReviewer(ctx: CanvasRenderingContext2D, W: number, _H: number, t: number) {
+  const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+  const scanLine = Math.floor(t * 2.2) % 4;
+  drawModuleCard(
+    ctx,
+    16,
+    14,
+    228,
+    134,
+    "T1–T2 · 0 AI",
+    "Diff Parser & Static Scanner",
+    "",
+    "#38bdf8",
+    activePos.value === 0 ? 0.8 : 0.2,
+  );
+
+  const lines = [
+    { ln: "+12", code: 'API_KEY = "sk-live-98a7..."', bad: true },
+    { ln: "+15", code: 'cur.execute(f"SELECT...{id}")', bad: true },
+    { ln: "+18", code: "for u in users: db.query(u)", bad: false },
+    { ln: "+21", code: "return render_safe(items)", bad: false },
+  ];
+  lines.forEach((row, i) => {
+    const ry = 54 + i * 21;
+    const isScan = scanLine === i;
+    roundRect(ctx, 24, ry, 212, 17, 4);
+    ctx.fillStyle = row.bad
+      ? "rgba(244, 63, 94, 0.2)"
+      : isScan
+        ? "rgba(56, 189, 248, 0.16)"
+        : "rgba(15, 23, 42, 0.65)";
+    ctx.fill();
+    if (isScan) {
+      ctx.strokeStyle = row.bad ? "#f43f5e" : "#38bdf8";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = row.bad ? "#fda4af" : "#6ee7b7";
+    ctx.font = "700 8.5px ui-monospace, monospace";
+    ctx.fillText(row.ln, 29, ry + 11.5);
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "500 8.3px ui-monospace, monospace";
+    ctx.fillText(row.code, 53, ry + 11.5);
+  });
+
+  // AST Callers box dưới bên trái
+  drawModuleCard(
+    ctx,
+    16,
+    158,
+    228,
+    82,
+    "AST GRAPH",
+    "Blast Radius (Callers)",
+    "lookup_order() ← checkout_api()",
+    "#34d399",
+    activePos.value === 0 ? 0.7 : 0.15,
+  );
+  drawGlowDot(ctx, 42, 222, 3.8 + pulse * 1.1, "#38bdf8");
+  drawGlowDot(ctx, 130, 222, 3.8, "#34d399");
+  drawGlowDot(ctx, 214, 222, 3.8, "#a78bfa");
+  drawCallLink(ctx, 48, 222, 124, 222, "AST", "#38bdf8", t * 0.8, false, 0);
+  drawCallLink(ctx, 136, 222, 208, 222, "callers", "#34d399", t * 0.8 + 0.3, false, 0);
+
+  // Cột phải trên: T3 Model Routing (Qwen2.5-Coder 32B soi code + Llama 3.3 70B tổng quan)
+  drawModuleCard(
+    ctx,
+    278,
+    14,
+    W - 294,
+    92,
+    "T3 · MODEL ROUTING",
+    "Qwen2.5-Coder 32B",
+    "IDOR · Race · Zero-Nitpick",
+    "#a78bfa",
+    activePos.value === 1 ? 0.85 : 0.2,
+  );
+  drawTag(ctx, "+ Llama 3.3 70B Overview", 392, 86, "#a78bfa", true);
+
+  // Cột phải dưới: T4 Grounding Verifier & Merge Gate
+  drawModuleCard(
+    ctx,
+    278,
+    122,
+    W - 294,
+    118,
+    "T4 · VERIFIER",
+    "Grounding & Merge Gate",
+    "Khớp số dòng Diff · Lọc lỗi ảo",
+    "#f43f5e",
+    activePos.value === 1 ? 0.85 : 0.2,
+  );
+
+  const isFakePhase = Math.floor(t * 0.9) % 2 === 0;
+  roundRect(ctx, 290, 178, 202, 23, 6);
+  ctx.fillStyle = isFakePhase ? "rgba(245, 158, 11, 0.16)" : "rgba(244, 63, 94, 0.2)";
+  ctx.fill();
+  ctx.strokeStyle = isFakePhase ? "#f59e0b" : "#f43f5e";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.fillStyle = isFakePhase ? "#fcd34d" : "#fda4af";
+  ctx.font = "700 8.8px ui-monospace, monospace";
+  ctx.fillText(
+    isFakePhase ? "✕ DROP line 999 (Hallucination)" : "✓ VERIFIED → BLOCK (CLI exit 1)",
+    298,
+    193,
+  );
+  drawTag(ctx, "WEB · CLI · MCP SERVER", 392, 222, "#34d399", true);
+
+  // Luồng kết nối giữa các tầng
+  drawCallLink(ctx, 244, 62, 278, 62, "Diff", "#38bdf8", t * 0.85, false, 0);
+  drawCallLink(ctx, 244, 186, 278, 172, "0-AI", "#34d399", t * 0.75 + 0.2, false, 0);
+  drawCallLink(ctx, 392, 106, 392, 122, "JSON", "#a78bfa", t * 0.95, false, 0);
+}
+
 function drawFrame(ts: number) {
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -1164,6 +1284,7 @@ function drawFrame(ts: number) {
       else if (id === "09-prediction-anomaly") renderTimeSeries(ctx, W, H, elapsed);
       else if (id === "10-task-agent") renderTaskAgent(ctx, W, H, elapsed);
       else if (id === "11-voice-agent") renderVoiceAgent(ctx, W, H, elapsed);
+      else if (id === "13-code-reviewer") renderCodeReviewer(ctx, W, H, elapsed);
       else renderVideoVision(ctx, W, H, elapsed);
 
       // Thanh HUD đáy Canvas

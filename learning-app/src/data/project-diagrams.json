@@ -280,5 +280,24 @@
         "source": "flowchart TD\nA[\"Bấm Chạy phân tích Video (engine, FPS, confidence, focus_crop)\"] --> B[\"JobManager tạo job queued & đẩy sang asyncio.to_thread\"]\nB --> C[\"Lấy mẫu Frame Stride (+ compute_focus_crop nếu bật) & cập nhật %\"]\nC --> D{\"Chọn bộ động cơ theo chế độ\"}\nD -->|Giao thông / Người| T1[\"YOLO11s/m + VelocityHybridMatcher (Apple MPS)\"]\nD -->|Té ngã| T2[\"YOLO11s-Pose (17 khớp xương + analyze_pose_posture)\"]\nD -->|Cảm xúc & Tuổi| T3[\"FaceAnalyticsSession ONNX (YuNet + HSEmotion + Age/Gender)\"]\nT1 --> R[\"RuleEvaluationEngine: In/Out, Dwell Time, Homography km/h, Fall, Face Stats\"]\nT2 --> R\nT3 --> R\nR --> OV[\"Vẽ Overlay đa chế độ + Snapshot JPEG + FFmpeg H.264\"]\nOV --> SUM[\"ShiftNarrator (Llama 3.3 70B + Guard) -> SQLite -> Tua theo sự kiện\"]\n"
       }
     ]
+  },
+  "13-code-reviewer": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Mây Guard 4 tầng (33+ Tech · OSV.dev CVE · Qwen2.5-Coder 32B + Llama 3.3 70B · MCP)",
+      "description": "Vue 3 Web Studio sáng 3 tab (5187), CLI CI/CD và MCP Server JSON-RPC 2.0 cùng gọi CodeReviewerService hỗ trợ upload >1.000 file (JSON Bundle / ZIP / GitHub), Smart Scope (Code chính / API & Bảo mật / Tất cả), T1 Diff & AST O(N), T2 16 luật đa ngôn ngữ + Python AST + OSV.dev CVE, T3 Model Routing (4-Batch Qwen2.5-Coder 32B soi code Zero-Nitpick + Llama 3.3 70B viết Tổng quan) và T4 Grounding Verifier + SQLite.",
+      "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5187) / CLI (CI Exit Code) / MCP Server (JSON-RPC 2.0)\"] --> API[\"FastAPI REST API (8023): JSON Bundle (>1000 files), ZIP, GitHub & Repo Preview\"]\nAPI --> T1[\"T1: Smart Scope (33+ Tech, bỏ public/test/minified) + AST Blast Radius O(N)\"]\nT1 --> T2[\"T2 (0 AI): 16 Luật Đa Ngôn Ngữ + Python AST + OSV.dev CVE (8 Manifest)\"]\nT1 --> T3[\"T3 Model Routing: 4-Batch Qwen2.5-Coder 32B (Zero-Nitpick) + Llama 3.3 70B (Tổng quan)\"]\nT2 --> T4[\"T4: Grounding Verifier & Auto-Dedupe (Chặn 100% lỗi ảo sai dòng)\"]\nT3 --> T4\nT4 --> GATE[\"Merge Gate (BLOCK/COMMENT/APPROVE) + Repo Overview + PR Markdown\"]\nGATE --> DB[(\"SQLite ReviewStore + 6 PR Golden Benchmark\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Tầng 1 & 2: Nạp Repo thông minh (>1.000 file), AST O(N), 16 Luật đa ngôn ngữ & OSV.dev CVE",
+        "description": "Nhận thư mục upload (JSON Bundle), .zip, link GitHub, thư mục máy hoặc dán code thuần; tự lọc bỏ public/test/minified, dò AST callers O(N) trong RAM, quét 16 luật bảo mật đa ngôn ngữ + Python AST nhiều dòng và tra CVE thư viện thật tự động qua API OSV.dev.",
+        "source": "flowchart TD\nA[\"Chọn Thư mục / .zip / Link GitHub / Thư mục máy / Dán code\"] --> B[\"Smart Scope (Code chính / API & Bảo mật / Tất cả) · 33+ đuôi file\"]\nB --> C[\"parse_unified_diff & analyze_ast_impacts O(N) (Callers RAM & Đĩa)\"]\nC --> D[\"T2 Static: 16 luật đa ngôn ngữ + Python AST nhiều dòng (0 AI)\"]\nC --> E[\"T2 OSV.dev: đọc 8 Manifest -> querybatch + vulns/{id} (DEP-CVE)\"]\nD --> F[\"Gom phát hiện xác định + ngữ cảnh AST sang Tầng 3\"]\nE --> F\n"
+      },
+      {
+        "title": "Tầng 3 & 4: Model Routing (Qwen2.5-Coder 32B + Llama 3.3 70B), Verifier & Merge Gate / MCP",
+        "description": "Xếp hạng file rủi ro cao, chạy song song tối đa 4 lô Qwen2.5-Coder 32B (Zero-Nitpick) bắt IDOR/Race Condition/bug sâu và dùng Llama 3.3 70B viết Tổng quan Repo; Tầng 4 đối chiếu 100% số dòng thực, lọc lỗi ảo, gộp trùng và chốt BLOCK/COMMENT/APPROVE cho Web, CLI & MCP.",
+        "source": "flowchart TD\nA[\"Files đã xếp hạng rủi ro + AST Callers + Kết quả Tầng 2\"] --> B[\"T3 Soi code: 4 lô song song Qwen2.5-Coder 32B (Zero-Nitpick, fallback Llama 3.3)\"]\nB --> C[\"Ứng viên lỗi sâu (IDOR, Race Condition, Chia 0, N+1 ORM)\"]\nC --> D[\"verify_and_merge_findings (Tầng 4 Grounding Verifier)\"]\nD --> E{\"Đường dẫn, số dòng & trích dẫn khớp thật?\"}\nE -->|Không khớp| DROP[\"Xóa bỏ & tăng bộ đếm dropped_hallucinations\"]\nE -->|Hợp lệ| DEDUP[\"Gộp lỗi trùng, chấm 0-100 & Llama 3.3 70B viết RepoOverview\"]\nDEDUP --> GATE{\"Quyết định Merge Gate\"}\nGATE -->|Có Critical| BLK[\"BLOCK (CLI exit 1) + Lưu SQLite + Xuất PR Markdown\"]\nGATE -->|Có High / >=3 Medium| CMT[\"COMMENT (CLI exit 0) + Lưu SQLite + Xuất PR Markdown\"]\nGATE -->|Sạch| OK[\"APPROVE (CLI exit 0) + Lưu SQLite\"]\n"
+      }
+    ]
   }
 }

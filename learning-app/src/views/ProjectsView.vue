@@ -39,6 +39,7 @@ const PROJECT_META: Record<string, ProjectMeta> = {
   "10-task-agent": { category: "Agents & Voice", afterStage: "Sau Chặng 6" },
   "11-voice-agent": { category: "Agents & Voice", afterStage: "Sau Chặng 6" },
   "12-video-analytics": { category: "Computer Vision", afterStage: "Sau Chặng 4–6" },
+  "13-code-reviewer": { category: "Agents & Voice", afterStage: "Sau Chặng 6–7" },
 };
 
 const CATEGORIES: Category[] = [
@@ -55,6 +56,7 @@ const statusMap = ref<Record<string, ProjectStatus>>({});
 const managerAvailable = ref(false);
 const checking = ref(false);
 const busyId = ref<string | null>(null);
+const stoppingAll = ref(false);
 const copiedId = ref<string | null>(null);
 const toast = ref("");
 
@@ -147,13 +149,33 @@ async function stopProject(id: string) {
     });
     const data = await response.json();
     toast.value = data?.stopped
-      ? `Đã dừng repo ${id}.`
+      ? data?.message || `Đã dừng repo ${id}.`
       : data?.message || `Không dừng được repo ${id}.`;
     await fetchStatus(true);
   } catch {
     toast.value = "Không kết nối được bộ quản lý local.";
   } finally {
     busyId.value = null;
+  }
+}
+
+async function stopAllProjects() {
+  stoppingAll.value = true;
+  toast.value = "";
+  try {
+    const response = await fetch("/_ai-path/projects/stop-all", {
+      method: "POST",
+    });
+    const data = await response.json();
+    toast.value =
+      data?.stoppedCount > 0
+        ? `Đã dừng ${data.stoppedCount} repo đang chạy.`
+        : "Hiện không có repo nào đang chạy.";
+    await fetchStatus(true);
+  } catch {
+    toast.value = "Không kết nối được bộ quản lý local.";
+  } finally {
+    stoppingAll.value = false;
   }
 }
 
@@ -199,6 +221,17 @@ onBeforeUnmount(() => {
           ><span class="live-dot" :class="{ on: runningCount > 0 }"></span>Đang
           chạy {{ runningCount }} / {{ catalog.projects.length }} repo</span
         >
+        <button
+          v-if="runningCount > 0"
+          type="button"
+          class="runtime-btn stop compact-btn"
+          :disabled="stoppingAll"
+          @click="stopAllProjects()"
+        >
+          <AppIcon name="Square" :size="13" />{{
+            stoppingAll ? "Đang dừng…" : "Dừng tất cả"
+          }}
+        </button>
         <button
           type="button"
           class="secondary-button compact-btn"
@@ -297,32 +330,31 @@ onBeforeUnmount(() => {
 
           <div class="project-runtime-bar">
             <button
-              v-if="managerAvailable && !statusMap[project.id]?.running"
+              v-if="
+                managerAvailable &&
+                (statusMap[project.id]?.running ||
+                  statusMap[project.id]?.starting)
+              "
               type="button"
-              class="runtime-btn start"
-              :disabled="busyId === project.id || statusMap[project.id]?.starting"
-              @click="startProject(project.id)"
+              class="runtime-btn stop"
+              :disabled="busyId === project.id || stoppingAll"
+              @click="stopProject(project.id)"
             >
-              <AppIcon name="Play" :size="14" />{{
-                statusMap[project.id]?.starting ? "Đang bật…" : "Bật server"
+              <AppIcon name="Square" :size="13" />{{
+                busyId === project.id ? "Đang dừng…" : "Dừng server"
               }}
             </button>
             <button
-              v-else-if="managerAvailable && statusMap[project.id]?.managed"
+              v-else-if="managerAvailable"
               type="button"
-              class="runtime-btn stop"
-              :disabled="busyId === project.id"
-              @click="stopProject(project.id)"
+              class="runtime-btn start"
+              :disabled="busyId === project.id || stoppingAll"
+              @click="startProject(project.id)"
             >
-              <AppIcon name="Square" :size="13" />Dừng server
+              <AppIcon name="Play" :size="14" />{{
+                busyId === project.id ? "Đang bật…" : "Bật server"
+              }}
             </button>
-            <span
-              v-else-if="statusMap[project.id]?.running"
-              class="runtime-external-pill"
-              title="Đang chạy từ terminal ngoài AI Path"
-            >
-              <AppIcon name="CheckCircle2" :size="14" />Đang chạy local
-            </span>
 
             <button
               type="button"

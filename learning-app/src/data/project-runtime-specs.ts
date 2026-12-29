@@ -80,6 +80,12 @@ export const PROJECT_RUNTIME_SPECS: Record<string, ProjectRuntimeSpec> = {
     callPattern: "Apple MPS / ONNX Frame Stride → 5 luật ROI/Speed/Fall → H.264",
     hudTag: "MODEL: YOLO11s/m + Pose + Face ONNX · ByteTrack MPS",
   },
+  "13-code-reviewer": {
+    models: "Model Routing: Qwen2.5-Coder 32B (soi code Zero-Nitpick) + Llama 3.3 70B (Tổng quan) + 16 Luật & OSV.dev CVE (0 AI)",
+    orchestrator: "CodeReviewerService (Smart Scope >1000 files · 4-Tier Pipeline · CLI/MCP)",
+    callPattern: "Smart Scope → AST O(N) + Static/OSV CVE → 4-Batch Qwen2.5-Coder → Verifier",
+    hudTag: "ROUTING: Qwen2.5-Coder 32B · Llama 3.3 70B · OSV.dev CVE · Verifier",
+  },
 };
 
 export interface StepCallTrace {

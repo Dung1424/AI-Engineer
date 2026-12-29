@@ -4368,5 +4368,289 @@
         }
       ]
     }
+  },
+  "13-code-reviewer": {
+    "sourcePath": "projects/13-code-reviewer/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Guard · 4 tầng (Diff/AST + Quét tĩnh 0 AI + Llama 3.3 70B + Grounding Verifier + CLI/MCP)",
+    "layers": [
+      {
+        "id": "frontend",
+        "name": "Vue 3 Web Studio",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Trạm review PR 2 cột nền tối: 6 PR mẫu Golden Benchmark, dán Diff, quét Git local, lịch sử SQLite (xóa lẻ/xóa hết), Điểm sức khỏe PR, telemetry 4 tầng, AST Blast Radius, Unified Diff Viewer kèm chú thích từng dòng và copy GitHub PR Markdown."
+          },
+          {
+            "path": "frontend/src/services/api.ts",
+            "note": "REST client gọi /health/ready, /samples, /reviews, DELETE /reviews và /benchmark/run."
+          },
+          {
+            "path": "frontend/src/types.ts",
+            "note": "Lược đồ TypeScript khớp 100% Pydantic models của Backend."
+          }
+        ]
+      },
+      {
+        "id": "api",
+        "name": "API, CLI & MCP",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/code_reviewer/api/routes.py",
+            "note": "REST endpoints /health/ready, /samples, /reviews, /markdown, DELETE /reviews và /benchmark/run."
+          },
+          {
+            "path": "backend/src/code_reviewer/main.py",
+            "note": "Lắp ráp FastAPI, CORS, Settings, ReviewStore và CodeReviewerService."
+          },
+          {
+            "path": "backend/src/code_reviewer/cli.py",
+            "note": "CLI `code-reviewer review` (trả exit code 1 khi BLOCK để chặn CI/CD) và `code-reviewer benchmark`."
+          },
+          {
+            "path": "backend/src/code_reviewer/mcp_server.py",
+            "note": "MCP Server JSON-RPC 2.0 qua stdio cung cấp 2 công cụ `review_git_diff` và `audit_security` cho IDE/AI Agent."
+          }
+        ]
+      },
+      {
+        "id": "service",
+        "name": "Pipeline Service",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/code_reviewer/services/reviewer.py",
+            "note": "CodeReviewerService điều phối tuần tự 4 tầng, đo độ trễ từng tầng, kết xuất Markdown PR comment và chạy Golden Benchmark tính Precision/Recall/F1."
+          }
+        ]
+      },
+      {
+        "id": "providers",
+        "name": "LLM & OSV.dev CVE Auditor",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/code_reviewer/providers/llm_reviewer.py",
+            "note": "Model Routing song song: dùng Qwen2.5-Coder 32B (4 lô, prompt Zero-Nitpick) soi lỗi IDOR/Race Condition/logic sâu, dùng Llama 3.3 70B viết nhanh RepoOverview tiếng Việt và fallback mượt sang Heuristic khi offline."
+          },
+          {
+            "path": "backend/src/code_reviewer/providers/dependency_auditor.py",
+            "note": "Đọc 8 loại file manifest (package.json, composer.json, requirements.txt, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, *.csproj) và tự tra CVE thật + phiên bản vá qua API mở OSV.dev (0 API key, 0 AI token)."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Domain Engines",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/code_reviewer/domain/diff_parser.py",
+            "note": "Tách chính xác file, hunk và số dòng mới từ Unified Git Diff."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/repo_loader.py",
+            "note": "Tải toàn bộ Repo từ file .zip (chống Zip-Slip), thư mục upload (webkitdirectory), thư mục cục bộ, link GitHub (--depth 1) và tự bọc đoạn code thuần."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/ast_analyzer.py",
+            "note": "Phân tích Python AST tìm hàm/class bị sửa và danh sách callers (Blast Radius)."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/static_scanner.py",
+            "note": "Bộ quét bảo mật & độ tin cậy tĩnh 0 AI (SQLi, Secret, RCE/eval, Bare Except, Timeout, Vue v-html XSS)."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/verifier.py",
+            "note": "Grounding Verifier chặn 100% lỗi ảo sai file/dòng, Auto-Dedupe và chấm điểm Merge Gate."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/samples.py",
+            "note": "Kho 6 PR Golden Benchmark (4 PR lỗi thực chiến + 2 PR sạch chống cảnh báo giả)."
+          }
+        ]
+      },
+      {
+        "id": "storage",
+        "name": "SQLite Store",
+        "phase": "M0",
+        "files": [
+          {
+            "path": "backend/src/code_reviewer/repositories/store.py",
+            "note": "ReviewStore lưu lịch sử review JSON trong SQLite, hỗ trợ tải lại, xóa lẻ và xóa toàn bộ."
+          },
+          {
+            "path": "backend/src/code_reviewer/domain/models.py",
+            "note": "Lược đồ Pydantic cho DiffFile, AstImpact, ReviewFinding, StageTimings, ReviewReport và BenchmarkSummary."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Guard tách bạch 4 tầng xử lý dùng chung cho cả Web Studio, CLI CI/CD và MCP Server: Tầng 1–2 xác định (Diff/AST + Static 0 AI), Tầng 3 LLM/Heuristic phân tích logic sâu, và Tầng 4 Grounding Verifier đảm bảo 0 lỗi ảo sai số dòng.",
+      "diagram": {
+        "title": "Quan hệ các lớp lõi trong Mây Guard (Repo 13)",
+        "description": "FastAPI, CLI và MCP Server cùng đi qua CodeReviewerService điều phối Diff/AST, Static Scanner, LlmCodeReviewer, Grounding Verifier và ReviewStore.",
+        "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5187)\"] --> API[\"FastAPI routes.py\"]\nCLI[\"CLI code-reviewer\"] --> SVC[\"CodeReviewerService\"]\nMCP[\"MCP Server JSON-RPC 2.0\"] --> SVC\nAPI --> SVC\nSVC --> T1[\"diff_parser + ast_analyzer\"]\nSVC --> T2[\"static_scanner (0 AI)\"]\nSVC --> T3[\"LlmCodeReviewer (Llama 3.3 70B / Heuristic)\"]\nSVC --> T4[\"verifier (Grounding & Dedupe)\"]\nSVC --> DB[\"ReviewStore (SQLite)\"]\n"
+      },
+      "components": [
+        {
+          "name": "Vue 3 Web Studio",
+          "technology": "Vue 3 · TypeScript · Vite (cổng 5187)",
+          "responsibility": "Chạy 6 PR mẫu, dán Diff, quét Git repo local, xem telemetry 4 tầng, AST Blast Radius, Unified Diff Viewer chú thích từng dòng và Golden Benchmark.",
+          "location": "frontend/src/App.vue"
+        },
+        {
+          "name": "FastAPI, CLI & MCP Server",
+          "technology": "FastAPI · Uvicorn (8023) · argparse · JSON-RPC 2.0 stdio",
+          "responsibility": "Phục vụ cùng một pipeline 4 tầng cho trình duyệt, CI/CD (exit code 1 khi BLOCK) và trợ lý lập trình qua giao thức MCP.",
+          "location": "backend/src/code_reviewer/mcp_server.py"
+        },
+        {
+          "name": "Tầng 1–2 Xác định (Diff/AST & Static 0 AI)",
+          "technology": "Python AST · Unified Diff Parser · Regex/Rule Engine",
+          "responsibility": "Ánh xạ số dòng chuẩn, tìm AST callers và bắt tức thì SQLi, Secret, RCE, Bare Except, Timeout, XSS không tốn token AI.",
+          "location": "backend/src/code_reviewer/domain/static_scanner.py"
+        },
+        {
+          "name": "Tầng 3–4 LLM Reviewer & Grounding Verifier",
+          "technology": "Cloudflare Workers AI (Llama 3.3 70B) · Heuristic N+1 · Line Verifier",
+          "responsibility": "Phân tích lỗi logic sâu, lọc sạch 100% lỗi ảo sai file/dòng, gộp lỗi trùng và chốt Merge Gate.",
+          "location": "backend/src/code_reviewer/domain/verifier.py"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python 3.12 (4-Tier Reviewer + CLI + MCP)",
+          "description": "Tách sạch domain xác định, LLM provider, service điều phối, SQLite store và 3 cổng giao tiếp API/CLI/MCP.",
+          "entries": [
+            {
+              "path": "backend/src/code_reviewer/domain",
+              "responsibility": "Diff parser, AST Blast Radius, Static Scanner 0 AI, Grounding Verifier và 6 PR Golden Benchmark.",
+              "examplePath": "backend/src/code_reviewer/domain/verifier.py"
+            },
+            {
+              "path": "backend/src/code_reviewer/providers",
+              "responsibility": "LlmCodeReviewer gọi Cloudflare Llama 3.3 70B kèm fallback Heuristic offline.",
+              "examplePath": "backend/src/code_reviewer/providers/llm_reviewer.py"
+            },
+            {
+              "path": "backend/src/code_reviewer/services",
+              "responsibility": "CodeReviewerService điều phối 4 tầng, tính timings, xuất Markdown và chạy Benchmark.",
+              "examplePath": "backend/src/code_reviewer/services/reviewer.py"
+            },
+            {
+              "path": "backend/src/code_reviewer/repositories",
+              "responsibility": "ReviewStore lưu lịch sử review vào SQLite.",
+              "examplePath": "backend/src/code_reviewer/repositories/store.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 Web Studio & Scripts",
+          "description": "Giao diện kiểm tra PR 2 cột và script khởi chạy 1 chạm.",
+          "entries": [
+            {
+              "path": "frontend/src",
+              "responsibility": "App.vue, REST client api.ts, TypeScript types và Vitest unit test.",
+              "examplePath": "frontend/src/App.vue"
+            },
+            {
+              "path": "scripts",
+              "responsibility": "dev.py khởi chạy đồng thời FastAPI (8023) và Vue 3 Web Studio (5187).",
+              "examplePath": "scripts/dev.py"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Điều phối Pipeline 4 tầng & 3 Giao diện (API / CLI / MCP)",
+          "description": "Các thành phần tiếp nhận yêu cầu và điều phối toàn bộ quy trình review PR.",
+          "units": [
+            {
+              "name": "CodeReviewerService",
+              "kind": "Class Python",
+              "responsibility": "Điều phối tuần tự T1–T4, đo timings, kết xuất Markdown PR comment, lưu lịch sử SQLite và chấm 6 PR Golden Benchmark.",
+              "dependsOn": [
+                "parse_unified_diff",
+                "analyze_ast_impact",
+                "scan_static_rules",
+                "LlmCodeReviewer",
+                "verify_and_deduplicate",
+                "ReviewStore"
+              ],
+              "file": "backend/src/code_reviewer/services/reviewer.py"
+            },
+            {
+              "name": "McpCodeReviewerServer",
+              "kind": "Class Python",
+              "responsibility": "Xử lý JSON-RPC 2.0 qua stdio (initialize, tools/list, tools/call) cho `review_git_diff` và `audit_security`.",
+              "dependsOn": [
+                "CodeReviewerService"
+              ],
+              "file": "backend/src/code_reviewer/mcp_server.py"
+            }
+          ]
+        },
+        {
+          "title": "Động cơ Phân tích (Diff/AST, Static 0 AI, LLM & Verifier)",
+          "description": "Các đơn vị lõi tạo nên độ chính xác cao và chặn 100% lỗi ảo.",
+          "units": [
+            {
+              "name": "parse_unified_diff",
+              "kind": "Hàm Python",
+              "responsibility": "Chuyển chuỗi Unified Git Diff thành cấu trúc DiffFile/DiffHunk với số dòng mới chính xác tuyệt đối.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/domain/diff_parser.py"
+            },
+            {
+              "name": "analyze_ast_impact",
+              "kind": "Hàm Python",
+              "responsibility": "Dùng Python AST tìm hàm/class bị sửa trong diff và danh sách các hàm khác đang gọi chúng.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/domain/ast_analyzer.py"
+            },
+            {
+              "name": "scan_static_rules",
+              "kind": "Hàm Python",
+              "responsibility": "Quét bảo mật & độ tin cậy tĩnh 0 AI (SQLi, Secret, RCE, Bare Except, Timeout, Vue v-html XSS).",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/domain/static_scanner.py"
+            },
+            {
+              "name": "LlmCodeReviewer",
+              "kind": "Class Python",
+              "responsibility": "Gọi Cloudflare Llama 3.3 70B phân tích lỗi logic sâu dựa trên diff + AST callers, tự động fallback Heuristic N+1 khi offline.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/providers/llm_reviewer.py"
+            },
+            {
+              "name": "verify_and_deduplicate",
+              "kind": "Hàm Python",
+              "responsibility": "Đối chiếu từng phát hiện với tập dòng diff thật để loại bỏ 100% lỗi ảo, gộp trùng và chốt Merge Gate.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/domain/verifier.py"
+            },
+            {
+              "name": "audit_dependencies_osv",
+              "kind": "Hàm Python",
+              "responsibility": "Trích xuất thư viện từ 8 loại manifest và gọi tự động OSV.dev (querybatch + vulns/{id}) để phát hiện CVE thật kèm phiên bản vá.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/providers/dependency_auditor.py"
+            },
+            {
+              "name": "ReviewStore",
+              "kind": "Class Python",
+              "responsibility": "Lưu trữ bền vững, truy vấn lịch sử và xóa lẻ/xóa sạch báo cáo review trong SQLite.",
+              "dependsOn": [],
+              "file": "backend/src/code_reviewer/repositories/store.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

@@ -455,6 +455,16 @@ export async function buildContent() {
         architecturePath: "projects/12-video-analytics/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5186/",
       },
+      {
+        id: "13-code-reviewer",
+        title: "AI Code Reviewer, Security & OSV CVE Auditor",
+        icon: "ShieldCheck",
+        color: "indigo",
+        tags: ["33+ Tech · OSV CVE", "Qwen2.5-Coder 32B", "MCP Server"],
+        introPath: "projects/13-code-reviewer/README.md",
+        architecturePath: "projects/13-code-reviewer/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5187/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

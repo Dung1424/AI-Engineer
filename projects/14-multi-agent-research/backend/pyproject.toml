@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-agent-research"
+version = "0.1.0"
+description = "Mây Crew — Phòng Nghiên cứu & Chiến lược Đa Tác Nhân (CrewAI + Auto Kanban + Live SSE)"
+requires-python = ">=3.11"
+dependencies = [
+    "crewai>=0.100.0,<2.0.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.8.0",
+    "httpx>=0.27.0",
+    "ddgs>=9.0.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+may-crew = "multi_agent_research.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

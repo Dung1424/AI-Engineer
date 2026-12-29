@@ -299,5 +299,24 @@
         "source": "flowchart TD\nA[\"Files đã xếp hạng rủi ro + AST Callers + Kết quả Tầng 2\"] --> B[\"T3 Soi code: 4 lô song song Qwen2.5-Coder 32B (Zero-Nitpick, fallback Llama 3.3)\"]\nB --> C[\"Ứng viên lỗi sâu (IDOR, Race Condition, Chia 0, N+1 ORM)\"]\nC --> D[\"verify_and_merge_findings (Tầng 4 Grounding Verifier)\"]\nD --> E{\"Đường dẫn, số dòng & trích dẫn khớp thật?\"}\nE -->|Không khớp| DROP[\"Xóa bỏ & tăng bộ đếm dropped_hallucinations\"]\nE -->|Hợp lệ| DEDUP[\"Gộp lỗi trùng, chấm 0-100 & Llama 3.3 70B viết RepoOverview\"]\nDEDUP --> GATE{\"Quyết định Merge Gate\"}\nGATE -->|Có Critical| BLK[\"BLOCK (CLI exit 1) + Lưu SQLite + Xuất PR Markdown\"]\nGATE -->|Có High / >=3 Medium| CMT[\"COMMENT (CLI exit 0) + Lưu SQLite + Xuất PR Markdown\"]\nGATE -->|Sạch| OK[\"APPROVE (CLI exit 0) + Lưu SQLite\"]\n"
       }
     ]
+  },
+  "14-multi-agent-research": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Mây Research (Anthropic Orchestrator–Worker + Effort Scaling + HITL Plan + Compression + Citation Verifier)",
+      "description": "Vue 3 Web Studio (5189) nhận luồng SSE từ FastAPI (8024) và ResearchService; Lead Orchestrator (70B) tự đánh giá độ khó đẻ động 2–5 Subagent, tạm dừng ở cổng duyệt HITL, thả Subagent chạy song song cô lập (DuckDuckGo/Bing + SSRF Firewall + Worker 8B Context Compression), tự đẻ SA-FOLLOWUP nếu có lỗ hổng và chốt bằng Citation Verifier (0 AI).",
+      "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5189): Dynamic Stage + HITL Plan + Auto Kanban\"] --> API[\"FastAPI (8024) + SSE EventBus\"]\nAPI --> PLAN[\"Lead Orchestrator (70B): Effort Scaling (2–5 Subagent)\"]\nPLAN --> HITL[\"Cổng duyệt HITL (SQLite awaiting_approval)\"]\nHITL --> FANOUT[\"Fan-out Song song: SA-1..SA-k (Worker 8B · Context cô lập)\"]\nFANOUT --> GAP[\"Gap Check -> Tự đẻ SA-FOLLOWUP (tối đa 1 vòng)\"]\nGAP --> SYNTH[\"Lead Synthesizer (70B): Tổng hợp từ bản nén sạch\"]\nSYNTH --> CITE[\"Citation Verifier (0 AI): Đối chiếu [S#] & Khớp ngữ nghĩa\"]\nCITE -->|\"REVISE -> Tự tạo T-FIX\"| SYNTH\nCITE -->|\"APPROVE -> Done\"| DB[(\"SQLite RunRepository + Markdown + Golden Eval\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Chặng 1 & 2: Effort Scaling, Duyệt kế hoạch HITL & Subagent song song nén ngữ cảnh",
+        "description": "Lead Orchestrator đánh giá độ khó để đẻ động 2–5 Subagent, dừng ở cổng HITL cho người dùng chỉnh/thêm/xóa nhánh rồi thả chạy song song cào web thật và nén ngữ cảnh cô lập.",
+        "source": "flowchart TD\nREQ[\"Câu hỏi mở bất kỳ + Tài liệu nội bộ\"] --> PLAN[\"Lead Orchestrator (70B): Effort Scaling (2–5 SA)\"]\nPLAN --> HITL[\"Tạm dừng awaiting_approval (Người dùng duyệt/chỉnh Subagent)\"]\nHITL --> SA1[\"SA-1 (Worker 8B): Search Web -> Deep Fetch -> Compress\"]\nHITL --> SA2[\"SA-2..SA-k (Worker 8B): Search Web -> Deep Fetch -> Compress\"]\nSA1 --> MERGE[\"Hợp nhất kho nguồn [S1..Sn] & đo Compression %\"]\nSA2 --> MERGE\n"
+      },
+      {
+        "title": "Chặng 3 & 4: Gap Follow-up, Lead Synthesizer (70B) & Citation Verifier (0 AI)",
+        "description": "Kiểm tra lỗ hổng để tự đẻ tối đa 1 Subagent bổ sung (SA-FOLLOWUP), tổng hợp báo cáo từ các bản nén sạch và để Citation Verifier kiểm định [S#] tự mở T-FIX nếu phát hiện trích dẫn ảo.",
+        "source": "flowchart TD\nMERGE[\"Các bản nén SubagentBrief + Kho nguồn [S1..Sn]\"] --> GAP[\"Gap Check: thiếu nguồn?\"]\nGAP -->|\"Thiếu dữ liệu\"| FU[\"Tự đẻ SA-FOLLOWUP (tối đa +1 vòng)\"]\nFU --> SYNTH[\"Lead Synthesizer (70B): Soạn Báo cáo V1\"]\nGAP -->|\"Đủ độ phủ\"| SYNTH\nSYNTH --> CITE[\"Citation Verifier (0 AI): Đối chiếu [S#] & Overlap\"]\nCITE -->|\"REVISE\"| FIX[\"Tự mở T-FIX sửa V2 -> Duyệt lại\"]\nCITE -->|\"APPROVE\"| DONE[\"Hoàn tất + SSE + Markdown + SQLite\"]\n"
+      }
+    ]
   }
 }

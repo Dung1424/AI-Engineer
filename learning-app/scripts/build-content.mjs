@@ -465,6 +465,16 @@ export async function buildContent() {
         architecturePath: "projects/13-code-reviewer/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5187/",
       },
+      {
+        id: "14-multi-agent-research",
+        title: "Nghiên cứu Sâu Đa Tác Nhân (Anthropic Orchestrator–Worker)",
+        icon: "Workflow",
+        color: "blue",
+        tags: ["Orchestrator–Worker", "HITL + Nén ngữ cảnh", "Model Routing 70B/8B"],
+        introPath: "projects/14-multi-agent-research/README.md",
+        architecturePath: "projects/14-multi-agent-research/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5189/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

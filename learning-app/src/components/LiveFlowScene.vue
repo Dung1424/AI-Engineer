@@ -90,6 +90,10 @@ const HOTSPOTS_BY_REPO: Record<string, SceneHotspot[]> = {
     { id: "t12", label: "T1–T2: Smart Scope · AST + 16 Luật & OSV.dev CVE (0 AI)", flowPos: 0, stepPos: 1, x: 0.28, y: 0.48, w: 0.48, h: 0.76, color: "#38bdf8" },
     { id: "t34", label: "T3–T4: Qwen2.5-Coder 32B + Llama 3.3 + Verifier", flowPos: 1, stepPos: 1, x: 0.74, y: 0.48, w: 0.46, h: 0.76, color: "#a78bfa" },
   ],
+  "14-multi-agent-research": [
+    { id: "fanout", label: "Chặng 1–2: Effort Scaling + HITL Plan + Subagent 8B nén web", flowPos: 0, stepPos: 1, x: 0.3, y: 0.48, w: 0.52, h: 0.78, color: "#38bdf8" },
+    { id: "critic", label: "Chặng 3–4: Gap Follow-up + Synthesizer 70B ↔ Citation (T-FIX)", flowPos: 1, stepPos: 1, x: 0.76, y: 0.48, w: 0.44, h: 0.78, color: "#f59e0b" },
+  ],
 };
 
 const hotspots = computed<SceneHotspot[]>(() => {
@@ -1230,6 +1234,101 @@ function renderCodeReviewer(ctx: CanvasRenderingContext2D, W: number, _H: number
   drawCallLink(ctx, 392, 106, 392, 122, "JSON", "#a78bfa", t * 0.95, false, 0);
 }
 
+// 14. Mây Research — Mini Anthropic Orchestrator–Worker (Effort Scaling + HITL -> SA-1..SA-k 8B Compress -> Synthesizer 70B <-> Citation 0 AI)
+function renderMultiAgentCrew(ctx: CanvasRenderingContext2D, W: number, _H: number, t: number) {
+  const revisePhase = Math.floor(t * 0.75) % 2 === 1;
+
+  // Cột trái: Lead Orchestrator (70B) + Cổng duyệt HITL
+  drawModuleCard(
+    ctx,
+    12,
+    46,
+    144,
+    102,
+    "LEAD · 70B",
+    "Lead Orchestrator",
+    "Effort Scaling · HITL",
+    "#38bdf8",
+    activePos.value === 0 ? 0.88 : 0.24,
+  );
+  drawTag(ctx, "DUYỆT KẾ HOẠCH (HITL)", 84, 172, "#f59e0b", true);
+
+  // Cột giữa: 2–5 Subagent động chạy song song (Worker 8B) + Nén ngữ cảnh
+  drawModuleCard(
+    ctx,
+    182,
+    12,
+    162,
+    62,
+    "SA-1 · 8B",
+    "Subagent 1 (Cô lập)",
+    "Web + Nén ngữ cảnh",
+    "#818cf8",
+    activePos.value === 0 ? 0.85 : 0.24,
+  );
+  drawModuleCard(
+    ctx,
+    182,
+    82,
+    162,
+    62,
+    "SA-2..k · 8B",
+    "Subagent 2..5 //",
+    "Deep Fetch (SSRF)",
+    "#a78bfa",
+    activePos.value === 0 ? 0.85 : 0.24,
+  );
+  drawModuleCard(
+    ctx,
+    182,
+    152,
+    162,
+    56,
+    "GAP · +1",
+    "SA-FOLLOWUP",
+    "Bù lỗ hổng nguồn",
+    "#f59e0b",
+    activePos.value === 1 ? 0.8 : 0.22,
+  );
+  drawTag(ctx, "CONTEXT COMPRESSION -80%", 263, 226, "#34d399", true);
+
+  // Cột phải: Lead Synthesizer (70B) & Citation Verifier (0 AI)
+  drawModuleCard(
+    ctx,
+    370,
+    16,
+    W - 384,
+    84,
+    "SYNTH · 70B",
+    "Lead Synthesizer",
+    "Tổng hợp bản nén [S#]",
+    "#34d399",
+    activePos.value === 1 ? 0.88 : 0.24,
+  );
+  drawModuleCard(
+    ctx,
+    370,
+    120,
+    W - 384,
+    92,
+    "CITE · 0 AI",
+    "Citation Verifier",
+    revisePhase ? "↺ REVISE → T-FIX V2" : "✓ APPROVE (100/100)",
+    revisePhase ? "#f59e0b" : "#34d399",
+    activePos.value === 1 ? 0.92 : 0.25,
+  );
+
+  // Dây nối động
+  drawCallLink(ctx, 156, 82, 182, 42, "SA-1", "#38bdf8", t * 0.9, false, 0);
+  drawCallLink(ctx, 156, 112, 182, 112, "SA-k", "#818cf8", t * 0.9 + 0.2, false, 0);
+  drawCallLink(ctx, 344, 44, 370, 52, "Nén", "#34d399", t * 0.85, false, 0);
+  drawCallLink(ctx, 344, 112, 370, 72, "Nén", "#a78bfa", t * 0.85 + 0.15, false, 0);
+  drawCallLink(ctx, 430, 100, 430, 120, "V1", "#34d399", t * 0.9, false, 0);
+  if (revisePhase) {
+    drawCallLink(ctx, 464, 120, 464, 100, "T-FIX", "#f59e0b", t * 1.1, false, 0);
+  }
+}
+
 function drawFrame(ts: number) {
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -1285,6 +1384,7 @@ function drawFrame(ts: number) {
       else if (id === "10-task-agent") renderTaskAgent(ctx, W, H, elapsed);
       else if (id === "11-voice-agent") renderVoiceAgent(ctx, W, H, elapsed);
       else if (id === "13-code-reviewer") renderCodeReviewer(ctx, W, H, elapsed);
+      else if (id === "14-multi-agent-research") renderMultiAgentCrew(ctx, W, H, elapsed);
       else renderVideoVision(ctx, W, H, elapsed);
 
       // Thanh HUD đáy Canvas

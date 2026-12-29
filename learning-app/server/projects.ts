@@ -27,6 +27,7 @@ export const PROJECT_TARGETS: ProjectTarget[] = [
   { id: "11-voice-agent", port: 5185, ports: [7880, 8020, 5185] },
   { id: "12-video-analytics", port: 5186, ports: [8022, 5186] },
   { id: "13-code-reviewer", port: 5187, ports: [8023, 5187] },
+  { id: "14-multi-agent-research", port: 5189, ports: [8024, 5189] },
 ].map((item) => ({
   ...item,
   url: `http://127.0.0.1:${item.port}/`,

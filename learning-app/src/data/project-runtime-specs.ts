@@ -86,6 +86,12 @@ export const PROJECT_RUNTIME_SPECS: Record<string, ProjectRuntimeSpec> = {
     callPattern: "Smart Scope → AST O(N) + Static/OSV CVE → 4-Batch Qwen2.5-Coder → Verifier",
     hudTag: "ROUTING: Qwen2.5-Coder 32B · Llama 3.3 70B · OSV.dev CVE · Verifier",
   },
+  "14-multi-agent-research": {
+    models: "Model Routing 2 tầng: Lead Llama 3.3 70B + Worker Llama 3.1 8B (Nén ngữ cảnh) + Citation Verifier (0 AI)",
+    orchestrator: "DeepResearchOrchestrator (Effort Scaling 2–5 SA · Cổng duyệt HITL · Gap Follow-up · SSE)",
+    callPattern: "Effort Scaling → Duyệt HITL → SA-1..SA-k Song song (8B Compress) → Synthesizer (70B) ↔ Citation (T-FIX)",
+    hudTag: "ANTHROPIC ORCHESTRATOR–WORKER · HITL PLAN · 70B/8B ROUTING · COMPRESSION",
+  },
 };
 
 export interface StepCallTrace {

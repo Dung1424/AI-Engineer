@@ -5040,5 +5040,363 @@
         }
       ]
     }
+  },
+  {
+    "id": "14-multi-agent-research",
+    "purpose": "Xây hệ thống nghiên cứu sâu đa tác nhân (Mây Research) theo kiến trúc Orchestrator–Worker của Anthropic: Lead Orchestrator (70B) tự đánh giá độ khó để đẻ động 2–5 Subagent, dừng ở cổng duyệt kế hoạch HITL cho người dùng chỉnh/thêm/xóa nhánh, thả các Subagent chạy song song trong ngữ cảnh cô lập (tìm web thật DuckDuckGo/Bing + đọc sâu qua tường lửa SSRF + nén ngữ cảnh bằng Worker 8B), kiểm tra lỗ hổng để tự đẻ tối đa 1 nhánh bổ sung SA-FOLLOWUP và để Citation Verifier (0 AI) đối chiếu từng mã [S#] tự mở task sửa T-FIX khi phát hiện trích dẫn ảo.",
+    "audience": "Kỹ sư AI muốn làm chủ kiến trúc Multi-Agent chuẩn sản xuất theo Anthropic — hiểu rõ Effort Scaling, Human-in-the-Loop duyệt kế hoạch, Context Compression chống ngộ độc ngữ cảnh, Model Routing 2 tầng (70B + 8B), Circuit Breaker 429 và Citation Verifier độc lập.",
+    "outcome": "Trạm Mây Research Web Studio (5189) hỗ trợ mọi câu hỏi mở, cổng duyệt/chỉnh sửa Subagent trước khi chạy, Sân khấu Mô phỏng động 2–5 Subagent + nhánh Follow-up, Bảng Auto Kanban 4 cột gắn nhãn tầng model, chỉ số nén ngữ cảnh trực tiếp, báo cáo có trích dẫn [S#] bấm xem đoạn trích trang gốc, xuất Markdown 1 chạm và Golden Eval 4/4.",
+    "scenario": {
+      "title": "Nghiên cứu mở kiểu Anthropic: Effort Scaling đẻ 2–5 Subagent, duyệt kế hoạch HITL, nén ngữ cảnh song song và kiểm định trích dẫn",
+      "input": "Nhập bất kỳ câu hỏi mở nào (công nghệ, thị trường, pháp lý, so sánh sản phẩm…) hoặc chọn 1 trong 4 câu hỏi gợi ý đa lĩnh vực, có thể đính kèm tài liệu .md/.txt.",
+      "action": "Giữ bật Duyệt kế hoạch (HITL) và bấm Lập kế hoạch Subagent; chỉnh sửa/thêm/xóa các nhánh Subagent trên giao diện rồi bấm Duyệt & Chạy song song để theo dõi toàn bộ qua SSE.",
+      "output": "Báo cáo Deep Research đa góc nhìn có Điểm Citation Grounding (0–100), tỷ lệ nén ngữ cảnh (Context Compression %), bản nén của từng Subagent, kho nguồn web thật bấm xem trích đoạn gốc và file Markdown 1 chạm.",
+      "verify": "Kiểm chứng Golden Eval 4/4 đạt pass_rate=1.00: Effort Scaling đẻ đúng 2 vs 4–5 Subagent theo độ khó, HITL duyệt & nén ngữ cảnh sạch, Citation Verifier bắt 100% [S99] mở T-FIX sửa V2 đạt APPROVE và tường lửa SSRF chặn 4/4 URL nội bộ."
+    },
+    "concepts": [
+      {
+        "term": "Effort Scaling & Orchestrator–Worker (Anthropic)",
+        "meaning": "Thay vì cố định số Agent cho mọi câu hỏi, Lead Orchestrator tự đánh giá độ phức tạp (simple/moderate/complex) để đẻ động 2–5 Subagent có ranh giới tìm kiếm không chồng chéo.",
+        "example": "Câu đơn giản 'vLLM là gì?' chỉ đẻ 2 Subagent, còn câu so sánh đa chiều LangGraph vs CrewAI vs Anthropic bung 4–5 Subagent chạy song song."
+      },
+      {
+        "term": "Context Compression & Model Routing 2 tầng (70B + 8B)",
+        "meaning": "Mỗi Subagent chạy ở cửa sổ ngữ cảnh tách biệt dùng model nhỏ (8B) để đọc hàng nghìn ký tự HTML web và nén thành vài dòng tinh gọn kèm [S#] trước khi gửi về Lead (70B), vừa tránh ngộ độc ngữ cảnh vừa tiết kiệm 5–8 lần quota.",
+        "example": "Đọc 5.000 ký tự trang web thật rồi nén xuống còn ~900 ký tự sạch (giảm 82% nhiễu ngữ cảnh) trước khi Lead Synthesizer viết báo cáo."
+      },
+      {
+        "term": "HITL Plan Approval & Citation Verifier độc lập (0 AI)",
+        "meaning": "Hệ thống lưu checkpoint SQLite và tạm dừng sau bước lập kế hoạch để con người sửa/duyệt danh sách Subagent trước khi cào web; cuối luồng, Citation Verifier 0 AI đối chiếu 100% mã [S#] và độ khớp từ khóa câu–nguồn.",
+        "example": "Phát hiện trích dẫn ảo [S99] -> trả REVISE -> tự sinh task T-FIX gỡ mã ảo -> V2 đạt APPROVE 100/100."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Chặng 1 & 2: Effort Scaling, Duyệt kế hoạch HITL & Subagent song song nén ngữ cảnh",
+        "summary": "Lead Orchestrator đánh giá độ khó để đẻ động 2–5 Subagent, dừng ở cổng HITL cho phép người dùng chỉnh/thêm/xóa nhánh rồi thả chạy song song cào web thật qua SSRF Firewall và nén ngữ cảnh bằng Worker 8B.",
+        "steps": [
+          {
+            "title": "Lead Orchestrator đánh giá độ khó (Effort Scaling) & dừng ở cổng duyệt HITL",
+            "actor": "Lead Orchestrator (70B) + ResearchService",
+            "technicalActor": "ResearchService.start_run_async → DeepResearchOrchestrator.plan_research",
+            "input": "Câu hỏi mở bất kỳ, trần Subagent (2–5), cờ require_plan_approval và tài liệu nội bộ",
+            "action": "Phân tích độ phức tạp (simple/moderate/complex), đẻ động 2–5 Subagent kèm từ khóa riêng, lưu checkpoint SQLite ở trạng thái awaiting_approval và phát sự kiện plan_ready qua SSE.",
+            "output": "ResearchPlan động hiển thị ngay trên hộp Duyệt Kế Hoạch để người dùng sửa/thêm/xóa Subagent",
+            "why": "Giúp người dùng kiểm soát hướng nghiên cứu và từ khóa trước khi tốn tài nguyên cào web và gọi nhiều Subagent.",
+            "file": "projects/14-multi-agent-research/backend/src/multi_agent_research/services/research_service.py",
+            "branch": "Effort Scaling & HITL Checkpoint",
+            "narrative": [
+              "Ngay khi nhận câu hỏi, Lead Orchestrator đánh giá độ khó để quyết định cần 2, 3, 4 hay 5 Subagent thay vì chạy cứng một đội hình duy nhất.",
+              "Nếu bật duyệt kế hoạch, phiên tạm dừng an toàn trong SQLite ở trạng thái chờ duyệt để bạn tinh chỉnh từng nhánh rồi mới bấm chạy song song."
+            ]
+          },
+          {
+            "title": "Fan-out song song 2–5 Subagent cô lập: Search Web -> Deep Fetch -> Compress",
+            "actor": "Worker Subagents (8B · Song song)",
+            "technicalActor": "ThreadPoolExecutor → search_web_ddg + fetch_clean_text (SSRF) + build_worker_llm",
+            "input": "Danh sách SubagentSpec đã duyệt (SA-1..SA-k)",
+            "action": "Mỗi Subagent chạy đồng thời ở cửa sổ ngữ cảnh riêng: gọi DuckDuckGo/Bing tìm bài viết thật, đọc sâu HTML sạch qua tường lửa SSRF và nén hàng nghìn ký tự thành SubagentBrief ngắn gọn có [S#].",
+            "output": "Kho nguồn hợp nhất [S1..Sn] + danh sách SubagentBrief kèm chỉ số nén ngữ cảnh (%)",
+            "why": "Nén ngữ cảnh tại từng Subagent giúp Lead Agent không bị ngộ độc bởi rác HTML và cắt giảm mạnh thời gian chờ nhờ chạy song song.",
+            "file": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/orchestrator.py",
+            "branch": "Fan-out song song & Nén ngữ cảnh",
+            "narrative": [
+              "Toàn bộ các nhánh SA-1..SA-k sáng đèn đồng thời trên sân khấu mô phỏng và bảng Auto Kanban, tự gọi tìm kiếm web thật và đọc sâu nội dung trang công khai.",
+              "Mỗi nhánh đo chính xác số ký tự thô đã đọc so với bản nén gửi về Lead, hiển thị trực tiếp tỷ lệ giảm nhiễu ngay trên thẻ Subagent."
+            ]
+          },
+          {
+            "title": "Tường lửa SSRF & Circuit Breaker 429 bảo vệ vận hành",
+            "actor": "Web Tools & LLM Factory",
+            "technicalActor": "is_safe_public_url + classify_llm_fatal_error + trip_llm_quota_breaker",
+            "input": "Mọi URL web chuẩn bị tải và các lệnh gọi Cloudflare Workers AI (70B/8B)",
+            "action": "Chặn 100% URL trỏ tới localhost, IP nội bộ, metadata đám mây và file://; tự ngắt retry khi gặp HTTP 429 hết quota ngày để chuyển sang Extractive Web Compression tức thì.",
+            "output": "Đường tải trang an toàn tuyệt đối và luồng chạy không bị treo 20 giây khi hết quota miễn phí",
+            "why": "Bảo đảm an toàn mạng và độ tin cậy vận hành chuẩn sản xuất ngay cả trên hạ tầng miễn phí.",
+            "file": "projects/14-multi-agent-research/backend/src/multi_agent_research/tools/web_tools.py",
+            "branch": "An toàn SSRF & Chống treo 429",
+            "narrative": [
+              "Mọi đường dẫn web đều được kiểm tra tên miền, địa chỉ IP và phân giải DNS trước khi mở kết nối HTTP.",
+              "Nếu gặp lỗi hết hạn mức 429 từ Cloudflare, mạch ngắt lập tức chuyển sang chế độ trích xuất trực tiếp từ trang web thật vừa tải mà không lặp retry vô ích."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Chặng 3 & 4: Gap Follow-up, Lead Synthesizer (70B) & Citation Verifier (0 AI)",
+        "summary": "Kiểm tra lỗ hổng để tự đẻ tối đa 1 Subagent bổ sung (SA-FOLLOWUP), tổng hợp báo cáo từ các bản nén sạch và để Citation Verifier (0 AI) kiểm định [S#] tự mở T-FIX khi phát hiện trích dẫn ảo.",
+        "steps": [
+          {
+            "title": "Gap Check & Tự đẻ động Subagent bổ sung (SA-FOLLOWUP · tối đa 1 vòng)",
+            "actor": "Lead Orchestrator (70B)",
+            "technicalActor": "DeepResearchOrchestrator._detect_gap_and_propose_followup",
+            "input": "Các bản nén SubagentBrief sau vòng Fan-out đầu tiên",
+            "action": "Kiểm tra xem có nhánh nào trống nguồn hoặc còn khoảng trống thông tin lớn không; nếu có thì tự sinh thêm thẻ SA-FOLLOWUP đào sâu đúng phần thiếu (khóa trần 1 vòng).",
+            "output": "Bản nén bổ sung hợp nhất vào kho nguồn [S1..Sn] trước khi tổng hợp",
+            "why": "Cho phép hệ thống tự phát hiện điểm yếu của chính mình và bổ sung bằng chứng thay vì viết liều khi thiếu dữ liệu.",
+            "file": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/orchestrator.py",
+            "branch": "Kiểm tra lỗ hổng & Đẻ nhánh bổ sung",
+            "narrative": [
+              "Sau khi các Subagent vòng đầu nộp bài, Lead Orchestrator rà nhanh xem có góc nhìn nào bị thiếu nguồn hay không.",
+              "Khi phát hiện lỗ hổng, thẻ SA-FOLLOWUP viền vàng nét đứt tự xuất hiện trên sân khấu mô phỏng và bảng Kanban để đi bổ sung dữ liệu rồi mới hội tụ."
+            ]
+          },
+          {
+            "title": "Lead Synthesizer (70B) tổng hợp Báo cáo & Citation Verifier (0 AI) kiểm định [S#]",
+            "actor": "Lead Synthesizer (70B) + Citation Verifier (0 AI)",
+            "technicalActor": "_synthesize_report → verify_deep_research_report → T-FIX V2",
+            "input": "Các bản nén SubagentBrief sạch và kho nguồn thật [S1..Sn]",
+            "action": "Soạn câu trả lời tổng quan, các mục phân tích đa góc nhìn và giới hạn nguồn; sau đó Citation Verifier đối chiếu 100% mã [S#] + độ khớp từ khóa câu–nguồn và tự mở T-FIX sửa V2 nếu Grounding < 80.",
+            "output": "DeepResearchReport đạt APPROVE + CitationVerdict + tệp Markdown hoàn chỉnh",
+            "why": "Chặn đứng trích dẫn ảo và buộc mọi nhận định định lượng đều bám vào đoạn trích thực tế đã thu thập.",
+            "file": "projects/14-multi-agent-research/backend/src/multi_agent_research/domain/verifier.py",
+            "branch": "Tổng hợp & Kiểm định trích dẫn",
+            "narrative": [
+              "Lead Synthesizer chỉ đọc các bản nén gọn gàng thay vì toàn bộ HTML rác nên văn phong sắc nét và bám đúng câu hỏi.",
+              "Citation Verifier chạy bằng code xác định trong vài mili-giây để kiểm từng mã [S#], phát hiện mã ảo như [S99] và tự kích hoạt vòng sửa T-FIX khi cần."
+            ]
+          },
+          {
+            "title": "Hiển thị Sân khấu Subagent động, HITL Plan & Báo cáo trên Web Studio (5189)",
+            "actor": "Mây Research Web Studio (Vue 3)",
+            "technicalActor": "EventSource(/api/runs/{id}/stream) → AgentSimulationStage + AutoKanbanBoard",
+            "input": "Luồng sự kiện SSE thời gian thực và bản ghi SQLite",
+            "action": "Cập nhật động 2–5 thẻ Subagent, tỷ lệ nén ngữ cảnh, bảng Kanban gắn nhãn tầng model và hộp thoại <dialog> xem đoạn đọc sâu của từng mã [S#].",
+            "output": "Giao diện nghiên cứu 3 góc nhìn tập trung + Copy/Download Markdown + Golden Eval 4/4",
+            "why": "Giúp người học quan sát trọn vẹn cách kiến trúc Orchestrator–Worker hoạt động theo thời gian thực.",
+            "file": "projects/14-multi-agent-research/frontend/src/components/AgentSimulationStage.vue",
+            "branch": "Trực quan hóa SSE & Đối chiếu nguồn",
+            "narrative": [
+              "Sân khấu mô phỏng tự co giãn theo đúng số Subagent mà Effort Scaling tạo ra, hiện rõ thời gian tiết kiệm nhờ song song và phần trăm nén ngữ cảnh.",
+              "Trong tab Báo cáo, bấm bất kỳ mã [S#] nào sẽ mở hộp thoại đối chiếu trực tiếp đoạn trích từ trang web gốc kèm đường dẫn kiểm chứng."
+            ]
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "API & Giao diện Web Studio",
+        "role": "Tiếp nhận câu hỏi mở, hiển thị cổng duyệt kế hoạch HITL, phát SSE trực tiếp cho Sân khấu Subagent động & Auto Kanban.",
+        "files": [
+          {
+            "path": "projects/14-multi-agent-research/frontend/src/App.vue",
+            "lookFor": "Composer câu hỏi mở, Hộp duyệt/chỉnh Subagent HITL, Báo cáo Deep Research có chỉ số nén ngữ cảnh và trích dẫn [S#] bấm mở nguồn."
+          },
+          {
+            "path": "projects/14-multi-agent-research/frontend/src/components/AgentSimulationStage.vue",
+            "lookFor": "Sân khấu Mission Control tự hiển thị động 2–5 Subagent + nhánh Follow-up, Model Routing 70B/8B và thanh ticker SSE."
+          },
+          {
+            "path": "projects/14-multi-agent-research/frontend/src/components/AutoKanbanBoard.vue",
+            "lookFor": "Bảng Auto Kanban 4 cột gắn nhãn Lead 70B / Worker 8B / 0 AI và hộp soi artifact từng thẻ Task."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/api/routes.py",
+            "lookFor": "REST API & SSE StreamingResponse /api/runs, /approve-plan, /stream, /cancel, /markdown và /eval."
+          }
+        ]
+      },
+      {
+        "name": "Điều phối Orchestrator–Worker & Model Routing",
+        "role": "Thực hiện Effort Scaling, chạy song song 2–5 Subagent cô lập, nén ngữ cảnh (Worker 8B), đẻ SA-FOLLOWUP và tổng hợp báo cáo (Lead 70B).",
+        "files": [
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/orchestrator.py",
+            "lookFor": "DeepResearchOrchestrator với Effort Scaling, cổng HITL, Fan-out nén ngữ cảnh, Gap Check Follow-up và T-FIX."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/agents.py",
+            "lookFor": "Khởi tạo Lead Orchestrator (70B) và Worker Subagent động (8B) cô lập theo nhánh."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/tasks.py",
+            "lookFor": "Các crewai.Task Pydantic cho lập kế hoạch, nén ngữ cảnh Subagent, kiểm tra lỗ hổng và tổng hợp."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/crew/llm_factory.py",
+            "lookFor": "Model Routing 2 tầng (Lead 70B + Worker 8B) trên Cloudflare Workers AI kèm Circuit Breaker 429."
+          }
+        ]
+      },
+      {
+        "name": "Công cụ Web thật & Chống SSRF",
+        "role": "Tìm kiếm web thật DuckDuckGo/Bing, đọc sâu HTML sạch qua tường lửa SSRF và đọc tài liệu nội bộ.",
+        "files": [
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/tools/web_tools.py",
+            "lookFor": "search_web_ddg (DuckDuckGo -> Bing), extract_clean_article (bóc thân bài <article>/<main> bỏ menu/header), fetch_clean_text (chặn SSRF) và InternalDocsTool."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/tools/verify_tools.py",
+            "lookFor": "CitationVerifierTool bọc bộ kiểm định nguồn xác định 0 AI."
+          }
+        ]
+      },
+      {
+        "name": "Miền dữ liệu & Kiểm định Trích dẫn (0 AI)",
+        "role": "Khóa chặt schema Pydantic cho kế hoạch động, bản nén Subagent, báo cáo và kiểm định 100% trích dẫn [S#].",
+        "files": [
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/domain/schemas.py",
+            "lookFor": "Mô hình Pydantic cho ResearchPlan, SubagentSpec, SubagentBrief, DeepResearchReport và CitationVerdict."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/domain/verifier.py",
+            "lookFor": "verify_deep_research_report đối chiếu mã [S#], bắt số liệu thiếu nguồn và đo độ khớp từ khóa câu–nguồn."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/domain/prompts.py",
+            "lookFor": "4 câu hỏi gợi ý đa lĩnh vực để kiểm thử nhanh (0 câu trả lời cứng)."
+          }
+        ]
+      },
+      {
+        "name": "Lưu trữ SQLite & Dịch vụ Eval",
+        "role": "Lưu trữ nguyên tử toàn bộ RunRecord (gồm checkpoint HITL), quản lý Pub/Sub SSE, hủy phiên và chạy Golden Eval 4/4.",
+        "files": [
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/services/research_service.py",
+            "lookFor": "Điều phối 2 pha Plan -> HITL Approve -> Execute, hủy phiên và chấm Golden Eval 4/4."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/services/event_bus.py",
+            "lookFor": "Pub/Sub SSE theo từng run_id và cờ cancel an toàn đa luồng."
+          },
+          {
+            "path": "projects/14-multi-agent-research/backend/src/multi_agent_research/storage/repository.py",
+            "lookFor": "Lưu lịch sử phiên, checkpoint chờ duyệt, bảng task và báo cáo Markdown trong SQLite."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "SQLite RunRepository (may_crew.sqlite3)",
+        "content": "Lưu đầy đủ RunRecord: kế hoạch Subagent động (checkpoint chờ duyệt HITL), thẻ Auto Kanban, nhật ký SSE, kho nguồn web thật [S1..Sn], bản nén SubagentBrief, V1/V2 và Markdown.",
+        "lifecycle": "Khởi tạo tự động bởi `may-crew init-db`, cập nhật sau từng bước và giữ nguyên khi mở lại trình duyệt."
+      },
+      {
+        "name": "RunEventBus (In-memory SSE Pub/Sub)",
+        "content": "Hàng đợi sự kiện thời gian thực và cờ hủy phiên (threading.Event) cho từng run_id đang chạy.",
+        "lifecycle": "Tồn tại trong suốt vòng đời phiên chạy và đóng sạch ngay khi phiên dừng chờ HITL, hoàn tất hoặc bị hủy."
+      }
+    ],
+    "ai": {
+      "role": "Áp dụng Model Routing 2 tầng trên Cloudflare Workers AI: Lead Orchestrator & Synthesizer dùng model lớn (`llama-3.3-70b-instruct-fp8-fast`), các Subagent chạy song song nén ngữ cảnh dùng model nhỏ (`llama-3.1-8b-instruct-fast`), còn Citation Verifier và SSRF Firewall chạy thuần Python 0 AI.",
+      "training": "Không huấn luyện mô hình riêng; tập trung vào kỹ thuật Multi-Agent chuẩn Anthropic gồm Effort Scaling, HITL Plan Approval, Context Compression, Dynamic Follow-up và Citation Grounding.",
+      "inference": "Gọi trực tiếp Cloudflare Workers AI qua `crewai.LLM` (tắt retry kéo dài) và tự động hạ cấp êm sang Extractive Web Compression khi tắt AI hoặc gặp HTTP 429 hết quota ngày.",
+      "available": "Chạy ngay trên mọi máy tính không cần GPU; chỉ cần kết nối internet để tìm web thật qua DuckDuckGo/Bing hoặc đính kèm tài liệu nội bộ.",
+      "limits": [
+        "Gói Cloudflare Workers AI miễn phí giới hạn 10.000 neurons/ngày (reset lúc 07:00 sáng); Circuit Breaker sẽ tự chuyển sang chế độ Extractive từ nguồn web thật nếu hết quota.",
+        "Giới hạn tối đa 5 Subagent, 1 vòng Follow-up bổ sung và 1 vòng sửa Citation T-FIX để kiểm soát chi phí và tránh lặp vô hạn."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Thử Effort Scaling & Duyệt kế hoạch HITL",
+        "action": "Nhập một câu hỏi ngắn ('vLLM là gì?') rồi nhập một câu hỏi so sánh đa chiều; giữ bật Duyệt kế hoạch (HITL) và thử thêm/sửa 1 Subagent trước khi bấm Duyệt & Chạy song song.",
+        "observe": "Hệ thống tự chọn 2 Subagent cho câu ngắn và 4–5 Subagent cho câu đa chiều, tạm dừng ở trạng thái chờ duyệt rồi thực thi đúng danh sách bạn vừa chỉnh.",
+        "explanation": "Minh họa rõ hai trụ cột của hệ thống nghiên cứu Anthropic: chia tài nguyên theo độ khó và trao quyền kiểm soát kế hoạch cho con người."
+      },
+      {
+        "title": "Quan sát Nén ngữ cảnh (Context Compression) & Citation Verifier",
+        "action": "Bật Demo Citation sửa V1→V2, chạy một câu hỏi có bật Tìm Web thật rồi mở mục Bản nén Subagent và tab Kiểm định & Kho nguồn.",
+        "observe": "Thấy mỗi Subagent đọc hàng nghìn ký tự web nhưng chỉ gửi về vài trăm ký tự sạch (nén 70–90%), và Citation Verifier bắt sạch [S99] tự mở T-FIX sửa V2 đạt 100/100.",
+        "explanation": "Cho thấy vì sao tách cửa sổ ngữ cảnh cho từng Subagent giúp tăng chất lượng báo cáo và kiểm soát ảo giác."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Cloudflare Workers AI báo hết hạn mức 10.000 neurons/ngày (HTTP 429)",
+        "cause": "Tài khoản miễn phí Cloudflare đã dùng hết hạn mức neurons trong ngày.",
+        "check": "Circuit Breaker tự động chuyển sang Extractive Web Compression (vẫn tìm & đọc sâu web thật bình thường); hạn mức Cloudflare tự hồi lại lúc 07:00 sáng mỗi ngày."
+      },
+      {
+        "symptom": "Không bật được cổng 8024 hoặc 5189 do xung đột cổng",
+        "cause": "Một tiến trình cũ vẫn đang giữ cổng 8024 hoặc 5189.",
+        "check": "Bấm Dừng server ngay trên trang Dự án của AI Path hoặc chạy `lsof -nP -iTCP:8024 -iTCP:5189 -sTCP:LISTEN`."
+      }
+    ],
+    "intent": {
+      "problem": "Một tác nhân đơn lẻ dễ bị ngộ độc ngữ cảnh khi phải tự tìm và đọc hàng chục trang web dài; còn các hệ thống Multi-Agent cố định vai trò lại khó áp dụng cho câu hỏi mở đa lĩnh vực và hay tốn công tìm sai hướng nếu không cho người dùng duyệt trước.",
+      "manual": "Nghiên cứu sâu một chủ đề mới thường mất nhiều giờ mở hàng chục tab trình duyệt, lọc bỏ bài quảng cáo SEO, ghi chú riêng từng góc nhìn rồi ngồi đối chiếu lại từng đường dẫn nguồn.",
+      "assisted": "Mây Research áp dụng kiến trúc Orchestrator–Worker kiểu Anthropic: tự chia 2–5 Subagent theo độ khó, dừng cho bạn duyệt kế hoạch, chạy song song các Subagent nén ngữ cảnh bằng model nhỏ rồi tổng hợp và kiểm định 100% trích dẫn bằng Citation Verifier.",
+      "aiRole": "Phân tầng 2 model trên Cloudflare Workers AI (70B cho Lead điều phối/tổng hợp, 8B cho Subagent nén web) kết hợp công cụ tìm kiếm web thật, tường lửa SSRF và bộ kiểm định trích dẫn 0 AI.",
+      "learningGoal": "Nắm chắc kiến trúc hệ thống nghiên cứu đa tác nhân chuẩn sản xuất: Effort Scaling, Human-in-the-Loop Plan Approval, Context Compression, Dynamic Follow-up, Model Routing và Citation Grounding.",
+      "comparison": {
+        "projectId": "10-task-agent",
+        "difference": "Repo 10 tập trung vào một tác nhân thực thi công cụ theo đồ thị trạng thái có duyệt hành động; Repo 14 triển khai kiến trúc Orchestrator–Worker đẻ động nhiều Subagent chạy song song ở cửa sổ ngữ cảnh cô lập để nghiên cứu sâu và nén dữ liệu web thật."
+      }
+    },
+    "purposeStory": {
+      "title": "Vì sao hệ thống nghiên cứu đa tác nhân cần chia nhỏ, nén ngữ cảnh và duyệt trước",
+      "introduction": "Bản chất của nghiên cứu sâu là tìm rộng trên nhiều góc nhìn rồi nén hàng chục nghìn chữ nhiễu thành vài kết luận có dẫn chứng rõ ràng mà không làm quá tải trí nhớ của mô hình tổng hợp.",
+      "sections": [
+        {
+          "title": "Chia việc theo độ khó và tách riêng trí nhớ từng tác nhân con",
+          "paragraphs": [
+            "Một câu hỏi ngắn không cần huy động cả đội ngũ cồng kềnh, nhưng một bài toán so sánh nhiều chiều cần nhiều nhánh đào sâu độc lập cùng lúc để tránh đi vào ngõ cụt.",
+            "Mỗi nhánh con tự đi tìm tài liệu công khai, lọc bỏ phần rác và nén thành bản tóm tắt ngắn kèm mã nguồn trước khi gửi về trưởng nhóm, giúp bản tổng hợp cuối luôn sắc nét và tiết kiệm chi phí suy luận."
+          ]
+        },
+        {
+          "title": "Trao quyền duyệt kế hoạch cho con người và kiểm định từng trích dẫn",
+          "paragraphs": [
+            "Thay vì chạy mù quáng ngay từ giây đầu, hệ thống tạm dừng sau bước lập kế hoạch để người dùng sửa góc nhìn hoặc thêm từ khóa còn thiếu rồi mới đồng loạt triển khai.",
+            "Ở bước cuối cùng, một bộ kiểm định độc lập rà soát lại mọi mã trích dẫn và độ khớp từ khóa với tài liệu gốc; nếu phát hiện nguồn ảo, hệ thống tự mở vòng chỉnh sửa trước khi bàn giao."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Hai chặng lõi của Mây Research — Anthropic Orchestrator–Worker & Citation Verifier",
+      "introduction": "Lần theo đường đi của một câu hỏi mở từ bước đánh giá độ khó (Effort Scaling), dừng ở cổng duyệt kế hoạch HITL, thả 2–5 Subagent chạy song song nén ngữ cảnh cho tới nhánh bổ sung lỗ hổng và kiểm định trích dẫn độc lập.",
+      "background": "Cả Web Studio (5189) và CLI `may-crew` cùng gọi `ResearchService`, lưu checkpoint SQLite cho cổng HITL và phát trực tiếp từng sự kiện nén ngữ cảnh qua `RunEventBus`.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Effort Scaling, Duyệt kế hoạch HITL & Subagent song song nén ngữ cảnh",
+          "introduction": "Cách Lead Orchestrator chia 2–5 Subagent theo độ khó, chờ người duyệt rồi chạy song song cô lập với Worker 8B.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Gap Follow-up, Lead Synthesizer (70B) & Citation Verifier (0 AI)",
+          "introduction": "Cách hệ thống tự phát hiện lỗ hổng đẻ nhánh bổ sung, tổng hợp từ bản nén sạch và kiểm định 100% trích dẫn [S#].",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Yêu cầu Python 3.11–3.12 và Node.js >=22. Lệnh duy nhất bên dưới sẽ khởi tạo SQLite và bật đồng thời FastAPI SSE (8024) + Mây Research Web Studio (5189).",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/14-multi-agent-research\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8024 5189; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8024 -iTCP:5189 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend (7 tests) & Chạy Golden Eval (4/4)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/14-multi-agent-research\nbackend/.venv/bin/pytest backend/tests -v && backend/.venv/bin/may-crew eval"
+        },
+        {
+          "title": "Chạy nhanh CLI minh họa Citation Verifier sửa V1→V2",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/14-multi-agent-research\nbackend/.venv/bin/may-crew run --query \"So sánh LangGraph và Anthropic Orchestrator-Worker\" --demo-citation --no-ai --no-web"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3 (Web Studio 5189)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/14-multi-agent-research\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Research · Mini Anthropic Deep Research (Repo 14)",
+          "url": "http://127.0.0.1:5189"
+        },
+        {
+          "label": "Swagger API & SSE (FastAPI)",
+          "url": "http://127.0.0.1:8024/docs"
+        }
+      ]
+    }
   }
 ]

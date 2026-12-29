@@ -4652,5 +4652,239 @@
         }
       ]
     }
+  },
+  "14-multi-agent-research": {
+    "sourcePath": "projects/14-multi-agent-research/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Research · Mini Anthropic Orchestrator–Worker (Effort Scaling + HITL Plan + Context Compression + Citation Verifier)",
+    "layers": [
+      {
+        "id": "web-api",
+        "name": "API & Giao diện Web Studio",
+        "phase": "M5",
+        "files": [
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Giao diện mở cho mọi chủ đề, cổng duyệt kế hoạch HITL chỉnh/thêm/xóa Subagent, báo cáo trích dẫn [S#] và Golden Eval."
+          },
+          {
+            "path": "frontend/src/components/AgentSimulationStage.vue",
+            "note": "Sân khấu Mô phỏng động 2–5 Subagent + nhánh Follow-up, hiển thị Model Routing 70B/8B và tỷ lệ nén ngữ cảnh."
+          },
+          {
+            "path": "frontend/src/components/AutoKanbanBoard.vue",
+            "note": "Bảng Auto Kanban 4 cột tự sinh thẻ theo số Subagent kèm nhãn tầng model (Lead 70B / Worker 8B / 0 AI)."
+          },
+          {
+            "path": "backend/src/multi_agent_research/api/routes.py",
+            "note": "REST API & SSE StreamingResponse /api/runs, /approve-plan, /stream, /cancel, /markdown và /eval."
+          }
+        ]
+      },
+      {
+        "id": "crew-orch",
+        "name": "Điều phối Orchestrator–Worker & Model Routing",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/multi_agent_research/crew/orchestrator.py",
+            "note": "DeepResearchOrchestrator: Effort Scaling, tạm dừng HITL, Fan-out Subagents nén ngữ cảnh, Gap Follow-up và T-FIX."
+          },
+          {
+            "path": "backend/src/multi_agent_research/crew/agents.py",
+            "note": "Khởi tạo Lead Orchestrator (70B) và Worker Subagent động (8B) theo từng nhánh."
+          },
+          {
+            "path": "backend/src/multi_agent_research/crew/tasks.py",
+            "note": "Các crewai.Task Pydantic cho lập kế hoạch, nén ngữ cảnh Subagent, kiểm tra lỗ hổng và tổng hợp báo cáo."
+          },
+          {
+            "path": "backend/src/multi_agent_research/crew/llm_factory.py",
+            "note": "Model Routing 2 tầng (Lead 70B + Worker 8B) trên Cloudflare Workers AI kèm Circuit Breaker 429."
+          }
+        ]
+      },
+      {
+        "id": "tools",
+        "name": "Công cụ Web thật & Chống SSRF",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/multi_agent_research/tools/web_tools.py",
+            "note": "search_web_ddg (DuckDuckGo -> Bing), extract_clean_article (bóc <article>/<main> bỏ menu), fetch_clean_text (tường lửa SSRF) và InternalDocsTool."
+          },
+          {
+            "path": "backend/src/multi_agent_research/tools/verify_tools.py",
+            "note": "CitationVerifierTool bọc bộ kiểm định nguồn độc lập."
+          }
+        ]
+      },
+      {
+        "id": "domain",
+        "name": "Miền dữ liệu & Kiểm định Trích dẫn (0 AI)",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/multi_agent_research/domain/schemas.py",
+            "note": "Pydantic schemas: ResearchPlan, SubagentSpec, SubagentBrief, DeepResearchReport, CitationVerdict và TaskCard."
+          },
+          {
+            "path": "backend/src/multi_agent_research/domain/verifier.py",
+            "note": "verify_deep_research_report đối chiếu 100% mã [S#] và độ khớp từ khóa giữa câu với nguồn gốc."
+          },
+          {
+            "path": "backend/src/multi_agent_research/domain/prompts.py",
+            "note": "4 câu hỏi gợi ý đa lĩnh vực (chỉ là đề bài khởi tạo, 0 dữ liệu cứng)."
+          }
+        ]
+      },
+      {
+        "id": "storage-eval",
+        "name": "Lưu trữ SQLite & Dịch vụ Eval",
+        "phase": "M4",
+        "files": [
+          {
+            "path": "backend/src/multi_agent_research/services/research_service.py",
+            "note": "ResearchService quản lý vòng đời Plan -> HITL Approve -> Execute, hủy phiên và Golden Eval 4/4."
+          },
+          {
+            "path": "backend/src/multi_agent_research/services/event_bus.py",
+            "note": "RunEventBus Pub/Sub SSE theo run_id và cờ cancel an toàn đa luồng."
+          },
+          {
+            "path": "backend/src/multi_agent_research/storage/repository.py",
+            "note": "RunRepository lưu checkpoint chờ duyệt HITL và toàn bộ phiên Deep Research vào SQLite."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Research áp dụng đúng kiến trúc Orchestrator–Worker của Anthropic: Lead Agent đánh giá độ khó để đẻ động 2–5 Subagent, dừng ở cổng HITL chờ người duyệt, thả Subagent chạy song song nén ngữ cảnh cô lập bằng model nhỏ và chốt bằng Citation Verifier 0 AI.",
+      "diagram": {
+        "title": "Quan hệ các lớp lõi trong Mây Research (Repo 14)",
+        "description": "Vue 3 Web Studio (5189) và CLI đi qua ResearchService, DeepResearchOrchestrator (Lead 70B + Worker 8B động), bộ tìm web thật chống SSRF, Citation Verifier 0 AI, RunEventBus (SSE) và RunRepository (SQLite).",
+        "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5189)\"] --> API[\"FastAPI routes.py (HITL + SSE)\"]\nCLI[\"CLI may-crew\"] --> SVC[\"ResearchService\"]\nAPI --> SVC\nSVC --> ORCH[\"DeepResearchOrchestrator (Lead 70B + Worker 8B)\"]\nORCH --> TOOLS[\"web_tools (DuckDuckGo + SSRF) + verifier (0 AI)\"]\nORCH --> BUS[\"RunEventBus (SSE + Cancel)\"]\nSVC --> DB[\"RunRepository (SQLite Checkpoint)\"]\n"
+      },
+      "components": [
+        {
+          "name": "Mây Research Web Studio",
+          "technology": "Vue 3 · TypeScript · Vite · EventSource SSE (cổng 5189)",
+          "responsibility": "Hỗ trợ câu hỏi mở mọi lĩnh vực, hộp duyệt/chỉnh Subagent HITL, Sân khấu Mô phỏng động 2–5 Subagent, Auto Kanban và Báo cáo có trích dẫn bấm mở nguồn.",
+          "location": "frontend/src/App.vue"
+        },
+        {
+          "name": "Anthropic Orchestrator–Worker Engine",
+          "technology": "CrewAI 1.15 · Model Routing (Lead 70B + Worker 8B) · ThreadPoolExecutor",
+          "responsibility": "Effort Scaling, Fan-out song song cô lập, Context Compression, Gap Check tự đẻ SA-FOLLOWUP và vòng sửa trích dẫn T-FIX.",
+          "location": "backend/src/multi_agent_research/crew/orchestrator.py"
+        },
+        {
+          "name": "Web Search thật, SSRF Firewall & Citation Verifier (0 AI)",
+          "technology": "DuckDuckGo/Bing ddgs · httpx · SSRF Guard · Claim-to-Source Verifier",
+          "responsibility": "Cào & đọc sâu trang công khai an toàn (chặn 100% IP nội bộ), bắt sạch mã nguồn ảo [S99] và đo độ khớp ngữ nghĩa câu–nguồn.",
+          "location": "backend/src/multi_agent_research/domain/verifier.py"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python 3.12 (Orchestrator–Worker + HITL + SSE + SQLite)",
+          "description": "Tách rõ tầng domain kiểm định nguồn, công cụ web thật chống SSRF, lõi Orchestrator–Worker phân tầng model và dịch vụ SSE/SQLite.",
+          "entries": [
+            {
+              "path": "backend/src/multi_agent_research/crew",
+              "responsibility": "Lead Orchestrator (70B), Worker Subagent động (8B), Model Routing + Circuit Breaker 429 và luồng Compression/Follow-up.",
+              "examplePath": "backend/src/multi_agent_research/crew/orchestrator.py"
+            },
+            {
+              "path": "backend/src/multi_agent_research/domain",
+              "responsibility": "Schemas Pydantic (ResearchPlan, SubagentBrief, DeepResearchReport), Citation Verifier 0 AI và câu hỏi gợi ý.",
+              "examplePath": "backend/src/multi_agent_research/domain/verifier.py"
+            },
+            {
+              "path": "backend/src/multi_agent_research/tools",
+              "responsibility": "Tìm kiếm web thật DuckDuckGo/Bing, đọc sâu HTML chống SSRF và công cụ kiểm định trích dẫn.",
+              "examplePath": "backend/src/multi_agent_research/tools/web_tools.py"
+            },
+            {
+              "path": "backend/src/multi_agent_research/services",
+              "responsibility": "ResearchService (Plan -> HITL Approve -> Execute + Golden Eval 4/4) và RunEventBus SSE.",
+              "examplePath": "backend/src/multi_agent_research/services/research_service.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 + TypeScript (Deep Research Studio 5189)",
+          "description": "Giao diện sáng gọn kèm Sân khấu Mission Control động 2–5 Subagent, hộp duyệt kế hoạch HITL và Auto Kanban 4 cột.",
+          "entries": [
+            {
+              "path": "frontend/src/components",
+              "responsibility": "AgentSimulationStage (Subagent động + chỉ số nén ngữ cảnh) và AutoKanbanBoard (nhãn tầng Lead/Worker/Code).",
+              "examplePath": "frontend/src/components/AgentSimulationStage.vue"
+            },
+            {
+              "path": "frontend/src",
+              "responsibility": "App.vue với Composer mở, HITL Plan Editor, Báo cáo Deep Research và api.ts/types.ts.",
+              "examplePath": "frontend/src/App.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Điều phối Orchestrator–Worker, HITL & SSE",
+          "description": "Các thành phần quản lý Effort Scaling, cổng duyệt kế hoạch, Subagent song song và luồng sự kiện thời gian thực.",
+          "units": [
+            {
+              "name": "DeepResearchOrchestrator",
+              "kind": "Class Python",
+              "responsibility": "Lập kế hoạch Effort Scaling (2–5 SA), chạy song song các Subagent nén ngữ cảnh, đẻ SA-FOLLOWUP khi thiếu nguồn, tổng hợp báo cáo và sửa T-FIX.",
+              "dependsOn": [
+                "build_lead_llm",
+                "build_worker_llm",
+                "search_web_ddg",
+                "verify_deep_research_report"
+              ],
+              "file": "backend/src/multi_agent_research/crew/orchestrator.py"
+            },
+            {
+              "name": "ResearchService",
+              "kind": "Class Python",
+              "responsibility": "Điều phối 2 pha Plan -> HITL Approve, lưu checkpoint SQLite, quản lý hủy phiên và chạy Golden Eval 4/4.",
+              "dependsOn": [
+                "DeepResearchOrchestrator",
+                "RunRepository",
+                "RunEventBus"
+              ],
+              "file": "backend/src/multi_agent_research/services/research_service.py"
+            }
+          ]
+        },
+        {
+          "title": "Tầng Xác định (SSRF Firewall, Circuit Breaker & Citation Verifier)",
+          "description": "Các cơ chế bảo vệ và kiểm định chạy thuần Python không phụ thuộc LLM.",
+          "units": [
+            {
+              "name": "verify_deep_research_report",
+              "kind": "Hàm Python",
+              "responsibility": "Đối chiếu 100% mã [S#], phát hiện trích dẫn ảo/nhận định thiếu nguồn và đo độ khớp từ khóa câu–nguồn.",
+              "dependsOn": [
+                "DeepResearchReport",
+                "CitationVerdict"
+              ],
+              "file": "backend/src/multi_agent_research/domain/verifier.py"
+            },
+            {
+              "name": "is_safe_public_url",
+              "kind": "Hàm Python",
+              "responsibility": "Tường lửa chặn SSRF trước khi tải web (chặn localhost, IP nội bộ, metadata AWS/GCP, file:// và DNS rebinding).",
+              "dependsOn": [
+                "ipaddress",
+                "socket"
+              ],
+              "file": "backend/src/multi_agent_research/tools/web_tools.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

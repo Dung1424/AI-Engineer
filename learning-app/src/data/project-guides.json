@@ -5398,5 +5398,337 @@
         }
       ]
     }
+  },
+  {
+    "id": "15-browser-agent",
+    "purpose": "Xây hệ thống AI tự động hóa trình duyệt thực chiến (Mây Pilot) điều khiển trực tiếp Google Chrome hoặc Cốc Cốc có sẵn trên máy (0MB tải thêm) bằng Multimodal Vision + Set-of-Mark [1..N], tường lửa URL/SSRF, tiếp quản CAPTCHA/đăng nhập thủ công, bộ kiểm định chống 404 URL (0 AI), giữ cửa sổ trực tiếp khi xong và cổng duyệt HITL khoanh đỏ trước mọi thao tác nhạy cảm.",
+    "audience": "Kỹ sư AI muốn nắm chắc kiến trúc Browser Automation Agent kiểu Operator / Browser-Use: gửi ảnh PNG Set-of-Mark [1..N] cho model Vision, giải mã link chuyển hướng & chống 404, tiếp quản CAPTCHA/giỏ hàng thủ công trên cửa sổ thật, Step Replay và khóa 3 lớp an toàn trình duyệt.",
+    "outcome": "Trạm Mây Pilot Web Studio (5190) kiểu Operator 2 màn hình kết nối FastAPI + Web Sandbox (8025): tự định tuyến sàn/trang web thật, bật/tắt Vision ảnh, dừng khoanh đỏ HITL, giữ nguyên cửa sổ Chrome/Cốc Cốc cho người dùng tiếp quản CAPTCHA hoặc giỏ hàng, thẻ sản phẩm có nút Mở link gốc sạch, xuất CSV và Golden Eval 4/4.",
+    "scenario": {
+      "title": "Tự động mua bàn phím rẻ nhất trên Mây Shop & tạm dừng khoanh đỏ chờ duyệt HITL trước khi bấm Thanh toán",
+      "input": "Chọn kịch bản mẫu 1-click trên Mây Shop (/sandbox/) hoặc nhập bất kỳ URL công khai nào cùng mục tiêu tiếng Việt, chọn trình duyệt Chrome/Cốc Cốc và bật cổng duyệt HITL.",
+      "action": "Bấm Chạy Agent để theo dõi Chrome thật tự lọc danh mục Bàn phím, sắp xếp giá thấp đến cao, thêm Akko 3068B Plus vào giỏ, mở thanh toán rồi tự dừng và khoanh đỏ nút 'Xác nhận thanh toán đơn hàng' chờ bạn bấm Duyệt hoặc Từ chối.",
+      "output": "Biên lai đơn hàng #MP-2026-8801 khi bạn duyệt (hoặc dừng an toàn khi từ chối), ảnh chụp Set-of-Mark từng bước trên thanh Step Replay, bảng dữ liệu rút trích xuất JSON/CSV và nhật ký SSE đầy đủ.",
+      "verify": "Chạy `may-pilot eval` đạt 4/4: Mây Shop HITL hoàn tất trên Chrome thật, Mây Portal trích xuất đủ 4 gói GPU, URL/SSRF Firewall chặn 4/4 địa chỉ nội bộ/file:// và CAPTCHA/Loop Guard tự dừng an toàn."
+    },
+    "concepts": [
+      {
+        "term": "Set-of-Mark (SoM) Grounding [1..N]",
+        "meaning": "Thay vì đoán tọa độ pixel (x, y) dễ trượt khi đổi cỡ màn hình, Agent tiêm mã JavaScript đánh nhãn số [1..N] nổi bật lên mọi nút bấm/ô nhập nhìn thấy rồi chọn chính xác theo ID phần tử.",
+        "example": "Nhãn [5] gắn vào danh mục Bàn phím, nhãn [9] khoanh khung đỏ phát sáng vào nút 'Xác nhận thanh toán đơn hàng'."
+      },
+      {
+        "term": "Điều khiển Chrome / Cốc Cốc có sẵn với hồ sơ cách ly",
+        "meaning": "Playwright gọi trực tiếp bản Google Chrome hoặc Cốc Cốc đã cài trên máy mà không phải tải thêm 180MB Chromium, đồng thời mở hồ sơ tạm sạch không đụng tới cookie hay mật khẩu cá nhân.",
+        "example": "Tự động phát hiện `/Applications/Google Chrome.app` và `/Applications/CocCoc.app` ngay khi khởi động."
+      },
+      {
+        "term": "3 lớp An toàn Browser Agent (SSRF, HITL Pause, CAPTCHA/Loop Guard)",
+        "meaning": "Chặn tuyệt đối URL nội bộ/file://, tạm dừng luồng trình duyệt bằng threading.Event chờ người dùng duyệt nút nhạy cảm và tự dừng ngay khi gặp CAPTCHA hoặc lặp thao tác.",
+        "example": "Gặp nút 'Xác nhận thanh toán' -> đổi trạng thái awaiting_approval -> chỉ bấm tiếp sau khi người dùng bấm 'Duyệt cho bấm'."
+      }
+    ],
+    "flows": [
+      {
+        "title": "Chặng 1: Tường lửa URL/SSRF, Khởi chạy Chrome/Cốc Cốc & Set-of-Mark [1..N]",
+        "summary": "Kiểm tra an toàn đường dẫn đích, khởi tạo trình duyệt Chrome/Cốc Cốc có sẵn bằng hồ sơ cách ly sạch, quét DOM gắn nhãn Set-of-Mark [1..N] và kiểm tra tường chống bot CAPTCHA.",
+        "steps": [
+          {
+            "title": "Tường lửa URL/SSRF chặn địa chỉ nguy hiểm trước khi mở trình duyệt",
+            "actor": "URL/SSRF Firewall (0 AI)",
+            "technicalActor": "is_allowed_browser_url",
+            "input": "start_url và mọi URL điều hướng tiếp theo do Agent đề xuất",
+            "action": "Kiểm tra giao thức http/https, chặn file://, javascript:, IP nội bộ/LAN, metadata đám mây 169.254.169.254 và chỉ cho phép nhánh /sandbox trên cổng Sandbox nội bộ.",
+            "output": "Cho phép mở trang an toàn hoặc từ chối ngay với lý do rõ ràng",
+            "why": "Ngăn chặn Prompt Injection trên trang web dụ Agent mở tệp cục bộ hoặc tấn công dịch vụ nội bộ trên máy.",
+            "file": "projects/15-browser-agent/backend/src/browser_agent/domain/safety.py",
+            "branch": "Chặn SSRF & file://",
+            "narrative": [
+              "Mọi đường dẫn đích đều đi qua kiểm tra giao thức, IP nội bộ và phân giải DNS trước khi Playwright điều hướng.",
+              "Riêng máy chủ Sandbox thực hành chỉ mở đúng tiền tố `/sandbox` để không bao giờ để trình duyệt gọi ngược vào API điều khiển."
+            ]
+          },
+          {
+            "title": "Khởi động Chrome / Cốc Cốc có sẵn với hồ sơ tạm sạch & Quét Set-of-Mark [1..N]",
+            "actor": "PlaywrightBrowserDriver",
+            "technicalActor": "PlaywrightBrowserDriver.start → observe(SOM_COLLECT_JS)",
+            "input": "Tùy chọn trình duyệt (chrome/coccoc/auto), chế độ hiển thị (headless/headed) và trang hiện tại",
+            "action": "Mở trình duyệt có sẵn trên máy với profile tạm cách ly, tiêm SOM_COLLECT_JS gắn nhãn số vàng [1..N] lên các phần tử tương tác, trích bảng/thẻ và chụp ảnh PNG.",
+            "output": "PageObservation gồm danh sách DomElement [1..N], văn bản hiển thị, dữ liệu bảng và ảnh PNG bước hiện tại",
+            "why": "Không tốn dung lượng tải trình duyệt thứ hai, bảo vệ phiên đăng nhập cá nhân và giúp Agent định vị chính xác từng nút bấm.",
+            "file": "projects/15-browser-agent/backend/src/browser_agent/browser/driver.py",
+            "branch": "Set-of-Mark & Ảnh chụp từng bước",
+            "narrative": [
+              "Driver tự kiểm tra đường dẫn Google Chrome và Cốc Cốc trên máy để tái sử dụng nhân Chromium sẵn có.",
+              "Sau khi gán nhãn [1..N] trên DOM, ảnh chụp màn hình được lưu làm bằng chứng trực tiếp cho Live Viewport và thanh Step Replay."
+            ]
+          },
+          {
+            "title": "Kiểm tra CAPTCHA / Anti-Bot để dừng an toàn (không vượt kiểm tra)",
+            "actor": "CAPTCHA Detector (0 AI)",
+            "technicalActor": "detect_captcha_wall",
+            "input": "Tiêu đề trang và văn bản hiển thị vừa quan sát",
+            "action": "Nhận diện các tín hiệu reCAPTCHA, hCaptcha, Cloudflare Turnstile hoặc xác minh con người; nếu gặp thì chuyển trạng thái blocked_captcha và dừng ngay.",
+            "output": "Dừng an toàn và thông báo rõ trên Web Studio để người dùng thao tác trực tiếp nếu muốn",
+            "why": "Tuân thủ nguyên tắc an toàn: tuyệt đối không tìm cách vượt tường chống bot hay CAPTCHA.",
+            "file": "projects/15-browser-agent/backend/src/browser_agent/domain/safety.py",
+            "branch": "CAPTCHA Stop",
+            "narrative": [
+              "Ngay sau khi chụp ảnh quan sát mỗi bước, bộ phát hiện kiểm tra tiêu đề và nội dung trang xem có cổng xác minh chống bot hay không.",
+              "Khi phát hiện, vòng lặp đóng phiên sạch sẽ và thông báo ngay cho người dùng qua luồng SSE."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Chặng 2: Lập kế hoạch đa LLM, Cổng duyệt HITL & Thực thi + Step Replay",
+        "summary": "Chọn hành động có cấu trúc từ nhiều nhà cung cấp LLM hoặc Smart Heuristic, kiểm tra Loop Guard, tạm dừng khoanh đỏ chờ người dùng duyệt bước nhạy cảm rồi thực thi và phát SSE về Studio.",
+        "steps": [
+          {
+            "title": "MultiProviderBrowserPlanner chọn hành động kế tiếp & Loop Guard chống lặp",
+            "actor": "MultiProviderBrowserPlanner + Loop Guard",
+            "technicalActor": "decide_next_action → is_repeated_action",
+            "input": "Mục tiêu người dùng, danh sách DOM [1..N], lịch sử các bước trước và tùy chọn provider",
+            "action": "Ưu tiên gọi Gemini / Groq / Ollama / Cloudflare (có mạch ngắt 429 nhanh) hoặc Smart Heuristic để sinh 1 AgentAction JSON duy nhất, sau đó kiểm tra chống lặp 2 lần liên tiếp.",
+            "output": "AgentAction có cấu trúc (click / type / select / scroll / navigate / done)",
+            "why": "Bảo đảm Agent luôn vận hành ổn định ngay cả khi một nhà cung cấp hết hạn mức và không bao giờ rơi vào vòng lặp vô hạn.",
+            "file": "projects/15-browser-agent/backend/src/browser_agent/agent/llm_planner.py",
+            "branch": "Đa nhà cung cấp LLM & Chống lặp",
+            "narrative": [
+              "Bộ lập kế hoạch rút gọn DOM xuống tối đa 45 phần tử quan trọng nhất để tiết kiệm token và giúp mô hình chọn đúng ID [1..N].",
+              "Nếu nhà cung cấp AI báo lỗi 429, mạch ngắt lập tức chuyển sang chế độ điều hướng thông minh để phiên chạy không bị treo."
+            ]
+          },
+          {
+            "title": "Cổng an toàn HITL khoanh đỏ phần tử nhạy cảm & tạm dừng chờ Duyệt / Từ chối",
+            "actor": "Safety Gate + RunEventBus (HITL)",
+            "technicalActor": "detect_sensitive_action → wait_for_approval ↔ POST /approve",
+            "input": "AgentAction sắp bấm cùng phần tử DOM đích",
+            "action": "Phát hiện nút nhạy cảm (Thanh toán, Xác nhận đơn, Gửi yêu cầu, Mật khẩu, Xóa), chụp lại ảnh khoanh khung đỏ phát sáng, phát sự kiện awaiting_approval và khóa luồng chờ quyết định.",
+            "output": "Tiếp tục bấm thật nếu người dùng bấm Duyệt, hoặc dừng phiên ngay lập tức nếu bấm Từ chối",
+            "why": "Trao quyền kiểm soát tuyệt đối cho con người trước mọi hành động gây tác động tài chính hoặc gửi dữ liệu ra ngoài.",
+            "file": "projects/15-browser-agent/backend/src/browser_agent/agent/loop.py",
+            "branch": "HITL Khoanh đỏ & Phê duyệt",
+            "narrative": [
+              "Khi sắp bấm nút 'Xác nhận thanh toán đơn hàng' hoặc 'Gửi yêu cầu triển khai', trình duyệt giữ nguyên trang và chụp ảnh khoanh đỏ đúng nút đó.",
+              "Luồng nền tạm nghỉ trên `threading.Event` cho đến khi bạn nhấn 'Duyệt cho bấm' hoặc 'Từ chối & Dừng' trên Web Studio."
+            ]
+          },
+          {
+            "title": "Thực thi hành động trên Chrome, lưu SQLite & phát Live Viewport / Step Replay",
+            "actor": "PilotService + Mây Pilot Web Studio (5190)",
+            "technicalActor": "execute_action → RunRepository.save → EventSource(/stream)",
+            "input": "Hành động đã qua cổng an toàn và phản hồi DOM thực tế",
+            "action": "Thực thi bấm/gõ/chọn thật trên Chrome, lưu toàn bộ StepRecord vào SQLite, đẩy sự kiện SSE cập nhật Live Viewport, thanh kéo Step Replay và bảng xuất JSON/CSV.",
+            "output": "Lịch sử từng bước có thể tua lại kèm bảng dữ liệu chuẩn hóa tải được thành CSV",
+            "why": "Giúp người học dễ dàng kiểm toán từng quyết định của Agent và xuất kết quả web thành dữ liệu dùng ngay.",
+            "file": "projects/15-browser-agent/frontend/src/App.vue",
+            "branch": "SSE Live Viewport & Xuất dữ liệu",
+            "narrative": [
+              "Mọi bước thực thi đều gắn kèm ảnh chụp màn hình, suy luận tiếng Việt và thời gian xử lý tính bằng mili-giây.",
+              "Sau khi phiên kết thúc, bạn có thể kéo thanh Step Replay từ bước 1 đến bước cuối hoặc tải dữ liệu rút trích dưới dạng JSON/CSV."
+            ]
+          }
+        ]
+      }
+    ],
+    "layers": [
+      {
+        "name": "Miền & Tường lửa An toàn",
+        "role": "Định nghĩa schema dữ liệu, tường lửa URL/SSRF, phát hiện nút nhạy cảm HITL, CAPTCHA Detector và Loop Guard.",
+        "files": [
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/domain/schemas.py",
+            "lookFor": "Pydantic models: DomElement, AgentAction, PendingApproval, StepRecord, RunRecord và RunMetrics."
+          },
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/domain/safety.py",
+            "lookFor": "is_allowed_browser_url (SSRF), detect_sensitive_action (HITL), detect_captcha_wall và is_repeated_action."
+          }
+        ]
+      },
+      {
+        "name": "Trình điều khiển Trình duyệt & Sandbox",
+        "role": "Điều khiển Chrome/Cốc Cốc có sẵn qua Playwright, gắn nhãn Set-of-Mark [1..N], chụp ảnh PNG và phục vụ Web Sandbox nội bộ.",
+        "files": [
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/browser/driver.py",
+            "lookFor": "PlaywrightBrowserDriver, SOM_COLLECT_JS đánh nhãn [1..N], khoanh khung đỏ HITL và trích xuất bảng/thẻ."
+          },
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/sandbox/pages.py",
+            "lookFor": "SHOP_HTML (Mây Shop giỏ hàng & thanh toán) và PORTAL_HTML (bảng giá Cloud GPU & biểu mẫu)."
+          }
+        ]
+      },
+      {
+        "name": "Bộ lập kế hoạch & Vòng lặp Agent",
+        "role": "Phối hợp đa nhà cung cấp LLM (Gemini, Groq, Ollama, Cloudflare, Heuristic) và thực thi vòng lặp Observe → Think → Guard → Act.",
+        "files": [
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/agent/llm_planner.py",
+            "lookFor": "MultiProviderBrowserPlanner với Circuit Breaker 429 và Smart Heuristic Navigator."
+          },
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/agent/loop.py",
+            "lookFor": "BrowserAgentRunner thực thi vòng lặp hoàn chỉnh có HITL Pause và chụp ảnh khoanh đỏ."
+          }
+        ]
+      },
+      {
+        "name": "Dịch vụ, Lưu trữ & Giao diện Web",
+        "role": "Điều phối phiên chạy nền, cổng đồng bộ HITL, kênh SSE, lưu SQLite, API FastAPI, CLI và giao diện Vue 3 Studio.",
+        "files": [
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/services/pilot_service.py",
+            "lookFor": "PilotService quản lý chạy nền, cổng duyệt HITL, máy chủ Sandbox tạm và Golden Eval 4/4."
+          },
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/services/event_bus.py",
+            "lookFor": "RunEventBus Pub/Sub SSE, cờ cancel_event và threading.Event chờ duyệt HITL."
+          },
+          {
+            "path": "projects/15-browser-agent/backend/src/browser_agent/api/routes.py",
+            "lookFor": "FastAPI endpoints: /sandbox/*, /api/runs, /approve, /cancel, /stream, /screenshots và /eval."
+          },
+          {
+            "path": "projects/15-browser-agent/frontend/src/App.vue",
+            "lookFor": "Web Studio 2 cột: Live Browser Viewport, Step Replay, thẻ duyệt HITL đỏ và bảng xuất JSON/CSV."
+          }
+        ]
+      }
+    ],
+    "storage": [
+      {
+        "name": "SQLite RunRepository (runtime/may_pilot.sqlite3)",
+        "content": "Lưu đầy đủ lịch sử phiên, danh sách StepRecord, dữ liệu rút trích, trạng thái HITL và chỉ số thời gian chạy.",
+        "lifecycle": "Tự khởi tạo bảng `pilot_runs` khi chạy dịch vụ, cập nhật sau mỗi bước và giữ bền vững để tua lại bất cứ lúc nào."
+      },
+      {
+        "name": "Thư mục ảnh chụp Set-of-Mark (runtime/screenshots/*.png)",
+        "content": "Ảnh chụp PNG từng bước có nhãn số [1..N] (gửi cho Multimodal Vision và Step Replay) cùng ảnh khoanh đỏ phần tử nhạy cảm trước lúc duyệt HITL.",
+        "lifecycle": "Phục vụ qua `/api/screenshots/{filename}` có kiểm tra chống path traversal và tự động xóa sạch theo `run_id` khi người dùng xóa phiên hoặc chạy Golden Eval."
+      }
+    ],
+    "ai": {
+      "role": "MultiProviderBrowserPlanner kết hợp ảnh chụp màn hình PNG Set-of-Mark [1..N] (Multimodal Vision) với danh sách DOM đã giải mã link gốc để quyết định từng bước; các lớp an toàn (URL/SSRF Firewall, HITL Sensitive Gate, CAPTCHA/Login Handoff, Loop Guard và URL Grounding Verifier chống 404) chạy hoàn toàn bằng code xác định 0 AI.",
+      "training": "Không huấn luyện mô hình riêng; tập trung vào kỹ thuật Multimodal Vision + Set-of-Mark Grounding, giải mã URL chuyển hướng, đối chiếu URL chống 404 và kiến trúc an toàn tiếp quản thủ công cho Browser Agent.",
+      "inference": "Hỗ trợ linh hoạt Gemini Flash-Lite Vision, Cloudflare Llama 4 Scout Vision, Groq Llama 4 Vision, Ollama Qwen2.5-VL (có mạch ngắt 429 nhanh) và Smart Heuristic Navigator chạy 0ms không tốn hạn mức.",
+      "available": "Chạy ngay trên máy cá nhân sử dụng sẵn Google Chrome hoặc Cốc Cốc, không cần GPU và không tải thêm 180MB Chromium.",
+      "limits": [
+        "Tuyệt đối không tự vượt CAPTCHA hay tường đăng nhập; khi bật Hiện cửa sổ thật sẽ tạm dừng giữ nguyên trình duyệt để bạn tự xác minh rồi bấm Tiếp tục.",
+        "Khóa trần tối đa 16 bước mỗi phiên; khi chạm trần hoặc gặp Loop Guard luôn chạy lượt tổng hợp bắt buộc (force_done) để không bỏ trống kết quả."
+      ]
+    },
+    "practice": [
+      {
+        "title": "Kiểm chứng luồng HITL Duyệt & Từ chối trên Mây Shop",
+        "action": "Chọn kịch bản mẫu Mây Shop, bấm Chạy Agent và đợi thẻ đỏ HITL xuất hiện tại nút 'Xác nhận thanh toán đơn hàng'; thử bấm 'Duyệt cho bấm' ở lần 1 và 'Từ chối & Dừng' ở lần 2.",
+        "observe": "Ảnh chụp phóng to khoanh khung đỏ đúng nút thanh toán; khi duyệt Agent nhận biên lai #MP-2026-8801, còn khi từ chối phiên dừng ngay lập tức mà không phát sinh đơn.",
+        "explanation": "Cho thấy cơ chế đồng bộ `threading.Event` giúp giữ sống phiên Chrome trong lúc chờ con người phê duyệt."
+      },
+      {
+        "title": "Trích xuất bảng giá Cloud GPU & Chuyển chế độ cửa sổ Chrome thật",
+        "action": "Chọn kịch bản Mây Portal Bảng giá, thử bật tùy chọn 'Hiện cửa sổ Chrome thật' rồi bấm Chạy Agent; sau khi xong chuyển sang tab Dữ liệu rút trích và bấm Tải CSV.",
+        "observe": "Cửa sổ Chrome mở thật trên màn hình, gắn nhãn [1..N] rồi trả về bảng 4 gói GPU sạch sẽ tải được thành tệp CSV.",
+        "explanation": "Minh họa rõ cách tách biệt trình duyệt điều khiển với hồ sơ cá nhân và biến trang HTML thành dữ liệu có cấu trúc."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Không thấy trình duyệt Chrome hoặc Cốc Cốc trong danh sách sẵn sàng",
+        "cause": "Máy chưa cài Google Chrome hoặc Cốc Cốc tại thư mục `/Applications` mặc định.",
+        "check": "Chạy `backend/.venv/bin/may-pilot browsers` để xem trình duyệt được phát hiện."
+      },
+      {
+        "symptom": "Xung đột cổng 8025 hoặc 5190 khi khởi động",
+        "cause": "Một tiến trình cũ vẫn đang lắng nghe trên cổng 8025 hoặc 5190.",
+        "check": "Bấm Dừng server trên trang Dự án của AI Path hoặc kiểm tra bằng `lsof -nP -iTCP:8025 -iTCP:5190 -sTCP:LISTEN`."
+      }
+    ],
+    "intent": {
+      "problem": "Tự động hóa thao tác trên trang web bằng bộ chọn CSS cứng rất dễ vỡ khi giao diện thay đổi, còn để AI bấm tự do mà thiếu lớp an toàn lại tiềm ẩn rủi ro thanh toán nhầm, lộ dữ liệu nội bộ hoặc mắc kẹt trong vòng lặp.",
+      "manual": "Người dùng phải tự mở từng trang, lọc sản phẩm, chép từng dòng bảng giá vào bảng tính hoặc thao tác lặp lại nhiều biểu mẫu mỗi ngày.",
+      "assisted": "Mây Pilot tận dụng ngay Chrome hoặc Cốc Cốc đã cài sẵn trên máy, đánh nhãn số Set-of-Mark [1..N] lên mọi phần tử nhìn thấy, tự thao tác theo mục tiêu và luôn dừng khoanh đỏ chờ bạn xác nhận trước khi thực hiện bước nhạy cảm.",
+      "aiRole": "Bộ lập kế hoạch đa nhà cung cấp LLM kết hợp Smart Heuristic quyết định từng hành động trên DOM [1..N], còn tường lửa SSRF, cổng HITL và CAPTCHA/Loop Guard do tầng kiểm soát xác định đảm nhiệm.",
+      "learningGoal": "Hiểu trọn vẹn kiến trúc Browser Automation Agent thực chiến: Set-of-Mark Grounding, điều khiển trình duyệt sẵn có bằng hồ sơ cách ly, đồng bộ tạm dừng HITL đa luồng, Live Viewport SSE và bộ kiểm thử Golden Eval trên trình duyệt thật.",
+      "comparison": {
+        "projectId": "10-task-agent",
+        "difference": "Repo 10 gọi trực tiếp các công cụ API nội bộ đã định nghĩa sẵn; Repo 15 quan sát và thao tác trực tiếp trên giao diện web thật của Chrome/Cốc Cốc qua Set-of-Mark [1..N], ảnh chụp từng bước và cổng duyệt HITL khoanh đỏ."
+      }
+    },
+    "purposeStory": {
+      "title": "Vì sao tự động hóa trình duyệt bằng AI cần gắn nhãn trực quan và cổng duyệt an toàn",
+      "introduction": "Trình duyệt web là môi trường giao tiếp chung của hầu hết công cụ làm việc hằng ngày, nhưng để AI thao tác tin cậy trên trang thật thì vừa phải nhìn đúng phần tử vừa phải biết dừng đúng lúc.",
+      "sections": [
+        {
+          "title": "Gắn nhãn số trực tiếp trên trang thay vì đoán tọa độ mù",
+          "paragraphs": [
+            "Khi cửa sổ trình duyệt thay đổi kích thước hoặc xuất hiện thêm thanh thông báo, tọa độ điểm ảnh rất dễ lệch sang nút bên cạnh. Việc tự động gắn nhãn số rõ ràng lên từng nút bấm và ô nhập giúp mô hình chọn đúng mục tiêu ngay cả trên giao diện động.",
+            "Tận dụng trực tiếp trình duyệt đã cài sẵn trên máy trong một hồ sơ tạm sạch giúp bỏ qua bước tải gói nặng nề mà vẫn tách biệt hoàn toàn khỏi cookie và phiên đăng nhập cá nhân."
+          ]
+        },
+        {
+          "title": "Ba lớp khóa an toàn giúp con người luôn nắm quyền quyết định cuối",
+          "paragraphs": [
+            "Trước khi mở bất kỳ địa chỉ nào, tường lửa đường dẫn sẽ chặn các liên kết trỏ vào tệp riêng tư hoặc mạng nội bộ. Nếu trang đích yêu cầu xác minh chống bot, hệ thống chủ động dừng thay vì tìm cách vượt qua.",
+            "Ở những thao tác không thể hoàn tác như xác nhận thanh toán hay gửi đơn đăng ký, hệ thống chụp ảnh khoanh đỏ đúng nút sắp bấm và tạm dừng chờ người dùng phê duyệt rồi mới tiếp tục."
+          ]
+        }
+      ]
+    },
+    "flowStory": {
+      "title": "Hai chặng lõi của Mây Pilot — Set-of-Mark [1..N] & Cổng an toàn HITL",
+      "introduction": "Theo dõi đường đi của một nhiệm vụ trình duyệt từ bước kiểm tra tường lửa URL/SSRF, khởi chạy Chrome/Cốc Cốc gắn nhãn Set-of-Mark [1..N] cho tới lập kế hoạch đa LLM, tạm dừng khoanh đỏ chờ duyệt HITL và tua lại từng bước.",
+      "background": "Web Studio (5190) và CLI `may-pilot` cùng gọi `PilotService`, lưu lịch sử từng bước trong SQLite và truyền ảnh chụp màn hình qua `RunEventBus` SSE.",
+      "chapters": [
+        {
+          "title": "Chương 1 · Tường lửa URL/SSRF, Chrome/Cốc Cốc có sẵn & Set-of-Mark [1..N]",
+          "introduction": "Cách hệ thống chặn URL nguy hiểm, mở trình duyệt cài sẵn trên máy bằng hồ sơ sạch, đánh nhãn DOM và tự dừng khi gặp CAPTCHA.",
+          "flowIndex": 0
+        },
+        {
+          "title": "Chương 2 · Đa nhà cung cấp LLM, Cổng duyệt HITL khoanh đỏ & Step Replay",
+          "introduction": "Cách Planner chọn hành động, Loop Guard chống lặp, cổng HITL tạm dừng chờ con người duyệt và xuất bảng dữ liệu JSON/CSV.",
+          "flowIndex": 1
+        }
+      ]
+    },
+    "runGuide": {
+      "introduction": "Yêu cầu Python 3.12, Node.js >=22 và trình duyệt Google Chrome hoặc Cốc Cốc đã cài sẵn trên máy (không cần tải thêm Chromium). Lệnh dưới đây khởi chạy đồng thời FastAPI + Sandbox (8025) và Web Studio (5190).",
+      "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/15-browser-agent\npython3 scripts/dev.py",
+      "portReset": {
+        "stopCommand": "for port in 8025 5190; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",
+        "checkCommand": "lsof -nP -iTCP:8025 -iTCP:5190 -sTCP:LISTEN"
+      },
+      "terminals": [
+        {
+          "title": "Kiểm thử Backend (7 tests) & Chạy Golden Eval (4/4) trên Chrome thật",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/15-browser-agent/backend\n.venv/bin/pytest tests -v && .venv/bin/may-pilot eval"
+        },
+        {
+          "title": "Kiểm tra danh sách trình duyệt có sẵn trên máy",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/15-browser-agent/backend\n.venv/bin/may-pilot browsers"
+        },
+        {
+          "title": "Kiểm thử & Build Frontend Vue 3 (Web Studio 5190)",
+          "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/15-browser-agent\nnpm --prefix frontend test && npm --prefix frontend run build"
+        }
+      ],
+      "links": [
+        {
+          "label": "Mây Pilot · Web Browser Automation Studio (Repo 15)",
+          "url": "http://127.0.0.1:5190"
+        },
+        {
+          "label": "Web Sandbox Mây Shop (FastAPI :8025)",
+          "url": "http://127.0.0.1:8025/sandbox/"
+        },
+        {
+          "label": "Swagger API & SSE (FastAPI :8025)",
+          "url": "http://127.0.0.1:8025/docs"
+        }
+      ]
+    }
   }
 ]

@@ -318,5 +318,24 @@
         "source": "flowchart TD\nMERGE[\"Các bản nén SubagentBrief + Kho nguồn [S1..Sn]\"] --> GAP[\"Gap Check: thiếu nguồn?\"]\nGAP -->|\"Thiếu dữ liệu\"| FU[\"Tự đẻ SA-FOLLOWUP (tối đa +1 vòng)\"]\nFU --> SYNTH[\"Lead Synthesizer (70B): Soạn Báo cáo V1\"]\nGAP -->|\"Đủ độ phủ\"| SYNTH\nSYNTH --> CITE[\"Citation Verifier (0 AI): Đối chiếu [S#] & Overlap\"]\nCITE -->|\"REVISE\"| FIX[\"Tự mở T-FIX sửa V2 -> Duyệt lại\"]\nCITE -->|\"APPROVE\"| DONE[\"Hoàn tất + SSE + Markdown + SQLite\"]\n"
       }
     ]
+  },
+  "15-browser-agent": {
+    "architecture": {
+      "title": "Sơ đồ kiến trúc · Mây Pilot (Playwright Chrome/Cốc Cốc + Set-of-Mark [1..N] + HITL Safety Gate + SSE)",
+      "description": "Vue 3 Web Studio (5190) kết nối FastAPI + Web Sandbox (8025) qua REST & SSE; BrowserAgentRunner kiểm tra tường lửa URL/SSRF, điều khiển Chrome/Cốc Cốc có sẵn với hồ sơ cách ly, đánh nhãn Set-of-Mark [1..N], lập kế hoạch đa LLM/Heuristic, chặn CAPTCHA/Loop Guard và tạm dừng khoanh đỏ chờ duyệt HITL trước khi bấm nút nhạy cảm.",
+      "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5190): Live Viewport + Step Replay + Thẻ HITL\"] --> API[\"FastAPI (8025) + SSE EventBus + Web Sandbox (/sandbox/*)\"]\nAPI --> SVC[\"PilotService & RunEventBus (HITL threading.Event)\"]\nSVC --> RUN[\"BrowserAgentRunner (Observe -> Think -> Guard -> Act)\"]\nRUN --> FW[\"URL/SSRF Firewall + CAPTCHA Detector + Loop Guard (0 AI)\"]\nRUN --> DRV[\"PlaywrightBrowserDriver: Chrome/Cốc Cốc có sẵn + Set-of-Mark [1..N]\"]\nRUN --> PLN[\"MultiProviderBrowserPlanner (Gemini/Groq/Ollama/Cloudflare/Heuristic)\"]\nRUN --> HITL[\"Cổng duyệt HITL: Khoanh khung đỏ -> Chờ Duyệt / Từ chối\"]\nSVC --> DB[(\"SQLite pilot_runs + runtime/screenshots/*.png\")]\n"
+    },
+    "flows": [
+      {
+        "title": "Chặng 1: Tường lửa URL/SSRF, Khởi chạy Chrome/Cốc Cốc & Set-of-Mark [1..N]",
+        "description": "Chặn URL nội bộ/file:// trước khi mở trình duyệt, khởi chạy Chrome hoặc Cốc Cốc cài sẵn trên máy bằng hồ sơ sạch, tiêm JS gắn nhãn [1..N], chụp ảnh PNG và tự dừng nếu gặp CAPTCHA.",
+        "source": "flowchart TD\nREQ[\"Mục tiêu + start_url + Chrome/Cốc Cốc\"] --> FW{\"URL/SSRF Firewall hợp lệ?\"}\nFW -->|\"Chặn file://, LAN, metadata\"| FAIL[\"Từ chối ngay (0 mở trình duyệt)\"]\nFW -->|\"Hợp lệ\"| DRV[\"Khởi chạy Chrome/Cốc Cốc có sẵn (Profile cách ly)\"]\nDRV --> SOM[\"Tiêm SOM_COLLECT_JS: gắn nhãn [1..N] + trích bảng/thẻ + chụp PNG\"]\nSOM --> CAP{\"Phát hiện CAPTCHA / Anti-Bot?\"}\nCAP -->|\"Có\"| STOP[\"Dừng an toàn blocked_captcha (không vượt bot-check)\"]\nCAP -->|\"Không\"| NEXT[\"Gửi PageObservation sang bộ lập kế hoạch\"]\n"
+      },
+      {
+        "title": "Chặng 2: Lập kế hoạch đa LLM, Cổng duyệt HITL & Thực thi + Step Replay",
+        "description": "Chọn hành động JSON có cấu trúc từ LLM/Heuristic, chặn lặp bằng Loop Guard, tạm dừng khoanh đỏ chờ con người duyệt nút nhạy cảm rồi thực thi thật trên Chrome và đồng bộ Live Viewport qua SSE.",
+        "source": "flowchart TD\nOBS[\"PageObservation ([1..N] + Text + Bảng)\"] --> PLN[\"MultiProviderBrowserPlanner (LLM -> 429 Breaker -> Heuristic)\"]\nPLN --> LG{\"Loop Guard phát hiện lặp?\"}\nLG -->|\"Lặp >=2 lần\"| DONE[\"Tự dừng an toàn & ghi kết quả\"]\nLG -->|\"Hợp lệ\"| SENS{\"Phần tử nhạy cảm (Thanh toán / Gửi đơn / Mật khẩu)?\"}\nSENS -->|\"Có + bật HITL\"| PAUSE[\"Chụp ảnh khoanh đỏ -> awaiting_approval (chờ Duyệt/Từ chối)\"]\nPAUSE -->|\"Từ chối\"| CANCEL[\"Dừng an toàn, không thực thi\"]\nPAUSE -->|\"Duyệt cho bấm\"| ACT[\"Playwright thực thi click/type/select trên Chrome\"]\nSENS -->|\"Không\"| ACT\nACT --> SSE[\"Lưu SQLite -> Đẩy SSE Live Viewport + Step Replay + JSON/CSV\"]\n"
+      }
+    ]
   }
 }

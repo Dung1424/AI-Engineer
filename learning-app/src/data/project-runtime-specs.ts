@@ -92,6 +92,12 @@ export const PROJECT_RUNTIME_SPECS: Record<string, ProjectRuntimeSpec> = {
     callPattern: "Effort Scaling → Duyệt HITL → SA-1..SA-k Song song (8B Compress) → Synthesizer (70B) ↔ Citation (T-FIX)",
     hudTag: "ANTHROPIC ORCHESTRATOR–WORKER · HITL PLAN · 70B/8B ROUTING · COMPRESSION",
   },
+  "15-browser-agent": {
+    models: "Multimodal Vision (Gemini Flash / Cloudflare & Groq Llama 4 Scout / Ollama Qwen2.5-VL) + Smart Heuristic + Safety Gate (0 AI)",
+    orchestrator: "BrowserAgentRunner + PlaywrightBrowserDriver (Chrome/Cốc Cốc có sẵn · Set-of-Mark [1..N] PNG · HITL)",
+    callPattern: "URL Firewall → Observe [1..N] PNG → Vision Plan → HITL Pause (Khoanh đỏ) → Execute → Step Replay",
+    hudTag: "PLAYWRIGHT CHROME/CỐC CỐC · VISION SET-OF-MARK [1..N] · HITL GATE · SSE",
+  },
 };
 
 export interface StepCallTrace {

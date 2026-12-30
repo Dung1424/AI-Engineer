@@ -94,6 +94,10 @@ const HOTSPOTS_BY_REPO: Record<string, SceneHotspot[]> = {
     { id: "fanout", label: "Chặng 1–2: Effort Scaling + HITL Plan + Subagent 8B nén web", flowPos: 0, stepPos: 1, x: 0.3, y: 0.48, w: 0.52, h: 0.78, color: "#38bdf8" },
     { id: "critic", label: "Chặng 3–4: Gap Follow-up + Synthesizer 70B ↔ Citation (T-FIX)", flowPos: 1, stepPos: 1, x: 0.76, y: 0.48, w: 0.44, h: 0.78, color: "#f59e0b" },
   ],
+  "15-browser-agent": [
+    { id: "som", label: "Chặng 1: URL Firewall + Chrome/Cốc Cốc + Set-of-Mark [1..N]", flowPos: 0, stepPos: 1, x: 0.3, y: 0.48, w: 0.52, h: 0.78, color: "#38bdf8" },
+    { id: "hitl", label: "Chặng 2: Multi-LLM Planner + Cổng HITL khoanh đỏ + Replay", flowPos: 1, stepPos: 1, x: 0.76, y: 0.48, w: 0.44, h: 0.78, color: "#f43f5e" },
+  ],
 };
 
 const hotspots = computed<SceneHotspot[]>(() => {
@@ -1329,6 +1333,91 @@ function renderMultiAgentCrew(ctx: CanvasRenderingContext2D, W: number, _H: numb
   }
 }
 
+function renderBrowserAgent(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  _H: number,
+  t: number,
+) {
+  const hitlPhase = Math.sin(t * 1.2) > 0.15;
+
+  // Cột trái: Trình duyệt Chrome / Cốc Cốc thật + Set-of-Mark [1..N]
+  drawModuleCard(
+    ctx,
+    12,
+    18,
+    162,
+    132,
+    "CHROME · CỐC CỐC",
+    "Browser Sandbox",
+    "Set-of-Mark [1..N] PNG",
+    "#38bdf8",
+    activePos.value === 0 ? 0.9 : 0.28,
+  );
+  // 3 nhãn số Set-of-Mark [1] [2] [3] mô phỏng ngay trong hộp trình duyệt
+  drawTag(ctx, "[1] Lọc", 48, 122, "#facc15", true);
+  drawTag(ctx, "[2] Giỏ", 96, 122, "#facc15", true);
+  drawTag(ctx, "[9] Pay", 142, 122, hitlPhase ? "#f43f5e" : "#facc15", true);
+  drawTag(ctx, "URL / SSRF FIREWALL", 93, 174, "#34d399", true);
+
+  // Cột giữa: Multi-Provider Planner & CAPTCHA/Loop Guard
+  drawModuleCard(
+    ctx,
+    194,
+    20,
+    144,
+    82,
+    "PLANNER · AI",
+    "Action Planner",
+    "Gemini/Groq/Heuristic",
+    "#a78bfa",
+    activePos.value === 1 ? 0.86 : 0.25,
+  );
+  drawModuleCard(
+    ctx,
+    194,
+    118,
+    144,
+    74,
+    "GUARD · 0 AI",
+    "Safety Guard",
+    "CAPTCHA · Loop Stop",
+    "#f59e0b",
+    activePos.value === 0 ? 0.78 : 0.26,
+  );
+
+  // Cột phải: Cổng duyệt HITL khoanh đỏ & Step Replay Studio
+  drawModuleCard(
+    ctx,
+    358,
+    20,
+    W - 370,
+    88,
+    hitlPhase ? "PAUSE · HITL" : "APPROVED · OK",
+    "Cổng duyệt HITL",
+    hitlPhase ? "Khoanh đỏ chờ Duyệt" : "✓ Thực thi & Biên lai",
+    hitlPhase ? "#f43f5e" : "#34d399",
+    activePos.value === 1 ? 0.94 : 0.3,
+  );
+  drawModuleCard(
+    ctx,
+    358,
+    124,
+    W - 370,
+    68,
+    "SSE · SQLITE",
+    "Studio Replay",
+    "Live View · JSON/CSV",
+    "#38bdf8",
+    activePos.value === 1 ? 0.8 : 0.24,
+  );
+
+  drawCallLink(ctx, 174, 58, 194, 58, "DOM", "#38bdf8", t * 0.9, false, 0);
+  drawCallLink(ctx, 338, 60, 358, 60, "Act", "#a78bfa", t * 0.95, false, 0);
+  drawCallLink(ctx, 430, 108, 430, 124, "SSE", "#34d399", t * 0.85, false, 0);
+  drawCallLink(ctx, 194, 154, 174, 134, "Stop", "#f59e0b", t * 0.8, false, 0);
+}
+
 function drawFrame(ts: number) {
   if (!lastTs) lastTs = ts;
   const dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -1385,6 +1474,7 @@ function drawFrame(ts: number) {
       else if (id === "11-voice-agent") renderVoiceAgent(ctx, W, H, elapsed);
       else if (id === "13-code-reviewer") renderCodeReviewer(ctx, W, H, elapsed);
       else if (id === "14-multi-agent-research") renderMultiAgentCrew(ctx, W, H, elapsed);
+      else if (id === "15-browser-agent") renderBrowserAgent(ctx, W, H, elapsed);
       else renderVideoVision(ctx, W, H, elapsed);
 
       // Thanh HUD đáy Canvas

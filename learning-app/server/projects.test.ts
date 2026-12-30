@@ -4,11 +4,11 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PROJECT_TARGETS, ProjectManager } from "./projects";
 
-describe("Quản lý 14 repo dự án local an toàn theo allowlist", () => {
-  it("đủ 14 repo và mọi repo đều có scripts/dev.py", () => {
+describe("Quản lý 15 repo dự án local an toàn theo allowlist", () => {
+  it("đủ 15 repo và mọi repo đều có scripts/dev.py", () => {
     const appRoot = path.resolve(".");
     const repoRoot = path.dirname(appRoot);
-    expect(PROJECT_TARGETS).toHaveLength(14);
+    expect(PROJECT_TARGETS).toHaveLength(15);
     for (const target of PROJECT_TARGETS) {
       expect(target.ports).toContain(target.port);
       expect(target.ports).not.toContain(5176);

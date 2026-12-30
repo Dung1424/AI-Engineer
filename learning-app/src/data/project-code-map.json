@@ -4886,5 +4886,206 @@
         }
       ]
     }
+  },
+  "15-browser-agent": {
+    "sourcePath": "projects/15-browser-agent/docs/IMPLEMENTATION_PLAN.md",
+    "diagramTitle": "Kiến trúc Mây Pilot · Playwright Chrome/Cốc Cốc + Set-of-Mark [1..N] + HITL Safety Gate",
+    "layers": [
+      {
+        "id": "domain-safety",
+        "name": "Miền & Tường lửa An toàn",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/browser_agent/domain/schemas.py",
+            "note": "Pydantic schemas cho DomElement [1..N], AgentAction, PendingApproval, StepRecord, RunRecord và RunMetrics."
+          },
+          {
+            "path": "backend/src/browser_agent/domain/safety.py",
+            "note": "3 lớp an toàn 0 AI: URL/SSRF Firewall, HITL Sensitive Element Detector, CAPTCHA Wall Detector và Loop Guard."
+          }
+        ]
+      },
+      {
+        "id": "driver-sandbox",
+        "name": "Trình điều khiển Trình duyệt & Sandbox",
+        "phase": "M1",
+        "files": [
+          {
+            "path": "backend/src/browser_agent/browser/driver.py",
+            "note": "PlaywrightBrowserDriver điều khiển Chrome/Cốc Cốc có sẵn với hồ sơ cách ly, tiêm SOM_COLLECT_JS [1..N] và chụp PNG."
+          },
+          {
+            "path": "backend/src/browser_agent/sandbox/pages.py",
+            "note": "Hai trang Web Sandbox thực chiến ngay trên :8025: Mây Shop (/sandbox/) và Mây Portal (/sandbox/portal)."
+          }
+        ]
+      },
+      {
+        "id": "planner-loop",
+        "name": "Bộ lập kế hoạch & Vòng lặp Agent",
+        "phase": "M2",
+        "files": [
+          {
+            "path": "backend/src/browser_agent/agent/llm_planner.py",
+            "note": "MultiProviderBrowserPlanner hỗ trợ Gemini, Groq, Ollama, Cloudflare (429 breaker) và Smart Heuristic Navigator."
+          },
+          {
+            "path": "backend/src/browser_agent/agent/loop.py",
+            "note": "BrowserAgentRunner chạy vòng lặp Observe -> Think -> Guard -> HITL Pause -> Act hoàn chỉnh."
+          }
+        ]
+      },
+      {
+        "id": "services-web",
+        "name": "Dịch vụ, Lưu trữ & Giao diện Web",
+        "phase": "M3",
+        "files": [
+          {
+            "path": "backend/src/browser_agent/services/pilot_service.py",
+            "note": "PilotService điều phối chạy nền, cổng duyệt HITL, máy chủ Sandbox tạm và Golden Eval 4/4."
+          },
+          {
+            "path": "backend/src/browser_agent/services/event_bus.py",
+            "note": "RunEventBus quản lý SSE Pub/Sub, hủy phiên và đồng bộ chờ duyệt HITL qua threading.Event."
+          },
+          {
+            "path": "backend/src/browser_agent/storage/repository.py",
+            "note": "RunRepository lưu toàn bộ lịch sử phiên, bước chạy và dữ liệu rút trích vào SQLite."
+          },
+          {
+            "path": "backend/src/browser_agent/api/routes.py",
+            "note": "FastAPI REST API, Web Sandbox /sandbox/*, phục vụ ảnh PNG an toàn và luồng SSE /stream."
+          },
+          {
+            "path": "frontend/src/App.vue",
+            "note": "Mây Pilot Web Studio (5190): Live Browser Viewport, Step Replay, thẻ duyệt HITL đỏ và xuất bảng JSON/CSV."
+          }
+        ]
+      }
+    ],
+    "architecture": {
+      "introduction": "Mây Pilot tách bạch rành mạch 4 lớp: tường lửa an toàn 0 AI, trình điều khiển Chrome/Cốc Cốc kèm Set-of-Mark [1..N], vòng lặp lập kế hoạch đa nhà cung cấp và tầng dịch vụ SSE/SQLite phục vụ Web Studio.",
+      "diagram": {
+        "title": "Quan hệ các lớp lõi trong Mây Pilot (Repo 15)",
+        "description": "Web Studio (5190) và CLI `may-pilot` gọi PilotService, chạy nền BrowserAgentRunner điều khiển Chrome/Cốc Cốc qua PlaywrightBrowserDriver với URL/SSRF Firewall, HITL Pause và lưu SQLite.",
+        "source": "flowchart TD\nUI[\"Vue 3 Web Studio (5190)\"] --> API[\"FastAPI routes.py + /sandbox/*\"]\nCLI[\"CLI may-pilot\"] --> SVC[\"PilotService\"]\nAPI --> SVC\nSVC --> LOOP[\"BrowserAgentRunner + MultiProviderBrowserPlanner\"]\nLOOP --> SAFE[\"safety.py (SSRF + HITL + CAPTCHA + Loop)\"]\nLOOP --> DRV[\"PlaywrightBrowserDriver (Chrome/Cốc Cốc + SoM)\"]\nSVC --> BUS[\"RunEventBus (SSE + HITL Event)\"]\nSVC --> DB[\"RunRepository (SQLite)\"]\n"
+      },
+      "components": [
+        {
+          "name": "Mây Pilot Web Studio",
+          "technology": "Vue 3 · TypeScript · Vite · EventSource SSE (cổng 5190)",
+          "responsibility": "Live Browser Viewport hiển thị ảnh chụp Set-of-Mark [1..N], thẻ duyệt HITL khoanh đỏ, thanh kéo Step Replay và xuất bảng dữ liệu JSON/CSV.",
+          "location": "frontend/src/App.vue"
+        },
+        {
+          "name": "Playwright Driver & Set-of-Mark Grounding",
+          "technology": "Playwright Sync API · Google Chrome / Cốc Cốc có sẵn · Isolated Profile",
+          "responsibility": "Tự phát hiện trình duyệt đã cài trên máy (0MB tải thêm), tiêm nhãn [1..N], khoanh đỏ nút nhạy cảm và thực thi bấm/gõ/chọn.",
+          "location": "backend/src/browser_agent/browser/driver.py"
+        },
+        {
+          "name": "3 lớp An toàn Browser Agent (0 AI)",
+          "technology": "Python stdlib (ipaddress, socket, re) · threading.Event HITL Gate",
+          "responsibility": "Chặn SSRF/file://, phát hiện cổng CAPTCHA tự dừng, chống lặp Loop Guard và tạm dừng trình duyệt chờ con người duyệt.",
+          "location": "backend/src/browser_agent/domain/safety.py"
+        }
+      ],
+      "folders": [
+        {
+          "title": "Backend Python 3.12 (Playwright + Safety Gate + FastAPI SSE)",
+          "description": "Chia lớp gọn gàng giữa domain an toàn, trình điều khiển trình duyệt, bộ lập kế hoạch đa LLM và tầng dịch vụ/lưu trữ.",
+          "entries": [
+            {
+              "path": "backend/src/browser_agent/domain",
+              "responsibility": "Schemas Pydantic và 3 lớp kiểm soát an toàn (URL/SSRF, HITL Sensitive, CAPTCHA, Loop Guard).",
+              "examplePath": "backend/src/browser_agent/domain/safety.py"
+            },
+            {
+              "path": "backend/src/browser_agent/browser",
+              "responsibility": "Trình điều khiển Chrome/Cốc Cốc có sẵn, tiêm Set-of-Mark [1..N] và chụp ảnh PNG từng bước.",
+              "examplePath": "backend/src/browser_agent/browser/driver.py"
+            },
+            {
+              "path": "backend/src/browser_agent/agent",
+              "responsibility": "Bộ lập kế hoạch đa nhà cung cấp LLM + Smart Heuristic và vòng lặp BrowserAgentRunner.",
+              "examplePath": "backend/src/browser_agent/agent/loop.py"
+            },
+            {
+              "path": "backend/src/browser_agent/services",
+              "responsibility": "PilotService, RunEventBus (SSE + HITL threading.Event) và bộ kiểm thử Golden Eval 4/4.",
+              "examplePath": "backend/src/browser_agent/services/pilot_service.py"
+            }
+          ]
+        },
+        {
+          "title": "Frontend Vue 3 + TypeScript (Mây Pilot Studio 5190)",
+          "description": "Giao diện 2 cột rõ ràng tập trung vào Live Browser Viewport, Step Replay và phê duyệt HITL.",
+          "entries": [
+            {
+              "path": "frontend/src",
+              "responsibility": "App.vue, api.ts (REST + SSE), types.ts và bộ test Vitest App.test.ts.",
+              "examplePath": "frontend/src/App.vue"
+            }
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "title": "Vòng lặp điều khiển & Trình duyệt thực",
+          "description": "Khởi tạo Chrome/Cốc Cốc sạch, gắn nhãn Set-of-Mark và điều phối các bước Observe → Think → Guard → Act.",
+          "units": [
+            {
+              "name": "PlaywrightBrowserDriver",
+              "kind": "Class Python",
+              "responsibility": "Điều khiển Chrome/Cốc Cốc có sẵn trên máy bằng hồ sơ tạm cách ly, đánh nhãn [1..N] và chụp ảnh PNG.",
+              "dependsOn": [
+                "detect_installed_browsers",
+                "is_allowed_browser_url"
+              ],
+              "file": "backend/src/browser_agent/browser/driver.py"
+            },
+            {
+              "name": "BrowserAgentRunner",
+              "kind": "Class Python",
+              "responsibility": "Thực thi vòng lặp từng bước, phát SSE, tạm dừng HITL trước nút nhạy cảm và xử lý hủy phiên an toàn.",
+              "dependsOn": [
+                "PlaywrightBrowserDriver",
+                "MultiProviderBrowserPlanner",
+                "detect_sensitive_action"
+              ],
+              "file": "backend/src/browser_agent/agent/loop.py"
+            }
+          ]
+        },
+        {
+          "title": "An toàn xác định & Dịch vụ HITL / Eval",
+          "description": "Bảo vệ phiên chạy bằng tường lửa URL, cổng duyệt đa luồng và Golden Eval 4/4.",
+          "units": [
+            {
+              "name": "is_allowed_browser_url",
+              "kind": "Hàm Python",
+              "responsibility": "Chặn tuyệt đối file://, javascript:, IP nội bộ, metadata cloud và các cổng localhost ngoài /sandbox*.",
+              "dependsOn": [
+                "ipaddress",
+                "socket"
+              ],
+              "file": "backend/src/browser_agent/domain/safety.py"
+            },
+            {
+              "name": "PilotService",
+              "kind": "Class Python",
+              "responsibility": "Quản lý phiên chạy nền, cổng duyệt HITL, lưu SQLite và chạy Golden Eval 4/4 độc lập.",
+              "dependsOn": [
+                "BrowserAgentRunner",
+                "RunRepository",
+                "RunEventBus"
+              ],
+              "file": "backend/src/browser_agent/services/pilot_service.py"
+            }
+          ]
+        }
+      ]
+    }
   }
 }

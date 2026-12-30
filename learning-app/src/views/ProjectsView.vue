@@ -41,6 +41,7 @@ const PROJECT_META: Record<string, ProjectMeta> = {
   "12-video-analytics": { category: "Computer Vision", afterStage: "Sau Chặng 4–6" },
   "13-code-reviewer": { category: "Agents & Voice", afterStage: "Sau Chặng 6–7" },
   "14-multi-agent-research": { category: "Agents & Voice", afterStage: "Sau Chặng 6–7" },
+  "15-browser-agent": { category: "Agents & Voice", afterStage: "Sau Chặng 6–7" },
 };
 
 const CATEGORIES: Category[] = [

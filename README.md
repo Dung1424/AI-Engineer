@@ -2,7 +2,7 @@
 
 Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.md)**. Mỗi chặng có thư mục riêng, đánh số theo lộ trình 36 tuần trong bản Word.
 
-**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ bảy chặng (214 bài học), 7 khu thực nghiệm tương tác, tab Luyện tập trắc nghiệm & phỏng vấn, bộ Flashcard ôn tập, chế độ nền tối (Dark Mode) và bảng điều khiển 14 repo ứng dụng kèm mô phỏng luồng hoạt động trực quan. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
+**Học qua giao diện:** [AI Path — Không gian học bằng Vue](learning-app/README.md) hiển thị đầy đủ bảy chặng (214 bài học), 7 khu thực nghiệm tương tác, tab Luyện tập trắc nghiệm & phỏng vấn, bộ Flashcard ôn tập, chế độ nền tối (Dark Mode) và bảng điều khiển 15 repo ứng dụng kèm mô phỏng luồng hoạt động trực quan. Chạy local ở `http://127.0.0.1:5176/`, có tìm kiếm, ghi chú, bài đã lưu và tiến độ cá nhân.
 
 ## Lộ trình đang học
 
@@ -17,9 +17,11 @@ Bắt đầu ở **[Chặng 1 Python và dữ liệu](01-python-and-data/README.
 | 7 | [Triển khai Production & MLOps](07-deployment-and-mlops/README.md) | 33–36 |
 | Tiếp theo | [Các repo ứng dụng AI](projects/README.md) | Học lần lượt theo project |
 
-Chặng 1–7 đã có đầy đủ bài đọc, ví dụ Python chạy được, bài tự làm, đáp án ẩn dạng Active Recall và khu mô phỏng tương tác. Song song đó là 14 repo ứng dụng AI hoàn chỉnh chạy local có giao diện.
+Chặng 1–7 đã có đầy đủ bài đọc, ví dụ Python chạy được, bài tự làm, đáp án ẩn dạng Active Recall và khu mô phỏng tương tác. Song song đó là 15 repo ứng dụng AI hoàn chỉnh chạy local có giao diện.
 
-**Đang học [repo 14 — Phòng Nghiên cứu & Chiến lược Đa Tác Nhân với CrewAI (Mây Crew)](projects/14-multi-agent-research/README.md):** kiến trúc **5 Agent CrewAI** (`1A Market Researcher` ∥ `1B Competitor Scout` chạy song song Fan-out → `2 Data & Risk Analyst` tính 3 kịch bản tài chính bằng Python `Decimal` + đối chiếu mâu thuẫn → `3 Product Strategist` → `4 Fact-Check Critic` kiểm định trích dẫn 0 AI & tự mở task sửa `T-06`), đi kèm **Bảng Auto Kanban 4 cột**, **Sân khấu Mô phỏng 5 Agent thời gian thực qua SSE**, tường lửa chống SSRF, Golden Eval 4/4 và chế độ so sánh `Hierarchical Manager`; FastAPI `8024`, Vue `5189`. Xem [kiến trúc](projects/14-multi-agent-research/docs/ARCHITECTURE.md), [API](projects/14-multi-agent-research/docs/API.md) và [kế hoạch triển khai](projects/14-multi-agent-research/docs/IMPLEMENTATION_PLAN.md).
+**Đang học [repo 15 — AI Tự động hóa Trình duyệt Chrome / Cốc Cốc (Mây Pilot)](projects/15-browser-agent/README.md):** điều khiển trực tiếp Google Chrome hoặc Cốc Cốc cài sẵn trên máy (0MB tải thêm, hồ sơ tạm cách ly) theo vòng lặp `Observe (Set-of-Mark [1..N] + PNG) → Think (Multimodal Vision Gemini / Llama 4 / Ollama + Smart Heuristic) → Safety Guard (URL/SSRF Firewall + Tiếp quản CAPTCHA/Đăng nhập thủ công + HITL khoanh đỏ + URL Grounding chống 404) → Act`, hỗ trợ giữ nguyên cửa sổ khi xong để tương tác trực tiếp trên giỏ hàng, Web Sandbox (`Mây Shop` & `Mây Portal`), Step Replay, xuất JSON/CSV và Golden Eval 4/4; FastAPI `8025`, Vue `5190`. Xem [kiến trúc](projects/15-browser-agent/docs/ARCHITECTURE.md), [API](projects/15-browser-agent/docs/API.md) và [kế hoạch triển khai](projects/15-browser-agent/docs/IMPLEMENTATION_PLAN.md).
+
+[Repo 14 — Nghiên cứu Sâu Đa Tác Nhân (Mây Research · Mini Anthropic Orchestrator–Worker)](projects/14-multi-agent-research/README.md): Lead Orchestrator (70B) tự đánh giá độ khó đẻ động 2–5 Subagent, dừng ở cổng duyệt kế hoạch HITL, thả Subagent chạy song song nén ngữ cảnh cô lập (Worker 8B + DuckDuckGo/Bing + SSRF Firewall), đẻ nhánh bổ sung `SA-FOLLOWUP` và chốt bằng Citation Verifier (0 AI) tự mở `T-FIX`; FastAPI `8024`, Vue `5189`.
 
 [Repo 13 — AI Code Reviewer, Security & OSV CVE Auditor (Mây Guard)](projects/13-code-reviewer/README.md): kiến trúc lai 4 tầng đa ngôn ngữ (33+ đuôi file), chọn thư mục dự án tức thì bằng `showDirectoryPicker` (tự bỏ `node_modules`/`.git`/`.output`/`public/`/`tests/` và file minified) + kéo thả `.zip` / link GitHub / JSON Bundle vượt trần 1.000 file, AST Blast Radius $O(N)$ trong RAM, 16 nhóm luật tĩnh 0 AI + Python AST nhiều dòng + tra CVE thư viện thật qua **OSV.dev** (8 loại manifest), **Model Routing Cloudflare** (`Qwen2.5-Coder 32B` 4 lô song song soi lỗi IDOR/Race Condition + `Llama 3.3 70B` viết Tổng quan), Grounding Verifier chống lỗi ảo, Golden Benchmark 6/6, CLI CI/CD & MCP Server JSON-RPC 2.0; FastAPI `8023`, Vue `5187`.
 

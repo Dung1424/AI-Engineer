@@ -475,6 +475,16 @@ export async function buildContent() {
         architecturePath: "projects/14-multi-agent-research/docs/ARCHITECTURE.md",
         demoUrl: "http://127.0.0.1:5189/",
       },
+      {
+        id: "15-browser-agent",
+        title: "AI Tự động hóa Trình duyệt Chrome / Cốc Cốc (Mây Pilot)",
+        icon: "Workflow",
+        color: "teal",
+        tags: ["Playwright Chrome/Cốc Cốc", "Set-of-Mark [1..N]", "HITL Safety Gate"],
+        introPath: "projects/15-browser-agent/README.md",
+        architecturePath: "projects/15-browser-agent/docs/ARCHITECTURE.md",
+        demoUrl: "http://127.0.0.1:5190/",
+      },
     ],
     stats: {
       lessons: courses.reduce(

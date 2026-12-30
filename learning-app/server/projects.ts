@@ -1,4 +1,4 @@
-/** Quản lý kiểm tra trạng thái & bật/dừng nhanh 13 repo dự án local từ learning-app. */
+/** Quản lý kiểm tra trạng thái & bật/dừng nhanh 15 repo dự án local từ learning-app. */
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -28,6 +28,7 @@ export const PROJECT_TARGETS: ProjectTarget[] = [
   { id: "12-video-analytics", port: 5186, ports: [8022, 5186] },
   { id: "13-code-reviewer", port: 5187, ports: [8023, 5187] },
   { id: "14-multi-agent-research", port: 5189, ports: [8024, 5189] },
+  { id: "15-browser-agent", port: 5190, ports: [8025, 5190] },
 ].map((item) => ({
   ...item,
   url: `http://127.0.0.1:${item.port}/`,
@@ -203,6 +204,7 @@ export class ProjectManager {
     mkdirSync(logDir, { recursive: true });
     const logPath = path.join(logDir, `${id}.log`);
     const logStream = createWriteStream(logPath, { flags: "a" });
+    logStream.on("error", () => {});
     logStream.write(`\n--- Khởi động ${id} lúc ${new Date().toISOString()} ---\n`);
 
     const child = spawn("python3", ["scripts/dev.py"], {
@@ -211,15 +213,15 @@ export class ProjectManager {
       stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
     });
-    child.stdout?.pipe(logStream);
-    child.stderr?.pipe(logStream);
-    child.on("exit", () => {
+    child.stdout?.pipe(logStream, { end: false });
+    child.stderr?.pipe(logStream, { end: false });
+    child.on("close", () => {
       if (this.managed.get(id)?.child === child) this.managed.delete(id);
-      logStream.end();
+      if (!logStream.writableEnded) logStream.end();
     });
     child.on("error", () => {
       if (this.managed.get(id)?.child === child) this.managed.delete(id);
-      logStream.end();
+      if (!logStream.writableEnded) logStream.end();
     });
 
     this.managed.set(id, { child, startedAt: Date.now(), logPath });

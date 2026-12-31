@@ -154,7 +154,7 @@ async function handleQuickScenario(text: string) {
             </label>
 
             <label v-if="session.audioInputs.value.length > 0">
-              Micro ({{ session.micLevel.value }}%)
+              Micro
               <select
                 :value="session.selectedMicId.value"
                 @change="session.selectMicrophone(($event.target as HTMLSelectElement).value)"
@@ -189,7 +189,7 @@ async function handleQuickScenario(text: string) {
               :disabled="session.testingMic.value"
               @click="session.testMicrophone"
             >
-              {{ session.testingMic.value ? "🎙️ Đang đo Mic…" : `🎙️ Thử Mic (${session.micLevel.value}%)` }}
+              {{ session.testingMic.value ? "🎙️ Đang đo Mic…" : "🎙️ Thử Mic" }}
             </button>
 
             <button

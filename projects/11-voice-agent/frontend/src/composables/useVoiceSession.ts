@@ -1,4 +1,4 @@
-import { createAudioAnalyser, Room, RoomEvent, Track, type LocalAudioTrack } from "livekit-client";
+import { Room, RoomEvent, Track } from "livekit-client";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { api } from "../services/api";
 import type {
@@ -17,6 +17,37 @@ interface QueuedAudio {
   mimeType: string;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function pickRecorderMimeType(): string {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return "";
+  }
+  for (const candidate of [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ]) {
+    if (MediaRecorder.isTypeSupported(candidate)) return candidate;
+  }
+  return "";
+}
+
 export function useVoiceSession() {
   const provider = ref<ProviderStatus | null>(null);
   const workspace = ref<WorkspaceData | null>(null);
@@ -24,9 +55,9 @@ export function useVoiceSession() {
 
   const selectedMode = ref<VoiceMode>("cloudflare");
   const selectedVoice = ref<VoiceId>("vi-VN-HoaiMyNeural");
-  const preferredTransport = ref<"livekit" | "websocket">("livekit");
+  const preferredTransport = ref<"livekit" | "websocket">("websocket");
   const callerName = ref("Khách hàng");
-  const autoVad = ref(true);
+  const autoVad = ref(false);
   const muteSpeaker = ref(false);
 
   const sessionState = ref<SessionState>("idle");
@@ -48,8 +79,6 @@ export function useVoiceSession() {
   // LiveKit WebRTC state
   let lkRoom: Room | null = null;
   let lkAudioElements: HTMLAudioElement[] = [];
-  let lkAnalyserCleanup: (() => Promise<void>) | null = null;
-  let lkMeterRaf = 0;
 
   // Fallback WebSocket & Web Audio playback state
   let socket: WebSocket | null = null;
@@ -63,11 +92,14 @@ export function useVoiceSession() {
   let currentAudioEl: HTMLAudioElement | null = null;
   let heardClauses: string[] = [];
 
-  // Fallback Browser RMS VAD state
+  // Browser Adaptive RMS VAD state (throttled interval — tránh bão re-render 60fps gây đơ web)
   let mediaStream: MediaStream | null = null;
   let audioContext: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
-  let rafId = 0;
+  let vadTimer: number | null = null;
+  let vadTimeData: Uint8Array<ArrayBuffer> | null = null;
+  let noiseFloor = 0.012;
+  let lastMeterUpdateAt = 0;
   let recorder: MediaRecorder | null = null;
   let recordedChunks: Blob[] = [];
   let vadSpeaking = false;
@@ -131,8 +163,10 @@ export function useVoiceSession() {
       if (!prov.cloudflare_available) {
         selectedMode.value = "demo";
       }
-      preferredTransport.value = prov.livekit_available ? "livekit" : "websocket";
-      autoVad.value = Boolean(prov.livekit_available);
+      // Mặc định dùng WebSocket (ổn định nhất trên Chrome/Cốc Cốc/Safari, tránh lỗi loopback ICE WebRTC)
+      // Người dùng vẫn có thể chọn LiveKit WebRTC ngay trên thanh điều khiển khi cần thử nghiệm WebRTC.
+      preferredTransport.value = "websocket";
+      autoVad.value = false;
     } catch (err) {
       errorMessage.value = err instanceof Error ? err.message : "Không tải được dữ liệu.";
     } finally {
@@ -399,7 +433,7 @@ export function useVoiceSession() {
     } else if (t === "server_mic") {
       const lvl = Number(msg.level ?? 0);
       serverMicLevel.value = lvl;
-      if (lvl > micLevel.value) {
+      if (transportMode.value === "livekit" && Math.abs(lvl - micLevel.value) >= 2) {
         micLevel.value = lvl;
       }
     } else if (t === "notice") {
@@ -436,42 +470,8 @@ export function useVoiceSession() {
   }
 
   function stopLiveKitMicMeter() {
-    if (lkMeterRaf) {
-      cancelAnimationFrame(lkMeterRaf);
-      lkMeterRaf = 0;
-    }
-    if (lkAnalyserCleanup) {
-      const fn = lkAnalyserCleanup;
-      lkAnalyserCleanup = null;
-      void fn().catch(() => {});
-    }
     micLevel.value = 0;
     serverMicLevel.value = 0;
-  }
-
-  function startLiveKitMicMeter() {
-    stopLiveKitMicMeter();
-    if (!lkRoom || typeof window === "undefined") return;
-    const pub = lkRoom.localParticipant.getTrackPublication(Track.Source.Microphone);
-    const localTrack = pub?.track as LocalAudioTrack | undefined;
-    if (!localTrack) return;
-    try {
-      // Dùng chính createAudioAnalyser của livekit-client (cloneTrack: false) để đo chuẩn 60fps không làm lỗi track WebRTC
-      const { calculateVolume, cleanup } = createAudioAnalyser(localTrack, {
-        cloneTrack: false,
-        fftSize: 256,
-      });
-      lkAnalyserCleanup = cleanup;
-      const tick = () => {
-        if (!lkAnalyserCleanup || !micActive.value) return;
-        const localPct = Math.min(100, Math.round(calculateVolume() * 140));
-        micLevel.value = Math.max(localPct, serverMicLevel.value);
-        lkMeterRaf = requestAnimationFrame(tick);
-      };
-      lkMeterRaf = requestAnimationFrame(tick);
-    } catch {
-      // Nếu trình duyệt không hỗ trợ Analyser cục bộ, vẫn dùng serverMicLevel từ backend
-    }
   }
 
   async function testMicrophone() {
@@ -486,11 +486,15 @@ export function useVoiceSession() {
     let testStream: MediaStream | null = null;
     let testCtx: AudioContext | null = null;
     try {
-      testStream = await navigator.mediaDevices.getUserMedia({
-        audio: selectedMicId.value
-          ? { deviceId: { exact: selectedMicId.value }, echoCancellation: false }
-          : { echoCancellation: false },
-      });
+      testStream = await withTimeout(
+        navigator.mediaDevices.getUserMedia({
+          audio: selectedMicId.value
+            ? { deviceId: { ideal: selectedMicId.value }, echoCancellation: false }
+            : { echoCancellation: false },
+        }),
+        8000,
+        "Hết thời gian chờ cấp quyền Micro trên trình duyệt.",
+      );
       await refreshAudioInputs();
       const AudioCtx =
         window.AudioContext ||
@@ -522,11 +526,11 @@ export function useVoiceSession() {
         const rms = Math.sqrt(sum / data.length);
         if (rms > peak) peak = rms;
         micLevel.value = Math.min(100, Math.round(rms * 420));
-        await new Promise((r) => setTimeout(r, 60));
+        await new Promise((r) => setTimeout(r, 120));
       }
       const peakPct = Math.min(100, Math.round(peak * 420));
       if (peakPct >= 3) {
-        bannerNotice.value = `Micro "${trackLabel}" đang thu tốt (đỉnh ${peakPct}%). Bạn có thể bấm Bắt đầu cuộc gọi và nói trực tiếp!`;
+        bannerNotice.value = `Micro "${trackLabel}" đang thu tốt (đỉnh ${peakPct}%). Bạn có thể bấm Bắt đầu cuộc gọi rồi bấm "Bấm để nói (Mic)"!`;
       } else {
         errorMessage.value =
           `Micro "${trackLabel}" chỉ nhận được ${peakPct}%${trackMuted ? " (đang bị hệ thống tắt tiếng)" : ""}. ` +
@@ -552,9 +556,6 @@ export function useVoiceSession() {
     if (lkRoom && transportMode.value === "livekit") {
       try {
         await lkRoom.switchActiveDevice("audioinput", deviceId);
-        if (micActive.value) {
-          startLiveKitMicMeter();
-        }
         bannerNotice.value = "Đã chuyển sang thiết bị Micro mới.";
       } catch {
         errorMessage.value = "Không chuyển được thiết bị Micro này.";
@@ -650,7 +651,11 @@ export function useVoiceSession() {
       }
     });
 
-    await room.connect(creds.url, creds.token);
+    await withTimeout(
+      room.connect(creds.url, creds.token),
+      5500,
+      "LiveKit WebRTC quá thời gian kết nối (5.5s).",
+    );
     transportMode.value = "livekit";
     wsConnected.value = true;
     await sendLiveKitData({ type: "set_auto_vad", enabled: autoVad.value });
@@ -665,22 +670,25 @@ export function useVoiceSession() {
   async function enableLiveKitMic() {
     if (!lkRoom) return;
     try {
-      await lkRoom.localParticipant.setMicrophoneEnabled(true, {
-        deviceId: selectedMicId.value || undefined,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      });
+      await withTimeout(
+        lkRoom.localParticipant.setMicrophoneEnabled(true, {
+          deviceId: selectedMicId.value ? { ideal: selectedMicId.value } : undefined,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        }),
+        5000,
+        "Hết thời gian chờ bật Micro WebRTC.",
+      );
       micActive.value = true;
       isRecording.value = autoVad.value;
       await refreshAudioInputs();
-      startLiveKitMicMeter();
       sessionState.value = "listening";
     } catch {
       micActive.value = false;
       isRecording.value = false;
       bannerNotice.value =
-        "Chưa cấp quyền Micro — bạn vẫn có thể nghe giọng WebRTC và gửi câu thoại bằng ô nhập hoặc 4 kịch bản mẫu.";
+        "Chưa bật được Micro WebRTC — hãy thử chuyển Kênh truyền sang WebSocket (ổn định) hoặc kiểm tra quyền Micro.";
     }
   }
 
@@ -697,33 +705,52 @@ export function useVoiceSession() {
     micLevel.value = 0;
   }
 
-  function connectSocket(callId: string) {
+  function connectSocket(callId: string): Promise<void> {
     disconnectSocket();
     disconnectLiveKit();
-    const ws = new WebSocket(api.wsUrl(callId));
-    socket = ws;
+    return new Promise<void>((resolve, reject) => {
+      const ws = new WebSocket(api.wsUrl(callId));
+      socket = ws;
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error("Kết nối WebSocket quá thời gian."));
+        }
+      }, 4500);
 
-    ws.onopen = () => {
-      transportMode.value = "websocket";
-      wsConnected.value = true;
-    };
+      ws.onopen = () => {
+        transportMode.value = "websocket";
+        wsConnected.value = true;
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve();
+        }
+      };
 
-    ws.onclose = () => {
-      if (socket === ws) {
-        socket = null;
-        wsConnected.value = false;
-        transportMode.value = "none";
-      }
-    };
+      ws.onclose = () => {
+        if (socket === ws) {
+          socket = null;
+          wsConnected.value = false;
+          transportMode.value = "none";
+        }
+        if (!settled) {
+          settled = true;
+          window.clearTimeout(timer);
+          reject(new Error("WebSocket đóng sớm."));
+        }
+      };
 
-    ws.onerror = () => {
-      errorMessage.value = "Kết nối WebSocket bị gián đoạn; hãy bắt đầu lại cuộc gọi.";
-    };
+      ws.onerror = () => {
+        errorMessage.value = "Kết nối WebSocket bị gián đoạn; hãy bắt đầu lại cuộc gọi.";
+      };
 
-    ws.onmessage = (event) => {
-      if (socket !== ws) return;
-      handleIncomingEvent(JSON.parse(event.data));
-    };
+      ws.onmessage = (event) => {
+        if (socket !== ws) return;
+        handleIncomingEvent(JSON.parse(event.data));
+      };
+    });
   }
 
   function disconnectSocket() {
@@ -767,13 +794,17 @@ export function useVoiceSession() {
           await connectLiveKitRoom(res.call.id);
           return;
         } catch {
-          bannerNotice.value = "Không mở được phòng LiveKit; tự chuyển sang WebSocket dự phòng.";
+          disconnectLiveKit();
+          bannerNotice.value = "LiveKit WebRTC không phản hồi kịp; đã tự chuyển sang WebSocket ổn định.";
         }
       }
 
-      connectSocket(res.call.id);
+      await connectSocket(res.call.id);
       if (autoVad.value) {
         await enableMicrophone();
+      } else {
+        bannerNotice.value =
+          "Đã kết nối tổng đài (WebSocket). Bấm 'Bấm để nói (Mic)' để nói rồi bấm lại để gửi, hoặc bật 'Rảnh tay (Auto-VAD)'.";
       }
       const greeting = res.call.turns?.[0]?.spoken_text || res.call.turns?.[0]?.text;
       if (greeting && !muteSpeaker.value) {
@@ -854,10 +885,21 @@ export function useVoiceSession() {
       triggerBargeIn();
     }
     recordedChunks = [];
-    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : "audio/webm";
-    recorder = new MediaRecorder(mediaStream, { mimeType: mime });
+    const mime = pickRecorderMimeType();
+    try {
+      recorder = mime
+        ? new MediaRecorder(mediaStream, { mimeType: mime })
+        : new MediaRecorder(mediaStream);
+    } catch (err) {
+      vadSpeaking = false;
+      isRecording.value = false;
+      errorMessage.value =
+        err instanceof Error
+          ? `Trình duyệt không hỗ trợ ghi âm MediaRecorder: ${err.message}`
+          : "Không khởi tạo được bộ ghi âm trình duyệt.";
+      return;
+    }
+    const activeMime = recorder.mimeType || mime || "audio/webm";
     recorder.ondataavailable = (ev) => {
       if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
     };
@@ -865,15 +907,22 @@ export function useVoiceSession() {
       const chunks = recordedChunks;
       recordedChunks = [];
       isRecording.value = false;
+      vadSpeaking = false;
+      silenceStartedAt = 0;
       if (!chunks.length || !socket || socket.readyState !== WebSocket.OPEN) return;
-      const blob = new Blob(chunks, { type: mime });
-      if (blob.size < 400) return;
+      const blob = new Blob(chunks, { type: activeMime });
+      if (blob.size < 400) {
+        bannerNotice.value = "Đoạn thu âm quá ngắn; bạn thử nói rõ hơn trong 1–2 giây nhé.";
+        sessionState.value = "idle";
+        return;
+      }
+      sessionState.value = "transcribing";
       const b64 = await blobToBase64(blob);
       socket.send(
         JSON.stringify({
           type: "audio_utterance",
           audio_base64: b64,
-          mime_type: mime,
+          mime_type: activeMime,
           voice: selectedVoice.value,
         }),
       );
@@ -881,26 +930,44 @@ export function useVoiceSession() {
     recordingStartedAt = performance.now();
     isRecording.value = true;
     sessionState.value = "listening";
-    recorder.start(200);
+    recorder.start(250);
   }
 
   function finishRecorderSegment() {
     if (recorder && recorder.state !== "inactive") {
-      recorder.stop();
+      try {
+        recorder.stop();
+      } catch {
+        isRecording.value = false;
+        vadSpeaking = false;
+      }
     }
   }
 
-  function runVadLoop() {
-    if (!analyser || !micActive.value) return;
-    const data = new Uint8Array(analyser.fftSize);
-    analyser.getByteTimeDomainData(data);
+  function tickVadMeter() {
+    if (!analyser || !micActive.value || !vadTimeData) return;
+    analyser.getByteTimeDomainData(vadTimeData);
     let sum = 0;
-    for (let i = 0; i < data.length; i++) {
-      const v = (data[i] - 128) / 128;
+    for (let i = 0; i < vadTimeData.length; i++) {
+      const v = (vadTimeData[i]! - 128) / 128;
       sum += v * v;
     }
-    const rms = Math.sqrt(sum / data.length);
-    micLevel.value = Math.min(100, Math.round(rms * 320));
+    const rms = Math.sqrt(sum / vadTimeData.length);
+    const nowMs = performance.now();
+
+    // Chỉ cập nhật UI ~8 lần/giây khi mức mic đổi rõ rệt để tuyệt đối không làm đơ web
+    if (nowMs - lastMeterUpdateAt >= 120) {
+      lastMeterUpdateAt = nowMs;
+      const nextPct = Math.min(100, Math.round(rms * 320));
+      if (Math.abs(nextPct - micLevel.value) >= 2) {
+        micLevel.value = nextPct;
+      }
+    }
+
+    // Hiệu chỉnh nền tiếng ồn động (Adaptive Noise Floor) khi không nói và không phát loa
+    if (!vadSpeaking && !isPlayingAudio) {
+      noiseFloor = Math.min(0.05, Math.max(0.006, noiseFloor * 0.92 + rms * 0.08));
+    }
 
     if (
       autoVad.value &&
@@ -908,25 +975,33 @@ export function useVoiceSession() {
       sessionState.value !== "transcribing" &&
       sessionState.value !== "thinking"
     ) {
-      const nowMs = performance.now();
-      const speechThreshold = isPlayingAudio ? 0.06 : 0.018;
+      const speechThreshold = isPlayingAudio
+        ? Math.max(0.085, noiseFloor * 4.5)
+        : Math.max(0.025, noiseFloor * 2.4);
+
       if (rms > speechThreshold) {
         silenceStartedAt = 0;
-        if (!vadSpeaking) {
+        if (!vadSpeaking && !isRecording.value) {
           vadSpeaking = true;
           beginRecorderSegment();
         }
       } else if (vadSpeaking) {
         if (!silenceStartedAt) {
           silenceStartedAt = nowMs;
-        } else if (nowMs - silenceStartedAt > 900 && nowMs - recordingStartedAt > 400) {
+        } else if (nowMs - silenceStartedAt > 850 && nowMs - recordingStartedAt > 450) {
           vadSpeaking = false;
           silenceStartedAt = 0;
           finishRecorderSegment();
         }
       }
+
+      // Chặn kẹt ghi âm vô tận khi phòng ồn: tự động cắt & gửi sau tối đa 10 giây
+      if (vadSpeaking && isRecording.value && nowMs - recordingStartedAt > 10000) {
+        vadSpeaking = false;
+        silenceStartedAt = 0;
+        finishRecorderSegment();
+      }
     }
-    rafId = requestAnimationFrame(runVadLoop);
   }
 
   async function enableMicrophone() {
@@ -937,30 +1012,42 @@ export function useVoiceSession() {
       return;
     }
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          deviceId: selectedMicId.value ? { exact: selectedMicId.value } : undefined,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      mediaStream = await withTimeout(
+        navigator.mediaDevices.getUserMedia({
+          audio: {
+            deviceId: selectedMicId.value ? { ideal: selectedMicId.value } : undefined,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        }),
+        8000,
+        "Hết thời gian chờ quyền Micro trên trình duyệt.",
+      );
       await refreshAudioInputs();
-      audioContext = new AudioContext();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioContext = new AudioCtx();
       await audioContext.resume();
       const source = audioContext.createMediaStreamSource(mediaStream);
       analyser = audioContext.createAnalyser();
-      analyser.fftSize = 512;
+      analyser.fftSize = 256;
+      vadTimeData = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+      noiseFloor = 0.012;
       const silentGain = audioContext.createGain();
       silentGain.gain.value = 0;
       source.connect(analyser);
       analyser.connect(silentGain);
       silentGain.connect(audioContext.destination);
       micActive.value = true;
-      runVadLoop();
-    } catch {
+      if (vadTimer !== null) window.clearInterval(vadTimer);
+      vadTimer = window.setInterval(tickVadMeter, 80);
+    } catch (err) {
       errorMessage.value =
-        "Chưa cấp quyền Micro. Bạn vẫn có thể gọi bằng 4 nút kịch bản mẫu hoặc nhập thoại.";
+        err instanceof Error
+          ? `Không mở được Micro: ${err.message}. Kiểm tra quyền Micro của trình duyệt rồi thử lại.`
+          : "Chưa cấp quyền Micro. Bạn vẫn có thể gọi bằng 4 nút kịch bản mẫu hoặc nhập thoại.";
     }
   }
 
@@ -970,11 +1057,14 @@ export function useVoiceSession() {
     }
     vadSpeaking = false;
     silenceStartedAt = 0;
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
+    if (vadTimer !== null) {
+      window.clearInterval(vadTimer);
+      vadTimer = null;
+    }
+    vadTimeData = null;
     finishRecorderSegment();
     if (audioContext) {
-      void audioContext.close();
+      void audioContext.close().catch(() => {});
       audioContext = null;
     }
     analyser = null;
@@ -1075,10 +1165,15 @@ export function useVoiceSession() {
       activeCall.value = detail;
       sessionState.value = detail.status === "active" ? "idle" : detail.status;
       if (detail.status === "active") {
-        if (provider.value?.livekit_available) {
-          await connectLiveKitRoom(detail.id);
+        if (preferredTransport.value === "livekit" && provider.value?.livekit_available) {
+          try {
+            await connectLiveKitRoom(detail.id);
+          } catch {
+            disconnectLiveKit();
+            await connectSocket(detail.id);
+          }
         } else {
-          connectSocket(detail.id);
+          await connectSocket(detail.id);
         }
       }
     } catch (err) {

@@ -1,10 +1,11 @@
 """Trình điều phối LiveKit WebRTC & Silero VAD thời gian thực cho Mây Voice (Repo 11)."""
 
+import array
 import asyncio
 import io
 import json
+import math
 import socket
-import struct
 import time
 import urllib.parse
 import wave
@@ -46,8 +47,17 @@ def _pcm_rms(raw: bytes) -> float:
     n = len(raw) // 2
     if n <= 0:
         return 0.0
-    samples = struct.unpack(f"<{n}h", raw[: n * 2])
-    return (sum(s * s for s in samples) / n) ** 0.5
+    samples = array.array("h")
+    samples.frombytes(raw[: n * 2])
+    # Lấy mẫu bước 2 để nhẹ CPU gấp đôi khi chạy ở 100 frame/giây
+    stride = 2 if n >= 64 else 1
+    total = 0
+    count = 0
+    for idx in range(0, n, stride):
+        s = samples[idx]
+        total += s * s
+        count += 1
+    return math.sqrt(total / max(1, count))
 
 
 def _merge_clauses_for_smooth_tts(clauses: List[str], max_chars: int = 175) -> List[str]:
@@ -564,7 +574,7 @@ class LiveKitVoiceSession:
             self._manual_recording = False
             chunks = self._manual_pcm_chunks
             self._manual_pcm_chunks = []
-            if sum(len(c) for c in chunks) >= 6400 and _pcm_rms(b"".join(chunks)) >= 60:
+            if sum(len(c) for c in chunks) >= 4800 and _pcm_rms(b"".join(chunks)) >= 25:
                 wav_bytes = _pcm_frames_to_wav(chunks, STT_SAMPLE_RATE)
                 await self._dispatch_wav_utterance(wav_bytes)
             else:
@@ -641,11 +651,11 @@ class LiveKitCallManager:
     def _get_vad(self):
         if self._vad_model is None:
             self._vad_model = silero.VAD.load(
-                min_speech_duration=0.10,
-                min_silence_duration=0.50,
-                prefix_padding_duration=0.35,
+                min_speech_duration=0.08,
+                min_silence_duration=0.45,
+                prefix_padding_duration=0.30,
                 max_buffered_speech=15.0,
-                activation_threshold=0.40,
+                activation_threshold=0.35,
             )
         return self._vad_model
 
@@ -686,7 +696,8 @@ class LiveKitCallManager:
                 await self.close_session(old_id)
         if call_id in self.sessions and not self.sessions[call_id].closed:
             return
-        vad_model = self._get_vad()
+        # Tải Silero VAD trên threadpool để không bao giờ khóa event loop FastAPI
+        vad_model = await asyncio.to_thread(self._get_vad)
         session = LiveKitVoiceSession(
             call_id=call_id,
             settings=self.settings,

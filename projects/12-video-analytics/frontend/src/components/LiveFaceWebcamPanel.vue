@@ -242,10 +242,25 @@ async function startWebcam() {
     const constraints: MediaStreamConstraints = {
       audio: false,
       video: selectedDeviceId.value
-        ? { deviceId: { exact: selectedDeviceId.value }, width: { ideal: 1280 }, height: { ideal: 720 } }
+        ? { deviceId: { ideal: selectedDeviceId.value }, width: { ideal: 1280 }, height: { ideal: 720 } }
         : { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
     };
-    mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+    mediaStream = await new Promise<MediaStream>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => reject(new Error("Hết thời gian chờ quyền truy cập Webcam (8s).")),
+        8000,
+      );
+      navigator.mediaDevices.getUserMedia(constraints).then(
+        (s) => {
+          window.clearTimeout(timer);
+          resolve(s);
+        },
+        (e) => {
+          window.clearTimeout(timer);
+          reject(e);
+        },
+      );
+    });
     await refreshDevices();
 
     if (videoRef.value) {

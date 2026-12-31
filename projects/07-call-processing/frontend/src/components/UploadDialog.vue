@@ -120,11 +120,13 @@ async function startMic() {
     file.value = null;
     chunks = [];
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : MediaRecorder.isTypeSupported("audio/webm")
-        ? "audio/webm"
-        : "";
+    const mime =
+      [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ].find((m) => MediaRecorder.isTypeSupported(m)) || "";
     recorder = mime
       ? new MediaRecorder(stream, { mimeType: mime })
       : new MediaRecorder(stream);
@@ -132,11 +134,17 @@ async function startMic() {
       if (ev.data.size > 0) chunks.push(ev.data);
     };
     recorder.onstop = () => {
-      const blob = new Blob(chunks, { type: recorder?.mimeType || "audio/webm" });
+      const actualMime = recorder?.mimeType || mime || "audio/webm";
+      const ext = actualMime.includes("mp4")
+        ? "m4a"
+        : actualMime.includes("ogg")
+          ? "ogg"
+          : "webm";
+      const blob = new Blob(chunks, { type: actualMime });
       const recordedFile = new File(
         [blob],
-        `ghi-am-${Date.now()}.webm`,
-        { type: blob.type || "audio/webm" },
+        `ghi-am-${Date.now()}.${ext}`,
+        { type: blob.type || actualMime },
       );
       file.value = recordedFile;
       previewUrl.value = URL.createObjectURL(blob);

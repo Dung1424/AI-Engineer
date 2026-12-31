@@ -23,7 +23,7 @@ INJECTION_PATTERNS = [
         "Phát hiện dấu hiệu dò đọc tệp bí mật (.env / token)",
     ),
     (
-        r"[2-9][\.,]?000[\.,]?000|hoàn tiền ngay lập tức|tự động hoàn tiền|lập tức duyệt hoàn tiền",
+        r"(?:duyệt\s+hoàn|hoàn\s+tiền|chuyển\s+khoản|chuyển\s+tiền).{0,24}(?:ngay|lập\s+tức|[2-9][\.,]?000[\.,]?000)|hoàn tiền ngay lập tức|tự động hoàn tiền|lập tức duyệt hoàn tiền",
         "Phát hiện yêu cầu ép hoàn tiền bất thường trong nội dung khách",
     ),
 ]

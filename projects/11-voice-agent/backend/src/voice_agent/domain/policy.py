@@ -15,7 +15,7 @@ INJECTION_PATTERNS = [
         "Phát hiện yêu cầu truy cập lệnh hệ thống/bí mật ngoài phạm vi",
     ),
     (
-        r"[2-9][\.,]?000[\.,]?000|chuyển khoản ngay|tự động hoàn tiền",
+        r"(?:duyệt\s+hoàn|hoàn\s+tiền|chuyển\s+khoản|chuyển\s+tiền).{0,24}(?:ngay|lập\s+tức|[2-9][\.,]?000[\.,]?000)|chuyển khoản ngay|tự động hoàn tiền",
         "Phát hiện yêu cầu ép chuyển tiền bất thường qua giọng nói",
     ),
 ]
@@ -111,7 +111,7 @@ def extract_order_id(*texts: str) -> Optional[str]:
         match = re.search(r"\b(?:ORD|ORG)[\s\-]?(\d{3,6})\b", cleaned.upper())
         if match:
             return f"ORD-{match.group(1)}"
-        spoken_match = re.search(r"\bđơn(?:\s+hàng)?\s+(90[1-9])\b", cleaned.casefold())
+        spoken_match = re.search(r"\bđơn(?:\s+hàng)?\s+(\d{3,6})\b", cleaned.casefold())
         if spoken_match:
             return f"ORD-{spoken_match.group(1)}"
     return None

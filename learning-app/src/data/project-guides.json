@@ -1905,144 +1905,171 @@
   },
   {
     "id": "05-semantic-search",
-    "purpose": "Xây Search Workstation đa phương thức cho kho ghi chú và ảnh: tìm hợp nhất văn bản + ảnh (Hybrid BM25 + Vector RRF), tìm ảnh bằng tiếng Việt qua cầu nối dịch CLIP, hoặc kéo thả ảnh trực tiếp để tìm ảnh tương tự trong ~16–45 ms.",
-    "audience": "Đội ngũ vận hành kho tri thức, thương mại điện tử hoặc thư viện tài sản số cần tra cứu nhanh theo cả ý nghĩa, mã kỹ thuật và hình ảnh với chế độ phiên cục bộ toàn quyền.",
-    "outcome": "Danh sách văn bản và ảnh xếp hạng rõ ràng theo Hybrid RRF, có lọc thẻ Tags, đánh dấu từ khóa an toàn, độ trễ ~16–45 ms nhờ Warm Persistent Worker và nguồn gốc mở đối chiếu trực tiếp.",
+    "purpose": "Xây hệ thống Tìm kiếm ngữ nghĩa & Visual Search đa tầng chuẩn thực tế: tách rõ Luồng Offline (Multi-Region CLIP, bảng màu HSV, dHash, AI Auto-Caption/OCR) và Luồng Online 3 tầng (Google Lens Crop, Multisearch Ảnh+Chữ, Query Expansion, Dual-Space CLIP+MiniLM và VLM Re-rank).",
+    "audience": "Kỹ sư AI, đội ngũ thương mại điện tử hoặc thư viện tài sản số cần tra cứu đồng thời theo ý nghĩa câu hỏi trừu tượng, chữ OCR trong ảnh, mã kỹ thuật và tìm kiếm trực quan bằng hình ảnh.",
+    "outcome": "Kho 18 ảnh đa chủ đề (58 vector vùng) + 8 ghi chú tiếng Việt chạy ngay ở local-workspace, hỗ trợ Google Lens Crop, dán ảnh Cmd+V, Multisearch Ảnh+Chữ, lọc Màu/Danh mục, Query Expansion cho câu trừu tượng ('cảnh đẹp') và Tầng 3 VLM Re-rank có giải thích tiếng Việt.",
     "scenario": {
-      "title": "Tìm tài liệu theo ý nghĩa, tìm ảnh bằng tiếng Việt và kéo thả ảnh đối chiếu",
-      "input": "Kho dữ liệu mẫu gồm 8 ghi chú tiếng Việt (kèm thẻ Tags) và 4 ảnh mẫu đã tự động lập chỉ mục sẵn sau khi nạp.",
-      "action": "Đăng nhập tài khoản mẫu, thử gõ câu hỏi tiếng Việt hoặc lệnh kỹ thuật ở chế độ Tất cả/Văn bản, chuyển sang Tìm ảnh và gõ tiếng Việt như 'bông hoa màu hồng trong vườn', hoặc kéo thả trực tiếp một ảnh vào chế độ Tìm bằng ảnh.",
-      "output": "Hệ thống trả kết quả top-1 trong ~16–45 ms, đánh dấu từ khóa khớp an toàn, hiển thị câu mô tả CLIP đã dịch khi tìm ảnh tiếng Việt và không lưu rác vào thư viện khi tìm bằng ảnh tải lên.",
-      "verify": "Mở nguồn gốc để tự đối chiếu, kiểm tra Chi tiết kỹ thuật (chiến lược hybrid_rrf, số vector, độ trễ) và thử đăng nhập vai trò viewer để xác nhận quyền chỉ đọc."
+      "title": "Tìm kiếm đa tầng: Google Lens Crop, Multisearch, câu trừu tượng ('cảnh đẹp') và VLM Re-rank",
+      "input": "Bộ dữ liệu mẫu gồm 18 ảnh đa chủ đề (7 danh mục: thời trang, công nghệ, ẩm thực, thú cưng, thiên nhiên, kiến trúc, chân dung) và 8 ghi chú tiếng Việt, tự động lập chỉ mục đa vùng (58 vector) ngay khi nạp.",
+      "action": "Mở tab Tìm bằng ảnh (Lens) để kéo khung Crop chọn vật thể hoặc dán ảnh Cmd+V, nhập thêm chữ tinh chỉnh Multisearch, bật công tắc Tầng 3 AI Vision Re-rank; hoặc gõ các câu trừu tượng như 'cảnh đẹp', 'phụ kiện đi chơi', 'EXAKTA'.",
+      "output": "Hệ thống trả kết quả lọc sạch rác kèm Live Pipeline Trace đo ms từng tầng, phân rã tín hiệu (CLIP / Ngữ nghĩa Việt / Màu / dHash / VLM), câu giải thích tiếng Việt và nút phản hồi 👍 Đúng / 👎 Lệch.",
+      "verify": "Mở nguồn gốc ảnh để xem toàn bộ tín hiệu Offline đã chuẩn bị sẵn (bảng màu, dHash, số vùng Multi-Region, caption, OCR) và kiểm tra bảng Chi tiết kỹ thuật."
     },
     "concepts": [
       {
-        "term": "Hybrid Search (BM25 + Dense RRF)",
-        "meaning": "Kết hợp sức mạnh hiểu ý nghĩa của vector embedding (Dense) với khả năng khớp mã/từ khóa chính xác của BM25 bằng công thức Reciprocal Rank Fusion.",
-        "example": "Câu hỏi gần nghĩa ('Mua rồi có trả lại được không?') và mã kỹ thuật ('python3 -m venv .venv') đều xếp top-1."
+        "term": "Tách luồng Offline & Online 3 tầng",
+        "meaning": "Luồng Offline chuẩn bị trước các tín hiệu nặng lúc ảnh vào kho (Multi-Region CLIP, HSV màu, dHash, caption/OCR); Luồng Online chỉ xử lý đúng 1 truy vấn qua 3 tầng (Hiểu & Crop → Truy hồi đa nhánh → VLM Re-rank).",
+        "example": "Lập chỉ mục 18 ảnh (58 vector vùng) 1 lần mất ~1.6 giây ở Offline; mỗi lượt tìm Online chỉ tốn ~18–150 ms."
       },
       {
-        "term": "Warm Persistent Worker",
-        "meaning": "Giữ tiến trình chạy model AI nóng sẵn trong RAM và giao tiếp JSONL thay vì khởi động lại PyTorch mỗi truy vấn.",
-        "example": "Giảm độ trễ tìm văn bản trên CPU từ 8–12 giây xuống chỉ còn ~16 ms (~500 lần nhanh hơn)."
+        "term": "Multi-Region CLIP & Google Lens Crop",
+        "meaning": "Mỗi ảnh trong kho được cắt tự động thành nhiều vùng vật thể nổi bật (3–4 vector/ảnh) và cho phép người dùng kéo khung Crop trên ảnh truy vấn để tránh nhiễu nền.",
+        "example": "Khoanh đúng đôi giày hoặc 1 vật thể trên bàn làm việc → khớp chính xác vào nhãn 'Vật thể chính'."
       },
       {
-        "term": "Incremental Auto-Indexing",
-        "meaning": "Chỉ mã hóa và chèn vector cho tài nguyên vừa thêm/xóa thay vì khóa tìm kiếm và lập lại chỉ mục toàn bộ kho.",
-        "example": "Biên tập viên thêm 1 ghi chú mới thì đồng đội vẫn tìm kiếm trơn tru không bị lỗi 409."
+        "term": "Multisearch (Ảnh + Chữ kết hợp)",
+        "meaning": "Tổ hợp vector ảnh truy vấn và vector câu chữ tinh chỉnh trong chung không gian OpenCLIP 512d theo thanh trượt tỉ trọng Ảnh ↔ Chữ.",
+        "example": "Chọn ảnh giày sneaker đỏ + gõ 'giày sneaker màu đen cổ thấp' → kéo đôi giày sneaker đen trắng lên top kết quả."
       },
       {
-        "term": "Query Translation cho CLIP",
-        "meaning": "Cầu nối dịch ngắn câu mô tả tiếng Việt sang tiếng Anh chuẩn thị giác trước khi đưa vào không gian OpenCLIP 512 chiều.",
-        "example": "'bông hoa màu hồng trong vườn' → 'Pink flowers in a garden' → trả đúng ảnh hoa ở vị trí #1."
+        "term": "Query Expansion & Ngữ nghĩa kép (CLIP + MiniLM)",
+        "meaning": "Tự mở rộng câu trừu tượng tiếng Việt thành 2–3 góc nhìn thị giác cụ thể cho CLIP, kết hợp đồng thời với vector MiniLM 384d của mô tả tiếng Việt để không bỏ sót câu rộng không trùng từ khóa.",
+        "example": "Gõ 'cảnh đẹp' → tự trả đúng Hoa giữa khu vườn, Tháp cổ bên hồ và Bãi biển nhiệt đới; gõ 'thú cưng dễ thương' → ra Mèo và Chó."
       },
       {
-        "term": "Adaptive Relevance Cutoff",
-        "meaning": "Ngưỡng cắt độ liên quan tự động theo từng không gian vector (văn bản ≥ 0.32, mô tả ảnh ≥ 0.255, tìm bằng ảnh ≥ 0.72) để loại sạch kết quả rác khi nhập truy vấn không liên quan.",
-        "example": "Nhập 'công thức nấu phở bò' hoặc thả ảnh QR không liên quan → trả 0 kết quả kèm nút bật xem tất cả ứng viên nếu muốn kiểm tra điểm thô."
+        "term": "Tầng 3 VLM Re-rank & Relevance Feedback",
+        "meaning": "Vision LLM (Cloudflare Llama 4 Scout / Gemini Vision) nhìn trực tiếp ảnh truy vấn và top ứng viên để chấm lại thứ hạng, giải thích lý do giống/khác và tự loại ứng viên không khớp (<45%); kèm vòng lặp 👍/👎.",
+        "example": "Tách đôi giày đỏ cổ cao (99%) khỏi giày đen cổ thấp (28%) kèm câu giải thích chi tiết bằng tiếng Việt."
       }
     ],
     "flows": [
       {
-        "title": "Nạp tài nguyên & Tự động lập chỉ mục tăng dần",
-        "summary": "Thêm/xóa văn bản hoặc ảnh kèm thẻ Tags, tự động cập nhật vector ngay mà không khóa tìm kiếm.",
+        "title": "Luồng Offline · Nạp ảnh & Làm giàu đa tín hiệu",
+        "summary": "Chuẩn bị sẵn toàn bộ tín hiệu thị giác và vector đa vùng ngay khi ảnh vào kho để luồng Online trả kết quả tức thì.",
         "steps": [
           {
-            "title": "Xác thực RBAC và lưu tài nguyên",
-            "actor": "AuthService → SearchService",
-            "input": "Văn bản hoặc ảnh tải lên kèm danh sách thẻ Tags.",
-            "action": "Kiểm vai trò editor/admin, kiểm CSRF, chống trùng hash, chuẩn hóa JPEG bỏ EXIF và lưu asset kèm tags_json.",
-            "output": "Tài nguyên mới trong kho dùng chung với revision mới.",
-            "why": "Bảo vệ kho bằng phân quyền rõ ràng và đảm bảo ảnh hiển thị chính là ảnh đưa vào model.",
-            "narrative": [
-              "Khi biên tập viên hoặc quản trị viên thêm một ghi chú hay tải ảnh mới kèm thẻ phân loại, hệ thống kiểm tra quyền RBAC  trước khi chuẩn hóa nội dung và ghi gọn vào SQLite."
-            ],
-            "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
-            "branch": "Tài khoản viewer hoặc thiếu CSRF bị chặn 403 ngay tại biên API."
-          },
-          {
-            "title": "Mã hóa tăng dần qua Warm Worker",
-            "actor": "LocalEncoder → Persistent Worker",
-            "input": "Duy nhất tài nguyên vừa thêm và loại không gian (text/image).",
-            "action": "Gửi lệnh JSONL tới tiến trình worker đã nạp sẵn MiniLM 384d hoặc OpenCLIP 512d ngoài transaction SQLite.",
-            "output": "Vector L2 chuẩn hóa và đoạn trích nguồn (snippet).",
-            "why": "Không giữ khóa database trong lúc chạy model và tránh nạp lại trọng số PyTorch nặng nề.",
-            "narrative": [
-              "Thay vì khởi động lại PyTorch từ đầu, hệ thống gửi riêng tài nguyên mới qua ống JSONL tới tiến trình model đang giữ nóng trong RAM để lấy vector trong vài chục mili-giây."
-            ],
+            "title": "Chuẩn hóa ảnh & Chống trùng 2 lớp",
+            "actor": "SearchService → worker.sanitize",
+            "input": "1 ảnh mới, batch tối đa 20 ảnh hoặc 18 ảnh mẫu từ /api/seed.",
+            "action": "Chuẩn hóa JPEG cạnh tối đa 1280px, xóa EXIF, chống trùng tuyệt đối bằng SHA-256.",
+            "output": "Ảnh sạch chuẩn hóa sẵn sàng phân tích.",
             "file": "projects/05-semantic-search/backend/src/semantic_search/providers/worker.py",
-            "branch": "Nếu worker quá hạn thời gian sẽ tự hủy và khởi động lại sạch."
+            "why": "Xóa EXIF bảo vệ quyền riêng tư, giảm kích thước lưu trữ và tránh nạp trùng ảnh gây lệch điểm xếp hạng.",
+            "branch": "Trùng SHA-256 → trả về tài nguyên sẵn có mà không tăng revision; vượt 5 MiB hoặc ảnh động → 413/422.",
+            "narrative": [
+              "Chuẩn hóa JPEG cạnh tối đa 1280px, xóa EXIF, chống trùng tuyệt đối bằng SHA-256. Kết quả đầu ra: Ảnh sạch chuẩn hóa sẵn sàng phân tích.",
+              "Lý do thiết kế: Xóa EXIF bảo vệ quyền riêng tư, giảm kích thước lưu trữ và tránh nạp trùng ảnh gây lệch điểm xếp hạng. Xử lý nhánh biên: Trùng SHA-256 → trả về tài nguyên sẵn có mà không tăng revision; vượt 5 MiB hoặc ảnh động → 413/422."
+            ]
           },
           {
-            "title": "Chèn vector tăng dần nguyên tử",
-            "actor": "CatalogRepository",
-            "input": "Vector mới, revision hiện tại và model fingerprint.",
-            "action": "Gọi upsert_asset_vectors kiểm shape/hữu hạn và đồng bộ indexed_revision nguyên tử.",
-            "output": "Chỉ mục cập nhật ngay lập tức, không làm gián đoạn tìm kiếm.",
-            "why": "Giữ toàn vẹn dữ liệu kể cả khi nhiều thao tác diễn ra sát nhau; vẫn giữ full rebuild khi đổi model.",
+            "title": "Trích xuất tín hiệu cục bộ & AI Auto-Enrich",
+            "actor": "domain/visual.py + VisionEnricher",
+            "input": "Bytes JPEG chuẩn hóa và danh mục/thẻ (nếu có).",
+            "action": "Tính dHash 64-bit, HSV Histogram 48 chiều, bảng 4 màu chủ đạo, 3–4 khung vùng vật thể nổi bật; nếu bật AI Enrich thì gọi Vision LLM sinh caption_vi, đọc OCR và gán thẻ.",
+            "output": "visual_meta_json giàu ngữ nghĩa lưu cùng tài nguyên.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/domain/visual.py",
+            "why": "Làm giàu dữ liệu 1 lần ở Luồng Offline giúp Luồng Online tìm nhanh theo màu sắc, bản sao dHash và chữ OCR.",
+            "branch": "Tắt AI Auto-Enrich hoặc mất mạng → vẫn hoàn tất đầy đủ dHash, bảng màu HSV và 3–4 vùng vật thể cục bộ.",
             "narrative": [
-              "Vector mới được chèn nguyên tử vào bảng embeddings đồng bộ với revision hiện tại, giúp tài nguyên tìm được ngay mà không làm gián đoạn các phiên tra cứu khác."
-            ],
-            "file": "projects/05-semantic-search/backend/src/semantic_search/repositories/catalog.py",
-            "branch": "Nếu revision đổi giữa chừng, giữ nguyên an toàn và cho phép lập lại chỉ mục."
+              "Tính dHash 64-bit, HSV Histogram 48 chiều, bảng 4 màu chủ đạo, 3–4 khung vùng vật thể nổi bật; nếu bật AI Enrich thì gọi Vision LLM sinh caption_vi, đọc OCR và gán thẻ. Kết quả đầu ra: visual_meta_json giàu ngữ nghĩa lưu cùng tài nguyên.",
+              "Lý do thiết kế: Làm giàu dữ liệu 1 lần ở Luồng Offline giúp Luồng Online tìm nhanh theo màu sắc, bản sao dHash và chữ OCR. Xử lý nhánh biên: Tắt AI Auto-Enrich hoặc mất mạng → vẫn hoàn tất đầy đủ dHash, bảng màu HSV và 3–4 vùng vật thể cục bộ."
+            ]
+          },
+          {
+            "title": "Lập chỉ mục Multi-Region OpenCLIP tăng dần",
+            "actor": "LocalEncoder → Warm Persistent Worker",
+            "input": "Ảnh và danh sách 3–4 khung vùng (toàn ảnh, vật thể chính, trung tâm, góc nổi bật).",
+            "action": "Mã hóa tất cả vùng trong 1 batch tensor OpenCLIP 512d và ghi vào embeddings kèm region_json.",
+            "output": "Ảnh sẵn sàng truy hồi đa vùng ngay lập tức mà không khóa tìm kiếm.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/encoder.py",
+            "why": "Mỗi ảnh có nhiều vector vùng giúp tìm chính xác 1 món đồ nhỏ trong ảnh lớn mà không phải đánh chỉ mục lại cả kho.",
+            "branch": "Model chưa tải đủ → trả 503 model_unavailable thay vì lưu vector giả.",
+            "narrative": [
+              "Mã hóa tất cả vùng trong 1 batch tensor OpenCLIP 512d và ghi vào embeddings kèm region_json. Kết quả đầu ra: Ảnh sẵn sàng truy hồi đa vùng ngay lập tức mà không khóa tìm kiếm.",
+              "Lý do thiết kế: Mỗi ảnh có nhiều vector vùng giúp tìm chính xác 1 món đồ nhỏ trong ảnh lớn mà không phải đánh chỉ mục lại cả kho. Xử lý nhánh biên: Model chưa tải đủ → trả 503 model_unavailable thay vì lưu vector giả."
+            ]
           }
         ]
       },
       {
-        "title": "Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
-        "summary": "Hỗ trợ 4 chế độ (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) phản hồi trong ~16–45 ms.",
+        "title": "Luồng Online 3 tầng · Google Lens Crop, Multisearch & VLM Re-rank",
+        "summary": "Tìm bằng ảnh kéo thả, dán Cmd+V hoặc URL công khai qua 3 tầng rõ ràng kèm Live Pipeline Trace.",
         "steps": [
           {
-            "title": "Định tuyến chế độ và cầu nối tiếng Việt → CLIP",
-            "actor": "SearchService → QueryTranslator",
-            "input": "Chế độ tìm (all/text/description/similar/visual), câu truy vấn hoặc file ảnh, bộ lọc Tags.",
-            "action": "Nếu tìm ảnh bằng tiếng Việt, dịch sang mô tả tiếng Anh qua Cloudflare LLM (có LRU cache và từ điển ngoại tuyến).",
-            "output": "Truy vấn đã chuẩn bị đúng không gian MiniLM hoặc OpenCLIP.",
-            "why": "OpenCLIP gốc mạnh tiếng Anh; bước dịch nhẹ giúp người dùng Việt tìm ảnh tự nhiên mà vẫn giữ độ chính xác cao.",
+            "title": "Tầng 1 · Hiểu truy vấn, Crop vật thể & Multisearch",
+            "actor": "VisualCropper → SearchService",
+            "input": "Ảnh truy vấn (hoặc URL qua SSRF Guard), khung Crop tùy chọn và câu chữ tinh chỉnh.",
+            "action": "Cắt đúng vùng người dùng khoanh, trích màu/dHash và pha trộn vector ảnh + chữ theo thanh trượt tỉ trọng trong không gian OpenCLIP 512d.",
+            "output": "Vector truy vấn tinh gọn và metadata màu/dHash.",
+            "file": "projects/05-semantic-search/frontend/src/components/VisualCropper.vue",
+            "why": "Khoanh vùng loại nhiễu nền còn Multisearch cho phép chỉnh ý định bằng chữ ngay trên ảnh truy vấn.",
+            "branch": "URL trỏ localhost/IP nội bộ → SSRF Guard chặn 403; không gõ chữ → tìm thuần thị giác từ vùng crop.",
             "narrative": [
-              "Khi người dùng gõ câu tiếng Việt để tìm ảnh, bộ dịch truy vấn nhẹ chuyển câu đó sang mô tả thị giác tiếng Anh chuẩn CLIP (và lưu cache để các lượt sau phản hồi tức thì)."
-            ],
-            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/translator.py",
-            "branch": "Thiếu khóa Cloudflare hoặc lỗi mạng tự động dùng từ điển ngoại tuyến + BM25 tiêu đề."
+              "Cắt đúng vùng người dùng khoanh, trích màu/dHash và pha trộn vector ảnh + chữ theo thanh trượt tỉ trọng trong không gian OpenCLIP 512d. Kết quả đầu ra: Vector truy vấn tinh gọn và metadata màu/dHash.",
+              "Lý do thiết kế: Khoanh vùng loại nhiễu nền còn Multisearch cho phép chỉnh ý định bằng chữ ngay trên ảnh truy vấn. Xử lý nhánh biên: URL trỏ localhost/IP nội bộ → SSRF Guard chặn 403; không gõ chữ → tìm thuần thị giác từ vùng crop."
+            ]
           },
           {
-            "title": "Vector hóa truy vấn bằng Warm Worker",
-            "actor": "LocalEncoder",
-            "input": "Câu tìm văn bản, mô tả CLIP hoặc ảnh kéo-thả trực tiếp.",
-            "action": "Gửi yêu cầu JSONL tới Warm Worker; với Visual Upload (/api/search/by-image) encode trực tiếp trong RAM không ghi DB.",
-            "output": "Query vector cùng chiều (384d hoặc 512d) trong ~16–45 ms.",
-            "why": "Tìm bằng ảnh không làm rác thư viện và giữ tốc độ tương tác tức thì như sản phẩm thật.",
-            "narrative": [
-              "Truy vấn văn bản hoặc ảnh kéo thả được đưa qua Warm Persistent Worker để lấy vector cùng không gian; riêng ảnh truy vấn chỉ xử lý tạm trong bộ nhớ rồi hủy bỏ sạch sẽ."
-            ],
-            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/encoder.py",
-            "branch": "Từ chối ảnh quá 5 MiB hoặc định dạng không hợp lệ ngay từ biên HTTP."
-          },
-          {
-            "title": "Xếp hạng Hybrid BM25 + NumPy Dense RRF",
-            "actor": "Domain ranking",
-            "input": "Query vector, ma trận embeddings, tiêu đề/nội dung và thẻ Tags.",
-            "action": "Nhân ma trận NumPy (matrix @ q_vec), chấm BM25 tiếng Việt bỏ dấu, hợp nhất RRF, lọc Tags và tính matched_terms.",
-            "output": "Danh sách top-k kèm điểm, đoạn trích, tags và từ khóa khớp.",
-            "why": "Kết hợp hiểu ngữ nghĩa và khớp chính xác từ khóa/mã kỹ thuật, dễ kiểm thử bằng toán xác định.",
-            "narrative": [
-              "Thuật toán xếp hạng tính độ tương đồng vector đồng loạt bằng NumPy, kết hợp điểm BM25 tiếng Việt qua Reciprocal Rank Fusion và trả danh sách từ khớp để giao diện đánh dấu an toàn."
-            ],
+            "title": "Tầng 2 · Truy hồi đa nhánh & Sàn ngữ nghĩa",
+            "actor": "rank_visual_multipath",
+            "input": "Vector truy vấn, toàn bộ vector đa vùng trong kho, bộ lọc Màu/Danh mục và bảng visual_feedback.",
+            "action": "Hợp nhất Multi-Region CLIP + Màu HSV + dHash (đã khử nhiễu nền) + BM25 chữ tinh chỉnh + phản hồi 👍/👎 và cắt rác theo sàn ngữ nghĩa.",
+            "output": "Top ứng viên sạch kèm phân rã điểm từng nhánh trong ~50–150 ms.",
             "file": "projects/05-semantic-search/backend/src/semantic_search/domain/ranking.py",
-            "branch": "Ở chế độ Tất cả, chạy độc lập hai không gian rồi chuẩn hóa điểm để hợp nhất top-k."
+            "why": "Kết hợp nhiều tín hiệu độc lập kèm sàn ngữ nghĩa giúp vừa nhạy với bản sao/màu sắc vừa không để ảnh rác lọt vào.",
+            "branch": "Không có ảnh đạt sàn ngữ nghĩa → trả 0 kết quả kèm nút 'Xem tất cả ứng viên' nếu muốn soi điểm thô.",
+            "narrative": [
+              "Hợp nhất Multi-Region CLIP + Màu HSV + dHash (đã khử nhiễu nền) + BM25 chữ tinh chỉnh + phản hồi 👍/👎 và cắt rác theo sàn ngữ nghĩa. Kết quả đầu ra: Top ứng viên sạch kèm phân rã điểm từng nhánh trong ~50–150 ms.",
+              "Lý do thiết kế: Kết hợp nhiều tín hiệu độc lập kèm sàn ngữ nghĩa giúp vừa nhạy với bản sao/màu sắc vừa không để ảnh rác lọt vào. Xử lý nhánh biên: Không có ảnh đạt sàn ngữ nghĩa → trả 0 kết quả kèm nút 'Xem tất cả ứng viên' nếu muốn soi điểm thô."
+            ]
           },
           {
-            "title": "Hiển thị an toàn và mở nguồn đối chiếu",
-            "actor": "Vue Search Workstation",
-            "input": "Phản hồi xếp hạng kèm matched_terms và thông báo dịch CLIP.",
-            "action": "Đánh dấu từ khóa bằng thẻ mark thuần (không dùng v-html), gập chi tiết kỹ thuật vào details và mở toàn văn/ảnh gốc khi bấm.",
-            "output": "Kết quả gọn sạch, chống XSS và truy xuất ngược được nguồn gốc.",
-            "why": "Người dùng thấy ngay câu trả lời cần tìm mà vẫn kiểm chứng được nguồn và thông số kỹ thuật khi cần.",
+            "title": "Tầng 3 · VLM Re-rank & Giải thích (tùy chọn)",
+            "actor": "VisionEnricher (Llama 4 Scout / Gemini Vision)",
+            "input": "Ảnh truy vấn đã crop cùng top 5 ứng viên từ Tầng 2.",
+            "action": "Vision LLM nhìn trực tiếp cặp ảnh để chấm lại điểm, viết lý do tiếng Việt và tự loại bỏ ảnh điểm < 45%.",
+            "output": "Danh sách xếp hạng cuối kèm giải thích cụ thể và Live Pipeline Trace.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/vision.py",
+            "why": "Mô hình thị giác lớn nhìn trực tiếp cặp ảnh để phân biệt chi tiết tinh mà vector CLIP bỏ qua và viết giải thích dễ hiểu.",
+            "branch": "Tắt Tầng 3 hoặc hết quota API → giữ nguyên kết quả sạch từ Tầng 2 trong ~50–150 ms.",
             "narrative": [
-              "Giao diện hiển thị kết quả rõ ràng ngay dưới thanh tìm kiếm, làm nổi bật từ khóa an toàn không sợ XSS và cho phép mở toàn văn hoặc ảnh gốc để xác minh."
-            ],
-            "file": "projects/05-semantic-search/frontend/src/components/ResultList.vue",
-            "branch": "Khi không có kết quả phù hợp, gợi ý đổi từ khóa hoặc bỏ bớt bộ lọc thẻ."
+              "Vision LLM nhìn trực tiếp cặp ảnh để chấm lại điểm, viết lý do tiếng Việt và tự loại bỏ ảnh điểm < 45%. Kết quả đầu ra: Danh sách xếp hạng cuối kèm giải thích cụ thể và Live Pipeline Trace.",
+              "Lý do thiết kế: Mô hình thị giác lớn nhìn trực tiếp cặp ảnh để phân biệt chi tiết tinh mà vector CLIP bỏ qua và viết giải thích dễ hiểu. Xử lý nhánh biên: Tắt Tầng 3 hoặc hết quota API → giữ nguyên kết quả sạch từ Tầng 2 trong ~50–150 ms."
+            ]
+          }
+        ]
+      },
+      {
+        "title": "Luồng Online tìm chữ · Query Expansion & Ngữ nghĩa kép",
+        "summary": "Xử lý cả câu hỏi kỹ thuật lẫn câu mô tả trừu tượng tiếng Việt ('cảnh đẹp', 'phụ kiện đi chơi') mà không cần trùng từ khóa.",
+        "steps": [
+          {
+            "title": "Mở rộng ý định (Query Expansion)",
+            "actor": "QueryTranslator",
+            "input": "Câu tìm kiếm tiếng Việt ở chế độ Tất cả hoặc Tìm ảnh bằng chữ.",
+            "action": "Dịch chuẩn prompt OpenCLIP và tự bung 2–3 góc nhìn thị giác cụ thể nếu là khái niệm rộng/trừu tượng.",
+            "output": "Câu chính + các góc nhìn mở rộng để mã hóa batch trong 1 lượt.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/providers/translator.py",
+            "why": "Câu trừu tượng như 'cảnh đẹp' không chỉ rõ vật thể nên cần bung ra nhiều góc nhìn thị giác cụ thể cho CLIP.",
+            "branch": "Câu đã cụ thể (như 'giày', 'tàu ngầm vàng') → không bung rộng để tránh kéo nhầm danh mục khác.",
+            "narrative": [
+              "Dịch chuẩn prompt OpenCLIP và tự bung 2–3 góc nhìn thị giác cụ thể nếu là khái niệm rộng/trừu tượng. Kết quả đầu ra: Câu chính + các góc nhìn mở rộng để mã hóa batch trong 1 lượt.",
+              "Lý do thiết kế: Câu trừu tượng như 'cảnh đẹp' không chỉ rõ vật thể nên cần bung ra nhiều góc nhìn thị giác cụ thể cho CLIP. Xử lý nhánh biên: Câu đã cụ thể (như 'giày', 'tàu ngầm vàng') → không bung rộng để tránh kéo nhầm danh mục khác."
+            ]
+          },
+          {
+            "title": "Truy hồi ngữ nghĩa kép (CLIP 512d + MiniLM 384d + BM25)",
+            "actor": "SearchService → rank_hybrid",
+            "input": "Vector CLIP đa góc nhìn, vector MiniLM của caption tiếng Việt và chỉ mục BM25 (tiêu đề/thẻ/OCR).",
+            "action": "Hợp nhất điểm 3 nhánh và áp bộ lọc Adaptive Cutoff để giữ câu trừu tượng đúng ý nhưng vẫn lọc sạch câu không có trong kho.",
+            "output": "Kết quả xếp hạng chính xác kèm hiển thị góc nhìn đã mở rộng và tín hiệu CLIP/Ngữ nghĩa Việt.",
+            "file": "projects/05-semantic-search/backend/src/semantic_search/services/search.py",
+            "why": "Kết hợp hiểu pixel (CLIP), hiểu tiếng Việt tự nhiên (MiniLM caption) và khớp mã/OCR (BM25) trong cùng một lần tìm.",
+            "branch": "Câu không liên quan kho dữ liệu → Adaptive Cutoff chặn sạch (0 kết quả).",
+            "narrative": [
+              "Hợp nhất điểm 3 nhánh và áp bộ lọc Adaptive Cutoff để giữ câu trừu tượng đúng ý nhưng vẫn lọc sạch câu không có trong kho. Kết quả đầu ra: Kết quả xếp hạng chính xác kèm hiển thị góc nhìn đã mở rộng và tín hiệu CLIP/Ngữ nghĩa Việt.",
+              "Lý do thiết kế: Kết hợp hiểu pixel (CLIP), hiểu tiếng Việt tự nhiên (MiniLM caption) và khớp mã/OCR (BM25) trong cùng một lần tìm. Xử lý nhánh biên: Câu không liên quan kho dữ liệu → Adaptive Cutoff chặn sạch (0 kết quả)."
+            ]
           }
         ]
       }
@@ -2118,44 +2145,48 @@
     "storage": [
       {
         "name": "collections",
-        "content": "Revision nguồn/chỉ mục, loại dữ liệu (text/image) và model fingerprint theo từng kho.",
-        "lifecycle": "Tự đồng bộ khi bật auto_index_on_write; vẫn hỗ trợ full rebuild khi đổi model."
+        "content": "Revision nguồn/chỉ mục, loại dữ liệu (text/image) và model fingerprint theo workspace cục bộ.",
+        "lifecycle": "Tự đồng bộ khi bật auto_index_on_write; hỗ trợ full rebuild khi đổi model."
       },
       {
-        "name": "assets / embeddings",
-        "content": "Văn bản/JPEG chuẩn hóa, tags_json, content_hash, đoạn trích và vector float32 little-endian.",
-        "lifecycle": "Vector tự cập nhật khi thêm tài nguyên và tự xóa cascade khi xóa tài nguyên."
+        "name": "assets / embeddings (migration 0003)",
+        "content": "Văn bản/JPEG chuẩn hóa, tags_json, category, visual_meta_json (dHash, bảng màu, HSV histogram, caption_vi, ocr_text, regions) và bảng vector đa vùng region_json float32.",
+        "lifecycle": "Vector đa vùng tự cập nhật khi thêm đơn lẻ hoặc nạp hàng loạt (tối đa 20 ảnh/lượt, kho 200 ảnh) và xóa cascade khi xóa tài nguyên."
+      },
+      {
+        "name": "visual_feedback",
+        "content": "Lưu phản hồi 👍 Đúng (Hard Positive) / 👎 Lệch (Hard Negative) theo chữ ký truy vấn để tinh chỉnh xếp hạng.",
+        "lifecycle": "Cập nhật trực tiếp từ nút phản hồi trên từng thẻ kết quả."
       }
     ],
     "ai": {
-      "role": "Tạo biểu diễn vector cho văn bản (MiniLM 384d) và ảnh (OpenCLIP 512d), kèm LLM nhẹ dịch câu mô tả ảnh tiếng Việt sang tiếng Anh chuẩn CLIP.",
-      "training": "Không huấn luyện lại; sử dụng MiniLM L12 v2 và OpenCLIP ViT-B/32 đã kiểm hash cùng Llama 3.1 8B Fast cho bước dịch truy vấn.",
-      "inference": "Chạy Warm Persistent Worker cục bộ giữ model trong RAM (~15.8 ms văn bản, ~37.7 ms ảnh), kết hợp vectorized NumPy + BM25 RRF.",
-      "available": "Đã tích hợp đầy đủ model cục bộ thật, Warm Worker, Cloudflare Query Translator (có fallback ngoại tuyến) và bộ đo chuẩn IR (Recall/MRR/nDCG).",
+      "role": "Kết hợp 4 mô hình/tín hiệu thực tế: MiniLM 384d (văn bản & caption tiếng Việt), OpenCLIP 512d Multi-Region (ảnh & Multisearch), LLM Query Expansion (dịch & mở rộng ý định) và Vision LLM (Auto-Caption/OCR + Stage-3 Re-rank).",
+      "training": "Dùng model pretrained kiểm hash an toàn (MiniLM L12 v2, OpenCLIP ViT-B/32) cùng Cloudflare Llama 3.1 8B / Llama 4 Scout Vision (hoặc Gemini Flash Lite Vision tùy chọn).",
+      "inference": "Tầng 1–2 chạy hoàn toàn local qua Warm Persistent Worker (~18 ms văn bản, ~50–150 ms visual search đa nhánh); Tầng 3 VLM Re-rank tùy chọn bật/tắt (~3 giây).",
+      "available": "Đã tích hợp đầy đủ 18 ảnh đa chủ đề + 8 ghi chú, Google Lens Crop, dán Cmd+V, URL SSRF Guard, Multisearch, Query Expansion, Dual-Space CLIP+MiniLM, VLM Re-rank và bộ đo IR (evaluate.py).",
       "limits": [
-        "Duyệt vector chính xác bằng NumPy phù hợp kho nhỏ–trung bình; quy mô hàng trăm nghìn vector cần chuyển sang chỉ mục ANN (HNSW/pgvector/Qdrant).",
-        "Chưa tích hợp Cross-Encoder Reranker cho các câu hỏi mơ hồ ngắn (như 'Bao lâu thì nhận được hàng?' hiện nằm ở Top-3).",
-        "Đánh giá hiện tại dựa trên tập mẫu phát triển; cần tập hold-out thực tế để tinh chỉnh ngưỡng và trọng số RRF."
+        "Duyệt vector chính xác bằng NumPy phù hợp kho local (tối đa 200 ảnh / 40 văn bản); kho hàng trăm nghìn ảnh cần chuyển sang chỉ mục ANN (HNSW/Qdrant/Milvus).",
+        "Chưa tự fine-tune lại trọng số embedding từ dữ liệu click quy mô lớn (mô phỏng vòng lặp dữ liệu qua bảng visual_feedback)."
       ]
     },
     "practice": [
       {
-        "title": "So sánh Hybrid RRF với Dense-only",
-        "action": "Tìm câu kỹ thuật như 'python3 -m venv .venv' rồi đổi chiến lược trong Cài đặt nâng cao giữa Hybrid, Ngữ nghĩa và Từ khóa.",
-        "observe": "Hybrid RRF giữ vững top-1 cho cả câu diễn đạt lại lẫn mã lệnh kỹ thuật chính xác và làm nổi bật từ khớp.",
-        "explanation": "Kết hợp BM25 và Vector giúp khắc phục điểm yếu của từng phương pháp riêng lẻ."
+        "title": "Thử Google Lens Crop & Multisearch (Ảnh + Chữ)",
+        "action": "Vào tab Tìm bằng ảnh (Lens), chọn ảnh Giày sneaker đỏ đen, kéo khung Crop quanh chiếc giày hoặc gõ thêm 'giày sneaker màu đen cổ thấp' vào ô Multisearch.",
+        "observe": "Hệ thống tự đối chiếu lại ngay khi thả khung Crop, hiện Pipeline Trace 3 tầng và kéo đôi giày sneaker đen trắng lên top kết quả.",
+        "explanation": "Crop loại bỏ nhiễu nền còn Multisearch pha trộn vector ảnh + chữ trong chung không gian OpenCLIP 512 chiều."
       },
       {
-        "title": "Tìm ảnh bằng tiếng Việt và kéo thả ảnh",
-        "action": "Ở chế độ Tìm ảnh, gõ 'bông hoa màu hồng trong vườn'; sau đó chuyển sang Tìm bằng ảnh và kéo thả một file ảnh từ máy.",
-        "observe": "Hệ thống tự dịch sang mô tả CLIP tiếng Anh trả đúng ảnh hoa, còn ảnh kéo thả đối chiếu tức thì không làm tăng số ảnh trong thư viện.",
-        "explanation": "Tách biệt ảnh truy vấn tạm khỏi dữ liệu kho giúp tránh làm rác chỉ mục."
+        "title": "Thử câu trừu tượng (Query Expansion + Ngữ nghĩa kép)",
+        "action": "Ở chế độ Tìm ảnh bằng chữ, gõ 'cảnh đẹp', 'phụ kiện đi chơi' hoặc 'quà tặng công nghệ' rồi thử thêm câu không có trong kho như 'xe hơi thể thao màu đỏ'.",
+        "observe": "Các câu trừu tượng tự bung ý định và trả đúng ảnh liên quan dù không trùng từ khóa; câu không có trong kho bị lọc sạch (0 kết quả).",
+        "explanation": "Kết hợp Query Expansion + Dual-Space (CLIP 512d + MiniLM tiếng Việt 384d) + ngưỡng sàn ngữ nghĩa chặt."
       },
       {
-        "title": "Kiểm chứng Incremental Auto-Indexing và RBAC",
-        "action": "Đăng nhập editor thêm 1 ghi chú kèm thẻ mới rồi tìm ngay; sau đó mở cửa sổ ẩn danh đăng nhập viewer@may.vn.",
-        "observe": "Ghi chú mới tìm được ngay không cần bấm lập lại chỉ mục; tài khoản viewer chỉ thấy giao diện tra cứu và không có nút thêm/xóa.",
-        "explanation": "Chỉ mục tăng dần kết hợp chế độ phiên cục bộ toàn quyền là nền tảng của công cụ tìm kiếm đội nhóm thực tế."
+        "title": "Bật Tầng 3 VLM Re-rank & Phản hồi 👍/👎",
+        "action": "Tick 'Bật Tầng 3 · AI Vision Re-rank & Giải thích' khi tìm bằng ảnh và bấm 👍 Đúng hoặc 👎 Lệch trên kết quả.",
+        "observe": "Vision LLM nhìn trực tiếp cặp ảnh để chấm lại điểm, viết lý do tiếng Việt và tự loại ảnh không khớp (<45%).",
+        "explanation": "Đây là kiến trúc Retrieval → Re-ranking chuẩn của Google Lens và Shopee Visual Search."
       }
     ],
     "troubleshooting": [
@@ -2202,24 +2233,29 @@
       ]
     },
     "flowStory": {
-      "title": "Từ nạp tài nguyên tự động lập chỉ mục đến tra cứu đa phương thức ~16 ms",
-      "introduction": "Theo dõi hai luồng chính của hệ thống tìm kiếm thực tế: tự động lập chỉ mục tăng dần không khóa tìm kiếm khi kho thay đổi, và tra cứu Hybrid RRF + dịch tiếng Việt sang CLIP + kéo-thả ảnh trong tích tắc.",
-      "background": "Văn bản (384 chiều) và hình ảnh (512 chiều) luôn giữ hai không gian vector độc lập trong cùng một cơ sở dữ liệu được bảo vệ bằng phân quyền kho và phiên đăng nhập an toàn.",
+      "title": "Kiến trúc 2 luồng: Offline Multi-Signal Enrichment & Online 3 tầng",
+      "introduction": "Theo dõi cách hệ thống tìm kiếm thị giác thực tế tách biệt việc chuẩn bị dữ liệu nặng ở Offline và truy xuất 3 tầng siêu nhanh (Lens Crop → Multi-Path Recall → VLM Re-rank) ở Online.",
+      "background": "Mỗi ảnh trong kho local-workspace được chuẩn bị sẵn đa tín hiệu (3–4 vector vùng OpenCLIP 512d, bảng màu HSV 48 chiều, dHash 64-bit, danh mục, caption tiếng Việt & OCR), song song với không gian văn bản MiniLM 384d.",
       "chapters": [
         {
-          "title": "Chương 1 · Thêm tài nguyên kèm thẻ Tags & Tự động lập chỉ mục tăng dần",
-          "introduction": "Kiểm quyền RBAC, chuẩn hóa nguồn, mã hóa duy nhất tài nguyên mới qua Warm Worker và chèn vector nguyên tử mà không khóa tìm kiếm.",
-          "flowIndex": 0
+          "flowIndex": 0,
+          "title": "Chương 1 · Luồng Offline — Chuẩn bị đa tín hiệu khi ảnh vào kho",
+          "introduction": "Mọi việc nặng (chuẩn hóa ảnh, dHash, bảng màu HSV, đề xuất 3–4 vùng vật thể, AI Auto-Caption/OCR và mã hóa Multi-Region OpenCLIP) được làm sẵn 1 lần duy nhất để luồng Online trả lời tức thì."
         },
         {
-          "title": "Chương 2 · Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
-          "introduction": "Dịch câu mô tả tiếng Việt sang tiếng Anh chuẩn CLIP, encode ảnh tạm không lưu rác kho, xếp hạng NumPy + BM25 RRF và hiển thị đánh dấu an toàn.",
-          "flowIndex": 1
+          "flowIndex": 1,
+          "title": "Chương 2 · Luồng Online 3 tầng — Google Lens Crop, Multisearch & VLM Re-rank",
+          "introduction": "Khi người dùng kéo thả ảnh, dán Cmd+V hoặc dán URL, hệ thống chạy qua Tầng 1 (Crop & Multisearch) → Tầng 2 (Multi-Path Recall & Sàn ngữ nghĩa) → Tầng 3 tùy chọn (Vision LLM Re-rank & Giải thích)."
+        },
+        {
+          "flowIndex": 2,
+          "title": "Chương 3 · Truy vấn trừu tượng — Query Expansion & Ngữ nghĩa kép",
+          "introduction": "Khi tìm ảnh bằng câu tiếng Việt trừu tượng như 'cảnh đẹp' hoặc 'phụ kiện đi chơi', Query Expansion tự bung góc nhìn thị giác kết hợp với vector MiniLM 384d của caption tiếng Việt để hiểu ý mà không cần trùng từ khóa."
         }
       ]
     },
     "runGuide": {
-      "introduction": "Lệnh bên dưới áp dụng migration 0002 rồi chạy đồng thời backend (8014) và frontend (5179) của Repo 05. Ứng dụng mở thẳng vào không gian làm việc toàn quyền không cần đăng nhập.",
+      "introduction": "Lệnh bên dưới áp dụng migration 0003 rồi chạy đồng thời backend (8014) và frontend (5179) của Repo 05. Kho mẫu đã sẵn 18 ảnh đa chủ đề (58 vector đa vùng) + 8 ghi chú tiếng Việt, mở thẳng vào local-workspace.",
       "command": "cd /Users/dangtiendung/Downloads/AI-Engineer/projects/05-semantic-search\npython3 scripts/dev.py",
       "portReset": {
         "stopCommand": "for port in 8014 5179; do\n  pids=$(lsof -tiTCP:$port -sTCP:LISTEN)\n  if [ -n \"$pids\" ]; then echo \"$pids\" | xargs kill; fi\ndone",

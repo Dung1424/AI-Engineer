@@ -185,6 +185,7 @@ class LocalEncoder:
 
     def index(self, kind, assets):
         payload = []
+        multi_region = bool(getattr(self.settings, "multi_region_indexing", True))
         for asset in assets:
             entry = {
                 "id": asset["id"],
@@ -194,13 +195,28 @@ class LocalEncoder:
             }
             if kind == "image":
                 entry["image"] = base64.b64encode(asset["image"]).decode()
+                if multi_region:
+                    regions = (asset.get("visual_meta_full") or asset.get("visual_meta") or {}).get(
+                        "regions"
+                    )
+                    if regions:
+                        entry["regions"] = regions
             payload.append(entry)
         return self.run({"action": "index", "kind": kind, "assets": payload})["entries"]
 
     def query(self, kind, query):
         return self.run({"action": "query", "kind": kind, "query": query})["vector"]
 
-    def query_image(self, data: bytes):
-        return self.run({"action": "query_image", "image": base64.b64encode(data).decode()})[
-            "vector"
-        ]
+    def query_image_texts(self, queries: list[str]) -> list[list[float]]:
+        """Mã hóa đồng thời nhiều câu mô tả (Query Expansion) trong 1 lượt gọi OpenCLIP."""
+        return self.run({"action": "query_multi", "kind": "image", "queries": queries})["vectors"]
+
+    def encode_texts(self, texts: list[str]) -> list[list[float]]:
+        """Mã hóa batch văn bản tiếng Việt bằng MiniLM 384d (dùng cho Dual-Space Caption Search)."""
+        return self.run({"action": "encode_texts", "kind": "text", "texts": texts})["vectors"]
+
+    def query_image(self, data: bytes, crop_box=None):
+        payload = {"action": "query_image", "image": base64.b64encode(data).decode()}
+        if crop_box is not None:
+            payload["crop_box"] = crop_box
+        return self.run(payload)["vector"]

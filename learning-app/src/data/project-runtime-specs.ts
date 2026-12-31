@@ -33,10 +33,10 @@ export const PROJECT_RUNTIME_SPECS: Record<string, ProjectRuntimeSpec> = {
     hudTag: "MODEL: dHash + OpenCV QR + Llama 4 Scout Vision",
   },
   "05-semantic-search": {
-    models: "MiniLM (384d) + OpenCLIP (512d) + Query Translator LLM",
-    orchestrator: "Warm Persistent Worker + Vectorized NumPy & BM25 RRF",
-    callPattern: "Warm IPC giữ model trong RAM (~16ms chữ · ~38ms ảnh)",
-    hudTag: "MODEL: MiniLM 384d + OpenCLIP 512d · Warm Worker IPC",
+    models: "MiniLM (384d) + Multi-Region OpenCLIP (512d) + HSV/dHash + Llama 4 Scout VLM",
+    orchestrator: "Offline Multi-Signal Indexer + Online 3-Stage Visual Pipeline (Lens Crop · Multisearch · VLM Re-rank)",
+    callPattern: "Stage 1–2 local (~18–150ms) · tùy chọn Stage 3 VLM Re-rank (~3s)",
+    hudTag: "MODEL: Multi-Region CLIP + HSV/dHash + VLM Re-rank 3 tầng",
   },
   "06-recommendation-system": {
     models: "TF-IDF + Item-Item CF + Calibrated Hybrid + MMR (0 LLM)",

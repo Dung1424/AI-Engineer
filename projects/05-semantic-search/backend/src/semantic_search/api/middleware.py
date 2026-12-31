@@ -10,7 +10,8 @@ from starlette.responses import JSONResponse
 
 logger = logging.getLogger("semantic_search.http")
 WORKSPACE_ID = "local-workspace"
-IMAGE_UPLOAD_PATHS = ("/images/upload", "/search/by-image")
+IMAGE_UPLOAD_PATHS = ("/images/upload", "/search/by-image", "/visual/detect-regions")
+BATCH_UPLOAD_PATHS = ("/images/upload-batch",)
 
 
 class RequestMiddleware(BaseHTTPMiddleware):
@@ -31,8 +32,14 @@ class RequestMiddleware(BaseHTTPMiddleware):
                     request_id, "origin_not_allowed", "Nguồn gửi yêu cầu không được cho phép.", 403
                 )
 
+            is_batch_body = any(request.url.path.endswith(p) for p in BATCH_UPLOAD_PATHS)
             is_image_body = any(request.url.path.endswith(p) for p in IMAGE_UPLOAD_PATHS)
-            limit = 5 * 1024 * 1024 + 65536 if is_image_body else 65536
+            if is_batch_body:
+                limit = 32 * 1024 * 1024
+            elif is_image_body:
+                limit = 5 * 1024 * 1024 + 65536
+            else:
+                limit = 65536
             chunks = []
             size = 0
             async for chunk in request.stream():

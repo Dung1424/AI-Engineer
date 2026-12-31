@@ -14,16 +14,22 @@ from semantic_search.database import create_database
 from semantic_search.domain.errors import AppError
 from semantic_search.providers.encoder import LocalEncoder
 from semantic_search.providers.translator import QueryTranslator
+from semantic_search.providers.vision import VisionEnricher
 from semantic_search.repositories.catalog import CatalogRepository
 from semantic_search.services.search import SearchService
 
 
-def create_app(settings=None, encoder=None, translator=None):
+def create_app(settings=None, encoder=None, translator=None, vision=None):
     settings = settings or Settings()
     engine, session_factory = create_database(settings.database_path)
-    repository = CatalogRepository(session_factory)
+    repository = CatalogRepository(
+        session_factory,
+        max_texts=settings.max_texts,
+        max_images=settings.max_images,
+    )
     active_encoder = encoder or LocalEncoder(settings)
     active_translator = translator or QueryTranslator(settings)
+    active_vision = vision or VisionEnricher(settings)
     expected_head = migration_head()
 
     @asynccontextmanager
@@ -41,11 +47,13 @@ def create_app(settings=None, encoder=None, translator=None):
                 active_encoder.close()
             if hasattr(active_translator, "close"):
                 active_translator.close()
+            if hasattr(active_vision, "close"):
+                active_vision.close()
             engine.dispose()
 
     app = FastAPI(
         title="Mây Search — Tìm kiếm đa phương thức",
-        version="0.2.0",
+        version="0.3.0",
         docs_url="/api/docs",
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
@@ -54,10 +62,12 @@ def create_app(settings=None, encoder=None, translator=None):
     app.state.repository = repository
     app.state.encoder = active_encoder
     app.state.translator = active_translator
+    app.state.vision = active_vision
     app.state.search = SearchService(
         repository,
         active_encoder,
         translator=active_translator,
+        vision=active_vision,
         settings=settings,
     )
     app.add_middleware(RequestMiddleware, allowed_origins=settings.allowed_origins)

@@ -1737,121 +1737,129 @@
   },
   "05-semantic-search": {
     "sourcePath": "projects/05-semantic-search/docs/IMPLEMENTATION_PLAN.md",
-    "diagramTitle": "Kiến trúc hiện tại của Mây Search",
+    "diagramTitle": "Kiến trúc Visual Search 2 luồng Offline / Online 3 tầng của Mây Search",
     "layers": [
       {
         "id": "frontend",
         "name": "Vue/composables",
-        "phase": "M4",
+        "phase": "M4 & v0.3",
         "files": [
           {
             "path": "frontend/src/App.vue",
-            "note": "Search Workstation tối giản: 4 chế độ, kéo-thả ảnh truy vấn, lọc Tags và quản lý thành viên."
+            "note": "Studio 4 chế độ, dán ảnh Cmd+V, tìm bằng URL, Multisearch Ảnh+Chữ, lọc Màu/Danh mục/Thẻ và bật VLM Re-rank."
+          },
+          {
+            "path": "frontend/src/components/VisualCropper.vue",
+            "note": "Khung kéo Crop tương tác kiểu Google Lens, chọn nhanh vùng vật thể đề xuất và hiển thị bảng màu ảnh truy vấn."
           },
           {
             "path": "frontend/src/composables/useSearch.ts",
-            "note": "Quản lý truy vấn, chiến lược Hybrid, Tags, tìm bằng ảnh và quyền canEdit theo RBAC."
+            "note": "Quản lý trạng thái kho, bộ lọc facet, cropBox, Multisearch, VLM Re-rank và phản hồi 👍/👎."
           },
           {
             "path": "frontend/src/components/ResultList.vue",
-            "note": "Hiển thị kết quả, highlight <mark> an toàn chống XSS và bảng Chi tiết kỹ thuật."
+            "note": "Hiển thị Live Pipeline Trace 3 tầng, mở rộng Query Expansion, phân rã tín hiệu CLIP/MiniLM/Màu/dHash/VLM và nút 👍/👎."
+          },
+          {
+            "path": "frontend/src/components/AssetDialog.vue",
+            "note": "Nạp đơn lẻ hoặc hàng loạt 20 ảnh kèm AI Auto-Enrich và xem đầy đủ tín hiệu Offline của từng ảnh."
           }
         ]
       },
       {
         "id": "api",
         "name": "API/middleware",
-        "phase": "M1 & M3",
+        "phase": "M1 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/api/routes.py",
-            "note": "Endpoints workspace, seed, assets, index, search và search/by-image có phân quyền."
+            "note": "Endpoints workspace, seed 18 ảnh, upload-batch, visual/detect-regions, search/by-image, search/by-image-url và feedback."
           },
           {
             "path": "backend/src/semantic_search/api/middleware.py",
-            "note": "Kiểm Origin, kiểm Origin và giới hạn body (64 KiB JSON / 5 MiB ảnh)."
+            "note": "Kiểm Origin và giới hạn body theo route (64 KiB JSON / 5 MiB ảnh / 32 MiB batch)."
           }
         ]
       },
       {
         "id": "search",
         "name": "SearchService",
-        "phase": "M2 & M3",
+        "phase": "M2 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/services/search.py",
-            "note": "Incremental Auto-Indexing, tìm hợp nhất all, Hybrid RRF, dịch CLIP và Visual Upload."
+            "note": "Điều phối Luồng Offline Enrichment + Luồng Online 3 tầng, Dual-Space MiniLM caption cache và SSRF Guard URL."
+          },
+          {
+            "path": "backend/src/semantic_search/providers/vision.py",
+            "note": "Adapter Vision LLM (Gemini / Cloudflare Llama 4 Scout) cho Offline Auto-Caption/OCR và Online Tầng 3 VLM Re-rank."
           }
         ]
       },
       {
         "id": "encoder",
         "name": "LocalEncoder & Worker",
-        "phase": "M2",
+        "phase": "M2 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/providers/encoder.py",
-            "note": "Quản lý Warm Persistent Worker JSONL, select.select timeout, auto-respawn và close()."
+            "note": "Quản lý Warm Persistent Worker qua JSONL: batch Multi-Region CLIP, query_multi và encode_texts."
           },
           {
             "path": "backend/src/semantic_search/providers/worker.py",
-            "note": "Chế độ --serve giữ MiniLM 384d & OpenCLIP 512d nóng trong RAM, hỗ trợ query_image."
+            "note": "Tiến trình cô lập giữ nóng MiniLM 384d & OpenCLIP 512d, mã hóa đồng thời nhiều vùng ảnh trong 1 batch tensor."
           }
         ]
       },
       {
         "id": "translator",
         "name": "QueryTranslator",
-        "phase": "M3",
+        "phase": "M3 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/providers/translator.py",
-            "note": "Dịch mô tả ảnh tiếng Việt → tiếng Anh qua Cloudflare Llama 3.1 8B Fast + LRU cache + fallback."
+            "note": "Dịch chuẩn CLIP kèm Query Expansion cho câu trừu tượng tiếng Việt ('cảnh đẹp') + từ điển mở rộng offline."
           }
         ]
       },
       {
         "id": "ranking",
         "name": "Domain Ranking",
-        "phase": "M3",
+        "phase": "M2 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/domain/ranking.py",
-            "note": "Vectorized NumPy cosine, BM25 tiếng Việt bỏ dấu, RRF Fusion, lọc Tags và matched_terms."
+            "note": "rank_hybrid (Multi-Query Expansion + Dual-Space MiniLM + BM25) và rank_visual_multipath (Multi-Region + Màu + dHash + Feedback)."
           },
           {
-            "path": "backend/src/semantic_search/domain/schemas.py",
-            "note": "Schema Pydantic nghiêm ngặt cho SearchInput, Asset và kết quả xếp hạng."
+            "path": "backend/src/semantic_search/domain/visual.py",
+            "note": "Phân tích cục bộ <15ms: dHash 64-bit, HSV Histogram 48d, bảng 4 màu chủ đạo, đề xuất vùng vật thể và crop ảnh."
           }
         ]
       },
       {
         "id": "repositories",
         "name": "Repositories",
-        "phase": "M1 & M2",
+        "phase": "M1 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/repositories/catalog.py",
-            "note": "Workspace scope, tags_json, upsert_asset_vectors tăng dần và replace_index nguyên tử."
+            "note": "Lưu assets, visual_meta_json, multi-region embeddings (region_json) và visual_feedback trên SQLite WAL."
           },
           {
-            "path": "backend/src/semantic_search/repositories/models.py",
-            "note": "SQLAlchemy models: User, AuthSession, Collection, Asset, Embedding."
+            "path": "backend/migrations/versions/0003_visual_search_metadata.py",
+            "note": "Migration bổ sung category, visual_meta_json, region_json và bảng visual_feedback."
           }
         ]
       },
       {
         "id": "composition",
         "name": "create_app",
-        "phase": "M1–M2",
+        "phase": "M1 & v0.3",
         "files": [
           {
             "path": "backend/src/semantic_search/main.py",
-            "note": "Kiểm migration_head động, lắp ghép dịch vụ và đóng Warm Worker khi shutdown."
-          },
-          {
-            "path": "backend/src/semantic_search/cli.py",
-            "note": "CLI init-db (có backup SQLite), prepare-models và create-user."
+            "note": "Lắp ghép SearchService, LocalEncoder, QueryTranslator, VisionEnricher và kiểm migration_head() động."
           }
         ]
       }

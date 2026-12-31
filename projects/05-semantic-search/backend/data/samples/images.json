@@ -1,0 +1,146 @@
+[
+  {
+    "file": "flower.jpg",
+    "title": "Hoa giữa khu vườn",
+    "category": "thiên nhiên",
+    "tags": ["thiên nhiên", "hoa", "cận cảnh"],
+    "caption_vi": "Bông hoa thược dược cánh màu cam hồng nở rộ trên nền lá xanh trong khu vườn.",
+    "ocr_text": ""
+  },
+  {
+    "file": "architecture.jpg",
+    "title": "Sân và kiến trúc truyền thống",
+    "category": "kiến trúc",
+    "tags": ["kiến trúc", "truyền thống", "tháp cổ"],
+    "caption_vi": "Tòa tháp cổ nhiều tầng mái ngói và cột sơn đỏ đứng bên mặt hồ rộng.",
+    "ocr_text": ""
+  },
+  {
+    "file": "blurred-flower.jpg",
+    "title": "Hoa — phiên bản ảnh mờ",
+    "category": "thiên nhiên",
+    "tags": ["thiên nhiên", "hoa", "ảnh mờ"],
+    "caption_vi": "Bông hoa màu cam hồng được làm mờ nghệ thuật (bản mờ của ảnh hoa trong vườn).",
+    "ocr_text": ""
+  },
+  {
+    "file": "astronaut.png",
+    "title": "Chân dung phi hành gia",
+    "category": "chân dung",
+    "tags": ["chân dung", "vũ trụ", "màu cam"],
+    "caption_vi": "Chân dung nữ phi hành gia mặc bộ đồ du hành vũ trụ màu cam nổi bật bên mô hình tàu con thoi.",
+    "ocr_text": "NASA"
+  },
+  {
+    "file": "sneaker-red-jordan.jpg",
+    "title": "Giày sneaker cổ cao đỏ đen",
+    "category": "thời trang",
+    "tags": ["thời trang", "giày thể thao", "sneaker", "màu đỏ"],
+    "caption_vi": "Đôi giày sneaker thể thao cổ cao phối màu đỏ và đen với đế trắng đặt trên nền đá.",
+    "ocr_text": ""
+  },
+  {
+    "file": "sneaker-black-canvas.jpg",
+    "title": "Giày vải sneaker đen trắng cổ thấp",
+    "category": "thời trang",
+    "tags": ["thời trang", "giày thể thao", "sneaker", "màu đen"],
+    "caption_vi": "Đôi giày vải sneaker cổ thấp màu đen dây trắng đế cao su trắng phong cách tối giản.",
+    "ocr_text": ""
+  },
+  {
+    "file": "backpack-travel.jpg",
+    "title": "Balo du lịch dã ngoại",
+    "category": "thời trang",
+    "tags": ["thời trang", "balo", "du lịch", "phụ kiện"],
+    "caption_vi": "Chiếc balo du lịch dã ngoại nhiều ngăn màu xám tím kèm chai nước bên hông trên nền trắng.",
+    "ocr_text": "Deuter"
+  },
+  {
+    "file": "sunglasses.jpg",
+    "title": "Kính râm thời trang chân dung",
+    "category": "thời trang",
+    "tags": ["thời trang", "kính mát", "chân dung", "phụ kiện"],
+    "caption_vi": "Người phụ nữ đeo kính râm thời trang đứng trước hàng cây xanh lá rậm rạp.",
+    "ocr_text": ""
+  },
+  {
+    "file": "laptop-desk.jpg",
+    "title": "Góc làm việc laptop và màn hình ngoài",
+    "category": "công nghệ",
+    "tags": ["công nghệ", "laptop", "bàn làm việc", "văn phòng"],
+    "caption_vi": "Bàn làm việc văn phòng gồm laptop, màn hình ngoài hiển thị hình nền nhiều màu, điện thoại bàn và kệ sách.",
+    "ocr_text": ""
+  },
+  {
+    "file": "headphones.jpg",
+    "title": "Tai nghe chụp tai phòng thu",
+    "category": "công nghệ",
+    "tags": ["công nghệ", "tai nghe", "âm thanh", "trắng đen"],
+    "caption_vi": "Tai nghe chụp tai có dây phối màu trắng đen đặt cạnh máy tính bảng trên nền trắng.",
+    "ocr_text": ""
+  },
+  {
+    "file": "vintage-camera.jpg",
+    "title": "Máy ảnh phim cơ cổ điển",
+    "category": "công nghệ",
+    "tags": ["công nghệ", "máy ảnh", "cổ điển", "nhiếp ảnh"],
+    "caption_vi": "Chiếc máy ảnh cơ chụp phim SLR cổ điển màu bạc đen đặt trên mặt bàn gỗ tối màu.",
+    "ocr_text": "EXAKTA"
+  },
+  {
+    "file": "wristwatch.jpg",
+    "title": "Đồng hồ cơ lộ máy dây da",
+    "category": "công nghệ",
+    "tags": ["thời trang", "đồng hồ", "cơ khí", "phụ kiện"],
+    "caption_vi": "Cận cảnh mặt sau đồng hồ đeo tay cơ khí lộ bánh răng màu bạc và dây da đen.",
+    "ocr_text": "Continental"
+  },
+  {
+    "file": "coffee-latte.jpg",
+    "title": "Ly cà phê Latte Art hình trái tim",
+    "category": "ẩm thực",
+    "tags": ["ẩm thực", "cà phê", "latte", "đồ uống"],
+    "caption_vi": "Tách sứ trắng đựng cà phê latte tạo hình bọt sữa trái tim đặt trên đĩa trắng.",
+    "ocr_text": ""
+  },
+  {
+    "file": "vietnamese-pho.jpg",
+    "title": "Tô phở bò Việt Nam và trà đá",
+    "category": "ẩm thực",
+    "tags": ["ẩm thực", "phở bò", "món việt", "đồ ăn"],
+    "caption_vi": "Tô phở bò viên đầy hành lá giá đỗ kèm ly trà đá và biển số bàn 19 tại quán ăn.",
+    "ocr_text": "19"
+  },
+  {
+    "file": "strawberry-cake.jpg",
+    "title": "Bánh phô mai dâu tây và việt quất",
+    "category": "ẩm thực",
+    "tags": ["ẩm thực", "bánh ngọt", "dâu tây", "tráng miệng"],
+    "caption_vi": "Miếng bánh cheesecake nướng vàng ươm ăn kèm dâu tây đỏ, phúc bồn tử và việt quất trên đĩa trắng.",
+    "ocr_text": ""
+  },
+  {
+    "file": "orange-cat.jpg",
+    "title": "Chú mèo mướp vằn ngồi thẳng",
+    "category": "thú cưng",
+    "tags": ["thú cưng", "mèo", "động vật", "chân dung"],
+    "caption_vi": "Chú mèo mướp lông nâu xám vằn ngồi nhìn thẳng về phía ống kính trên nền tuyết trắng.",
+    "ocr_text": ""
+  },
+  {
+    "file": "golden-dog.jpg",
+    "title": "Chú chó Golden Retriever lông vàng",
+    "category": "thú cưng",
+    "tags": ["thú cưng", "chó", "động vật", "thiên nhiên"],
+    "caption_vi": "Chú chó Golden Retriever bộ lông vàng mượt đứng trên thảm cỏ xanh ngoài công viên.",
+    "ocr_text": ""
+  },
+  {
+    "file": "coastal-beach.jpg",
+    "title": "Bãi biển nhiệt đới xanh ngọc",
+    "category": "thiên nhiên",
+    "tags": ["thiên nhiên", "biển", "du lịch", "màu xanh dương"],
+    "caption_vi": "Bãi cát trắng mịn, nước biển xanh ngọc bích và bầu trời xanh có cây ngập mặn đơn độc.",
+    "ocr_text": ""
+  }
+]

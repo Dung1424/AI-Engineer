@@ -1,5 +1,6 @@
 """Dịch truy vấn tìm ảnh tiếng Việt -> mô tả tiếng Anh ngắn cho OpenCLIP (Cloudflare LLM + fallback từ điển offline)."""
 
+import json
 import os
 import re
 import ssl
@@ -8,6 +9,42 @@ from collections import OrderedDict
 from urllib.parse import urlsplit
 
 import httpx
+
+OFFLINE_EXPANSIONS = {
+    "cảnh đẹp": [
+        "a photo of a tropical beach with turquoise ocean and blue sky",
+        "a photo of a traditional pagoda tower overlooking a scenic lake",
+        "a photo of colorful blooming flowers in a green garden",
+    ],
+    "phong cảnh": [
+        "a photo of a tropical beach coastline and ocean waves",
+        "a photo of a historic temple pavilion by a lake and mountains",
+    ],
+    "thư giãn": [
+        "a photo of a calm tropical beach and ocean",
+        "a photo of a warm cup of latte coffee on a table",
+        "a photo of colorful flowers in a peaceful garden",
+    ],
+    "không gian thư giãn": [
+        "a photo of a peaceful tropical beach and turquoise sea",
+        "a photo of a cozy cup of latte art coffee",
+    ],
+    "phụ kiện": [
+        "a photo of sunglasses",
+        "a photo of a mechanical wristwatch",
+        "a photo of a travel backpack",
+    ],
+    "phụ kiện đi chơi": [
+        "a photo of sunglasses fashion portrait",
+        "a photo of a travel backpack",
+        "a photo of stylish sneakers shoes",
+    ],
+    "quà tặng công nghệ": [
+        "a photo of over-ear headphones",
+        "a photo of a vintage film camera",
+        "a photo of a mechanical wristwatch",
+    ],
+}
 
 OFFLINE_GLOSSARY = [
     ("phi hành gia", "astronaut"),
@@ -39,6 +76,24 @@ OFFLINE_GLOSSARY = [
     ("ảnh mờ", "blurred photo"),
     ("làm mờ", "blurred"),
     ("bãi cỏ", "grass"),
+    ("bãi biển", "tropical beach ocean"),
+    ("biển", "beach ocean sea"),
+    ("giày thể thao", "sneakers athletic shoes"),
+    ("giày", "shoes sneakers"),
+    ("balo", "backpack bag"),
+    ("kính râm", "sunglasses"),
+    ("kính mát", "sunglasses"),
+    ("máy tính", "laptop computer"),
+    ("bàn làm việc", "desk workspace laptop"),
+    ("tai nghe", "headphones"),
+    ("máy ảnh", "camera"),
+    ("đồng hồ", "wristwatch"),
+    ("cà phê", "coffee cup latte"),
+    ("phở bò", "vietnamese pho noodle soup bowl"),
+    ("phở", "pho noodle soup bowl"),
+    ("bánh ngọt", "cake dessert pastry"),
+    ("bánh", "cake pastry"),
+    ("dâu tây", "strawberry"),
     ("hoa", "flower"),
     ("chó", "dog"),
     ("mèo", "cat"),
@@ -112,8 +167,37 @@ def offline_translate_vi_to_en(query: str) -> str:
     return query.strip()
 
 
+def offline_expand_vi(query: str) -> list[str]:
+    low = (query or "").strip().lower()
+    for phrase, variants in OFFLINE_EXPANSIONS.items():
+        if phrase in low:
+            return list(variants)
+    return []
+
+
+def _parse_translation_json(raw: str) -> tuple[str, list[str]]:
+    text = (raw or "").strip()
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        try:
+            obj = json.loads(text[start : end + 1])
+            if isinstance(obj, dict):
+                primary = re.sub(r'["`\n]+', " ", str(obj.get("primary") or "")).strip()[:160]
+                variants = []
+                for v in obj.get("variants") or []:
+                    cleaned = re.sub(r'["`\n]+', " ", str(v or "")).strip()[:160]
+                    if cleaned and cleaned.lower() != primary.lower():
+                        variants.append(cleaned)
+                if primary:
+                    return primary, variants[:3]
+        except ValueError:
+            pass
+    cleaned = re.sub(r'["`\n]+', " ", text).strip()[:160]
+    return cleaned, []
+
+
 class QueryTranslator:
-    """Dịch câu tiếng Việt sang tiếng Anh ngắn cho OpenCLIP; cache kết quả và fallback an toàn."""
+    """Dịch và mở rộng ý định truy vấn (Query Expansion) tiếng Việt sang tiếng Anh cho OpenCLIP."""
 
     def __init__(self, settings, transport=None):
         self.settings = settings
@@ -174,10 +258,12 @@ class QueryTranslator:
 
         if not self.is_configured():
             translated = offline_translate_vi_to_en(original)
+            expansions = offline_expand_vi(original)
             result = {
                 "original": original,
                 "translated": translated,
-                "used": translated.lower() != original.lower(),
+                "expansions": expansions,
+                "used": translated.lower() != original.lower() or bool(expansions),
                 "provider": "offline_glossary",
                 "latency_ms": 0,
             }
@@ -194,27 +280,36 @@ class QueryTranslator:
                         {
                             "role": "system",
                             "content": (
-                                "Translate the Vietnamese image search query into a concise English visual "
-                                "description for CLIP image retrieval (max 15 words). Output ONLY the English phrase, "
-                                "no quotes, no explanation."
+                                "You translate Vietnamese image search queries into English OpenCLIP prompts. "
+                                "Return ONLY valid JSON: {\"primary\": \"a photo of ...\", \"variants\": [...]}.\n"
+                                "Rules:\n"
+                                "1. 'primary': faithful English CLIP prompt starting with 'a photo of ' (max 15 words). "
+                                "NEVER invent unmentioned colors, materials, or brands (e.g. 'giày' -> 'a photo of shoes or sneakers').\n"
+                                "2. 'variants': ONLY if the query is a BROAD or ABSTRACT concept (like 'cảnh đẹp', 'thư giãn', "
+                                "'đồ ăn ngon', 'phụ kiện đi chơi', 'quà tặng công nghệ'), provide 2-3 concrete visual scenes "
+                                "that represent that concept (e.g. 'cảnh đẹp' -> ['a photo of a tropical beach and turquoise sea', "
+                                "'a photo of a scenic historic pagoda by a lake', 'a photo of colorful flowers in a garden']). "
+                                "If the query is ALREADY a specific concrete object (e.g. 'con mèo', 'giày', 'tàu ngầm vàng', "
+                                "'xe hơi màu đỏ'), return \"variants\": []."
                             ),
                         },
                         {"role": "user", "content": original},
                     ],
                     "temperature": 0.0,
-                    "max_tokens": 48,
+                    "max_tokens": 140,
                 },
             )
             elapsed = round((time.perf_counter() - started) * 1000)
             if response.status_code != 200:
                 raise httpx.HTTPStatusError("Non-200", request=response.request, response=response)
             content = response.json()["choices"][0]["message"].get("content", "").strip()
-            cleaned = re.sub(r'["`\n]+', " ", content).strip()[:160]
+            cleaned, variants = _parse_translation_json(content)
             if not cleaned:
                 raise ValueError("Empty translation")
             result = {
                 "original": original,
                 "translated": cleaned,
+                "expansions": variants,
                 "used": True,
                 "provider": "cloudflare_llm",
                 "latency_ms": elapsed,
@@ -223,10 +318,12 @@ class QueryTranslator:
             return result
         except Exception:
             translated = offline_translate_vi_to_en(original)
+            expansions = offline_expand_vi(original)
             return {
                 "original": original,
                 "translated": translated,
-                "used": translated.lower() != original.lower(),
+                "expansions": expansions,
+                "used": translated.lower() != original.lower() or bool(expansions),
                 "provider": "offline_fallback",
                 "latency_ms": round((time.perf_counter() - started) * 1000),
             }

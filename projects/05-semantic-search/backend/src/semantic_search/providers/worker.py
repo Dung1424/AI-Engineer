@@ -10,6 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from semantic_search.domain.errors import AppError
+from semantic_search.domain.visual import crop_image
 from semantic_search.providers.bundles import verify_bundle
 
 _MODEL_CACHE = {}
@@ -128,6 +129,14 @@ def execute(payload, directory):
                     "query_too_long", "Câu tìm kiếm quá dài với model này. Hãy rút ngắn.", 422
                 )
             return {"vector": model.encode(payload["query"], normalize_embeddings=True).tolist()}
+        if action == "encode_texts":
+            texts = [str(t or "")[:600] for t in (payload.get("texts") or [])]
+            if not texts:
+                return {"vectors": []}
+            vecs = model.encode(
+                texts, batch_size=32, normalize_embeddings=True, show_progress_bar=False
+            )
+            return {"vectors": [v.tolist() for v in vecs]}
         references = []
         for asset in payload["assets"]:
             tags_line = " ".join(asset.get("tags") or [])
@@ -160,18 +169,39 @@ def execute(payload, directory):
                 raise AppError("query_too_long", "Mô tả vượt 75 token CLIP. Hãy rút ngắn.", 422)
             vector = model.encode_text(tokenizer([payload["query"]]), normalize=True)[0]
             return {"vector": vector.cpu().tolist()}
+        if action == "query_multi":
+            queries = [str(q or "").strip() for q in (payload.get("queries") or []) if str(q or "").strip()][:4]
+            if not queries:
+                raise AppError("query_required", "Nhập mô tả ảnh muốn tìm.", 422)
+            vecs = model.encode_text(tokenizer(queries), normalize=True)
+            return {"vectors": [v.cpu().tolist() for v in vecs]}
         if action == "query_image":
             canonical_b64 = sanitize(base64.b64decode(payload["image"]))
             image = Image.open(io.BytesIO(base64.b64decode(canonical_b64))).convert("RGB")
+            crop_box = payload.get("crop_box")
+            if crop_box:
+                image = crop_image(image, crop_box)
             vector = model.encode_image(preprocess(image).unsqueeze(0), normalize=True)[0]
             return {"vector": vector.cpu().tolist()}
         entries = []
         for asset in payload["assets"]:
             image = Image.open(io.BytesIO(base64.b64decode(asset["image"]))).convert("RGB")
-            vector = model.encode_image(preprocess(image).unsqueeze(0), normalize=True)[0]
-            entries.append(
-                {"asset_id": asset["id"], "snippet": "", "vector": vector.cpu().tolist()}
-            )
+            regions = asset.get("regions") or [
+                {"id": "full", "label": "Toàn ảnh", "box": [0.0, 0.0, 1.0, 1.0]}
+            ]
+            # Mã hóa tất cả vùng (toàn ảnh + vật thể nổi bật) trong 1 batch tensor duy nhất.
+            crops = [preprocess(crop_image(image, reg.get("box"))) for reg in regions[:4]]
+            batch = torch.stack(crops, dim=0)
+            vectors = model.encode_image(batch, normalize=True).cpu().tolist()
+            for reg, vec in zip(regions[:4], vectors):
+                entries.append(
+                    {
+                        "asset_id": asset["id"],
+                        "snippet": "",
+                        "region": reg,
+                        "vector": vec,
+                    }
+                )
         return {"entries": entries}
 
 

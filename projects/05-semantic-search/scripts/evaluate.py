@@ -30,13 +30,16 @@ IMAGE_CASES = [
     ("a portrait of a female astronaut in an orange spacesuit", "Chân dung phi hành gia"),
     ("bông hoa màu hồng trong vườn", "Hoa giữa khu vườn"),
     ("phi hành gia mặc đồ màu cam", "Chân dung phi hành gia"),
+    ("red and black high-top sneakers", "Giày sneaker cổ cao đỏ đen"),
+    ("a cup of latte art coffee", "Ly cà phê Latte Art hình trái tim"),
+    ("a golden retriever dog on green grass", "Chú chó Golden Retriever lông vàng"),
 ]
 
 NEGATIVE_CASES = [
     ("text", "asdfghjkl zxcvbnm"),
     ("text", "công thức nấu phở bò Hà Nội"),
     ("text", "giá vàng SJC hôm nay bao nhiêu"),
-    ("description", "a black cat sleeping on a sofa"),
+    ("description", "a yellow submarine under arctic ice"),
     ("description", "a red sports car on a highway"),
 ]
 

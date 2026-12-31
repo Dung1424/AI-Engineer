@@ -131,20 +131,25 @@
   },
   "05-semantic-search": {
     "architecture": {
-      "title": "Sơ đồ kiến trúc · Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)",
-      "description": "Hai không gian vector độc lập (MiniLM 384d cho văn bản và OpenCLIP 512d cho ảnh) chạy trong Warm Persistent Worker phản hồi ~16–45 ms, kết hợp Hybrid BM25+RRF, cầu nối dịch tiếng Việt → CLIP, Incremental Auto-Indexing và chế độ phiên cục bộ toàn quyền.",
-      "source": "flowchart TD\n  UI[\"Vue Search Workstation\"] --> API[\"API & RequestMiddleware (local-workspace)\"]\n  API --> Search[\"SearchService (Auto-Index + Multimodal)\"]\n  Search --> Trans[\"QueryTranslator (Cloudflare + Fallback)\"]\n  Search --> Enc[\"LocalEncoder (Warm Worker JSONL)\"]\n  Search --> Rank[\"Domain Ranking (BM25 + NumPy Dense + RRF)\"]\n  Search --> Repo[\"CatalogRepository (Incremental Index)\"]\n  Enc --> Models[\"MiniLM 384d & OpenCLIP 512d\"]\n  Repo --> DB[\"SQLite WAL\"]\n"
+      "title": "Sơ đồ kiến trúc · Mây Search (Visual Search 2 luồng Offline / Online 3 tầng)",
+      "description": "Tách rõ Luồng Offline (Multi-Region CLIP, HSV màu, dHash, AI Auto-Caption/OCR) và Luồng Online 3 tầng (Lens Crop, Multisearch, Query Expansion, Dual-Space CLIP+MiniLM, VLM Re-rank).",
+      "source": "flowchart TD\n  UI[\"Vue Lens Studio (Crop · Multisearch · Batch Upload)\"] --> API[\"FastAPI + RequestMiddleware (SSRF & Origin Guard)\"]\n  API --> Search[\"SearchService (Offline Enrichment + Online 3-Stage)\"]\n  Search --> LocalCV[\"Visual Signals (dHash · HSV 48d · Salient Regions)\"]\n  Search --> Trans[\"QueryTranslator (CLIP Prompt + Query Expansion)\"]\n  Search --> Enc[\"LocalEncoder (Warm Persistent Worker JSONL)\"]\n  Search --> VLM[\"VisionEnricher (Auto-Caption/OCR & Stage-3 VLM Re-rank)\"]\n  Search --> Rank[\"Multi-Path Fusion (CLIP + MiniLM + Color + dHash + BM25)\"]\n  Search --> Repo[\"CatalogRepository (SQLite WAL · Migration 0003)\"]\n  Enc --> Models[\"MiniLM 384d & OpenCLIP 512d Multi-Region\"]\n"
     },
     "flows": [
       {
-        "title": "Nạp tài nguyên & Tự động lập chỉ mục tăng dần",
-        "description": "Thêm/xóa 1 tài nguyên tự cập nhật vector tăng dần, không khóa tìm kiếm (409 index_stale) của thành viên khác.",
-        "source": "flowchart TD\nB -->|Không| X[\"401 hoặc 403\"]\nB -->|Có| C[\"Lưu tài nguyên (chuẩn hóa JPEG/EXIF) và tăng revision\"]\nC --> D[\"Warm Persistent Worker mã hóa riêng tài nguyên mới\"]\nD --> E{\"Loại nguồn?\"}\nE -->|Văn bản| T[\"Chia token + MiniLM 384d\"]\nE -->|Ảnh| V[\"OpenCLIP nhánh ảnh 512d\"]\nT --> F[\"upsert_asset_vectors nguyên tử & đồng bộ indexed_revision\"]\nV --> F\nF --> G[\"Sẵn sàng tìm kiếm ngay lập tức\"]\n"
+        "title": "Luồng Offline · Nạp ảnh & Làm giàu đa tín hiệu",
+        "description": "Chạy 1 lần lúc ảnh mới vào kho (đơn lẻ, batch 20 ảnh hoặc seed 18 ảnh mẫu) để luồng Online trả kết quả tức thì.",
+        "source": "flowchart TD\n  A[\"Ảnh mới / Batch tối đa 20 ảnh\"] --> B[\"Chuẩn hóa JPEG, xóa EXIF & chống trùng SHA-256\"]\n  B --> C[\"Phân tích cục bộ (<15ms): dHash 64-bit, HSV 48d, 4 màu chủ đạo, 3-4 vùng vật thể\"]\n  C --> D{\"Bật AI Auto-Enrich?\"}\n  D -->|Có| E[\"Vision LLM sinh caption_vi, đọc OCR, chọn category & tags\"]\n  D -->|Không| F[\"Giữ metadata cục bộ / người dùng nhập\"]\n  E --> G[\"Warm Worker mã hóa batch Multi-Region OpenCLIP (512d/vùng)\"]\n  F --> G\n  G --> H[\"Lưu assets + embeddings (region_json) vào SQLite WAL\"]\n"
       },
       {
-        "title": "Tìm kiếm Hybrid RRF, Ảnh tiếng Việt & Kéo-thả Visual Search",
-        "description": "Hỗ trợ 4 chế độ (Tất cả, Văn bản, Tìm ảnh, Tìm bằng ảnh) trong ~16–45 ms và không làm rác kho khi upload ảnh truy vấn.",
-        "source": "flowchart TD\nA[\"Chọn chế độ: Tất cả / Văn bản / Tìm ảnh / Tìm bằng ảnh\"] --> B{\"Loại truy vấn?\"}\nB -->|Văn bản| C[\"MiniLM 384d + BM25 tiếng Việt\"]\nB -->|Mô tả ảnh tiếng Việt| D[\"QueryTranslator dịch sang tiếng Anh + LRU Cache\"]\nD --> E[\"OpenCLIP nhánh văn bản 512d + BM25 tiêu đề/Tags\"]\nB -->|Kéo-thả ảnh truy vấn| F[\"Warm Worker encode ảnh tạm (không lưu DB)\"]\nC --> G[\"Lọc Tags, gộp Hybrid RRF, tính matched_terms\"]\nE --> G\nF --> G\nG --> H[\"Trả top-k kèm highlight an toàn và mở nguồn đối chiếu\"]\n"
+        "title": "Luồng Online 3 tầng · Google Lens Crop, Multisearch & VLM Re-rank",
+        "description": "Xử lý ảnh kéo thả, dán Cmd+V hoặc URL công khai qua 3 tầng rõ ràng kèm Live Pipeline Trace.",
+        "source": "flowchart TD\n  Q[\"Ảnh truy vấn (Kéo thả / Cmd+V / URL) + Chữ Multisearch\"] --> S1[\"Tầng 1: Crop vùng chọn + trích màu/dHash + pha trộn vector Ảnh & Chữ\"]\n  S1 --> S2[\"Tầng 2: Multi-Path Recall (Multi-Region CLIP + Màu HSV + dHash + BM25 + Feedback)\"]\n  S2 --> C[\"Áp bộ lọc Màu/Danh mục + Sàn ngữ nghĩa & Relative Margin Cutoff\"]\n  C --> D{\"Bật Tầng 3 VLM Re-rank?\"}\n  D -->|Không| Out[\"Trả kết quả (~50-150ms) + phân rã tín hiệu & Pipeline Trace\"]\n  D -->|Có| S3[\"Tầng 3: Vision LLM đối chiếu trực tiếp, giải thích tiếng Việt & loại ảnh <45%\"]\n  S3 --> Out\n"
+      },
+      {
+        "title": "Luồng Online tìm chữ · Query Expansion & Ngữ nghĩa kép",
+        "description": "Xử lý câu mô tả trừu tượng tiếng Việt ('cảnh đẹp', 'phụ kiện đi chơi') mà không cần trùng từ khóa.",
+        "source": "flowchart TD\n  T[\"Câu tiếng Việt (vd: 'cảnh đẹp' hoặc 'EXAKTA')\"] --> E1[\"QueryTranslator: Dịch chuẩn CLIP + mở rộng 2-3 góc nhìn thị giác\"]\n  E1 --> B1[\"Nhánh 1: OpenCLIP 512d đối chiếu đa vùng ảnh\"]\n  T --> B2[\"Nhánh 2: MiniLM 384d đối chiếu caption tiếng Việt\"]\n  T --> B3[\"Nhánh 3: BM25 tiêu đề, thẻ, danh mục & chữ OCR\"]\n  B1 --> F[\"Hợp nhất Dual-Space + Adaptive Cutoff chống rác\"]\n  B2 --> F\n  B3 --> F\n"
       }
     ]
   },

@@ -1,4 +1,4 @@
-"""Kho lưu trữ tài nguyên, thẻ (tags), chỉ mục tăng dần (incremental) và vector float32 BLOB."""
+"""Kho lưu trữ tài nguyên, thẻ (tags), metadata thị giác đa tín hiệu, multi-region vector và feedback."""
 
 import hashlib
 import json
@@ -12,7 +12,8 @@ from sqlalchemy import delete, select
 from semantic_search.database import write_transaction
 from semantic_search.domain.errors import AppError
 from semantic_search.domain.ranking import normalize
-from semantic_search.repositories.models import Asset, Collection, Embedding
+from semantic_search.domain.visual import COLOR_FAMILIES
+from semantic_search.repositories.models import Asset, Collection, Embedding, VisualFeedback
 
 
 def utc_now():
@@ -45,13 +46,52 @@ def parse_tags(tags_json: str) -> list:
         return []
 
 
+def parse_visual_meta(raw: str) -> dict:
+    try:
+        loaded = json.loads(raw or "{}")
+        return loaded if isinstance(loaded, dict) else {}
+    except Exception:
+        return {}
+
+
+def parse_region(raw: str) -> dict:
+    if not raw:
+        return {"id": "full", "label": "Toàn ảnh", "box": [0.0, 0.0, 1.0, 1.0]}
+    try:
+        loaded = json.loads(raw)
+        if isinstance(loaded, dict) and loaded.get("id"):
+            return loaded
+    except Exception:
+        pass
+    return {"id": "full", "label": "Toàn ảnh", "box": [0.0, 0.0, 1.0, 1.0]}
+
+
+def _public_visual_meta(meta: dict) -> dict:
+    if not meta:
+        return {}
+    return {
+        "dhash": meta.get("dhash", ""),
+        "palette": meta.get("palette") or [],
+        "color_names": meta.get("color_names") or [],
+        "caption_vi": meta.get("caption_vi", ""),
+        "ocr_text": meta.get("ocr_text", ""),
+        "regions": meta.get("regions") or [],
+        "width": meta.get("width", 0),
+        "height": meta.get("height", 0),
+        "enriched_by": meta.get("enriched_by", "local_cv"),
+    }
+
+
 def public_asset(asset):
+    meta = parse_visual_meta(getattr(asset, "visual_meta_json", "{}"))
     return {
         "id": asset.id,
         "kind": asset.kind,
         "title": asset.title,
         "body": asset.body,
         "tags": parse_tags(getattr(asset, "tags_json", "[]")),
+        "category": getattr(asset, "category", "") or "",
+        "visual_meta": _public_visual_meta(meta) if asset.kind == "image" else None,
         "created_at": asset.created_at,
     }
 
@@ -64,8 +104,10 @@ def collection_state(collection):
 
 
 class CatalogRepository:
-    def __init__(self, session_factory):
+    def __init__(self, session_factory, max_texts: int = 40, max_images: int = 200):
         self.session_factory = session_factory
+        self.max_texts = max_texts
+        self.max_images = max_images
 
     @staticmethod
     def get_collection(session, owner, kind):
@@ -101,14 +143,50 @@ class CatalogRepository:
             ).all()
             public_items = [public_asset(item) for item in assets]
             all_tags = sorted({tag for item in public_items for tag in item["tags"]}, key=str.lower)
+            all_categories = sorted(
+                {item["category"] for item in public_items if item.get("category")},
+                key=str.lower,
+            )
+            present_colors = {
+                cname
+                for item in public_items
+                if item.get("visual_meta")
+                for cname in (item["visual_meta"].get("color_names") or [])
+            }
+            available_colors = [
+                {"name": name, "hex": hx}
+                for name, hx in COLOR_FAMILIES
+                if name in present_colors
+            ]
+            feedback_count = len(
+                session.scalars(
+                    select(VisualFeedback.id).where(VisualFeedback.owner_id == owner)
+                ).all()
+            )
             return {
                 "collections": collections,
                 "assets": public_items,
                 "tags": all_tags,
+                "categories": all_categories,
+                "colors": available_colors,
+                "feedback_count": feedback_count,
+                "limits": {"text": self.max_texts, "image": self.max_images},
             }
 
-    def add(self, owner, kind, title, body="", image=None, tags=None):
+    def add(
+        self,
+        owner,
+        kind,
+        title,
+        body="",
+        image=None,
+        tags=None,
+        category="",
+        visual_meta=None,
+    ):
         cleaned_tags = clean_tags(tags)
+        clean_cat = re.sub(r"\s+", " ", (category or "")).strip().lower()[:48]
+        meta_json = json.dumps(visual_meta or {}, ensure_ascii=False)
         source = image if image is not None else (title + "\n" + body).encode()
         digest = hashlib.sha256(source).hexdigest()
         with write_transaction(self.session_factory) as session:
@@ -118,14 +196,26 @@ class CatalogRepository:
                 )
             )
             if duplicate:
+                # Nếu ảnh trùng từ seed cũ chưa có visual_meta/category, bổ sung nhẹ mà không tăng revision.
+                if kind == "image" and visual_meta and not parse_visual_meta(duplicate.visual_meta_json):
+                    duplicate.visual_meta_json = meta_json
+                    if clean_cat and not duplicate.category:
+                        duplicate.category = clean_cat
+                    if cleaned_tags and not parse_tags(duplicate.tags_json):
+                        duplicate.tags_json = json.dumps(cleaned_tags, ensure_ascii=False)
                 return {"asset": public_asset(duplicate), "duplicate": True}
             count = len(
                 session.scalars(
                     select(Asset.id).where(Asset.owner_id == owner, Asset.kind == kind)
                 ).all()
             )
-            if count >= (40 if kind == "text" else 24):
-                raise AppError("collection_full", "Thư viện nhận tối đa 40 văn bản và 24 ảnh.", 409)
+            limit = self.max_texts if kind == "text" else self.max_images
+            if count >= limit:
+                raise AppError(
+                    "collection_full",
+                    f"Thư viện nhận tối đa {self.max_texts} văn bản và {self.max_images} ảnh.",
+                    409,
+                )
             item = Asset(
                 id=uuid.uuid4().hex,
                 owner_id=owner,
@@ -133,6 +223,8 @@ class CatalogRepository:
                 title=title,
                 body=body,
                 tags_json=json.dumps(cleaned_tags, ensure_ascii=False),
+                category=clean_cat,
+                visual_meta_json=meta_json,
                 image=image,
                 source_hash=digest,
                 created_at=utc_now(),
@@ -153,7 +245,11 @@ class CatalogRepository:
             )
             if item is None:
                 raise AppError("not_found", "Không tìm thấy tài nguyên trong phiên này.", 404)
-            return {**public_asset(item), "image": item.image}
+            return {
+                **public_asset(item),
+                "image": item.image,
+                "visual_meta_full": parse_visual_meta(item.visual_meta_json),
+            }
 
     def remove(self, owner, asset_id, revision, keep_indexed=False):
         with write_transaction(self.session_factory) as session:
@@ -172,7 +268,7 @@ class CatalogRepository:
                 collection.indexed_at = utc_now()
 
     def upsert_asset_vectors(self, owner, kind, asset_id, expected_revision, fingerprint, vectors):
-        """Incremental indexing: chỉ ghi vector của 1 tài nguyên mới mà không re-index cả kho."""
+        """Incremental indexing: chỉ ghi vector của 1 tài nguyên mới (hỗ trợ multi-region cho ảnh)."""
         with write_transaction(self.session_factory) as session:
             collection = self.get_collection(session, owner, kind)
             asset = session.scalar(
@@ -183,15 +279,17 @@ class CatalogRepository:
             session.execute(delete(Embedding).where(Embedding.asset_id == asset_id))
             dimension = 384 if kind == "text" else 512
             for entry in vectors:
+                region_str = (
+                    json.dumps(entry["region"], ensure_ascii=False) if entry.get("region") else ""
+                )
                 session.add(
                     Embedding(
                         asset_id=asset_id,
-                        snippet=entry["snippet"],
+                        snippet=entry.get("snippet", ""),
+                        region_json=region_str,
                         vector=normalize(entry["vector"], dimension).astype("<f4").tobytes(),
                     )
                 )
-            # Chỉ tự đánh dấu bộ chỉ mục đồng bộ nếu trước khi thêm tài nguyên này nó đã đồng bộ
-            # (hoặc đây là tài nguyên đầu tiên trong kho).
             total_assets = len(
                 session.scalars(
                     select(Asset.id).where(Asset.owner_id == owner, Asset.kind == kind)
@@ -211,7 +309,7 @@ class CatalogRepository:
             return can_advance
 
     def snapshot(self, owner, kind):
-        # Transaction ngắn tạo một snapshot nhất quán; inference thực hiện sau khi đóng session.
+        # Transaction ngắn tạo snapshot nhất quán; inference thực hiện sau khi đóng session.
         with write_transaction(self.session_factory) as session:
             state = collection_state(self.get_collection(session, owner, kind))
             items = session.scalars(
@@ -224,15 +322,25 @@ class CatalogRepository:
             ).all()
             return (
                 state,
-                [{**public_asset(item), "image": item.image} for item in items],
+                [
+                    {
+                        **public_asset(item),
+                        "image": item.image,
+                        "visual_meta_full": parse_visual_meta(item.visual_meta_json),
+                    }
+                    for item in items
+                ],
                 [
                     {
                         "asset_id": asset.id,
                         "title": asset.title,
                         "body": asset.body,
                         "tags": parse_tags(asset.tags_json),
+                        "category": asset.category or "",
+                        "visual_meta": parse_visual_meta(asset.visual_meta_json),
                         "kind": asset.kind,
                         "snippet": vector.snippet,
+                        "region": parse_region(vector.region_json),
                         "vector": np.frombuffer(vector.vector, dtype="<f4").copy(),
                     }
                     for vector, asset in entries
@@ -254,10 +362,14 @@ class CatalogRepository:
                 session.execute(delete(Embedding).where(Embedding.asset_id.in_(ids)))
             dimension = 384 if kind == "text" else 512
             for entry in vectors:
+                region_str = (
+                    json.dumps(entry["region"], ensure_ascii=False) if entry.get("region") else ""
+                )
                 session.add(
                     Embedding(
                         asset_id=entry["asset_id"],
-                        snippet=entry["snippet"],
+                        snippet=entry.get("snippet", ""),
+                        region_json=region_str,
                         vector=normalize(entry["vector"], dimension).astype("<f4").tobytes(),
                     )
                 )
@@ -273,3 +385,46 @@ class CatalogRepository:
             or state["fingerprint"] != fingerprint
         ):
             raise AppError("revision_conflict", "Thư viện hoặc chỉ mục đã thay đổi. Tìm lại.", 409)
+
+    def record_feedback(self, owner, query_signature: str, asset_id: str, verdict: str) -> dict:
+        with write_transaction(self.session_factory) as session:
+            exists = session.scalar(
+                select(Asset.id).where(Asset.owner_id == owner, Asset.id == asset_id)
+            )
+            if not exists:
+                raise AppError("not_found", "Không tìm thấy ảnh để ghi nhận phản hồi.", 404)
+            # Cập nhật lại nếu đã có feedback cùng chữ ký truy vấn + asset_id.
+            session.execute(
+                delete(VisualFeedback).where(
+                    VisualFeedback.owner_id == owner,
+                    VisualFeedback.query_signature == query_signature,
+                    VisualFeedback.asset_id == asset_id,
+                )
+            )
+            row = VisualFeedback(
+                owner_id=owner,
+                query_signature=query_signature[:128],
+                asset_id=asset_id,
+                verdict=verdict,
+                created_at=utc_now(),
+            )
+            session.add(row)
+            session.flush()
+            return {
+                "asset_id": asset_id,
+                "query_signature": query_signature[:128],
+                "verdict": verdict,
+                "created_at": row.created_at,
+            }
+
+    def feedback_map(self, owner, query_signature: str) -> dict[str, str]:
+        if not query_signature:
+            return {}
+        with self.session_factory() as session:
+            rows = session.scalars(
+                select(VisualFeedback).where(
+                    VisualFeedback.owner_id == owner,
+                    VisualFeedback.query_signature == query_signature[:128],
+                )
+            ).all()
+            return {row.asset_id: row.verdict for row in rows}

@@ -1,11 +1,16 @@
-# Repo 05 — Mây Search (Tìm kiếm ngữ nghĩa đa phương thức)
+# Repo 05 — Mây Search (Tìm kiếm ngữ nghĩa & Visual Search đa tầng)
 
-**Mục tiêu:** xây dựng công cụ **Tìm kiếm ngữ nghĩa & Đa phương thức (Hybrid Semantic & Visual Search Workstation)** gần chuẩn thực tế, mở ứng dụng là vào thẳng kho làm việc cục bộ toàn quyền (`local-workspace`): tìm hợp nhất văn bản và ảnh trong một ô tìm kiếm (`Tất cả`), kết hợp **Hybrid BM25 + Vector RRF**, **Adaptive Relevance Cutoff**, **dịch truy vấn tiếng Việt → tiếng Anh cho CLIP** qua Cloudflare AI (có fallback ngoại tuyến), **tìm bằng kéo-thả ảnh trực tiếp** không làm rác thư viện, **Warm Persistent Model Worker** phản hồi ~16–45 ms và **Tự động lập chỉ mục tăng dần (Incremental Auto-Indexing)**.
+**Mục tiêu:** xây dựng công cụ **Tìm kiếm ngữ nghĩa & Visual Search chuẩn thực tế (Production-Style Visual & Hybrid Search Studio)**, tách rõ **luồng Offline Enrichment đa tín hiệu** và **luồng Online 3 tầng** kiểu Google Lens / Shopee Visual Search:
+- **Luồng Offline (lúc ảnh vào kho):** chống trùng 2 lớp (`SHA-256` + `dHash` 64-bit), trích **bảng màu chủ đạo & HSV Histogram 48 chiều**, tự phát hiện vùng vật thể (**Multi-Region CLIP** — mỗi ảnh lưu 3–4 vector vùng), hỗ trợ **nạp hàng loạt tối đa 20 ảnh/lượt** (giới hạn 200 ảnh) và tùy chọn **AI Auto-Caption + OCR + Auto-Tag** qua Gemini / Cloudflare Vision.
+- **Luồng Online 3 tầng (lúc tìm bằng ảnh):**
+  1. **Tầng 1 — Google Lens Crop & Multisearch:** kéo thả, dán ảnh trực tiếp (`Ctrl/Cmd + V`) hoặc dán URL ảnh (có SSRF Guard), tự đề xuất khung vật thể và cho **kéo khung crop chọn đúng món**, kết hợp thêm **chữ tinh chỉnh (Multisearch)** với thanh kéo tỉ trọng **Ảnh ↔ Chữ**.
+  2. **Tầng 2 — Multi-Path Recall:** truy hồi song song trên **Multi-Region CLIP + Màu HSV + dHash + OCR/Caption BM25**, hỗ trợ lọc cứng theo **Danh mục / Tông màu / Thẻ**, hiển thị phân rã điểm từng nhánh và vòng lặp phản hồi **👍 Đúng / 👎 Lệch (Hard Positive / Hard Negative)**.
+  3. **Tầng 3 — VLM Re-rank & Giải thích (tùy chọn):** đưa top ứng viên qua Vision LLM chấm lại thứ hạng và giải thích trực tiếp bằng tiếng Việt, kèm **Live Pipeline Trace** đo thời gian (ms) từng tầng.
 
 Ví dụ:
-- Gõ **“Mua rồi có trả lại được không?”** hoặc **`python3 -m venv .venv`** → Hybrid BM25 + MiniLM xếp hạng top-1 trong **~16 ms**, có đánh dấu từ khóa an toàn và mở được đoạn nguồn gốc.
-- Chọn **Tìm ảnh** và gõ tiếng Việt **“bông hoa màu hồng trong vườn”** → hệ thống tự dịch sang mô tả tiếng Anh chuẩn CLIP rồi đối chiếu không gian OpenCLIP 512 chiều.
-- Chọn **Tìm bằng ảnh** và kéo thả một ảnh từ máy tính → đối chiếu tức thì bằng OpenCLIP mà **không lưu rác vào thư viện**.
+- Chọn **Tìm bằng ảnh (Lens)**, bấm 1 ảnh mẫu (vd: *Giày sneaker cổ cao đỏ đen* hoặc *Góc làm việc laptop*) rồi **kéo khung crop chọn riêng từng vật thể**, hoặc gõ thêm chữ **`màu đen tối giản`** (Multisearch) → hệ thống trả kết quả đa tín hiệu kèm **Pipeline Trace 3 tầng**.
+- Bấm công tắc **Bật Tầng 3 · AI Vision Re-rank** để Vision LLM nhìn trực tiếp ảnh truy vấn & top ứng viên, chấm lại và giải thích lý do giống/khác.
+- Ở chế độ **Tất cả** hoặc **Văn bản**, gõ **“Mua rồi có trả lại được không?”** hoặc **`EXAKTA`** (chữ OCR trên máy ảnh cổ) → Hybrid BM25 + MiniLM/CLIP xếp hạng top-1 trong **~18–80 ms**.
 
 ## 1. Học được gì từ repo này?
 
